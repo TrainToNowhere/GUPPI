@@ -1,0 +1,63 @@
+"""Morning briefing and day-plan generation (M4).
+
+Both are freetext generations over app-fetched data. The briefing goes into a
+desktop notification, so its prompt demands strictly plain text (lesson #7);
+the day plan renders as Markdown on the Today dashboard.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, time
+
+from workplanner.db.engine import session
+from workplanner.db.models import ChatMessage
+from workplanner.llm import prompts
+from workplanner.llm.client import LlmClient
+from workplanner.services import agenda, settings
+
+
+def _today_data(now: datetime) -> str:
+    start = datetime.combine(now.date(), time(0, 0))
+    end = datetime.combine(now.date(), time(23, 59))
+    appointments = [i for i in agenda.list_between(start, end) if i.type.value == "APPOINTMENT"]
+    due = [i for i in agenda.open_tasks(now) if i.due_at is not None and i.due_at <= end]
+    return (
+        f"{prompts.current_date_line(now)}\n\n"
+        f"Today's appointments:\n{agenda.format_items(appointments)}\n\n"
+        f"Due/overdue tasks:\n{agenda.format_items(due)}\n\n"
+        f"Backlog candidates:\n{agenda.format_items(agenda.backlog(now, limit=5))}"
+    )
+
+
+def briefing_text(client: LlmClient, now: datetime | None = None) -> str:
+    now = now or datetime.now()
+    model = settings.get("model_quality") or settings.get("model_standard") or "qwen3:8b"
+    # Runs once a day in the background — worth letting the model think.
+    return client.generate("briefing", prompts.load("briefing"), _today_data(now), model, think=True)
+
+
+def day_plan_text(client: LlmClient, now: datetime | None = None) -> str:
+    now = now or datetime.now()
+    model = settings.get("model_standard") or "qwen3:8b"
+    return client.generate("day_plan", prompts.load("day_plan"), _today_data(now), model)
+
+
+def briefing_is_due(now: datetime | None = None) -> bool:
+    """True once per day from the configured briefing time onwards."""
+    now = now or datetime.now()
+    configured = settings.get("briefing_time") or "08:30"
+    try:
+        briefing_at = datetime.strptime(configured, "%H:%M").time()
+    except ValueError:
+        briefing_at = time(8, 30)
+    if now.time() < briefing_at:
+        return False
+    return settings.get("briefing_last_date") != now.date().isoformat()
+
+
+def store_briefing(text: str, now: datetime | None = None) -> None:
+    """Mark today's briefing as sent and keep it visible in the chat."""
+    now = now or datetime.now()
+    settings.set("briefing_last_date", now.date().isoformat())
+    with session() as s:
+        s.add(ChatMessage(capture_id=None, summary_json={"answer": text, "kind": "briefing"}))

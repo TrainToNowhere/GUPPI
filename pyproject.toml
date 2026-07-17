@@ -1,0 +1,36 @@
+[project]
+name = "workplanner"
+version = "0.1.0"
+description = "Local-first AI work organizer (desktop port of the AI Planner Android app)"
+requires-python = ">=3.12"
+dependencies = [
+    # Pinned to the classic (pre-1.0) API line; migrating to flet 1.x is a
+    # separate task once the app is feature-complete.
+    "flet[all]>=0.28.3,<0.29",
+    "SQLAlchemy>=2.0",
+    "alembic>=1.13",
+    "pydantic>=2.7",
+    "platformdirs>=4.0",
+    "ollama>=0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# Phase 2+ features (voice capture, notifications, scheduling)
+extras = [
+    "APScheduler>=3.10",
+    "desktop-notifier>=5.0",
+    "faster-whisper>=1.0",
+    "sounddevice>=0.4",
+    "pynput>=1.7",
+]
+
+[project.scripts]
+workplanner = "workplanner.main:run"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["workplanner*"]

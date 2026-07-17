@@ -1,0 +1,189 @@
+"""Chat screen: capture input, mode selection, history, undo, retry.
+
+UI details per lesson learned #10: auto-scroll on incoming answers,
+timestamps bottom-right in every bubble, and the mode dropdown jumps back to
+"capture" after every send.
+"""
+
+from __future__ import annotations
+
+import flet as ft
+
+from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
+from workplanner.i18n import t
+from workplanner.services import capture as capture_service
+
+
+class ChatView:
+    def __init__(self, page: ft.Page):
+        self.page = page
+        self.messages = ft.ListView(expand=True, spacing=10, padding=14, auto_scroll=True)
+        self.mode_dd = ft.Dropdown(
+            label=t("chat.mode"),
+            value=CaptureMode.CAPTURE.value,
+            width=170,
+            options=[
+                ft.dropdown.Option(mode.value, t(f"chat.mode.{mode.value}")) for mode in CaptureMode
+            ],
+        )
+        self.input_tf = ft.TextField(
+            hint_text=t("chat.input.hint"),
+            expand=True,
+            multiline=True,
+            min_lines=1,
+            max_lines=4,
+            shift_enter=True,
+            on_submit=self._send,
+        )
+        send_btn = ft.IconButton(ft.Icons.SEND, tooltip=t("chat.send"), on_click=self._send)
+        self.control = ft.Column(
+            [
+                ft.Container(ft.Row([self.mode_dd], alignment=ft.MainAxisAlignment.END), padding=ft.padding.only(10, 10, 10, 0)),
+                self.messages,
+                ft.Container(ft.Row([self.input_tf, send_btn]), padding=10),
+            ],
+            expand=True,
+        )
+
+    def refresh(self) -> None:
+        rows: list[ft.Control] = []
+        for capture, message in capture_service.history():
+            if capture is None:
+                if message is not None:  # briefing and other capture-less messages
+                    rows.append(self._standalone_bubble(message))
+                continue
+            rows.append(self._user_bubble(capture))
+            rows.append(self._response_bubble(capture, message))
+        self.messages.controls = rows
+        if self.messages.page is not None:
+            self.messages.update()
+
+    # --- bubbles ---------------------------------------------------------
+
+    def _timestamp(self, value) -> ft.Control:
+        return ft.Text(value.strftime("%d.%m. %H:%M"), size=10, color=ft.Colors.OUTLINE)
+
+    def _bubble(self, content: list[ft.Control], timestamp, right: bool, bgcolor: str) -> ft.Control:
+        body = ft.Column(
+            content + [ft.Row([self._timestamp(timestamp)], alignment=ft.MainAxisAlignment.END)],
+            tight=True,
+            spacing=4,
+        )
+        return ft.Row(
+            [
+                ft.Container(
+                    body,
+                    bgcolor=bgcolor,
+                    border_radius=12,
+                    padding=10,
+                    width=520,
+                )
+            ],
+            alignment=ft.MainAxisAlignment.END if right else ft.MainAxisAlignment.START,
+        )
+
+    def _user_bubble(self, capture: Capture) -> ft.Control:
+        return self._bubble(
+            [ft.Text(capture.raw_text)], capture.created_at, right=True, bgcolor=ft.Colors.PRIMARY_CONTAINER
+        )
+
+    def _standalone_bubble(self, message: ChatMessage) -> ft.Control:
+        """Messages without a capture — currently the morning briefing."""
+        summary = message.summary_json or {}
+        header = t(f"chat.kind.{summary.get('kind')}") if summary.get("kind") else None
+        content: list[ft.Control] = []
+        if header:
+            content.append(ft.Text(header, weight=ft.FontWeight.BOLD, size=13))
+        content += self._summary_lines(summary)
+        return self._bubble(content, message.created_at, right=False, bgcolor=ft.Colors.SECONDARY_CONTAINER)
+
+    def _response_bubble(self, capture: Capture, message: ChatMessage | None) -> ft.Control:
+        timestamp = capture.processed_at or capture.created_at
+        if capture.status in (CaptureStatus.PENDING, CaptureStatus.PROCESSING):
+            content: list[ft.Control] = [
+                ft.Row([ft.ProgressRing(width=14, height=14, stroke_width=2), ft.Text(t("chat.processing"))])
+            ]
+            return self._bubble(content, timestamp, right=False, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST)
+
+        if capture.status == CaptureStatus.FAILED:
+            content = [
+                ft.Text(t("chat.failed", error=capture.error_message or "?"), color=ft.Colors.ERROR),
+                ft.Row(
+                    [
+                        ft.TextButton(
+                            t("chat.retry"),
+                            icon=ft.Icons.REFRESH,
+                            on_click=lambda e, cid=capture.id: self._retry(cid),
+                        )
+                    ]
+                ),
+            ]
+            return self._bubble(content, timestamp, right=False, bgcolor=ft.Colors.ERROR_CONTAINER)
+
+        # DONE
+        summary = message.summary_json if message else {}
+        content = self._summary_lines(summary)
+        has_changes = bool(summary.get("created") or summary.get("applied"))
+        if has_changes and not summary.get("undone") and message is not None:
+            content.append(
+                ft.Row(
+                    [
+                        ft.TextButton(
+                            t("action.undo"),
+                            icon=ft.Icons.UNDO,
+                            on_click=lambda e, mid=message.id: self._undo(mid),
+                        )
+                    ]
+                )
+            )
+        return self._bubble(content, timestamp, right=False, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST)
+
+    def _summary_lines(self, summary: dict) -> list[ft.Control]:
+        lines: list[ft.Control] = []
+        created = summary.get("created", [])
+        applied = summary.get("applied", [])
+        unresolved = summary.get("unresolved", [])
+        answer = summary.get("answer")
+        if answer:
+            # ASK answers are plain text, REVIEW/briefing may be Markdown.
+            lines.append(ft.Markdown(answer, selectable=True))
+        if created:
+            lines.append(ft.Text(t("chat.created"), weight=ft.FontWeight.BOLD, size=13))
+            for entry in created:
+                lines.append(ft.Text(f"• {t('item.type.' + entry['type'])}: {entry['title']}", size=13))
+        if applied:
+            lines.append(ft.Text(t("chat.applied"), weight=ft.FontWeight.BOLD, size=13))
+            for change in applied:
+                lines.append(ft.Text(f"• {change.get('reason') or change['action']}", size=13))
+        if unresolved:
+            lines.append(ft.Text(t("chat.unresolved", n=len(unresolved)), color=ft.Colors.TERTIARY, size=13))
+            for reason in unresolved:
+                lines.append(ft.Text(f"• {reason}", size=12, color=ft.Colors.TERTIARY))
+        if not answer and not created and not applied and not unresolved:
+            # honest no-op (lesson learned #5); undo button is hidden then
+            lines.append(ft.Text(t("chat.noop"), italic=True))
+        if summary.get("undone"):
+            lines.append(ft.Text(t("chat.undone"), italic=True, size=12))
+        return lines
+
+    # --- actions -----------------------------------------------------------
+
+    def _send(self, e: ft.ControlEvent) -> None:
+        text = (self.input_tf.value or "").strip()
+        if not text:
+            return
+        capture_service.enqueue(text, CaptureMode(self.mode_dd.value))
+        self.input_tf.value = ""
+        self.mode_dd.value = CaptureMode.CAPTURE.value  # lesson learned #10
+        self.refresh()
+        self.input_tf.focus()
+        self.page.update()
+
+    def _retry(self, capture_id: int) -> None:
+        capture_service.retry(capture_id)
+        self.refresh()
+
+    def _undo(self, message_id: int) -> None:
+        capture_service.undo(message_id)
+        self.refresh()
+        self.page.open(ft.SnackBar(ft.Text(t("chat.undone"))))

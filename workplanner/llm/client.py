@@ -1,0 +1,146 @@
+"""LLM provider abstraction (§5): thin interface + Ollama implementation.
+
+structured() enforces the schema twice: constrained decoding via Ollama's
+`format` parameter AND pydantic validation afterwards, with exactly ONE repair
+retry that feeds the validation error back to the model. Every call is written
+to inference_log (lesson learned #9).
+
+Reasoning models (qwen3) think before answering unless told not to. Measured on
+the target-class CPU, that costs ~3x the wall clock and buys nothing where a
+JSON schema already dictates the output, so thinking is OFF by default and only
+the rare, non-interactive quality generations opt back in.
+"""
+
+from __future__ import annotations
+
+import time
+from abc import ABC, abstractmethod
+from typing import TypeVar
+
+from pydantic import BaseModel, ValidationError
+
+from workplanner.db.engine import session
+from workplanner.db.models import InferenceLog
+
+T = TypeVar("T", bound=BaseModel)
+
+STRUCTURED_OPTIONS = {"temperature": 0, "num_ctx": 8192}
+
+
+class SchemaValidationFailed(Exception):
+    """Raised when the model output still fails validation after the repair retry."""
+
+
+class LlmClient(ABC):
+    @abstractmethod
+    def generate(self, feature: str, system: str, user: str, model: str, think: bool = False) -> str:
+        """Free-text completion. think=True only for rare quality tasks (§4)."""
+
+    @abstractmethod
+    def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
+        """Schema-constrained completion, validated; one repair retry. Never thinks."""
+
+
+def log_inference(
+    feature: str,
+    model: str,
+    duration_ms: int,
+    prompt_tokens: int | None,
+    output_tokens: int | None,
+    validation_retries: int = 0,
+) -> None:
+    with session() as s:
+        s.add(
+            InferenceLog(
+                feature=feature,
+                model=model,
+                duration_ms=duration_ms,
+                prompt_tokens=prompt_tokens,
+                output_tokens=output_tokens,
+                validation_retries=validation_retries,
+            )
+        )
+
+
+class OllamaClient(LlmClient):
+    def __init__(self, base_url: str):
+        import ollama
+
+        self._client = ollama.Client(host=base_url)
+        self._thinking_capable: dict[str, bool] = {}
+
+    def _supports_thinking(self, model: str) -> bool:
+        """Passing `think` to a model without the capability is an error, so ask first."""
+        if model not in self._thinking_capable:
+            try:
+                capabilities = self._client.show(model).get("capabilities") or []
+            except Exception:  # noqa: BLE001 — an unreachable/unknown model fails in _chat with a better message
+                return False
+            self._thinking_capable[model] = "thinking" in capabilities
+        return self._thinking_capable[model]
+
+    def _chat(
+        self, messages: list[dict], model: str, format: dict | None = None, think: bool = False
+    ) -> tuple[str, dict]:
+        extra = {"think": think} if self._supports_thinking(model) else {}
+        response = self._client.chat(
+            model=model,
+            messages=messages,
+            format=format,
+            options=STRUCTURED_OPTIONS if format else {"num_ctx": 8192},
+            **extra,
+        )
+        stats = {
+            "prompt_tokens": response.get("prompt_eval_count"),
+            "output_tokens": response.get("eval_count"),
+        }
+        return response["message"]["content"], stats
+
+    def generate(self, feature: str, system: str, user: str, model: str, think: bool = False) -> str:
+        started = time.monotonic()
+        content, stats = self._chat(
+            [{"role": "system", "content": system}, {"role": "user", "content": user}], model, think=think
+        )
+        log_inference(feature, model, int((time.monotonic() - started) * 1000), **stats)
+        return content
+
+    def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        json_schema = schema.model_json_schema()
+        started = time.monotonic()
+        retries = 0
+        content, stats = self._chat(messages, model, format=json_schema)
+        try:
+            result = schema.model_validate_json(content)
+        except ValidationError as first_error:
+            retries = 1
+            messages += [
+                {"role": "assistant", "content": content},
+                {
+                    "role": "user",
+                    "content": f"Your JSON failed validation:\n{first_error}\nReturn corrected JSON only.",
+                },
+            ]
+            content, stats2 = self._chat(messages, model, format=json_schema)
+            for key in stats:
+                if stats.get(key) is not None or stats2.get(key) is not None:
+                    stats[key] = (stats.get(key) or 0) + (stats2.get(key) or 0)
+            try:
+                result = schema.model_validate_json(content)
+            except ValidationError as second_error:
+                log_inference(
+                    feature, model, int((time.monotonic() - started) * 1000),
+                    stats["prompt_tokens"], stats["output_tokens"], retries,
+                )
+                raise SchemaValidationFailed(str(second_error)) from second_error
+        log_inference(
+            feature, model, int((time.monotonic() - started) * 1000),
+            stats["prompt_tokens"], stats["output_tokens"], retries,
+        )
+        return result
+
+
+def default_client() -> LlmClient:
+    from workplanner.services import settings
+
+    return OllamaClient(settings.get("ollama_base_url") or "http://localhost:11434")

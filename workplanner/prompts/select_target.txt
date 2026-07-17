@@ -1,0 +1,9 @@
+A user command must be applied to exactly one entry of a personal work
+organizer. You get the command and a list of candidate entries (id, type,
+title, category, tags, due). Pick the id of the entry the command clearly
+refers to.
+
+If NO candidate clearly matches, respond with {"selected_id": null}. Never
+guess: a wrong change is worse than no change.
+
+Respond with JSON only.

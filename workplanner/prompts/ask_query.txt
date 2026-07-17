@@ -1,0 +1,10 @@
+A user asks a question about their personal work organizer data. Determine
+which data the app must fetch to answer it.
+
+- period_start/period_end: the date range the question refers to, resolved
+  against the current date given in the message ("next week", "in August",
+  "tomorrow"). Use null for both if the question is not about a time range.
+- keywords: search words for topic questions ("what do I have on project X?").
+  Empty list for pure schedule questions.
+
+Respond with JSON only.
