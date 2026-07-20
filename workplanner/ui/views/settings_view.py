@@ -25,7 +25,7 @@ class SettingsView:
         self.export_picker = ft.FilePicker(on_result=self._export_result)
         self.import_picker = ft.FilePicker(on_result=self._import_result)
         page.overlay.extend([self.export_picker, self.import_picker])
-        self.control = ft.Container(padding=20, expand=True)
+        self.control = ft.Container(padding=20, expand=True, alignment=ft.alignment.top_left)
         self._build()
 
     def refresh(self) -> None:
@@ -65,17 +65,6 @@ class SettingsView:
         self.model_quality_dd = self._model_dropdown("model_quality", installed, values.get("model_quality") or "")
         models_hint = t("settings.models.hint") if installed else t("settings.models.unreachable")
         self.briefing_tf = ft.TextField(label=t("settings.briefing_time"), value=values.get("briefing_time") or "")
-        self.voice_sw = ft.Switch(
-            label=t("settings.voice_enabled"), value=(values.get("voice_enabled") or "").lower() == "true"
-        )
-        self.voice_hotkey_tf = ft.TextField(
-            label=t("settings.voice_hotkey"),
-            value=values.get("voice_hotkey") or "",
-            hint_text=t("settings.voice_hotkey.hint"),
-        )
-        self.whisper_model_tf = ft.TextField(
-            label=t("settings.whisper_model"), value=values.get("whisper_model") or ""
-        )
 
         transfer_row = ft.Row(
             [
@@ -96,11 +85,6 @@ class SettingsView:
                     self.model_quality_dd,
                     self.briefing_tf,
                     ft.Divider(),
-                    self.voice_sw,
-                    self.voice_hotkey_tf,
-                    self.whisper_model_tf,
-                    ft.Text(t("settings.voice.extras"), size=12, italic=True),
-                    ft.Divider(),
                     ft.Text(t("settings.transfer"), weight=ft.FontWeight.BOLD),
                     ft.Text(t("settings.transfer.hint"), size=12, italic=True),
                     transfer_row,
@@ -110,6 +94,7 @@ class SettingsView:
                 width=480,
                 spacing=14,
                 scroll=ft.ScrollMode.AUTO,
+                horizontal_alignment=ft.CrossAxisAlignment.START,
             )
         )
 
@@ -169,8 +154,5 @@ class SettingsView:
         settings_service.set("model_standard", (self.model_standard_dd.value or "").strip())
         settings_service.set("model_quality", (self.model_quality_dd.value or "").strip())
         settings_service.set("briefing_time", (self.briefing_tf.value or "").strip())
-        settings_service.set("voice_enabled", "true" if self.voice_sw.value else "false")
-        settings_service.set("voice_hotkey", (self.voice_hotkey_tf.value or "").strip())
-        settings_service.set("whisper_model", (self.whisper_model_tf.value or "").strip())
         self.page.open(ft.SnackBar(ft.Text(t("settings.saved"))))
         self.on_saved()

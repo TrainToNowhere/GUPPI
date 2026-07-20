@@ -1,12 +1,13 @@
-"""Push-to-talk voice capture (Phase 2): hotkey → local transcription → outbox.
+"""Click-to-record voice capture: mic button → local transcription → outbox.
 
-Hold the configured global hotkey, speak, release: the recording is transcribed
-locally with faster-whisper and enqueued like any typed capture — no audio ever
-leaves the machine. Everything optional lives behind lazy imports so the app
-runs fine without the `extras` dependencies installed.
+Press the chat's mic button to start, press again to stop: the recording is
+transcribed locally with faster-whisper and enqueued like any typed capture —
+no audio ever leaves the machine. Everything optional lives behind lazy imports
+so the app runs fine without the `extras` dependencies installed.
 
-Transcription takes seconds, so it runs on its own thread; the hotkey callbacks
-themselves must return immediately or the listener blocks all key handling.
+Transcription takes seconds, so it runs on its own thread; the button handler
+returns immediately and the UI is updated through the on_captured/on_error
+callbacks once the thread is done.
 """
 
 from __future__ import annotations
@@ -23,52 +24,45 @@ from workplanner.services import settings
 log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16000
-DEFAULT_HOTKEY = "<ctrl>+<alt>+space"
 DEFAULT_WHISPER_MODEL = "small"
-# Shorter recordings are accidental taps on the hotkey, not dictation.
+# Shorter recordings are accidental taps on the mic button, not dictation.
 MIN_RECORDING_SECONDS = 0.4
 
 
 class VoiceUnavailable(RuntimeError):
-    """The optional voice dependencies are missing or the hotkey is unusable."""
+    """The optional voice dependencies are missing or the input device won't open."""
 
 
 class VoiceCapture:
-    """Global push-to-talk hotkey. Call start() once; stop() on shutdown."""
+    """On-demand microphone recording driven by the chat mic button."""
 
-    def __init__(self, on_captured: Callable[[], None] | None = None):
+    def __init__(
+        self,
+        on_captured: Callable[[], None] | None = None,
+        on_error: Callable[[str], None] | None = None,
+    ):
         self.on_captured = on_captured
-        self._listener = None
+        self.on_error = on_error
         self._stream = None
         self._frames: list = []
         self._lock = threading.Lock()
         self._model = None
 
-    def start(self) -> None:
-        try:
-            from pynput import keyboard
-        except ImportError as error:
-            raise VoiceUnavailable(str(error)) from error
+    @property
+    def recording(self) -> bool:
+        return self._stream is not None
+
+    def begin_recording(self) -> None:
+        """Start recording. Raises VoiceUnavailable if the optional audio
+        dependencies are missing or the input device won't open."""
         self._require_audio_deps()
-
-        combo = settings.get("voice_hotkey") or DEFAULT_HOTKEY
         try:
-            keys = keyboard.HotKey.parse(combo)
-        except ValueError as error:
-            raise VoiceUnavailable(f"invalid hotkey {combo!r}: {error}") from error
+            self._begin()
+        except Exception as error:  # noqa: BLE001 — a busy/unsupported device must surface, not vanish
+            raise VoiceUnavailable(f"{type(error).__name__}: {error}") from error
 
-        hotkey = _PushToTalkHotKey(keys, self._begin, self._finish)
-        self._listener = keyboard.Listener(
-            on_press=lambda key: hotkey.press(self._listener.canonical(key)),
-            on_release=lambda key: hotkey.release(self._listener.canonical(key)),
-        )
-        self._listener.start()
-        log.info("voice: push-to-talk armed on %s", combo)
-
-    def stop(self) -> None:
-        if self._listener is not None:
-            self._listener.stop()
-            self._listener = None
+    def finish_recording(self) -> None:
+        """Stop recording; transcription and enqueue run in the background."""
         self._finish()
 
     @staticmethod
@@ -111,18 +105,29 @@ class VoiceCapture:
             import numpy as np
 
             if not frames:
+                self._report("voice.no_speech")
                 return
             audio = np.concatenate(frames, axis=0).flatten()
             if len(audio) < SAMPLE_RATE * MIN_RECORDING_SECONDS:
+                self._report("voice.no_speech")
                 return
             text = self._transcribe(audio).strip()
             if not text:
+                self._report("voice.no_speech")
                 return
             capture_service.enqueue(text, CaptureMode.CAPTURE)
             if self.on_captured is not None:
                 self.on_captured()
-        except Exception:  # noqa: BLE001 — a failed dictation must not kill the listener
+        except Exception as error:  # noqa: BLE001 — a failed dictation must not crash the app
             log.exception("voice capture failed")
+            self._report("voice.failed", error=f"{type(error).__name__}: {error}")
+
+    def _report(self, key: str, **kwargs: object) -> None:
+        """Surface a transcription outcome to the UI, if a handler is wired."""
+        if self.on_error is not None:
+            from workplanner.i18n import t
+
+            self.on_error(t(key, **kwargs))
 
     def _transcribe(self, audio) -> str:
         from faster_whisper import WhisperModel
@@ -132,32 +137,3 @@ class VoiceCapture:
             self._model = WhisperModel(name, device="cpu", compute_type="int8")
         segments, _ = self._model.transcribe(audio, language=get_language(), vad_filter=True)
         return " ".join(segment.text.strip() for segment in segments)
-
-
-class _PushToTalkHotKey:
-    """Combo tracker: pynput's own HotKey only signals activation, not release.
-
-    Fed canonical keys from the listener; fires on_activate once the full combo
-    is held and on_deactivate as soon as any of its keys goes back up.
-    """
-
-    def __init__(self, keys, on_activate: Callable[[], None], on_deactivate: Callable[[], None]):
-        self._keys = set(keys)
-        self._state: set = set()
-        self._active = False
-        self._on_activate = on_activate
-        self._on_deactivate = on_deactivate
-
-    def press(self, key) -> None:
-        if key not in self._keys:
-            return
-        self._state.add(key)
-        if self._state == self._keys and not self._active:
-            self._active = True
-            self._on_activate()
-
-    def release(self, key) -> None:
-        self._state.discard(key)
-        if self._active and self._state != self._keys:
-            self._active = False
-            self._on_deactivate()

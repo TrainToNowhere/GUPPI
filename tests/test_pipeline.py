@@ -11,11 +11,13 @@ from workplanner.llm.schemas import (
     ParsedItem,
     ParsedItems,
     ParsedLink,
+    ResearchQuery,
     RouterResult,
     Selection,
 )
 from workplanner.pipeline import Pipeline
 from workplanner.services import items as items_service
+from workplanner.services import research
 
 
 def route(new_items=False, commands=False, question=False):
@@ -189,6 +191,50 @@ def test_question_is_answered_from_fetched_data():
     answer_user_message = next(user for feature, user in client.calls if feature == "ask_answer")
     assert "Review mit Weber" in answer_user_message
     assert "2026-08-12 (Wed)" in answer_user_message  # weekdays always supplied (#3)
+
+
+def test_research_answers_from_search_results_and_lists_sources(monkeypatch):
+    hits = [
+        research.SearchResult("Flet Docs", "https://flet.dev", "Build apps in Python."),
+        research.SearchResult("Flet GitHub", "https://github.com/flet-dev/flet", "Source repo."),
+    ]
+    captured: dict = {}
+
+    def fake_search(query, max_results=6):
+        captured["q"] = query
+        return hits
+
+    monkeypatch.setattr(research, "search", fake_search)
+    client = FakeLlmClient(
+        {
+            "research_query": [ResearchQuery(query="flet python framework")],
+            "research": ["Flet is a Python UI framework [1][2]."],
+        }
+    )
+    summary = Pipeline(client).process_research("Was ist Flet?")
+
+    assert captured["q"] == "flet python framework"  # model-generated query drives the search
+    # Answer synthesized from results, and every source listed for verification.
+    assert "Flet is a Python UI framework" in summary["answer"]
+    assert "https://flet.dev" in summary["answer"]
+    assert summary["sources"] == [
+        {"title": "Flet Docs", "url": "https://flet.dev"},
+        {"title": "Flet GitHub", "url": "https://github.com/flet-dev/flet"},
+    ]
+    # The synthesis call must actually receive the fetched snippets (lesson #2).
+    answer_user_message = next(user for feature, user in client.calls if feature == "research")
+    assert "Build apps in Python." in answer_user_message
+
+
+def test_research_without_results_reports_it_and_skips_the_answer_call(monkeypatch):
+    monkeypatch.setattr(research, "search", lambda q, max_results=6: [])
+    client = FakeLlmClient({"research_query": [ResearchQuery(query="zzz nonsense")]})
+
+    summary = Pipeline(client).process_research("völliger Unsinn xyz")
+
+    assert summary["sources"] == []
+    assert "zzz nonsense" in summary["answer"]
+    assert not any(feature == "research" for feature, _ in client.calls)  # no synthesis without data
 
 
 def test_question_alongside_new_items_does_both():

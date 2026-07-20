@@ -52,6 +52,7 @@ class CaptureMode(str, enum.Enum):
     CAPTURE = "CAPTURE"
     ASK = "ASK"
     REVIEW = "REVIEW"
+    RESEARCH = "RESEARCH"
 
 
 class CaptureStatus(str, enum.Enum):

@@ -18,7 +18,12 @@ class CleanupView:
         self.suggestions: list[dict] | None = None
         self.error: str | None = None
         self.running = False
-        self.column = ft.Column(expand=True, spacing=10, scroll=ft.ScrollMode.AUTO)
+        self.column = ft.Column(
+            expand=True,
+            spacing=10,
+            scroll=ft.ScrollMode.AUTO,
+            horizontal_alignment=ft.CrossAxisAlignment.START,
+        )
         self.control = ft.Container(self.column, padding=14, expand=True)
 
     def refresh(self) -> None:

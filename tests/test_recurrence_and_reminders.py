@@ -3,6 +3,17 @@ from datetime import datetime, timedelta
 from workplanner.db.models import ItemType, Priority
 from workplanner.services import items as items_service
 from workplanner.services import recurrence, reminders
+from workplanner.ui.item_dialog import RECURRENCE_OPTIONS
+
+
+def test_recurrence_dropdown_values_are_all_rollable():
+    """Every non-empty option the dialog offers must be a rule the roller knows,
+    otherwise the entry would be created but silently never recur."""
+    due = datetime(2026, 7, 14, 10, 0)  # a Tuesday, so monthly_weekday is defined
+    for value, _label_key in RECURRENCE_OPTIONS:
+        if not value:
+            continue
+        assert recurrence.next_occurrence(due, value) is not None, f"unrollable option: {value}"
 
 
 def test_next_occurrence_weekly():
@@ -13,6 +24,30 @@ def test_next_occurrence_weekly():
     # several periods elapsed → still the next FUTURE occurrence
     late = datetime(2026, 8, 30, 8, 0)
     assert recurrence.next_occurrence(due, "weekly:2", late) == datetime(2026, 9, 8, 15, 30)
+
+
+def test_next_occurrence_daily():
+    due = datetime(2026, 7, 14, 15, 30)
+    now = datetime(2026, 7, 14, 20, 0)
+    assert recurrence.next_occurrence(due, "daily:1", now) == datetime(2026, 7, 15, 15, 30)
+    assert recurrence.next_occurrence(due, "daily:2", now) == datetime(2026, 7, 16, 15, 30)
+    # several periods elapsed → still the next FUTURE occurrence, aligned to due
+    late = datetime(2026, 7, 20, 8, 0)
+    assert recurrence.next_occurrence(due, "daily:2", late) == datetime(2026, 7, 20, 15, 30)
+
+
+def test_next_occurrence_monthly_date():
+    due = datetime(2026, 7, 15, 9, 0)
+    now = datetime(2026, 7, 16, 8, 0)
+    assert recurrence.next_occurrence(due, "monthly_date", now) == datetime(2026, 8, 15, 9, 0)
+
+
+def test_next_occurrence_monthly_date_clamps_to_month_length():
+    # The 31st has no counterpart in short months: clamp, then recover.
+    due = datetime(2026, 1, 31, 9, 0)
+    assert recurrence.next_occurrence(due, "monthly_date", datetime(2026, 2, 1)) == datetime(2026, 2, 28, 9, 0)
+    # From the clamped February date the series must return to the 31st in March.
+    assert recurrence.next_occurrence(due, "monthly_date", datetime(2026, 3, 1)) == datetime(2026, 3, 31, 9, 0)
 
 
 def test_next_occurrence_monthly_weekday():

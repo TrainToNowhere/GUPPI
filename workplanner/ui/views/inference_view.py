@@ -11,7 +11,12 @@ from workplanner.services import inference
 class InferenceView:
     def __init__(self, page: ft.Page):
         self.page = page
-        self.column = ft.Column(expand=True, spacing=10, scroll=ft.ScrollMode.AUTO)
+        self.column = ft.Column(
+            expand=True,
+            spacing=10,
+            scroll=ft.ScrollMode.AUTO,
+            horizontal_alignment=ft.CrossAxisAlignment.START,
+        )
         self.control = ft.Container(self.column, padding=14, expand=True)
 
     def refresh(self) -> None:

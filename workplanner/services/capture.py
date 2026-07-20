@@ -40,9 +40,9 @@ def retry(capture_id: int) -> None:
             capture.error_message = None
 
 
-def history(limit: int = 50) -> list[tuple[Capture | None, ChatMessage | None]]:
+def history(limit: int = 50) -> list[tuple[Capture, ChatMessage | None]]:
     """Chat history, oldest first: captures (user bubbles) with their result
-    message, plus standalone messages (briefings) without a capture."""
+    message. The morning briefing lives on the Today dashboard, not here."""
     with session() as s:
         captures = list(
             s.scalars(select(Capture).order_by(Capture.created_at.desc(), Capture.id.desc()).limit(limit)).all()
@@ -53,18 +53,8 @@ def history(limit: int = 50) -> list[tuple[Capture | None, ChatMessage | None]]:
                 select(ChatMessage).where(ChatMessage.capture_id.in_([c.id for c in captures]))
             ).all()
         }
-        standalone = list(
-            s.scalars(
-                select(ChatMessage)
-                .where(ChatMessage.capture_id.is_(None))
-                .order_by(ChatMessage.created_at.desc())
-                .limit(limit)
-            ).all()
-        )
-    rows: list[tuple[Capture | None, ChatMessage | None]] = [
-        (c, messages.get(c.id)) for c in captures
-    ] + [(None, m) for m in standalone]
-    rows.sort(key=lambda pair: (pair[0] or pair[1]).created_at)
+    rows = [(c, messages.get(c.id)) for c in captures]
+    rows.sort(key=lambda pair: pair[0].created_at)
     return rows[-limit:]
 
 

@@ -58,6 +58,8 @@ def process_one(client: LlmClient) -> bool:
             summary = pipeline.process_ask(capture.raw_text)
         elif capture.mode == CaptureMode.REVIEW:
             summary = pipeline.process_review(capture.raw_text)
+        elif capture.mode == CaptureMode.RESEARCH:
+            summary = pipeline.process_research(capture.raw_text)
         else:
             summary = pipeline.process(capture.raw_text, capture_id=capture.id)
         with session() as s:

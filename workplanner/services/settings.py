@@ -15,14 +15,7 @@ DEFAULTS: dict[str, str] = {
     "model_standard": "qwen3:8b",
     "model_quality": "qwen3:14b",
     "briefing_time": "08:30",
-    "voice_enabled": "false",
-    "voice_hotkey": "<ctrl>+<alt>+space",
-    "whisper_model": "small",
 }
-
-
-def get_bool(key: str) -> bool:
-    return (get(key) or "").strip().lower() == "true"
 
 
 def get(key: str) -> str | None:

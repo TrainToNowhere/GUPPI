@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from datetime import datetime, time
 
+from sqlalchemy import select
+
 from workplanner.db.engine import session
 from workplanner.db.models import ChatMessage
 from workplanner.llm import prompts
@@ -56,8 +58,25 @@ def briefing_is_due(now: datetime | None = None) -> bool:
 
 
 def store_briefing(text: str, now: datetime | None = None) -> None:
-    """Mark today's briefing as sent and keep it visible in the chat."""
+    """Mark today's briefing as sent and keep it visible on the Today dashboard."""
     now = now or datetime.now()
     settings.set("briefing_last_date", now.date().isoformat())
     with session() as s:
         s.add(ChatMessage(capture_id=None, summary_json={"answer": text, "kind": "briefing"}))
+
+
+def latest_briefing() -> tuple[str, datetime] | None:
+    """Most recent morning briefing (text, created_at) for the Today dashboard."""
+    with session() as s:
+        message = s.scalars(
+            select(ChatMessage)
+            .where(ChatMessage.capture_id.is_(None))
+            .order_by(ChatMessage.created_at.desc())
+            .limit(1)
+        ).first()
+    if message is None:
+        return None
+    summary = message.summary_json or {}
+    if summary.get("kind") != "briefing" or not summary.get("answer"):
+        return None
+    return summary["answer"], message.created_at

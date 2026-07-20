@@ -129,6 +129,15 @@ def delete_permanently(item_id: int) -> None:
             s.delete(item)
 
 
+def list_by_category(category: str, now: datetime | None = None) -> list[Item]:
+    """Active items in one category, across all types (for the category drill-down)."""
+    now = now or datetime.now()
+    with session() as s:
+        q = _active_filter(select(Item), now).where(Item.category == category)
+        q = q.order_by(Item.type, Item.done, Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
+        return list(s.scalars(q).all())
+
+
 def categories_with_counts() -> list[tuple[str, int]]:
     with session() as s:
         rows = s.execute(

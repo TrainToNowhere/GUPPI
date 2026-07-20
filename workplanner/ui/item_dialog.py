@@ -12,6 +12,18 @@ from workplanner.i18n import get_language, t
 from workplanner.services import items as items_service
 from workplanner.ui.format import format_due
 
+# Human-readable recurrence choices mapped to the rules the roller understands
+# (services/recurrence.py). Empty value = no recurrence.
+RECURRENCE_OPTIONS = [
+    ("", "item.recurrence.none"),
+    ("daily:1", "item.recurrence.daily"),
+    ("weekly:1", "item.recurrence.weekly"),
+    ("weekly:2", "item.recurrence.weekly2"),
+    ("weekly:4", "item.recurrence.weekly4"),
+    ("monthly_date", "item.recurrence.monthly_date"),
+    ("monthly_weekday", "item.recurrence.monthly_weekday"),
+]
+
 
 class ItemDialog:
     """One instance per open dialog. on_saved is called after commit."""
@@ -46,10 +58,13 @@ class ItemDialog:
             options=[ft.dropdown.Option("", t("item.priority.none"))]
             + [ft.dropdown.Option(p.value, t(f"item.priority.{p.value}")) for p in Priority],
         )
-        self.recurrence_tf = ft.TextField(
-            label=t("item.recurrence"),
-            value=(item.recurrence or "") if item else "",
-            hint_text=t("item.recurrence.hint"),
+        current_recurrence = (item.recurrence or "") if item else ""
+        recurrence_options = [ft.dropdown.Option(value, t(key)) for value, key in RECURRENCE_OPTIONS]
+        if current_recurrence and current_recurrence not in {value for value, _ in RECURRENCE_OPTIONS}:
+            # Keep an unusual stored rule (e.g. weekly:3 from the LLM) selectable.
+            recurrence_options.append(ft.dropdown.Option(current_recurrence, current_recurrence))
+        self.recurrence_dd = ft.Dropdown(
+            label=t("item.recurrence"), value=current_recurrence, options=recurrence_options
         )
         self.due_text = ft.Text(self._due_display())
 
@@ -70,7 +85,7 @@ class ItemDialog:
             self.tags_tf,
             due_row,
             self.priority_dd,
-            self.recurrence_tf,
+            self.recurrence_dd,
         ]
         if item is not None:
             controls.append(self._links_section(item.id))
@@ -145,6 +160,15 @@ class ItemDialog:
             self.title_tf.update()
             return
 
+        recurrence = (self.recurrence_dd.value or "").strip() or None
+        # A recurrence rolls off the due date (services/recurrence.py); without a
+        # date it would silently never recur, so require one.
+        self.recurrence_dd.error_text = None
+        if recurrence and self.due_at is None:
+            self.recurrence_dd.error_text = t("item.recurrence.requires_due")
+            self.recurrence_dd.update()
+            return
+
         tags = [part.strip() for part in (self.tags_tf.value or "").split(",") if part.strip()]
         fields = dict(
             title=title,
@@ -153,7 +177,7 @@ class ItemDialog:
             tags=tags,
             due_at=self.due_at,
             priority=Priority(self.priority_dd.value) if self.priority_dd.value else None,
-            recurrence=(self.recurrence_tf.value or "").strip() or None,
+            recurrence=recurrence,
         )
         if self.item is None:
             items_service.create(type=ItemType(self.type_dd.value), **fields)

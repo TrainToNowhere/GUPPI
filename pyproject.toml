@@ -23,6 +23,8 @@ extras = [
     "faster-whisper>=1.0",
     "sounddevice>=0.4",
     "pynput>=1.7",
+    # Web research mode (Recherche): DuckDuckGo search, no API key.
+    "ddgs>=9.0",
 ]
 
 [project.scripts]

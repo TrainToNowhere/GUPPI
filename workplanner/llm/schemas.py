@@ -29,7 +29,9 @@ class ParsedItem(BaseModel):
     due_date: str | None = Field(default=None, description="YYYY-MM-DD or null")
     due_time: str | None = Field(default=None, description="HH:MM or null")
     priority: Literal["LOW", "MEDIUM", "HIGH"] | None = None
-    recurrence: str | None = Field(default=None, description="e.g. weekly:1, weekly:2, monthly_weekday")
+    recurrence: str | None = Field(
+        default=None, description="e.g. daily:1, weekly:1, weekly:2, monthly_date, monthly_weekday"
+    )
 
 
 class ParsedLink(BaseModel):
@@ -72,6 +74,12 @@ class AskQuery(BaseModel):
     period_start: str | None = Field(default=None, description="YYYY-MM-DD or null")
     period_end: str | None = Field(default=None, description="YYYY-MM-DD or null")
     keywords: list[str] = Field(default_factory=list, description="Search words, empty for pure period questions")
+
+
+class ResearchQuery(BaseModel):
+    """Recherche stage 1: turn the user's request into one web-search query."""
+
+    query: str = Field(description="A concise web-search query (keywords, no full sentence)")
 
 
 class Selection(BaseModel):

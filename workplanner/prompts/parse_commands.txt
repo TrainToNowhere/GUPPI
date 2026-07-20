@@ -5,8 +5,9 @@ record new things.
 Actions:
 - RENAME (new_title), COMPLETE (mark done), DELETE (archive),
   SET_PRIORITY (priority), SET_DUE (due_date/due_time), SET_RECURRENCE
-  (recurrence, format "weekly:N" or "monthly_weekday"), LINK (connect two
-  entries; identify the second one with link_search_terms).
+  (recurrence, format "daily:N", "weekly:N", "monthly_date" or
+  "monthly_weekday"), LINK (connect two entries; identify the second one with
+  link_search_terms).
 - search_terms: 1-4 words from the input that identify the target entry
   (title words, tags, topic). Use the user's wording; do not translate.
 - SET_DUE ALWAYS needs due_date (YYYY-MM-DD). For a weekday name take its date

@@ -12,11 +12,16 @@ import flet as ft
 from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from workplanner.i18n import t
 from workplanner.services import capture as capture_service
+from workplanner.services.voice import VoiceCapture, VoiceUnavailable
 
 
 class ChatView:
     def __init__(self, page: ft.Page):
         self.page = page
+        # A local recorder for the mic button — independent of the global
+        # push-to-talk hotkey, which many desktops (Wayland) block.
+        self.voice = VoiceCapture(on_captured=self._on_voice_captured, on_error=self._on_voice_error)
+        self._voice_message: str | None = None
         self.messages = ft.ListView(expand=True, spacing=10, padding=14, auto_scroll=True)
         self.mode_dd = ft.Dropdown(
             label=t("chat.mode"),
@@ -35,12 +40,15 @@ class ChatView:
             shift_enter=True,
             on_submit=self._send,
         )
+        self.mic_btn = ft.IconButton(
+            ft.Icons.MIC_NONE, tooltip=t("chat.voice"), on_click=self._toggle_voice
+        )
         send_btn = ft.IconButton(ft.Icons.SEND, tooltip=t("chat.send"), on_click=self._send)
         self.control = ft.Column(
             [
                 ft.Container(ft.Row([self.mode_dd], alignment=ft.MainAxisAlignment.END), padding=ft.padding.only(10, 10, 10, 0)),
                 self.messages,
-                ft.Container(ft.Row([self.input_tf, send_btn]), padding=10),
+                ft.Container(ft.Row([self.input_tf, self.mic_btn, send_btn]), padding=10),
             ],
             expand=True,
         )
@@ -48,10 +56,6 @@ class ChatView:
     def refresh(self) -> None:
         rows: list[ft.Control] = []
         for capture, message in capture_service.history():
-            if capture is None:
-                if message is not None:  # briefing and other capture-less messages
-                    rows.append(self._standalone_bubble(message))
-                continue
             rows.append(self._user_bubble(capture))
             rows.append(self._response_bubble(capture, message))
         self.messages.controls = rows
@@ -86,16 +90,6 @@ class ChatView:
         return self._bubble(
             [ft.Text(capture.raw_text)], capture.created_at, right=True, bgcolor=ft.Colors.PRIMARY_CONTAINER
         )
-
-    def _standalone_bubble(self, message: ChatMessage) -> ft.Control:
-        """Messages without a capture — currently the morning briefing."""
-        summary = message.summary_json or {}
-        header = t(f"chat.kind.{summary.get('kind')}") if summary.get("kind") else None
-        content: list[ft.Control] = []
-        if header:
-            content.append(ft.Text(header, weight=ft.FontWeight.BOLD, size=13))
-        content += self._summary_lines(summary)
-        return self._bubble(content, message.created_at, right=False, bgcolor=ft.Colors.SECONDARY_CONTAINER)
 
     def _response_bubble(self, capture: Capture, message: ChatMessage | None) -> ft.Control:
         timestamp = capture.processed_at or capture.created_at
@@ -178,6 +172,45 @@ class ChatView:
         self.refresh()
         self.input_tf.focus()
         self.page.update()
+
+    # --- voice (mic button) -----------------------------------------------
+
+    def _toggle_voice(self, e: ft.ControlEvent) -> None:
+        if self.voice.recording:
+            self.voice.finish_recording()  # transcription + enqueue run in the background
+            self._set_mic(recording=False)
+            self.page.open(ft.SnackBar(ft.Text(t("voice.transcribing"))))
+            return
+        try:
+            self.voice.begin_recording()
+        except VoiceUnavailable as error:
+            self.page.open(ft.SnackBar(ft.Text(t("voice.unavailable", error=error))))
+            return
+        self._set_mic(recording=True)
+
+    def _set_mic(self, recording: bool) -> None:
+        self.mic_btn.icon = ft.Icons.STOP_CIRCLE_OUTLINED if recording else ft.Icons.MIC_NONE
+        self.mic_btn.icon_color = ft.Colors.ERROR if recording else None
+        self.mic_btn.tooltip = t("chat.voice.stop") if recording else t("chat.voice")
+        if self.mic_btn.page is not None:
+            self.mic_btn.update()
+
+    def _on_voice_captured(self) -> None:
+        """Called from the transcription thread once a dictation is enqueued."""
+        self.page.run_task(self._refresh_async)
+
+    def _on_voice_error(self, message: str) -> None:
+        """Called from the transcription thread when nothing usable came back."""
+        self._voice_message = message
+        self.page.run_task(self._show_voice_message)
+
+    async def _refresh_async(self) -> None:
+        self.refresh()
+
+    async def _show_voice_message(self) -> None:
+        if self._voice_message is not None:
+            self.page.open(ft.SnackBar(ft.Text(self._voice_message)))
+            self._voice_message = None
 
     def _retry(self, capture_id: int) -> None:
         capture_service.retry(capture_id)

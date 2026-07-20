@@ -1,13 +1,20 @@
 """Recurring items (§7): rule lives on ONE item, due_at is the next occurrence.
 
-Rules: "weekly:N" (every N weeks) and "monthly_weekday" (same nth weekday of
-the month, e.g. every 2nd Tuesday). The roller — run at app start and daily —
-completes past occurrences (done + done_at, rule removed) and clones exactly
-one follow-up item with the next FUTURE occurrence and a fresh reminder.
+Rules:
+  - "daily:N"         every N days
+  - "weekly:N"        every N weeks on the same weekday
+  - "monthly_date"    the same day-of-month every month (clamped to month length,
+                      e.g. the 31st becomes the 28th/30th where it doesn't exist)
+  - "monthly_weekday" the same nth weekday of the month, e.g. every 2nd Tuesday
+
+The roller — run at app start and daily — completes past occurrences (done +
+done_at, rule removed) and clones exactly one follow-up item with the next
+FUTURE occurrence and a fresh reminder.
 """
 
 from __future__ import annotations
 
+import calendar
 import re
 from datetime import datetime, timedelta
 
@@ -16,6 +23,7 @@ from sqlalchemy import select
 from workplanner.db.engine import session
 from workplanner.db.models import Item
 
+DAILY_RE = re.compile(r"^daily:(\d+)$")
 WEEKLY_RE = re.compile(r"^weekly:(\d+)$")
 
 
@@ -23,16 +31,24 @@ def next_occurrence(due: datetime, rule: str, now: datetime | None = None) -> da
     """First occurrence strictly after max(due, now). None for unknown rules."""
     now = now or datetime.now()
     threshold = max(due, now)
+    rule = rule.strip()
 
-    match = WEEKLY_RE.match(rule.strip())
-    if match:
-        step = timedelta(weeks=max(1, int(match.group(1))))
-        value = due + step
-        while value <= threshold:
-            value += step
-        return value
+    daily = DAILY_RE.match(rule)
+    if daily:
+        return _step_past(due, timedelta(days=max(1, int(daily.group(1)))), threshold)
 
-    if rule.strip() == "monthly_weekday":
+    weekly = WEEKLY_RE.match(rule)
+    if weekly:
+        return _step_past(due, timedelta(weeks=max(1, int(weekly.group(1)))), threshold)
+
+    if rule == "monthly_date":
+        value = due
+        while True:
+            value = _add_month(value, due.day)
+            if value > threshold:
+                return value
+
+    if rule == "monthly_weekday":
         nth = (due.day - 1) // 7 + 1  # e.g. 2nd Tuesday
         value = due
         while True:
@@ -42,6 +58,21 @@ def next_occurrence(due: datetime, rule: str, now: datetime | None = None) -> da
                 return value
 
     return None
+
+
+def _step_past(due: datetime, step: timedelta, threshold: datetime) -> datetime:
+    """First multiple of `step` strictly after `threshold`, aligned to `due`."""
+    value = due + step
+    while value <= threshold:
+        value += step
+    return value
+
+
+def _add_month(value: datetime, target_day: int) -> datetime:
+    """One calendar month after `value`, on `target_day` clamped to month length."""
+    year, month = (value.year + 1, 1) if value.month == 12 else (value.year, value.month + 1)
+    day = min(target_day, calendar.monthrange(year, month)[1])
+    return value.replace(year=year, month=month, day=day)
 
 
 def _nth_weekday(year: int, month: int, weekday: int, nth: int, template: datetime) -> datetime:

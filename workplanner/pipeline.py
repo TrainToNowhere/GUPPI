@@ -17,17 +17,20 @@ from workplanner.db.engine import session
 from workplanner.db.models import Item, ItemLink, ItemType, LinkRelation, Priority
 from workplanner.llm import prompts
 from workplanner.llm.client import LlmClient
+from workplanner.i18n import t
 from workplanner.llm.schemas import (
     AskQuery,
     ParsedCommand,
     ParsedCommands,
     ParsedItem,
     ParsedItems,
+    ResearchQuery,
     RouterResult,
     Selection,
 )
 from workplanner.services import agenda
 from workplanner.services import items as items_service
+from workplanner.services import research
 from workplanner.services import settings
 
 MAX_PAST = timedelta(days=366)
@@ -169,6 +172,38 @@ class Pipeline:
         # status report — the only generation worth the thinking latency.
         answer = self.client.generate("review", prompts.load("review"), user, _quality_model(), think=True)
         return {"answer": answer}
+
+    # --- research (web) --------------------------------------------------
+
+    def process_research(self, raw_text: str, now: datetime | None = None) -> dict:
+        """Recherche mode: derive a search query, hit the web, answer from results.
+
+        This is the only pipeline that leaves the machine. The search query is
+        model-generated but the answer is synthesized strictly from the fetched
+        snippets, and every source is listed so the user can verify it."""
+        now = now or datetime.now()
+        query = self.client.structured(
+            "research_query", prompts.load("research_query", with_language_rule=False),
+            _user_message(raw_text, now), ResearchQuery, _model(),
+        ).query.strip() or raw_text.strip()
+
+        results = research.search(query)
+        if not results:
+            return {"answer": t("research.none", query=query), "research_query": query, "sources": []}
+
+        user = (
+            f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n"
+            f"Search query used: {query}\n\n"
+            f"Search results:\n{research.format_results(results)}"
+        )
+        answer = self.client.generate("research", prompts.load("research_answer"), user, _model())
+        sources = "\n".join(f"- [{r.title}]({r.url})" for r in results)
+        answer = f"{answer}\n\n**{t('research.sources')}:**\n{sources}"
+        return {
+            "answer": answer,
+            "research_query": query,
+            "sources": [{"title": r.title, "url": r.url} for r in results],
+        }
 
     # --- items -----------------------------------------------------------
 

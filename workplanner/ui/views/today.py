@@ -23,12 +23,17 @@ class TodayView:
         self.day_plan: str | None = None
         self.plan_error: str | None = None
         self.plan_running = False
-        self.column = ft.Column(expand=True, spacing=10, scroll=ft.ScrollMode.AUTO)
+        self.column = ft.Column(
+            expand=True,
+            spacing=10,
+            scroll=ft.ScrollMode.AUTO,
+            horizontal_alignment=ft.CrossAxisAlignment.START,
+        )
         self.control = ft.Container(self.column, padding=10, expand=True)
 
     def refresh(self) -> None:
         data = items_service.list_today()
-        controls: list[ft.Control] = []
+        controls: list[ft.Control] = self._briefing_section()
         if not data["appointments"] and not data["tasks"]:
             controls.append(ft.Container(ft.Text(t("today.empty"), italic=True), padding=20))
         if data["appointments"]:
@@ -45,6 +50,29 @@ class TodayView:
 
     def open_new_dialog(self) -> None:
         ItemDialog(self.page, on_saved=self.refresh).open()
+
+    # --- morning briefing -------------------------------------------------
+
+    def _briefing_section(self) -> list[ft.Control]:
+        briefing = assist.latest_briefing()
+        if briefing is None:
+            return []
+        text, _created_at = briefing
+        return [
+            ft.Card(
+                ft.Container(
+                    ft.Column(
+                        [
+                            ft.Text(t("chat.kind.briefing"), size=16, weight=ft.FontWeight.BOLD),
+                            ft.Markdown(text, selectable=True),
+                        ],
+                        tight=True,
+                        spacing=8,
+                    ),
+                    padding=12,
+                )
+            )
+        ]
 
     def _row(self, item: Item) -> ft.Control:
         subtitle = " · ".join(p for p in (due_label(item.due_at, get_language()), item.category) if p)

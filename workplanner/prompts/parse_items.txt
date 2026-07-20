@@ -16,8 +16,11 @@ Rules:
 - recurrence: only if the user describes something that REPEATS. Never invent a
   recurrence the user did not describe.
   Create exactly ONE entry for a whole series — NEVER one entry per occurrence.
+  - "daily:N" = every N days. "every day" = daily:1, "every other day" = daily:2.
   - "weekly:N" = every N weeks on the same weekday. "every week" = weekly:1,
     "every other/second <weekday>" = weekly:2 (that means every 2 weeks).
+  - "monthly_date" = the same day-of-month every month. Use it for wordings like
+    "on the 15th of every month" or "monthly on the 1st".
   - "monthly_weekday" = the same ordinal weekday of every month. Use it ONLY for
     explicit wordings like "the first Monday of the month".
   - due_date is the next FUTURE occurrence: for weekly:N take that weekday's

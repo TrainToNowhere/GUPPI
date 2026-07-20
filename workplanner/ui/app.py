@@ -1,7 +1,7 @@
 """Main window: navigation rail, view container, Ollama status banner, FAB.
 
-Also owns the background work that outlives a single view: the outbox worker,
-the reminder/briefing/cleanup loop, and the push-to-talk listener.
+Also owns the background work that outlives a single view: the outbox worker
+and the reminder/briefing/cleanup loop.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from workplanner.services import assist, cleanup, recurrence, reminders
 from workplanner.i18n import t
 from workplanner.services import ollama_check
 from workplanner.services import settings as settings_service
-from workplanner.services.voice import VoiceCapture, VoiceUnavailable
 from workplanner.ui.views.categories import CategoriesView
 from workplanner.ui.views.chat import ChatView
 from workplanner.ui.views.cleanup import CleanupView
@@ -40,7 +39,6 @@ class App:
         self.client = default_client()
         self._briefing_attempts: tuple[date, int] | None = None
         self._cleanup_nudged: date | None = None
-        self.voice: VoiceCapture | None = None
         page.title = t("app.title")
         page.window.width = 1100
         page.window.height = 760
@@ -77,14 +75,17 @@ class App:
             ft.Column(
                 [
                     self.banner_host,
-                    ft.Row([self.rail, ft.VerticalDivider(width=1), self.content], expand=True),
+                    ft.Row(
+                        [self.rail, ft.VerticalDivider(width=1), self.content],
+                        expand=True,
+                        vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+                    ),
                 ],
                 expand=True,
             )
         )
         self._show_view(0)
         self._check_ollama()
-        self._apply_voice_setting()
         recurrence.roll()
         page.run_task(worker.run, self.client, self._on_capture_processed)
         page.run_task(self._reminder_loop)
@@ -150,27 +151,8 @@ class App:
         self._show_view(self.rail.selected_index or 0)
 
     def _on_settings_saved(self) -> None:
-        self._apply_voice_setting()
         self._check_ollama()
         self._refresh_current()
-
-    # --- voice ------------------------------------------------------------
-
-    def _apply_voice_setting(self) -> None:
-        """(Re)arm or disarm push-to-talk after startup and settings changes."""
-        if self.voice is not None:
-            self.voice.stop()
-            self.voice = None
-        if not settings_service.get_bool("voice_enabled"):
-            return
-        voice = VoiceCapture(on_captured=lambda: self.page.run_task(self._on_capture_processed))
-        try:
-            voice.start()
-        except VoiceUnavailable as error:
-            # Missing extras or a bad hotkey must not stop the app from running.
-            self.page.open(ft.SnackBar(ft.Text(t("voice.unavailable", error=error))))
-            return
-        self.voice = voice
 
     def _fab_click(self, e: ft.ControlEvent) -> None:
         view = self.views[self.rail.selected_index or 0][2]
