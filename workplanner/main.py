@@ -4,15 +4,12 @@ from __future__ import annotations
 
 import flet as ft
 
-from workplanner import i18n
-from workplanner.db.engine import init_db
-from workplanner.services import settings as settings_service
+from workplanner.bootstrap import init_app
 from workplanner.ui.app import main as app_main
 
 
 def run() -> None:
-    init_db()
-    i18n.set_language(settings_service.get("language") or "de")
+    init_app()
     ft.app(target=app_main)
 
 

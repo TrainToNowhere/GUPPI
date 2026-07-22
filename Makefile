@@ -38,7 +38,7 @@ $(VENV)/pyvenv.cfg:
 install: $(STAMP)   ## Install dependencies (including extras)
 
 $(STAMP): pyproject.toml | venv
-	$(PIP) install -e ".[extras]"
+	$(PIP) install -e ".[extras,tui]"
 	@touch $(STAMP)
 
 .PHONY: ollama
@@ -61,6 +61,10 @@ models: ollama   ## Download the required Ollama models
 .PHONY: run
 run: $(STAMP)   ## Start the app
 	$(PY) -m workplanner.main
+
+.PHONY: tui
+tui: $(STAMP)   ## Start the terminal frontend
+	$(PY) -m workplanner.tui.main
 
 .PHONY: migrate
 migrate: $(STAMP)   ## Apply database migrations to 'head'

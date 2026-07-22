@@ -4,6 +4,10 @@ Rules from lesson learned #1: a permanently failing capture must never block
 the queue (it goes to FAILED immediately, manual retry only), and worker
 crashes must not leave captures stuck in PROCESSING (reset at startup).
 Inference runs in a thread so the UI event loop never blocks.
+
+Only one process may do this at a time — see workplanner/worker_lock.py. A
+second instance (GUI and TUI open together) idles until the holder exits and
+then takes over, so the queue is never processed twice and never orphaned.
 """
 
 from __future__ import annotations
@@ -20,10 +24,16 @@ from workplanner.db.engine import session
 from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from workplanner.llm.client import LlmClient, SchemaValidationFailed
 from workplanner.pipeline import Pipeline
+from workplanner.worker_lock import WorkerLock
 
 log = logging.getLogger(__name__)
 
 POLL_INTERVAL_SECONDS = 1.0
+
+# How often an idle instance re-checks whether the lock holder is gone. Long
+# enough not to spin, short enough that closing the GUI hands the queue to an
+# open TUI while the user is still looking at it.
+LOCK_RETRY_SECONDS = 5.0
 
 
 def reset_stale() -> int:
@@ -77,16 +87,47 @@ def process_one(client: LlmClient) -> bool:
     return True
 
 
-async def run(client: LlmClient, on_processed: Callable[[], Awaitable[None]] | None = None) -> None:
-    """Worker loop, runs for the lifetime of the app."""
-    reset_stale()
-    while True:
-        try:
-            processed = await asyncio.to_thread(process_one, client)
-        except Exception:  # pragma: no cover — loop must survive anything
-            log.exception("worker iteration crashed")
-            processed = False
-        if processed and on_processed is not None:
-            await on_processed()
-        if not processed:
-            await asyncio.sleep(POLL_INTERVAL_SECONDS)
+async def run(
+    client: LlmClient,
+    on_processed: Callable[[], Awaitable[None]] | None = None,
+    lock: WorkerLock | None = None,
+    on_active: Callable[[bool], Awaitable[None]] | None = None,
+) -> None:
+    """Worker loop, runs for the lifetime of the app.
+
+    Processes only while holding the outbox lock; otherwise it retries
+    acquiring it and reports the state change through on_active, so the UI can
+    say why nothing is being processed.
+    """
+    lock = lock if lock is not None else WorkerLock()
+    active: bool | None = None
+    try:
+        while True:
+            if not lock.acquire():
+                if active is not False:
+                    active = False
+                    log.info("outbox lock held by another instance; idling")
+                    if on_active is not None:
+                        await on_active(False)
+                await asyncio.sleep(LOCK_RETRY_SECONDS)
+                continue
+
+            if active is not True:
+                active = True
+                # Only the lock holder may do this: another instance's rows are
+                # legitimately in PROCESSING and must not be reset underneath it.
+                reset_stale()
+                if on_active is not None:
+                    await on_active(True)
+
+            try:
+                processed = await asyncio.to_thread(process_one, client)
+            except Exception:  # pragma: no cover — loop must survive anything
+                log.exception("worker iteration crashed")
+                processed = False
+            if processed and on_processed is not None:
+                await on_processed()
+            if not processed:
+                await asyncio.sleep(POLL_INTERVAL_SECONDS)
+    finally:
+        lock.release()

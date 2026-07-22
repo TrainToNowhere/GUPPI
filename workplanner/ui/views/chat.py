@@ -20,15 +20,20 @@ class ChatView:
         self.page = page
         # A local recorder for the mic button — independent of the global
         # push-to-talk hotkey, which many desktops (Wayland) block.
-        self.voice = VoiceCapture(on_captured=self._on_voice_captured, on_error=self._on_voice_error)
+        self.voice = VoiceCapture(
+            on_captured=self._on_voice_captured, on_error=self._on_voice_error
+        )
         self._voice_message: str | None = None
-        self.messages = ft.ListView(expand=True, spacing=10, padding=14, auto_scroll=True)
+        self.messages = ft.ListView(
+            expand=True, spacing=10, padding=14, auto_scroll=True
+        )
         self.mode_dd = ft.Dropdown(
             label=t("chat.mode"),
             value=CaptureMode.CAPTURE.value,
             width=170,
             options=[
-                ft.dropdown.Option(mode.value, t(f"chat.mode.{mode.value}")) for mode in CaptureMode
+                ft.dropdown.Option(mode.value, t(f"chat.mode.{mode.value}"))
+                for mode in CaptureMode
             ],
         )
         self.input_tf = ft.TextField(
@@ -43,12 +48,19 @@ class ChatView:
         self.mic_btn = ft.IconButton(
             ft.Icons.MIC_NONE, tooltip=t("chat.voice"), on_click=self._toggle_voice
         )
-        send_btn = ft.IconButton(ft.Icons.SEND, tooltip=t("chat.send"), on_click=self._send)
+        send_btn = ft.IconButton(
+            ft.Icons.SEND, tooltip=t("chat.send"), on_click=self._send
+        )
         self.control = ft.Column(
             [
-                ft.Container(ft.Row([self.mode_dd], alignment=ft.MainAxisAlignment.END), padding=ft.padding.only(10, 10, 10, 0)),
+                ft.Container(
+                    ft.Row([self.mode_dd], alignment=ft.MainAxisAlignment.END),
+                    padding=ft.padding.only(10, 10, 10, 0),
+                ),
                 self.messages,
-                ft.Container(ft.Row([self.input_tf, self.mic_btn, send_btn]), padding=10),
+                ft.Container(
+                    ft.Row([self.input_tf, self.mic_btn, send_btn]), padding=10
+                ),
             ],
             expand=True,
         )
@@ -67,9 +79,14 @@ class ChatView:
     def _timestamp(self, value) -> ft.Control:
         return ft.Text(value.strftime("%d.%m. %H:%M"), size=10, color=ft.Colors.OUTLINE)
 
-    def _bubble(self, content: list[ft.Control], timestamp, right: bool, bgcolor: str) -> ft.Control:
+    def _bubble(
+        self, content: list[ft.Control], timestamp, right: bool, bgcolor: str
+    ) -> ft.Control:
         body = ft.Column(
-            content + [ft.Row([self._timestamp(timestamp)], alignment=ft.MainAxisAlignment.END)],
+            content
+            + [
+                ft.Row([self._timestamp(timestamp)], alignment=ft.MainAxisAlignment.END)
+            ],
             tight=True,
             spacing=4,
         )
@@ -88,20 +105,38 @@ class ChatView:
 
     def _user_bubble(self, capture: Capture) -> ft.Control:
         return self._bubble(
-            [ft.Text(capture.raw_text)], capture.created_at, right=True, bgcolor=ft.Colors.PRIMARY_CONTAINER
+            [ft.Text(capture.raw_text)],
+            capture.created_at,
+            right=True,
+            bgcolor=ft.Colors.PRIMARY_CONTAINER,
         )
 
-    def _response_bubble(self, capture: Capture, message: ChatMessage | None) -> ft.Control:
+    def _response_bubble(
+        self, capture: Capture, message: ChatMessage | None
+    ) -> ft.Control:
         timestamp = capture.processed_at or capture.created_at
         if capture.status in (CaptureStatus.PENDING, CaptureStatus.PROCESSING):
             content: list[ft.Control] = [
-                ft.Row([ft.ProgressRing(width=14, height=14, stroke_width=2), ft.Text(t("chat.processing"))])
+                ft.Row(
+                    [
+                        ft.ProgressRing(width=14, height=14, stroke_width=2),
+                        ft.Text(t("chat.processing")),
+                    ]
+                )
             ]
-            return self._bubble(content, timestamp, right=False, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST)
+            return self._bubble(
+                content,
+                timestamp,
+                right=False,
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            )
 
         if capture.status == CaptureStatus.FAILED:
             content = [
-                ft.Text(t("chat.failed", error=capture.error_message or "?"), color=ft.Colors.ERROR),
+                ft.Text(
+                    t("chat.failed", error=capture.error_message or "?"),
+                    color=ft.Colors.ERROR,
+                ),
                 ft.Row(
                     [
                         ft.TextButton(
@@ -112,7 +147,9 @@ class ChatView:
                     ]
                 ),
             ]
-            return self._bubble(content, timestamp, right=False, bgcolor=ft.Colors.ERROR_CONTAINER)
+            return self._bubble(
+                content, timestamp, right=False, bgcolor=ft.Colors.ERROR_CONTAINER
+            )
 
         # DONE
         summary = message.summary_json if message else {}
@@ -130,7 +167,9 @@ class ChatView:
                     ]
                 )
             )
-        return self._bubble(content, timestamp, right=False, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST)
+        return self._bubble(
+            content, timestamp, right=False, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST
+        )
 
     def _summary_lines(self, summary: dict) -> list[ft.Control]:
         lines: list[ft.Control] = []
@@ -144,13 +183,26 @@ class ChatView:
         if created:
             lines.append(ft.Text(t("chat.created"), weight=ft.FontWeight.BOLD, size=13))
             for entry in created:
-                lines.append(ft.Text(f"• {t('item.type.' + entry['type'])}: {entry['title']}", size=13))
+                lines.append(
+                    ft.Text(
+                        f"• {t('item.type.' + entry['type'])}: {entry['title']}",
+                        size=13,
+                    )
+                )
         if applied:
             lines.append(ft.Text(t("chat.applied"), weight=ft.FontWeight.BOLD, size=13))
             for change in applied:
-                lines.append(ft.Text(f"• {change.get('reason') or change['action']}", size=13))
+                lines.append(
+                    ft.Text(f"• {change.get('reason') or change['action']}", size=13)
+                )
         if unresolved:
-            lines.append(ft.Text(t("chat.unresolved", n=len(unresolved)), color=ft.Colors.TERTIARY, size=13))
+            lines.append(
+                ft.Text(
+                    t("chat.unresolved", n=len(unresolved)),
+                    color=ft.Colors.TERTIARY,
+                    size=13,
+                )
+            )
             for reason in unresolved:
                 lines.append(ft.Text(f"• {reason}", size=12, color=ft.Colors.TERTIARY))
         if not answer and not created and not applied and not unresolved:
@@ -189,7 +241,9 @@ class ChatView:
         self._set_mic(recording=True)
 
     def _set_mic(self, recording: bool) -> None:
-        self.mic_btn.icon = ft.Icons.STOP_CIRCLE_OUTLINED if recording else ft.Icons.MIC_NONE
+        self.mic_btn.icon = (
+            ft.Icons.STOP_CIRCLE_OUTLINED if recording else ft.Icons.MIC_NONE
+        )
         self.mic_btn.icon_color = ft.Colors.ERROR if recording else None
         self.mic_btn.tooltip = t("chat.voice.stop") if recording else t("chat.voice")
         if self.mic_btn.page is not None:
@@ -219,4 +273,4 @@ class ChatView:
     def _undo(self, message_id: int) -> None:
         capture_service.undo(message_id)
         self.refresh()
-        self.page.open(ft.SnackBar(ft.Text(t("chat.undone"))))
+        self.page.open(ft.SnackBar(t.Text(t("chat.undone"))))

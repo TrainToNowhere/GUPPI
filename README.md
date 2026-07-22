@@ -24,7 +24,7 @@ Without the extras the app runs fine: reminders fall back to a log line and voic
 Install Ollama and pull the default models:
 
 ```bash
-ollama pull qwen3:8b
+ollama pull qwen3.5:4b
 ollama pull qwen3:14b
 ```
 
@@ -42,6 +42,56 @@ python -m workplanner.main
 The SQLite database lives in the platform data dir (Linux: `~/.local/share/WorkPlanner/`, Windows:
 `%LOCALAPPDATA%\WorkPlanner\`).
 
+### Terminal frontend
+
+A second frontend built on [Textual](https://textual.textualize.io) runs the same app in the terminal — same database,
+same services, only the rendering differs:
+
+```bash
+pip install -e ".[tui]"
+workplanner-tui
+# or
+python -m workplanner.tui.main
+```
+
+All eleven views are ported — today dashboard, chat, the four item lists, appointments, categories, cleanup, inference
+and settings — including item create/edit, export/import and voice input.
+
+Navigation: `↑/↓` in the sidebar switches the view, `Enter` jumps into it, `Esc` goes back to the sidebar.
+
+| Where                             | Keys                                                                                                                                 |
+|-----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| Global                            | `Ctrl+N` new entry (type follows the view) · `Ctrl+P` command palette · `Ctrl+B` hide sidebar · `F5` re-check Ollama · `Ctrl+Q` quit |
+| Heute                             | `p` day plan · `r` refresh                                                                                                           |
+| Chat                              | `Enter` send · `Ctrl+M` cycle mode · `F2` or `Ctrl+R` or the mic button: voice recording                                             |
+| Lists (tasks, ideas, goals, wiki) | `Enter` edit · `Space` done · `a` archive · `n` new · `r` refresh                                                                    |
+| Termine                           | `Enter` edit, or create on the highlighted free day · `n` new                                                                        |
+| Kategorien                        | `Enter` open · `Backspace` back                                                                                                      |
+| Aufräumen                         | `s` ask for suggestions, then confirm each one                                                                                       |
+| Item dialog                       | `Ctrl+S` save · `Esc` cancel                                                                                                         |
+
+The dialog has no date picker — the due date is typed: `31.12.2026 14:30`, `31.12.`, `2026-12-31`, `heute`, `morgen`
+or `+3` (in three days). The time is optional everywhere.
+
+Voice input has three triggers on purpose: IDE terminals bind function keys themselves (JetBrains uses F2), so if the
+key does nothing, use `Ctrl+R` or click the mic button.
+
+### Log
+
+Both frontends log to `workplanner.log` in the data dir (rotating, 4 × 1 MB). Toasts and banners can only carry a
+one-line message; the traceback behind a failed dictation or a failed capture is in there.
+
+```bash
+tail -f ~/.local/share/WorkPlanner/workplanner.log
+workplanner-tui --debug        # DEBUG level, including the app's own modules
+```
+
+Running the TUI and the desktop app at the same time is fine. Both poll the same capture outbox, so an OS file lock
+(`workplanner/worker_lock.py`, `worker.lock` in the data dir) decides which process works the queue; the other one says
+so in a banner and takes over within five seconds of the holder exiting. The lock lives on the open file descriptor, so
+a crash releases it — there is no stale lock to clean up. `workplanner-tui --no-worker` opts out of processing
+altogether.
+
 ## Features
 
 - **Chat** captures free-form input. The mode dropdown switches between *Erfassen* (default), *Fragen* (answers from
@@ -50,8 +100,9 @@ The SQLite database lives in the platform data dir (Linux: `~/.local/share/WorkP
 - **Heute** shows today's appointments and due tasks, generates a day plan on demand, and resurfaces entries that have
   been sitting undated for 3+ weeks.
 - **Morning briefing** fires once a day from the configured time as a desktop notification and lands in the chat.
-- **Voice input** (optional): enable it in the settings, hold the hotkey (default `<ctrl>+<alt>+space`), speak, release.
-  Transcription is local (faster-whisper); the text goes into the same capture queue as typing.
+- **Voice input** (optional): mic button in the chat (TUI also `F2` / `Ctrl+R`) — press, speak, press again.
+  Transcription is local (faster-whisper, `small` by default); the text goes into the same capture queue as typing. The
+  model is loaded from the local cache, so after the first download nothing goes online for a dictation.
 - **Aufräumen** asks the quality model for conservative cleanup suggestions — nothing is archived without a
   per-suggestion confirmation.
 - **Inferenz** logs latency, throughput and validation retries per model, which is what model decisions are based on.
@@ -65,28 +116,6 @@ Migrations use Alembic; the app upgrades to head automatically at startup. To cr
 ```bash
 alembic revision --autogenerate -m "describe change"
 ```
-
-## Status
-
-- [x] M1 — skeleton: DB + migrations, settings, navigation, manual item CRUD, Ollama startup check
-- [x] M2 — AI capture (outbox + worker, two-stage parse pipeline, chat with undo/retry)
-- [x] M3 — views (today dashboard, week tiles, details + links, reminders)
-- [x] M4 — chat modes, briefing, day plan, voice input
-- [x] M5 — maintenance (cleanup, resurfacing, export/import, inference dashboard)
-
-Verified against a live Ollama with `qwen3:8b` (see `BENCHMARK.md`): router 14/14, no schema failures, ~15 s per parse
-call at 6.1 tok/s. Four defects the unit tests could not see were found and fixed that way — see the report.
-
-**Open:**
-
-- The M2 benchmark ran against ONE model. Pull `qwen3:14b` / `gemma3:12b` and re-run `python scripts/benchmark_parse.py`
-  to make the model choice a comparison rather than a default.
-- `monthly_weekday` resolves to the wrong ordinal ("first Monday of the month"
-  becomes the third): the model gets the weekday right but cannot do the arithmetic, and the rule carries no ordinal for
-  the app to compute from. Recurring entries with that rule are not trustworthy yet; `weekly:N` is.
-
-Optional and deliberately not built (plan §2 Phase 3): the local research pipeline (search + page extraction +
-summarization).
 
 ## Tests
 

@@ -39,6 +39,7 @@ class App:
         self.client = default_client()
         self._briefing_attempts: tuple[date, int] | None = None
         self._cleanup_nudged: date | None = None
+        self._worker_was_idle = False  # only announce a takeover after an idle phase
         page.title = t("app.title")
         page.window.width = 1100
         page.window.height = 760
@@ -68,6 +69,7 @@ class App:
         )
         self.content = ft.Container(expand=True)
         self.banner_host = ft.Column([], tight=True)
+        self.worker_banner = ft.Column([], tight=True)
         self.fab = ft.FloatingActionButton(icon=ft.Icons.ADD, tooltip=t("item.new"), on_click=self._fab_click)
         page.floating_action_button = self.fab
 
@@ -75,6 +77,7 @@ class App:
             ft.Column(
                 [
                     self.banner_host,
+                    self.worker_banner,
                     ft.Row(
                         [self.rail, ft.VerticalDivider(width=1), self.content],
                         expand=True,
@@ -87,12 +90,33 @@ class App:
         self._show_view(0)
         self._check_ollama()
         recurrence.roll()
-        page.run_task(worker.run, self.client, self._on_capture_processed)
+        page.run_task(self._run_worker)
         page.run_task(self._reminder_loop)
+
+    async def _run_worker(self) -> None:
+        await worker.run(self.client, self._on_capture_processed, on_active=self._on_worker_active)
 
     async def _on_capture_processed(self) -> None:
         """Called by the worker after each capture; refreshes the visible view."""
         self._refresh_current()
+
+    async def _on_worker_active(self, active: bool) -> None:
+        """Another instance holds the outbox lock — say so rather than letting
+        captures pile up with no explanation."""
+        if active:
+            if self._worker_was_idle:
+                self.page.open(ft.SnackBar(ft.Text(t("worker.took_over"))))
+            self.worker_banner.controls = []
+        else:
+            self._worker_was_idle = True
+            self.worker_banner.controls = [
+                ft.Container(
+                    ft.Row([ft.Icon(ft.Icons.PAUSE_CIRCLE_OUTLINE), ft.Text(t("worker.idle"), expand=True)]),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    padding=10,
+                )
+            ]
+        self.page.update()
 
     async def _reminder_loop(self) -> None:
         """Fire due reminders every 60 s; roll recurring items and brief once a day."""

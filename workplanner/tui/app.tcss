@@ -1,0 +1,263 @@
+/* Layout and styling for the Textual frontend. Colours come from the active
+   Textual theme ($accent, $panel, …) so light/dark both work. */
+
+Screen {
+    layers: base;
+}
+
+.hidden {
+    display: none;
+}
+
+#banner {
+    background: $warning-muted;
+    color: $text;
+    padding: 0 1;
+    height: auto;
+}
+
+#worker-banner {
+    background: $panel;
+    color: $text-muted;
+    padding: 0 1;
+    height: auto;
+}
+
+#body {
+    height: 1fr;
+}
+
+#nav {
+    width: 22;
+    border-right: solid $panel;
+    background: $surface;
+    scrollbar-size-vertical: 1;
+}
+
+#nav > ListItem {
+    padding: 0 1;
+}
+
+#content {
+    width: 1fr;
+    padding: 0 1;
+}
+
+/* --- shared ------------------------------------------------------------ */
+
+.section {
+    text-style: bold;
+    color: $accent;
+    padding: 1 0 0 0;
+}
+
+.empty {
+    color: $text-muted;
+    text-style: italic;
+    padding: 1 0;
+}
+
+.hint {
+    color: $text-muted;
+    padding: 0 0 1 0;
+}
+
+.card {
+    background: $panel;
+    padding: 0 1;
+    margin: 0 0 1 0;
+    height: auto;
+}
+
+/* --- today ------------------------------------------------------------- */
+
+#today ListView {
+    height: auto;
+    max-height: 12;
+    background: transparent;
+}
+
+#today ListView > ListItem {
+    padding: 0 1;
+    height: auto;
+}
+
+#resurface {
+    height: auto;
+    max-height: 16;
+}
+
+.resurface-item {
+    padding: 0 1;
+}
+
+.resurface-actions {
+    height: auto;
+    padding: 0 1 1 1;
+}
+
+.resurface-actions Button {
+    margin: 0 1 0 0;
+}
+
+/* --- chat -------------------------------------------------------------- */
+
+#chat {
+    height: 1fr;
+}
+
+#chat-header {
+    height: auto;
+    margin: 0 0 1 0;
+}
+
+#chat #mode {
+    width: 24;
+}
+
+#chat #mic {
+    margin: 0 0 0 2;
+}
+
+#messages {
+    height: 1fr;
+}
+
+.bubble {
+    height: auto;
+    padding: 0 1;
+    margin: 0 0 1 0;
+}
+
+.bubble.user {
+    background: $primary-muted;
+    margin: 0 0 1 12;
+    text-align: right;
+}
+
+.bubble.assistant {
+    background: $panel;
+    margin: 0 12 1 0;
+}
+
+.bubble.assistant.failed {
+    background: $error-muted;
+}
+
+.bubble.assistant.pending {
+    background: $panel-darken-1;
+}
+
+.bubble-actions {
+    height: auto;
+    margin: 0 12 1 0;
+}
+
+#chat-input {
+    dock: bottom;
+}
+
+/* --- lists (tasks, ideas, goals, wiki, categories, appointments) -------- */
+
+#tasks-list, #ideas-list, #goals-list, #wiki-list, #categories, #weeks {
+    height: 1fr;
+    background: transparent;
+}
+
+#tasks-list > ListItem, #ideas-list > ListItem, #goals-list > ListItem,
+#wiki-list > ListItem, #categories > ListItem, #weeks > ListItem {
+    padding: 0 1;
+    height: auto;
+    background: transparent;
+}
+
+.week-header {
+    color: $text-muted;
+    text-style: bold;
+    padding: 1 0 0 0;
+}
+
+/* --- cleanup ----------------------------------------------------------- */
+
+#suggestions {
+    height: 1fr;
+}
+
+/* --- inference --------------------------------------------------------- */
+
+#inference-table {
+    height: auto;
+    max-height: 60%;
+}
+
+#recent-box {
+    height: 1fr;
+}
+
+/* --- settings ---------------------------------------------------------- */
+
+#settings-view {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#settings-view Input, #settings-view Select {
+    width: 60;
+    margin: 0 0 1 0;
+}
+
+#settings-view Label {
+    color: $text-muted;
+}
+
+#settings-view #transfer-path {
+    width: 80;
+}
+
+/* --- item dialog ------------------------------------------------------- */
+
+ItemDialog {
+    align: center middle;
+}
+
+#dialog {
+    width: 70;
+    max-height: 88%;
+    padding: 1 2;
+    border: round $accent;
+    background: $surface;
+}
+
+#dialog Label {
+    color: $text-muted;
+}
+
+/* Borderless one-line fields: nine labelled inputs with default borders would
+   not fit a 30-row terminal without scrolling past the buttons. */
+#dialog Input, #dialog Select, #dialog SelectCurrent {
+    border: none;
+    height: 1;
+    margin: 0 0 1 0;
+    background: $boost;
+}
+
+#dialog TextArea {
+    height: 4;
+    margin: 0 0 1 0;
+    border: none;
+    background: $boost;
+}
+
+#dialog-actions {
+    height: auto;
+    padding: 1 0 0 0;
+}
+
+#dialog-actions Button {
+    margin: 0 1 0 0;
+}
+
+.error {
+    color: $error;
+    padding: 0 0 1 0;
+}

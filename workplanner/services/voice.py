@@ -129,11 +129,31 @@ class VoiceCapture:
 
             self.on_error(t(key, **kwargs))
 
-    def _transcribe(self, audio) -> str:
+    def _load_model(self, name: str):
+        """Prefer the cached model: no network round-trip per session, and the
+        app keeps working offline once the model is there (§ local-first).
+
+        Progress bars are switched off because faster-whisper renders them
+        through tqdm straight onto the terminal, which would scribble over a
+        running TUI — and tqdm's write lock is a multiprocessing primitive.
+        """
         from faster_whisper import WhisperModel
 
+        try:
+            from huggingface_hub.utils import disable_progress_bars
+
+            disable_progress_bars()
+        except ImportError:  # pragma: no cover — older hub versions
+            pass
+
+        try:
+            return WhisperModel(name, device="cpu", compute_type="int8", local_files_only=True)
+        except Exception:  # noqa: BLE001 — not cached yet: fall back to downloading it
+            log.info("whisper model %r not in the local cache, downloading", name)
+            return WhisperModel(name, device="cpu", compute_type="int8")
+
+    def _transcribe(self, audio) -> str:
         if self._model is None:
-            name = settings.get("whisper_model") or DEFAULT_WHISPER_MODEL
-            self._model = WhisperModel(name, device="cpu", compute_type="int8")
+            self._model = self._load_model(settings.get("whisper_model") or DEFAULT_WHISPER_MODEL)
         segments, _ = self._model.transcribe(audio, language=get_language(), vad_filter=True)
         return " ".join(segment.text.strip() for segment in segments)

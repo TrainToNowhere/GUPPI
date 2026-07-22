@@ -21,3 +21,7 @@ def db_path() -> Path:
 
 def db_url() -> str:
     return f"sqlite:///{db_path()}"
+
+
+def log_path() -> Path:
+    return data_dir() / "workplanner.log"
