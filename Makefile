@@ -12,7 +12,7 @@ BIN           := $(VENV)/bin
 PY            := $(BIN)/python
 PIP           := $(BIN)/pip
 # Standard and quality model (see workplanner/services/settings.py)
-OLLAMA_MODELS ?= qwen3:8b qwen3:14b
+OLLAMA_MODELS ?= qwen3.5:4b qwen3:14b
 
 # Stamp file: marks a successful installation so `make setup`
 # does not reinstall on every invocation.
@@ -25,7 +25,7 @@ STAMP := $(VENV)/.install-stamp
 all: setup run   ## Set everything up and start the app
 
 .PHONY: setup
-setup: $(STAMP) ollama models   ## Fully prepare the app (venv, dependencies, Ollama, models)
+setup: $(STAMP) ollama models swap  ## Fully prepare the app (venv, dependencies, Ollama, models)
 
 .PHONY: venv
 venv: $(VENV)/pyvenv.cfg   ## Create the virtual environment
@@ -85,3 +85,20 @@ clean:   ## Remove the virtual environment and caches
 help:   ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+.PHONY: swap
+swap:
+	# Turn swap off
+    # This moves stuff in swap to the main memory and might take several minutes
+	sudo swapoff -a
+
+    # Create an empty swapfile
+    # Note that "1M" is basically just the unit and count is an integer.
+    # Together, they define the size. In this case 25GiB.
+	sudo dd if=/dev/zero of=/swapfile bs=1M count=24576
+
+    # Set the correct permissions
+	sudo chmod 0600 /swapfile
+
+	sudo mkswap /swapfile  # Set up a Linux swap area
+	sudo swapon /swapfile  # Turn the swap on
