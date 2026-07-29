@@ -59,15 +59,18 @@ def test_capture_creates_items_and_links():
 
 
 def test_implausible_date_triggers_repair_retry():
+    # Must stay in the future: list_active hides appointments 24 h after due_at.
+    repaired_at = (datetime.now() + timedelta(days=3)).replace(hour=0, minute=0, second=0, microsecond=0)
     bad = ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="X", due_date="2019-01-01")])
-    good = ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="X", due_date="2026-08-01")])
+    good = ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="X",
+                                         due_date=repaired_at.strftime("%Y-%m-%d"))])
     client = FakeLlmClient(
         {"router": [route(new_items=True)], "parse_items": [bad], "parse_items_repair": [good]}
     )
     summary = Pipeline(client).process("...")
     assert any(feature == "parse_items_repair" for feature, _ in client.calls)
     assert summary["created"][0]["title"] == "X"
-    assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == datetime(2026, 8, 1)
+    assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == repaired_at
 
 
 def test_command_unique_hit_applies_without_selection_call():
@@ -293,15 +296,18 @@ def test_interactive_answers_do_not_think_but_reviews_do():
 def test_series_split_into_occurrences_is_collapsed_to_one_entry():
     """Measured against qwen3:8b: "Jeden zweiten Dienstag Team-Retro 15:30"
     returned two APPOINTMENTs linked to each other (lesson learned #4)."""
+    # Must stay in the future: list_active hides appointments 24 h after due_at.
+    first = (datetime.now() + timedelta(days=1)).replace(hour=15, minute=30, second=0, microsecond=0)
+    second = first + timedelta(days=14)  # the next occurrence of weekly:2
     client = FakeLlmClient(
         {
             "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
-                        ParsedItem(type="APPOINTMENT", title="Team-Retro", due_date="2026-08-19",
+                        ParsedItem(type="APPOINTMENT", title="Team-Retro", due_date=second.strftime("%Y-%m-%d"),
                                    due_time="15:30", recurrence="weekly:2"),
-                        ParsedItem(type="APPOINTMENT", title="Team-Retro", due_date="2026-07-21",
+                        ParsedItem(type="APPOINTMENT", title="Team-Retro", due_date=first.strftime("%Y-%m-%d"),
                                    due_time="15:30", recurrence="weekly:2"),
                     ],
                     links=[ParsedLink(a_index=0, b_index=1, relation="RELATED")],
@@ -314,21 +320,24 @@ def test_series_split_into_occurrences_is_collapsed_to_one_entry():
     assert len(summary["created"]) == 1
     appointments = items_service.list_active(ItemType.APPOINTMENT)
     assert len(appointments) == 1
-    assert appointments[0].due_at == datetime(2026, 7, 21, 15, 30)  # earliest occurrence kept
+    assert appointments[0].due_at == first  # earliest occurrence kept
     assert appointments[0].recurrence == "weekly:2"
     assert summary["links_created"] == 0  # the link between the two halves is gone with them
 
 
 def test_dedupe_keeps_distinct_entries_and_remaps_link_indices():
+    # Must stay in the future: list_active hides appointments 24 h after due_at.
+    first = (datetime.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    second = first + timedelta(days=14)
     client = FakeLlmClient(
         {
             "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
-                        ParsedItem(type="APPOINTMENT", title="Retro", due_date="2026-07-21",
+                        ParsedItem(type="APPOINTMENT", title="Retro", due_date=first.strftime("%Y-%m-%d"),
                                    recurrence="weekly:2"),
-                        ParsedItem(type="APPOINTMENT", title="Retro", due_date="2026-08-04",
+                        ParsedItem(type="APPOINTMENT", title="Retro", due_date=second.strftime("%Y-%m-%d"),
                                    recurrence="weekly:2"),  # dropped duplicate at index 1
                         ParsedItem(type="TASK", title="Retro vorbereiten"),
                     ],

@@ -32,7 +32,7 @@ EXPORT_VERSION = 1
 SKIPPED_TYPES = {"SHOPPING_ITEM"}
 
 _ITEM_FIELDS = (
-    "type", "title", "notes", "category", "tags", "due_at", "priority",
+    "type", "title", "notes", "category", "tags", "due_at", "end_at", "priority",
     "recurrence", "done", "done_at", "archived_at", "snoozed_until",
     "reminded_at", "created_at", "updated_at",
 )
@@ -76,6 +76,7 @@ def export_data(now: datetime | None = None) -> dict:
                 "category": item.category,
                 "tags": list(item.tags or []),
                 "due_at": _iso(item.due_at),
+                "end_at": _iso(item.end_at),
                 "priority": item.priority.value if item.priority else None,
                 "recurrence": item.recurrence,
                 "done": item.done,
@@ -149,6 +150,7 @@ def _parse_item(entry: dict) -> dict | None:
         "category": _pick(entry, "category"),
         "tags": _parse_tags(_pick(entry, "tags")),
         "due_at": _parse_dt(_pick(entry, "due_at", "dueAt")),
+        "end_at": _parse_dt(_pick(entry, "end_at", "endAt")),
         "priority": priority,
         "recurrence": _pick(entry, "recurrence", "recurrenceRule"),
         "done": bool(_pick(entry, "done", "isDone") or False),

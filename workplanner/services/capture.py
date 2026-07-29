@@ -58,6 +58,36 @@ def history(limit: int = 50) -> list[tuple[Capture, ChatMessage | None]]:
     return rows[-limit:]
 
 
+def clear_history() -> int:
+    """Drop the chat transcript. Returns how many captures went.
+
+    Only the conversation goes: whatever a capture created — items, links —
+    stays, because those are the user's data, not the chat's. A capture still
+    being worked on is left alone so the worker does not lose it mid-flight.
+    """
+    with session() as s:
+        captures = list(
+            s.scalars(
+                select(Capture).where(
+                    Capture.status.in_([CaptureStatus.DONE, CaptureStatus.FAILED])
+                )
+            ).all()
+        )
+        ids = [c.id for c in captures]
+        if not ids:
+            return 0
+        # Items keep their history but must stop pointing at a row that is gone.
+        for item in s.scalars(select(Item).where(Item.source_capture_id.in_(ids))).all():
+            item.source_capture_id = None
+        for message in s.scalars(
+            select(ChatMessage).where(ChatMessage.capture_id.in_(ids))
+        ).all():
+            s.delete(message)
+        for capture in captures:
+            s.delete(capture)
+    return len(ids)
+
+
 def undo(message_id: int) -> bool:
     """Revert everything a processed capture did. Returns False if already undone."""
     with session() as s:

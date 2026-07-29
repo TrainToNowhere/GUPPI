@@ -76,6 +76,8 @@ class Item(Base):
     category: Mapped[str | None] = mapped_column(String(200), index=True)
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     due_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    # Appointments may run for a while; everything else only has a moment.
+    end_at: Mapped[datetime | None] = mapped_column(DateTime)
     priority: Mapped[Priority | None] = mapped_column(_str_enum(Priority))
     recurrence: Mapped[str | None] = mapped_column(String(100))
     done: Mapped[bool] = mapped_column(Boolean, default=False)

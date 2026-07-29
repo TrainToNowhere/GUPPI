@@ -105,6 +105,9 @@ def roll(now: datetime | None = None) -> int:
         for item in due_items:
             following = next_occurrence(item.due_at, item.recurrence, now)
             rule = item.recurrence
+            # A recurring appointment keeps its length: the end moves with the
+            # start rather than staying on the occurrence that just closed.
+            duration = (item.end_at - item.due_at) if item.end_at else None
             item.done = True
             item.done_at = item.done_at or item.due_at
             item.recurrence = None
@@ -118,6 +121,7 @@ def roll(now: datetime | None = None) -> int:
                     category=item.category,
                     tags=list(item.tags or []),
                     due_at=following,
+                    end_at=(following + duration) if duration else None,
                     priority=item.priority,
                     recurrence=rule,
                     source_capture_id=item.source_capture_id,

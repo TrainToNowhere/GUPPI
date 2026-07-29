@@ -1,7 +1,8 @@
 """Chat: capture input, mode selection, history, undo, retry.
 
 Same rules as the Flet chat (ui/views/chat.py): auto-scroll to the newest
-message, the mode falls back to CAPTURE after every send, and a running answer
+message, the chosen mode is kept after a send (resetting it turned follow-up
+questions into captures, which then created entries), and a running answer
 is shown token by token from the live buffer. Sending only enqueues — the
 outbox worker in tui/app.py picks it up and calls back here.
 """
@@ -220,7 +221,6 @@ class ChatView(Vertical):
         mode = CaptureMode(self.query_one("#mode", Select).value)
         capture_service.enqueue(text, mode)
         event.input.value = ""
-        self.query_one("#mode", Select).value = CaptureMode.CAPTURE.value
         await self.refresh_view()
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:

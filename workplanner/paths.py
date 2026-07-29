@@ -9,6 +9,11 @@ APP_NAME = "WorkPlanner"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
+def assets_dir() -> Path:
+    """Static files Flet serves to the UI — the bundled Inter font files."""
+    return PROJECT_ROOT / "workplanner" / "ui" / "assets"
+
+
 def data_dir() -> Path:
     d = Path(user_data_dir(APP_NAME, appauthor=False))
     d.mkdir(parents=True, exist_ok=True)

@@ -42,6 +42,44 @@ python -m workplanner.main
 The SQLite database lives in the platform data dir (Linux: `~/.local/share/WorkPlanner/`, Windows:
 `%LOCALAPPDATA%\WorkPlanner\`).
 
+### Look and feel
+
+The desktop UI follows the **Nocturne** design system: a compact dark interface on a near-neutral blue-grey ground,
+Inter at medium weight, 8px radii, and a single blurple accent used as a line rather than a fill. Every color, spacing
+step and radius comes from `workplanner/ui/theme.py`, which also carries the building blocks the views compose
+(`card`, `section_title`, `chip`, `primary_button`, `text_field`, …). Change the look there rather than in a view, and
+take a token over a literal — a hard-coded hex in a view is a bug.
+
+Inter ships with the app in `workplanner/ui/assets/fonts/` (OFL, license alongside), so the typeface loads without a
+network round trip; `main.py` hands that directory to Flet as its assets dir.
+
+The system's look is not only its tokens. Two page-level treatments come from its templates rather than `styles.css`,
+and both live in `theme.py`: the **lit ground** (`theme.ground` — an accent bloom from the top right and a black
+fall-off at the lower left over the ground token, so panels sink into the page instead of sitting on a flat fill), and
+the **section mark** (`theme.section_title` — a solid short accent dash leading an uppercase accent label, the system's
+"the accent is a line and a mark").
+
+Three rules of the system are easy to break by accident:
+
+- **The accent is never a fill.** Primary actions are an accent outline on transparent; every button variant in the
+  theme lands on that treatment, so a `FilledButton` reached for by habit still cannot flood it.
+- **Headings stop at weight 500.** Hierarchy is size and space, never bold.
+- **There are no dividers.** Sections are separated by whitespace from the spacing scale — that is why `theme.py` has
+  no rule/divider helper and `section_title` carries its own leading space.
+
+The shell itself (`workplanner/ui/shell.py`) is built to the mockups in `mockup/`: a custom title bar (the OS bar is
+hidden, so brand, breadcrumb, active model and window buttons share one strip), a sidebar grouped into Planen / Denken /
+System with live counts, and a page header carrying each view's title, subline, search and single primary action. A view
+opts into the header by exposing `subtitle`, `primary_action` and `on_search` — the shell reaches no further into it.
+
+One deliberate deviation: the system prescribes Phosphor icons, while Flet ships Material only.
+
+### Appointments have a duration
+
+`items.end_at` (migration `0003`) holds an appointment's end. It is optional: an entry without one is drawn at a
+default hour in the week grid, and the grid widens its hour window so an early or late entry is never hidden. A
+recurring appointment keeps its length when it rolls.
+
 ### Terminal frontend
 
 A second frontend built on [Textual](https://textual.textualize.io) runs the same app in the terminal — same database,
@@ -95,8 +133,10 @@ altogether.
 ## Features
 
 - **Chat** captures free-form input. The mode dropdown switches between *Erfassen* (default), *Fragen* (answers from
-  your own data) and *Rückblick*
-  (Markdown report for status reports/standups); it resets to *Erfassen* after every send. Every capture can be undone.
+  your own data) and *Rückblick* (Markdown report for status reports/standups). The chosen mode **stays** until it is
+  changed: it used to fall back to *Erfassen* after every send, which quietly turned a follow-up question into a
+  capture — and the router then extracted an entry out of the question. *Fragen* only reads; it can never write.
+  Every capture can be undone.
   Answers are streamed: the text appears while the model writes it, instead of after a minute of "wird verarbeitet".
 - **Heute** shows today's appointments and due tasks, generates a day plan on demand, and resurfaces entries that have
   been sitting undated for 3+ weeks.
