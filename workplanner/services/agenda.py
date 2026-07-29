@@ -78,8 +78,11 @@ def created_between(start: datetime, end: datetime) -> list[Item]:
         )
 
 
-def open_tasks(now: datetime | None = None, limit: int = 30) -> list[Item]:
-    """Open tasks/goals: overdue first, then by due date."""
+def open_items(types: list[ItemType], now: datetime | None = None, limit: int = 30) -> list[Item]:
+    """Open (undone, unarchived, unsnoozed) entries of the given types.
+
+    Ordered dated-first by due date, so overdue entries lead the list.
+    """
     now = now or datetime.now()
     with session() as s:
         return list(
@@ -88,13 +91,18 @@ def open_tasks(now: datetime | None = None, limit: int = 30) -> list[Item]:
                 .where(
                     Item.archived_at.is_(None),
                     Item.done.is_(False),
-                    Item.type.in_([ItemType.TASK, ItemType.GOAL]),
+                    Item.type.in_(types),
                     or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),
                 )
-                .order_by(Item.due_at.is_(None), Item.due_at)
+                .order_by(Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
                 .limit(limit)
             ).all()
         )
+
+
+def open_tasks(now: datetime | None = None, limit: int = 30) -> list[Item]:
+    """Open tasks/goals: overdue first, then by due date."""
+    return open_items([ItemType.TASK, ItemType.GOAL], now, limit)
 
 
 def backlog(now: datetime | None = None, limit: int = 10) -> list[Item]:

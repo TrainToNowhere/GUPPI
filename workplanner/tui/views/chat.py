@@ -1,8 +1,9 @@
 """Chat: capture input, mode selection, history, undo, retry.
 
 Same rules as the Flet chat (ui/views/chat.py): auto-scroll to the newest
-message, and the mode falls back to CAPTURE after every send. Sending only
-enqueues — the outbox worker in tui/app.py picks it up and calls back here.
+message, the mode falls back to CAPTURE after every send, and a running answer
+is shown token by token from the live buffer. Sending only enqueues — the
+outbox worker in tui/app.py picks it up and calls back here.
 """
 
 from __future__ import annotations
@@ -11,13 +12,18 @@ from datetime import datetime
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.widgets import Button, Input, Markdown, Select, Static
 
 from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from workplanner.i18n import t
 from workplanner.paths import log_path
 from workplanner.services import capture as capture_service
+from workplanner.services import stream
 from workplanner.services.voice import VoiceCapture, VoiceUnavailable
+
+# Repaint cadence for a streaming answer — see ui/views/chat.py.
+STREAM_POLL_SECONDS = 0.2
 
 
 class ChatView(Vertical):
@@ -35,6 +41,11 @@ class ChatView(Vertical):
         # A local recorder, independent of the global push-to-talk hotkey, which
         # many desktops (Wayland) block.
         self.voice = VoiceCapture(on_captured=self._on_voice_captured, on_error=self._on_voice_error)
+        # The bubble currently receiving live tokens, if any.
+        self._stream_capture_id: int | None = None
+        self._stream_shown = ""
+        self._stream_stamp = ""
+        self._refreshed_for: int | None = None  # capture the tick already rebuilt for
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="chat-header"):
@@ -51,6 +62,9 @@ class ChatView(Vertical):
 
     async def on_mount(self) -> None:
         await self.refresh_view()
+        # Poll the live buffer instead of letting the worker thread push: one
+        # repaint per tick, however fast the model writes.
+        self.set_interval(STREAM_POLL_SECONDS, self._tick_stream)
 
     def focus_input(self) -> None:
         """Called by the shell when the view becomes active — the view mounts
@@ -62,27 +76,46 @@ class ChatView(Vertical):
     async def refresh_view(self) -> None:
         container = self.query_one("#messages", VerticalScroll)
         await container.remove_children()
+        self._stream_capture_id = None  # re-established by the bubbles below
+        self._stream_shown = ""
         for capture, message in capture_service.history():
             await container.mount(*self._user_bubble(capture))
             await container.mount(*self._response_bubble(capture, message))
         container.scroll_end(animate=False)
 
     def _stamp(self, value: datetime) -> str:
-        return f"[dim]{value.strftime('%d.%m. %H:%M')}[/dim]"
+        return value.strftime("%d.%m. %H:%M")
 
     def _user_bubble(self, capture: Capture):
-        return [Static(f"{capture.raw_text}\n{self._stamp(capture.created_at)}", classes="bubble user")]
+        body = Content.assemble(capture.raw_text, "\n", (self._stamp(capture.created_at), "dim"))
+        return [Static(body, classes="bubble user")]
 
     def _response_bubble(self, capture: Capture, message: ChatMessage | None):
         stamp = self._stamp(capture.processed_at or capture.created_at)
 
         if capture.status in (CaptureStatus.PENDING, CaptureStatus.PROCESSING):
-            return [Static(f"[dim]{t('chat.processing')}[/dim]\n{stamp}", classes="bubble assistant pending")]
+            if capture.status != CaptureStatus.PROCESSING:
+                return [Static(self._stream_body("", stamp), classes="bubble assistant pending")]
+            # Live tokens render as plain text, not Markdown: growing Markdown
+            # re-parses on every chunk and flickers. The finished answer, one
+            # refresh later, is Markdown again.
+            self._stream_capture_id = capture.id
+            self._stream_shown = stream.get(capture.id)
+            self._stream_stamp = stamp
+            return [
+                Static(
+                    self._stream_body(self._stream_shown, stamp),
+                    id=f"stream-{capture.id}",
+                    classes="bubble assistant pending",
+                )
+            ]
 
         if capture.status == CaptureStatus.FAILED:
             return [
                 Static(
-                    f"[red]{t('chat.failed', error=capture.error_message or '?')}[/red]\n{stamp}",
+                    Content.assemble(
+                        (t("chat.failed", error=capture.error_message or "?"), "red"), "\n", (stamp, "dim")
+                    ),
                     classes="bubble assistant failed",
                 ),
                 Horizontal(
@@ -113,24 +146,70 @@ class ChatView(Vertical):
         if answer:
             widgets.append(Markdown(answer, classes="bubble assistant"))
 
-        lines: list[str] = []
+        # Assembled, not formatted into markup: titles and reasons come from the
+        # model, and a single "[" in one of them would break the whole bubble.
+        lines: list[Content] = []
         if created:
-            lines.append(f"[b]{t('chat.created')}[/b]")
-            lines += [f"• {t('item.type.' + e['type'])}: {e['title']}" for e in created]
+            lines.append(Content.styled(t("chat.created"), "bold"))
+            lines += [Content(f"• {t('item.type.' + e['type'])}: {e['title']}") for e in created]
         if applied:
-            lines.append(f"[b]{t('chat.applied')}[/b]")
-            lines += [f"• {c.get('reason') or c['action']}" for c in applied]
+            lines.append(Content.styled(t("chat.applied"), "bold"))
+            lines += [Content(f"• {c.get('reason') or c['action']}") for c in applied]
         if unresolved:
-            lines.append(f"[yellow]{t('chat.unresolved', n=len(unresolved))}[/yellow]")
-            lines += [f"[yellow]• {reason}[/yellow]" for reason in unresolved]
+            lines.append(Content.styled(t("chat.unresolved", n=len(unresolved)), "yellow"))
+            lines += [Content.styled(f"• {reason}", "yellow") for reason in unresolved]
         if not answer and not created and not applied and not unresolved:
-            lines.append(f"[dim]{t('chat.noop')}[/dim]")  # honest no-op, no undo button
+            lines.append(Content.styled(t("chat.noop"), "dim"))  # honest no-op, no undo button
         if summary.get("undone"):
-            lines.append(f"[dim]{t('chat.undone')}[/dim]")
+            lines.append(Content.styled(t("chat.undone"), "dim"))
 
-        lines.append(stamp)
-        widgets.append(Static("\n".join(lines), classes="bubble assistant"))
+        lines.append(Content.styled(stamp, "dim"))
+        widgets.append(Static(Content("\n").join(lines), classes="bubble assistant"))
         return widgets
+
+    # --- live answer -------------------------------------------------------
+
+    def _stream_body(self, text: str, stamp: str) -> Content:
+        """Model output as content, never as markup.
+
+        Escaping it into a markup string is not enough: escape() only escapes
+        complete "[…]" tags, and a stream cuts text at arbitrary points, so a
+        dangling "[" from a half-arrived "[Link](…)" arrives regularly. The
+        parser then reads the timestamp that follows as that tag's body and
+        raises on the closing tag. Assembling the styles directly cannot break
+        on any input.
+        """
+        if not text:
+            return Content.assemble((t("chat.processing"), "dim"), "\n", (stamp, "dim"))
+        return Content.assemble(text, "\n", (stamp, "dim"))
+
+    def _tick_stream(self) -> None:
+        """Show whatever answer is currently being written.
+
+        Runs continuously rather than per answer: a capture goes from PENDING to
+        PROCESSING with no event in between, so a starting answer is something
+        the view notices, not something it is told.
+        """
+        live = stream.active()
+        if live is None:
+            return
+        capture_id, text = live
+        if capture_id != self._stream_capture_id and capture_id != self._refreshed_for:
+            # First tokens of a new answer: rebuild once, so the bubble for this
+            # capture exists and can be filled from here on.
+            self._refreshed_for = capture_id
+            self.run_worker(self.refresh_view())
+            return
+        # An empty buffer keeps the last text: the capture is finishing, and the
+        # refresh that swaps in the stored answer is already on its way.
+        if capture_id != self._stream_capture_id or not text or text == self._stream_shown:
+            return
+        bubble = next(iter(self.query(f"#stream-{capture_id}")), None)
+        if bubble is None:  # a refresh removed it between tick and query
+            return
+        self._stream_shown = text
+        bubble.update(self._stream_body(text, self._stream_stamp))
+        self.query_one("#messages", VerticalScroll).scroll_end(animate=False)
 
     # --- actions -----------------------------------------------------------
 

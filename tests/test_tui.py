@@ -7,10 +7,14 @@ Ollama; captures are asserted on the queue instead of on their result.
 from datetime import datetime, timedelta
 
 import pytest
+from textual.widgets import Static
 
-from workplanner.db.models import CaptureMode, CaptureStatus, ItemType
+from workplanner.db.engine import session
+from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
+from workplanner.i18n import t
 from workplanner.services import capture as capture_service
 from workplanner.services import items as items_service
+from workplanner.services import stream
 from workplanner.tui.app import WorkPlannerApp
 from workplanner.tui.views.chat import ChatView
 from workplanner.tui.views.today import TodayView
@@ -76,6 +80,96 @@ async def test_chat_renders_pending_capture():
         await chat.refresh_view()
         rendered = " ".join(str(w.render()) for w in chat.query("#messages Static"))
         assert "Milch kaufen" in rendered
+
+
+@pytest.mark.asyncio
+async def test_chat_shows_the_answer_while_it_is_still_being_written():
+    capture = capture_service.enqueue("Was steht heute an?", CaptureMode.ASK)
+    with session() as s:
+        s.get(Capture, capture.id).status = CaptureStatus.PROCESSING
+    sink = stream.collector(capture.id)
+
+    async with app().run_test() as pilot:
+        chat = pilot.app.query_one("#chat", ChatView)
+        await chat.refresh_view()
+        bubble = chat.query_one(f"#stream-{capture.id}", Static)
+        assert t("chat.processing") in str(bubble.render())  # nothing streamed yet
+
+        sink("Heute steht ")
+        chat._tick_stream()  # the 0.2 s interval, without the wait
+        assert "Heute steht" in str(bubble.render())
+
+        sink("das Review an.")
+        chat._tick_stream()
+        assert "Heute steht das Review an." in str(bubble.render())
+
+        # The capture finishes: the buffer goes, the last text must stay put
+        # until the refresh replaces the bubble with the stored answer.
+        stream.finish(capture.id)
+        chat._tick_stream()
+        assert "Heute steht das Review an." in str(bubble.render())
+
+
+@pytest.mark.asyncio
+async def test_brackets_in_a_streamed_answer_do_not_break_the_bubble():
+    """A stream cuts text at arbitrary points, so a dangling "[" from a
+    half-arrived "[Link](…)" is normal input. Rendering it as markup raised
+    MarkupError on the timestamp that follows (measured against qwen3.5:4b)."""
+    capture = capture_service.enqueue("Test", CaptureMode.ASK)
+    with session() as s:
+        s.get(Capture, capture.id).status = CaptureStatus.PROCESSING
+    sink = stream.collector(capture.id)
+
+    async with app().run_test() as pilot:
+        chat = pilot.app.query_one("#chat", ChatView)
+        await chat.refresh_view()
+
+        sink("Siehe [Link](https://x.de) und [")
+        chat._tick_stream()
+        assert "Siehe [Link](https://x.de) und [" in str(
+            chat.query_one(f"#stream-{capture.id}", Static).render()
+        )
+
+
+@pytest.mark.asyncio
+async def test_brackets_in_a_generated_title_do_not_break_the_bubble():
+    """Same defect one step later: titles and reasons are model output too."""
+    capture = capture_service.enqueue("Test")
+    with session() as s:
+        s.get(Capture, capture.id).status = CaptureStatus.DONE
+        s.add(
+            ChatMessage(
+                capture_id=capture.id,
+                summary_json={"created": [{"id": 1, "type": "TASK", "title": "Doku [WIP lesen"}]},
+            )
+        )
+
+    async with app().run_test() as pilot:
+        chat = pilot.app.query_one("#chat", ChatView)
+        await chat.refresh_view()
+        rendered = " ".join(str(w.render()) for w in chat.query("#messages Static"))
+        assert "Doku [WIP lesen" in rendered
+
+
+@pytest.mark.asyncio
+async def test_chat_picks_up_an_answer_that_starts_without_a_ui_event():
+    """The worker claims a capture between two refreshes: nothing tells the view
+    that an answer began, so the tick has to notice it and rebuild."""
+    capture = capture_service.enqueue("Was steht heute an?", CaptureMode.ASK)
+
+    async with app().run_test() as pilot:
+        chat = pilot.app.query_one("#chat", ChatView)
+        await chat.refresh_view()
+        assert not chat.query(f"#stream-{capture.id}")  # still PENDING
+
+        with session() as s:  # the worker claims it and starts writing
+            s.get(Capture, capture.id).status = CaptureStatus.PROCESSING
+        stream.collector(capture.id)("Heute steht ")
+
+        chat._tick_stream()  # notices the new answer, rebuilds
+        await pilot.pause()
+        chat._tick_stream()  # fills the bubble that now exists
+        assert "Heute steht" in str(chat.query_one(f"#stream-{capture.id}", Static).render())
 
 
 @pytest.mark.asyncio

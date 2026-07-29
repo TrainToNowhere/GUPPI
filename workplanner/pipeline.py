@@ -10,6 +10,7 @@ several candidates remain. Commands are applied only on a sure hit
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta
+from typing import Callable
 
 from sqlalchemy import String, cast, or_, select
 
@@ -76,8 +77,12 @@ def _resolve_due(due_date: str | None, due_time: str | None) -> tuple[datetime |
 
 
 class Pipeline:
-    def __init__(self, client: LlmClient):
+    def __init__(self, client: LlmClient, on_token: Callable[[str], None] | None = None):
         self.client = client
+        # Where the visible answer is streamed to while it is being written.
+        # Only the free-text generations use it; the schema-constrained calls in
+        # between produce nothing a user would want to watch.
+        self.on_token = on_token
 
     def process(self, raw_text: str, capture_id: int | None = None, now: datetime | None = None) -> dict:
         """Run the full capture pipeline; returns the chat summary dict."""
@@ -150,7 +155,9 @@ class Pipeline:
             f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n\n"
             f"{period_line}Data:\n{agenda.format_items(list(items.values()), include_status=True)}"
         )
-        answer = self.client.generate("ask_answer", prompts.load("ask_answer"), user, _model())
+        answer = self.client.generate(
+            "ask_answer", prompts.load("ask_answer"), user, _model(), on_token=self.on_token
+        )
         return {"answer": answer}
 
     def process_review(self, raw_text: str, now: datetime | None = None) -> dict:
@@ -170,7 +177,9 @@ class Pipeline:
         )
         # Rare, non-interactive, and the one output the user pastes into a
         # status report — the only generation worth the thinking latency.
-        answer = self.client.generate("review", prompts.load("review"), user, _quality_model(), think=True)
+        answer = self.client.generate(
+            "review", prompts.load("review"), user, _quality_model(), think=True, on_token=self.on_token
+        )
         return {"answer": answer}
 
     # --- research (web) --------------------------------------------------
@@ -196,7 +205,9 @@ class Pipeline:
             f"Search query used: {query}\n\n"
             f"Search results:\n{research.format_results(results)}"
         )
-        answer = self.client.generate("research", prompts.load("research_answer"), user, _model())
+        answer = self.client.generate(
+            "research", prompts.load("research_answer"), user, _model(), on_token=self.on_token
+        )
         sources = "\n".join(f"- [{r.title}]({r.url})" for r in results)
         answer = f"{answer}\n\n**{t('research.sources')}:**\n{sources}"
         return {
