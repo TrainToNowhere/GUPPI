@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Callable
 
 import flet as ft
@@ -10,6 +10,7 @@ import flet as ft
 from workplanner.db.models import Item, ItemType, Priority
 from workplanner.i18n import get_language, t
 from workplanner.services import items as items_service
+from workplanner.ui import theme
 from workplanner.ui.format import format_due
 
 # Human-readable recurrence choices mapped to the rules the roller understands
@@ -23,6 +24,10 @@ RECURRENCE_OPTIONS = [
     ("monthly_date", "item.recurrence.monthly_date"),
     ("monthly_weekday", "item.recurrence.monthly_weekday"),
 ]
+
+# Dropdowns ignore the Column's cross-axis stretch in flet 0.28 and shrink to
+# their longest option, so the form width is handed to them explicitly.
+FORM_WIDTH = 440
 
 
 class ItemDialog:
@@ -39,21 +44,24 @@ class ItemDialog:
         self.on_saved = on_saved
         self.item = item
         self.due_at: datetime | None = item.due_at if item else None
+        self.end_at: datetime | None = item.end_at if item else None
 
-        self.type_dd = ft.Dropdown(
+        self.type_dd = theme.dropdown(
             label=t("item.type"),
+            width=FORM_WIDTH,
             value=(item.type if item else default_type).value,
             options=[ft.dropdown.Option(it.value, t(f"item.type.{it.value}")) for it in ItemType],
             disabled=item is not None,
         )
-        self.title_tf = ft.TextField(label=t("item.title"), value=item.title if item else "", autofocus=True)
-        self.notes_tf = ft.TextField(
+        self.title_tf = theme.text_field(label=t("item.title"), value=item.title if item else "", autofocus=True)
+        self.notes_tf = theme.text_field(
             label=t("item.notes"), value=(item.notes or "") if item else "", multiline=True, min_lines=2, max_lines=6
         )
-        self.category_tf = ft.TextField(label=t("item.category"), value=(item.category or "") if item else "")
-        self.tags_tf = ft.TextField(label=t("item.tags"), value=", ".join(item.tags) if item else "")
-        self.priority_dd = ft.Dropdown(
+        self.category_tf = theme.text_field(label=t("item.category"), value=(item.category or "") if item else "")
+        self.tags_tf = theme.text_field(label=t("item.tags"), value=", ".join(item.tags) if item else "")
+        self.priority_dd = theme.dropdown(
             label=t("item.priority"),
+            width=FORM_WIDTH,
             value=item.priority.value if item and item.priority else "",
             options=[ft.dropdown.Option("", t("item.priority.none"))]
             + [ft.dropdown.Option(p.value, t(f"item.priority.{p.value}")) for p in Priority],
@@ -63,19 +71,50 @@ class ItemDialog:
         if current_recurrence and current_recurrence not in {value for value, _ in RECURRENCE_OPTIONS}:
             # Keep an unusual stored rule (e.g. weekly:3 from the LLM) selectable.
             recurrence_options.append(ft.dropdown.Option(current_recurrence, current_recurrence))
-        self.recurrence_dd = ft.Dropdown(
-            label=t("item.recurrence"), value=current_recurrence, options=recurrence_options
+        self.recurrence_dd = theme.dropdown(
+            label=t("item.recurrence"),
+            width=FORM_WIDTH,
+            value=current_recurrence,
+            options=recurrence_options,
         )
-        self.due_text = ft.Text(self._due_display())
+        self.due_text = theme.muted(self._due_display())
+        self.end_text = theme.muted(self._end_display())
 
         due_row = ft.Row(
             [
-                ft.OutlinedButton(t("item.due"), icon=ft.Icons.CALENDAR_MONTH, on_click=self._pick_date),
-                ft.IconButton(ft.Icons.CLEAR, tooltip=t("item.due.clear"), on_click=self._clear_due),
+                theme.secondary_button(t("item.due"), icon=ft.Icons.CALENDAR_MONTH, on_click=self._pick_date),
+                ft.IconButton(
+                    ft.Icons.CLEAR,
+                    icon_size=18,
+                    icon_color=theme.NEUTRAL_500,
+                    tooltip=t("item.due.clear"),
+                    on_click=self._clear_due,
+                ),
                 self.due_text,
             ],
+            spacing=theme.SPACE_2,
             wrap=True,
         )
+        # Only an appointment runs for a while; a task has a moment, not a span.
+        self.end_row = ft.Row(
+            [
+                theme.secondary_button(
+                    t("item.end"), icon=ft.Icons.SCHEDULE, on_click=self._pick_end
+                ),
+                ft.IconButton(
+                    ft.Icons.CLEAR,
+                    icon_size=18,
+                    icon_color=theme.NEUTRAL_500,
+                    tooltip=t("item.end.clear"),
+                    on_click=self._clear_end,
+                ),
+                self.end_text,
+            ],
+            spacing=theme.SPACE_2,
+            wrap=True,
+            visible=self._is_appointment(),
+        )
+        self.type_dd.on_change = self._type_changed
 
         controls: list[ft.Control] = [
             self.type_dd,
@@ -84,6 +123,7 @@ class ItemDialog:
             self.category_tf,
             self.tags_tf,
             due_row,
+            self.end_row,
             self.priority_dd,
             self.recurrence_dd,
         ]
@@ -92,15 +132,25 @@ class ItemDialog:
 
         self.dialog = ft.AlertDialog(
             modal=True,
-            title=ft.Text(t("item.edit") if item else t("item.new")),
+            bgcolor=theme.SURFACE,
+            surface_tint_color=ft.Colors.TRANSPARENT,
+            elevation=0,
+            shape=ft.RoundedRectangleBorder(radius=theme.RADIUS_LG),
+            title=theme.heading(t("item.edit") if item else t("item.new")),
             content=ft.Container(
-                content=ft.Column(controls, tight=True, scroll=ft.ScrollMode.AUTO),
-                width=480,
+                content=ft.Column(
+                    controls,
+                    tight=True,
+                    spacing=theme.SPACE_4,
+                    scroll=ft.ScrollMode.AUTO,
+                ),
+                width=FORM_WIDTH,
             ),
             actions=[
-                ft.TextButton(t("action.cancel"), on_click=lambda e: self.page.close(self.dialog)),
-                ft.FilledButton(t("action.save"), on_click=self._save),
+                theme.ghost_button(t("action.cancel"), on_click=lambda e: self.page.close(self.dialog)),
+                theme.primary_button(t("action.save"), on_click=self._save),
             ],
+            actions_padding=ft.padding.only(theme.SPACE_4, 0, theme.SPACE_4, theme.SPACE_4),
         )
 
     def open(self) -> None:
@@ -109,16 +159,57 @@ class ItemDialog:
     def _due_display(self) -> str:
         return format_due(self.due_at, get_language()) or t("item.due.none")
 
+    def _end_display(self) -> str:
+        if self.end_at is None:
+            return t("item.end.none")
+        if self.due_at is not None and self.end_at.date() == self.due_at.date():
+            return self.end_at.strftime("%H:%M")  # same day: the time is enough
+        return format_due(self.end_at, get_language())
+
+    def _is_appointment(self) -> bool:
+        return self.type_dd.value == ItemType.APPOINTMENT.value
+
+    def _type_changed(self, e: ft.ControlEvent) -> None:
+        self.end_row.visible = self._is_appointment()
+        self.end_row.update()
+
+    # --- end of an appointment -------------------------------------------
+
+    def _pick_end(self, e: ft.ControlEvent) -> None:
+        if self.due_at is None:
+            self.page.open(ft.SnackBar(ft.Text(t("item.end.needs_due"))))
+            return
+        default = self.end_at.time() if self.end_at else (self.due_at + timedelta(hours=1)).time()
+        self.page.open(ft.TimePicker(value=default, on_change=self._end_chosen))
+
+    def _end_chosen(self, e: ft.ControlEvent) -> None:
+        if e.control.value is None or self.due_at is None:
+            return
+        end = datetime.combine(self.due_at.date(), e.control.value)
+        # A span that ends before it starts is a next-day end, not an error.
+        if end <= self.due_at:
+            end += timedelta(days=1)
+        self.end_at = end
+        self.end_text.value = self._end_display()
+        self.end_text.update()
+
+    def _clear_end(self, e: ft.ControlEvent) -> None:
+        self.end_at = None
+        self.end_text.value = self._end_display()
+        self.end_text.update()
+
     def _links_section(self, item_id: int) -> ft.Control:
         links = items_service.links_for(item_id)
         if not links:
-            body: list[ft.Control] = [ft.Text(t("item.links.empty"), italic=True)]
+            body: list[ft.Control] = [theme.muted(t("item.links.empty"))]
         else:
             body = [
-                ft.Text(f"• {other.title} ({link.relation.value})", size=13)
+                ft.Text(f"• {other.title} ({link.relation.value})", size=theme.SIZE_SMALL)
                 for link, other in links
             ]
-        return ft.Column([ft.Text(t("item.links"), weight=ft.FontWeight.BOLD)] + body, tight=True)
+        return ft.Column(
+            [theme.section_title(t("item.links"))] + body, tight=True, spacing=theme.SPACE_1
+        )
 
     def _pick_date(self, e: ft.ControlEvent) -> None:
         picker = ft.DatePicker(value=self.due_at, on_change=self._date_chosen)
@@ -150,8 +241,11 @@ class ItemDialog:
 
     def _clear_due(self, e: ft.ControlEvent) -> None:
         self.due_at = None
+        self.end_at = None  # an end without a start is meaningless
         self.due_text.value = self._due_display()
         self.due_text.update()
+        self.end_text.value = self._end_display()
+        self.end_text.update()
 
     def _save(self, e: ft.ControlEvent) -> None:
         title = (self.title_tf.value or "").strip()
@@ -176,6 +270,7 @@ class ItemDialog:
             category=(self.category_tf.value or "").strip() or None,
             tags=tags,
             due_at=self.due_at,
+            end_at=self.end_at if self.type_dd.value == ItemType.APPOINTMENT.value else None,
             priority=Priority(self.priority_dd.value) if self.priority_dd.value else None,
             recurrence=recurrence,
         )

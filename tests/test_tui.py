@@ -49,7 +49,7 @@ async def test_today_shows_empty_state_without_items():
 
 
 @pytest.mark.asyncio
-async def test_chat_send_enqueues_and_resets_mode():
+async def test_chat_send_enqueues_and_keeps_the_mode():
     async with app().run_test() as pilot:
         # down + enter on the sidebar: switch to chat AND move focus into it
         await pilot.press("down", "enter")
@@ -67,8 +67,10 @@ async def test_chat_send_enqueues_and_resets_mode():
         assert capture.raw_text == "Was steht heute an?"
         assert capture.mode == CaptureMode.ASK
         assert capture.status == CaptureStatus.PENDING
-        # lesson learned #10: the mode falls back to CAPTURE after every send
-        assert chat.query_one("#mode").value == CaptureMode.CAPTURE.value
+        # The mode stays where the user put it. It used to fall back to CAPTURE,
+        # which turned a follow-up question into a capture — and the router then
+        # extracted an entry out of the question.
+        assert chat.query_one("#mode").value == CaptureMode.ASK.value
         assert chat.query_one("#chat-input").value == ""
 
 

@@ -9,6 +9,10 @@ import flet as ft
 from workplanner.i18n import t
 from workplanner.llm.client import LlmClient
 from workplanner.services import cleanup as cleanup_service
+from workplanner.ui import theme
+from workplanner.ui.shell import PrimaryAction
+
+CONTENT_WIDTH = 720
 
 
 class CleanupView:
@@ -18,77 +22,97 @@ class CleanupView:
         self.suggestions: list[dict] | None = None
         self.error: str | None = None
         self.running = False
+        self.subtitle = t("cleanup.subtitle")
+        self.primary_action = PrimaryAction(
+            label=t("cleanup.run"),
+            icon=ft.Icons.CLEANING_SERVICES_OUTLINED,
+            on_click=self._start,
+        )
         self.column = ft.Column(
             expand=True,
-            spacing=10,
+            spacing=theme.SPACE_2,
             scroll=ft.ScrollMode.AUTO,
             horizontal_alignment=ft.CrossAxisAlignment.START,
+            width=CONTENT_WIDTH,
         )
-        self.control = ft.Container(self.column, padding=14, expand=True)
+        self.control = ft.Container(
+            self.column,
+            padding=ft.padding.only(theme.SPACE_6, 0, theme.SPACE_6, theme.SPACE_6),
+            expand=True,
+            alignment=ft.alignment.top_left,
+        )
 
     def refresh(self) -> None:
+        # The shell already carries the view's name; this row carries its action.
         controls: list[ft.Control] = [
             ft.Row(
                 [
-                    ft.Text(t("cleanup.title"), size=16, weight=ft.FontWeight.BOLD, expand=True),
-                    ft.OutlinedButton(
+                    ft.Container(theme.muted(t("cleanup.hint")), expand=True),
+                    theme.primary_button(
                         t("cleanup.run"),
                         icon=ft.Icons.CLEANING_SERVICES_OUTLINED,
                         disabled=self.running,
                         on_click=self._start,
                     ),
-                ]
+                ],
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            ft.Text(t("cleanup.hint"), size=12, italic=True),
+            ft.Container(height=theme.SPACE_4),  # whitespace, not a rule
         ]
         if self.running:
             controls.append(
-                ft.Row([ft.ProgressRing(width=14, height=14, stroke_width=2), ft.Text(t("cleanup.running"))])
+                ft.Row(
+                    [
+                        ft.ProgressRing(width=14, height=14, stroke_width=2, color=theme.ACCENT),
+                        theme.muted(t("cleanup.running")),
+                    ],
+                    spacing=theme.SPACE_2,
+                )
             )
         elif self.error:
-            controls.append(ft.Text(t("cleanup.failed", error=self.error), color=ft.Colors.ERROR))
+            controls.append(
+                ft.Text(t("cleanup.failed", error=self.error), color=theme.ERROR, size=theme.SIZE_SMALL)
+            )
         elif self.suggestions is not None:
             # An empty result is a good answer (lesson learned #6), not a failure.
             controls += (
                 [self._card(s) for s in self.suggestions]
                 if self.suggestions
-                else [ft.Container(ft.Text(t("cleanup.empty"), italic=True), padding=20)]
+                else [theme.empty_state(t("cleanup.empty"))]
             )
         self.column.controls = controls
         if self.column.page is not None:
             self.column.update()
 
     def _card(self, suggestion: dict) -> ft.Control:
-        return ft.Card(
-            ft.Container(
-                ft.Column(
-                    [
-                        ft.Row(
-                            [
-                                ft.Text(t(f"cleanup.kind.{suggestion['kind']}"), size=11, color=ft.Colors.TERTIARY),
-                                ft.Text(suggestion["title"], weight=ft.FontWeight.W_500, expand=True),
-                            ]
-                        ),
-                        ft.Text(suggestion["reason"], size=13),
-                        ft.Row(
-                            [
-                                ft.TextButton(
-                                    t("cleanup.keep"),
-                                    on_click=lambda e, s=suggestion: self._dismiss(s),
-                                ),
-                                ft.FilledTonalButton(
-                                    t("cleanup.archive"),
-                                    icon=ft.Icons.ARCHIVE_OUTLINED,
-                                    on_click=lambda e, s=suggestion: self._accept(s),
-                                ),
-                            ],
-                            alignment=ft.MainAxisAlignment.END,
-                        ),
-                    ],
-                    tight=True,
-                    spacing=6,
-                ),
-                padding=12,
+        return theme.card(
+            ft.Column(
+                [
+                    theme.kicker(t(f"cleanup.kind.{suggestion['kind']}")),
+                    ft.Text(
+                        suggestion["title"],
+                        size=theme.SIZE_TITLE,
+                        font_family=theme.FONT_HEADING,
+                    ),
+                    theme.body(suggestion["reason"]),
+                    ft.Row(
+                        [
+                            theme.ghost_button(
+                                t("cleanup.keep"),
+                                on_click=lambda e, s=suggestion: self._dismiss(s),
+                            ),
+                            theme.primary_button(
+                                t("cleanup.archive"),
+                                icon=ft.Icons.ARCHIVE_OUTLINED,
+                                on_click=lambda e, s=suggestion: self._accept(s),
+                            ),
+                        ],
+                        alignment=ft.MainAxisAlignment.END,
+                        spacing=theme.SPACE_2,
+                    ),
+                ],
+                tight=True,
+                spacing=theme.SPACE_2,
             )
         )
 

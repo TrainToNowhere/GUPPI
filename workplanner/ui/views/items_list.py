@@ -1,77 +1,314 @@
-"""Generic list view for one item type (tasks, appointments, ideas, ...)."""
+"""One view for every item type, built to the mockups in `mockup/`.
+
+Three shapes, chosen by type:
+
+* tasks and goals — a filter chip row over rows that carry a checkbox, the
+  entry's category as a tag, its priority and an archive action;
+* ideas — the same rows without priority, but with the conversion action that
+  turns a raw idea into a task ("rohes bleibt roh, bis du es umwandelst");
+* notes — a tile grid, since a note is a page rather than a line. A tile
+  expands in place to show the note; editing is deliberately behind its own
+  button, so opening a note to read it never puts it in an editor.
+"""
 
 from __future__ import annotations
+
+from datetime import date, datetime
 
 import flet as ft
 
 from workplanner.db.models import Item, ItemType, Priority
 from workplanner.i18n import get_language, t
 from workplanner.services import items as items_service
+from workplanner.ui import theme
 from workplanner.ui.format import due_label
 from workplanner.ui.item_dialog import ItemDialog
+from workplanner.ui.shell import PrimaryAction
 
+# Nocturne carries a single chroma, so priority reads off the tonal ramp: the
+# accent is spent on what actually needs attention, the rest stay neutral.
 PRIORITY_COLORS = {
-    Priority.HIGH: ft.Colors.RED,
-    Priority.MEDIUM: ft.Colors.ORANGE,
-    Priority.LOW: ft.Colors.BLUE_GREY,
+    Priority.HIGH: theme.ACCENT,
+    Priority.MEDIUM: theme.TEXT_MUTED,
+    Priority.LOW: theme.TEXT_FAINT,
 }
+
+SUBTITLE_KEY = {
+    ItemType.TASK: "tasks.subtitle",
+    ItemType.IDEA: "ideas.subtitle",
+    ItemType.GOAL: "goals.subtitle",
+    ItemType.NOTE: "wiki.subtitle",
+}
+
+NEW_LABEL = {
+    ItemType.TASK: "tasks.new",
+    ItemType.IDEA: "ideas.new",
+    ItemType.GOAL: "goals.new",
+    ItemType.NOTE: "wiki.new",
+}
+
+TILE_WIDTH = 340
+
+# Rows stop well short of the right edge: content hugs the left and leaves the
+# right to air, the way the mockups (and Nocturne) lay a page out. Tiles are
+# exempt — a grid wants the full width.
+LIST_WIDTH = 960
 
 
 class ItemsListView:
     def __init__(self, page: ft.Page, item_type: ItemType):
         self.page = page
         self.item_type = item_type
-        self.list_view = ft.ListView(expand=True, spacing=6, padding=10)
-        self.control = ft.Column([self.list_view], expand=True)
+        self.subtitle = t(SUBTITLE_KEY[item_type])
+        self.primary_action = PrimaryAction(
+            label=t(NEW_LABEL[item_type]),
+            icon=ft.Icons.ADD,
+            on_click=lambda e: self.open_new_dialog(),
+        )
+        self.filter = "open"  # open | today | done | all — tasks and goals only
+        self.query = ""
+        self.expanded: set[int] = set()  # note tiles currently opened
+        self.body = ft.Column(
+            [],
+            spacing=theme.SPACE_2,
+            scroll=ft.ScrollMode.AUTO,
+            expand=True,
+            width=None if item_type is ItemType.NOTE else LIST_WIDTH,
+            horizontal_alignment=ft.CrossAxisAlignment.START,
+        )
+        self.control = ft.Container(
+            self.body,
+            padding=ft.padding.only(theme.SPACE_8, 0, theme.SPACE_8, theme.SPACE_8),
+            expand=True,
+        )
+
+    # --- data -------------------------------------------------------------
+
+    def _items(self) -> list[Item]:
+        items = items_service.list_active(self.item_type)
+        if self.item_type in (ItemType.TASK, ItemType.GOAL):
+            if self.filter == "open":
+                items = [i for i in items if not i.done]
+            elif self.filter == "done":
+                items = [i for i in items if i.done]
+            elif self.filter == "today":
+                today = date.today()
+                items = [i for i in items if i.due_at and i.due_at.date() <= today]
+        if self.query:
+            needle = self.query.casefold()
+            items = [
+                i
+                for i in items
+                if needle in i.title.casefold()
+                or needle in (i.category or "").casefold()
+                or any(needle in tag.casefold() for tag in i.tags)
+            ]
+        return items
 
     def refresh(self) -> None:
-        items = items_service.list_active(self.item_type)
-        self.list_view.controls = (
-            [self._row(item) for item in items]
-            if items
-            else [ft.Container(ft.Text(t("list.empty"), italic=True), padding=20)]
-        )
-        if self.list_view.page is not None:
-            self.list_view.update()
+        items = self._items()
+        controls: list[ft.Control] = []
+        if self.item_type in (ItemType.TASK, ItemType.GOAL):
+            controls.append(self._filters())
+        if not items:
+            controls.append(theme.empty_state(t("list.empty")))
+        elif self.item_type is ItemType.NOTE:
+            controls.append(self._tiles(items))
+        else:
+            controls += [self._row(item) for item in items]
+        self.body.controls = controls
+        if self.body.page is not None:
+            self.body.update()
+
+    def on_search(self, query: str) -> None:
+        self.query = query.strip()
+        self.refresh()
 
     def open_new_dialog(self) -> None:
         ItemDialog(self.page, on_saved=self.refresh, default_type=self.item_type).open()
 
+    # --- filters ----------------------------------------------------------
+
+    def _filters(self) -> ft.Control:
+        open_count = len([i for i in items_service.list_active(self.item_type) if not i.done])
+        options = [
+            ("open", t("tasks.filter.open", n=open_count)),
+            ("today", t("tasks.filter.today")),
+            ("done", t("tasks.filter.done")),
+            ("all", t("tasks.filter.all")),
+        ]
+        return ft.Container(
+            ft.Row(
+                [
+                    theme.chip(
+                        label,
+                        active=self.filter == key,
+                        on_click=lambda e, k=key: self._set_filter(k),
+                    )
+                    for key, label in options
+                ],
+                spacing=theme.SPACE_2,
+            ),
+            padding=ft.padding.only(bottom=theme.SPACE_4),
+        )
+
+    def _set_filter(self, key: str) -> None:
+        self.filter = key
+        self.refresh()
+
+    # --- rows -------------------------------------------------------------
+
     def _row(self, item: Item) -> ft.Control:
         lang = get_language()
-        subtitle_parts = [p for p in (item.category, due_label(item.due_at, lang)) if p]
+        meta = [p for p in (due_label(item.due_at, lang),) if p]
         if item.tags:
-            subtitle_parts.append(" ".join(f"#{tag}" for tag in item.tags))
+            meta.append(" ".join(f"#{tag}" for tag in item.tags))
 
-        leading: ft.Control | None = None
+        left: list[ft.Control] = []
         if item.type in (ItemType.TASK, ItemType.GOAL):
-            leading = ft.Checkbox(
-                value=item.done,
-                on_change=lambda e, item_id=item.id: self._toggle_done(item_id, e.control.value),
+            left.append(
+                ft.Checkbox(
+                    value=item.done,
+                    on_change=lambda e, i=item.id: self._toggle_done(i, e.control.value),
+                )
             )
-        elif item.priority is not None:
-            leading = ft.Icon(ft.Icons.FLAG, color=PRIORITY_COLORS[item.priority], size=18)
+        elif item.type is ItemType.IDEA:
+            left.append(
+                ft.Checkbox(
+                    value=False,
+                    on_change=lambda e, i=item.id: self._archive(i),
+                )
+            )
 
-        trailing = ft.IconButton(
-            ft.Icons.ARCHIVE_OUTLINED,
-            tooltip=t("item.archive"),
-            on_click=lambda e, item_id=item.id: self._archive(item_id),
-        )
         title = ft.Text(
             item.title,
-            weight=ft.FontWeight.W_500,
-            style=ft.TextStyle(decoration=ft.TextDecoration.LINE_THROUGH) if item.done else None,
+            style=ft.TextStyle(
+                size=theme.SIZE_H5,
+                color=theme.TEXT_MUTED if item.done else theme.TEXT,
+                decoration=ft.TextDecoration.LINE_THROUGH if item.done else None,
+            ),
         )
-        tile = ft.ListTile(
-            leading=leading,
-            title=title,
-            subtitle=ft.Text(" · ".join(subtitle_parts)) if subtitle_parts else None,
-            trailing=trailing,
-            on_click=lambda e, item_id=item.id: self._edit(item_id),
+        body = ft.Column(
+            [title] + ([theme.muted(" · ".join(meta), size=theme.SIZE_SMALL)] if meta else []),
+            spacing=2,
+            tight=True,
+            expand=True,
         )
-        if item.priority == Priority.HIGH and item.type in (ItemType.TASK, ItemType.GOAL):
-            tile.title = ft.Row([ft.Icon(ft.Icons.FLAG, color=PRIORITY_COLORS[Priority.HIGH], size=16), title])
-        return ft.Card(tile)
+
+        trailing: list[ft.Control] = []
+        if item.category:
+            trailing.append(theme.tag(item.category, fill=theme.NEUTRAL_800, color=theme.NEUTRAL_200))
+        if item.type is ItemType.IDEA:
+            trailing.append(
+                theme.ghost_button(
+                    f"→ {t('ideas.to_task')}",
+                    on_click=lambda e, i=item.id: self._convert(i),
+                )
+            )
+        else:
+            if item.priority is not None:
+                trailing.append(
+                    ft.Text(
+                        t(f"item.priority.{item.priority.value}"),
+                        style=ft.TextStyle(
+                            size=theme.SIZE_SMALL, color=PRIORITY_COLORS[item.priority]
+                        ),
+                    )
+                )
+            trailing.append(
+                ft.IconButton(
+                    ft.Icons.DELETE_OUTLINE,
+                    icon_size=17,
+                    icon_color=theme.NEUTRAL_600,
+                    tooltip=t("item.archive"),
+                    on_click=lambda e, i=item.id: self._archive(i),
+                )
+            )
+
+        return ft.Container(
+            ft.Row(
+                left + [body] + trailing,
+                spacing=theme.SPACE_3,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            bgcolor=theme.SURFACE,
+            border=ft.border.all(1, theme.NEUTRAL_900),
+            border_radius=theme.RADIUS_MD + 2,
+            padding=ft.padding.symmetric(theme.SPACE_4, theme.SPACE_4),
+            on_click=lambda e, i=item.id: self._edit(i),
+            ink=False,
+        )
+
+    # --- tiles (notes) ----------------------------------------------------
+
+    def _tiles(self, items: list[Item]) -> ft.Control:
+        return ft.Row(
+            [self._tile(item) for item in items],
+            wrap=True,
+            spacing=theme.SPACE_4,
+            run_spacing=theme.SPACE_4,
+        )
+
+    def _tile(self, item: Item) -> ft.Control:
+        open_ = item.id in self.expanded
+        rows: list[ft.Control] = [
+            ft.Row(
+                [
+                    ft.Container(
+                        theme.kicker(item.category or t("item.type.NOTE")), expand=True
+                    ),
+                    ft.Icon(
+                        ft.Icons.KEYBOARD_ARROW_UP if open_ else ft.Icons.KEYBOARD_ARROW_DOWN,
+                        size=16,
+                        color=theme.ACCENT if open_ else theme.NEUTRAL_600,
+                    ),
+                ]
+            ),
+            ft.Text(item.title, style=ft.TextStyle(size=theme.SIZE_H5, color=theme.TEXT)),
+            theme.muted(
+                t("wiki.updated", date=_short_date(item.updated_at)), size=theme.SIZE_SMALL
+            ),
+        ]
+        if open_:
+            rows.append(
+                theme.body(item.notes) if item.notes else theme.muted(t("wiki.empty_note"))
+            )
+            rows.append(
+                ft.Row(
+                    [
+                        theme.ghost_button(
+                            t("action.edit"),
+                            icon=ft.Icons.EDIT_OUTLINED,
+                            on_click=lambda e, i=item.id: self._edit(i),
+                        ),
+                        theme.ghost_button(
+                            t("item.archive"),
+                            icon=ft.Icons.ARCHIVE_OUTLINED,
+                            on_click=lambda e, i=item.id: self._archive(i),
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.END,
+                    spacing=theme.SPACE_1,
+                )
+            )
+        return ft.Container(
+            ft.Column(rows, spacing=theme.SPACE_2, tight=True),
+            width=TILE_WIDTH,
+            bgcolor=theme.SURFACE,
+            border=ft.border.all(1, theme.ACCENT_800 if open_ else theme.NEUTRAL_900),
+            border_radius=theme.RADIUS_MD + 2,
+            padding=theme.SPACE_4,
+            # Clicking the tile opens the note; editing has its own button, so
+            # reading a note never lands in a dialog.
+            on_click=lambda e, i=item.id: self._toggle_tile(i),
+            ink=False,
+        )
+
+    def _toggle_tile(self, item_id: int) -> None:
+        self.expanded.symmetric_difference_update({item_id})
+        self.refresh()
+
+    # --- actions ----------------------------------------------------------
 
     def _toggle_done(self, item_id: int, done: bool) -> None:
         items_service.set_done(item_id, done)
@@ -82,7 +319,17 @@ class ItemsListView:
         self.refresh()
         self.page.open(ft.SnackBar(ft.Text(t("item.archived"))))
 
+    def _convert(self, item_id: int) -> None:
+        """An idea becomes a task in place — the entry keeps its history."""
+        items_service.update(item_id, type=ItemType.TASK)
+        self.refresh()
+        self.page.open(ft.SnackBar(ft.Text(t("ideas.converted"))))
+
     def _edit(self, item_id: int) -> None:
         item = items_service.get(item_id)
         if item is not None:
             ItemDialog(self.page, on_saved=self.refresh, item=item).open()
+
+
+def _short_date(value: datetime | None) -> str:
+    return value.strftime("%d.%m.") if value else "–"
