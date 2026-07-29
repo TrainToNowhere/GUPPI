@@ -97,6 +97,7 @@ altogether.
 - **Chat** captures free-form input. The mode dropdown switches between *Erfassen* (default), *Fragen* (answers from
   your own data) and *Rückblick*
   (Markdown report for status reports/standups); it resets to *Erfassen* after every send. Every capture can be undone.
+  Answers are streamed: the text appears while the model writes it, instead of after a minute of "wird verarbeitet".
 - **Heute** shows today's appointments and due tasks, generates a day plan on demand, and resurfaces entries that have
   been sitting undated for 3+ weeks.
 - **Morning briefing** fires once a day from the configured time as a desktop notification and lands in the chat.

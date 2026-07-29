@@ -12,22 +12,42 @@ from datetime import datetime, time
 from sqlalchemy import select
 
 from workplanner.db.engine import session
-from workplanner.db.models import ChatMessage
+from workplanner.db.models import ChatMessage, ItemType
 from workplanner.llm import prompts
 from workplanner.llm.client import LlmClient
 from workplanner.services import agenda, settings
 
 
 def _today_data(now: datetime) -> str:
+    """Everything the briefing/day plan may talk about, each entry listed once.
+
+    Sections are disjoint: an entry due today shows up under "due/overdue",
+    never again under open tasks, goals or ideas.
+    """
     start = datetime.combine(now.date(), time(0, 0))
     end = datetime.combine(now.date(), time(23, 59))
-    appointments = [i for i in agenda.list_between(start, end) if i.type.value == "APPOINTMENT"]
-    due = [i for i in agenda.open_tasks(now) if i.due_at is not None and i.due_at <= end]
+    appointments = [i for i in agenda.list_between(start, end) if i.type is ItemType.APPOINTMENT]
+
+    tasks = agenda.open_items([ItemType.TASK], now)
+    due = [i for i in tasks if i.due_at is not None and i.due_at <= end]
+    seen = {i.id for i in due}
+
+    backlog = [i for i in agenda.backlog(now, limit=5) if i.id not in seen]
+    seen.update(i.id for i in backlog)
+
+    upcoming = [i for i in tasks if i.id not in seen]
+    goals = [i for i in agenda.open_items([ItemType.GOAL], now, limit=10) if i.id not in seen]
+    seen.update(i.id for i in goals)
+    ideas = [i for i in agenda.open_items([ItemType.IDEA], now, limit=10) if i.id not in seen]
+
     return (
         f"{prompts.current_date_line(now)}\n\n"
         f"Today's appointments:\n{agenda.format_items(appointments)}\n\n"
         f"Due/overdue tasks:\n{agenda.format_items(due)}\n\n"
-        f"Backlog candidates:\n{agenda.format_items(agenda.backlog(now, limit=5))}"
+        f"Other open tasks:\n{agenda.format_items(upcoming)}\n\n"
+        f"Open goals:\n{agenda.format_items(goals)}\n\n"
+        f"Ideas:\n{agenda.format_items(ideas)}\n\n"
+        f"Backlog candidates:\n{agenda.format_items(backlog)}"
     )
 
 

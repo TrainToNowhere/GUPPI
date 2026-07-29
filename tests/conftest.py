@@ -1,12 +1,25 @@
 import pytest
 
 from workplanner.db import engine as db_engine
+from workplanner.services import stream
 
 
 @pytest.fixture(autouse=True)
 def fresh_db(tmp_path):
     db_engine.init_db(f"sqlite:///{tmp_path}/test.db")
     yield
+
+
+@pytest.fixture(autouse=True)
+def clean_stream_buffers():
+    """The live answer buffers are process-wide; a leftover from a test that
+    stops mid-answer would show up as a running answer in the next one."""
+    yield
+    for capture_id in list(stream._buffers):
+        stream.finish(capture_id)
+
+
+CHUNK_SIZE = 8  # characters per streamed chunk in FakeLlmClient.generate
 
 
 class FakeLlmClient:
@@ -17,10 +30,16 @@ class FakeLlmClient:
         self.calls: list[tuple[str, str]] = []  # (feature, user message)
         self.thinking: dict[str, bool] = {}  # feature -> think flag it was called with
 
-    def generate(self, feature, system, user, model, think=False):
+    def generate(self, feature, system, user, model, think=False, on_token=None):
         self.calls.append((feature, user))
         self.thinking[feature] = think
-        return self.responses[feature].pop(0)
+        response = self.responses[feature].pop(0)
+        if on_token is not None:
+            # Same contract as the real client: chunks out AND the full text
+            # returned. Fixed-width slices, so the chunks join back exactly.
+            for start in range(0, len(response), CHUNK_SIZE):
+                on_token(response[start : start + CHUNK_SIZE])
+        return response
 
     def structured(self, feature, system, user, schema, model):
         self.calls.append((feature, user))

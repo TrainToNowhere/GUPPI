@@ -3,16 +3,27 @@
 UI details per lesson learned #10: auto-scroll on incoming answers,
 timestamps bottom-right in every bubble, and the mode dropdown jumps back to
 "capture" after every send.
+
+While an answer is being generated its tokens are shown as they arrive, from
+the live buffer in services/stream.py.
 """
 
 from __future__ import annotations
+
+import asyncio
+import logging
 
 import flet as ft
 
 from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from workplanner.i18n import t
 from workplanner.services import capture as capture_service
+from workplanner.services import stream
 from workplanner.services.voice import VoiceCapture, VoiceUnavailable
+
+# Repaint cadence for a streaming answer. Fast enough to read as typing, slow
+# enough that a repaint per token never happens.
+STREAM_POLL_SECONDS = 0.2
 
 
 class ChatView:
@@ -24,6 +35,11 @@ class ChatView:
             on_captured=self._on_voice_captured, on_error=self._on_voice_error
         )
         self._voice_message: str | None = None
+        # The bubble currently receiving live tokens, if any.
+        self._stream_capture_id: int | None = None
+        self._stream_text: ft.Text | None = None
+        self._stream_task_started = False
+        self._refreshed_for: int | None = None  # capture the loop already rebuilt for
         self.messages = ft.ListView(
             expand=True, spacing=10, padding=14, auto_scroll=True
         )
@@ -67,12 +83,17 @@ class ChatView:
 
     def refresh(self) -> None:
         rows: list[ft.Control] = []
+        self._stream_capture_id = None  # re-established by the bubbles below
+        self._stream_text = None
         for capture, message in capture_service.history():
             rows.append(self._user_bubble(capture))
             rows.append(self._response_bubble(capture, message))
         self.messages.controls = rows
         if self.messages.page is not None:
             self.messages.update()
+        if not self._stream_task_started:
+            self._stream_task_started = True
+            self.page.run_task(self._stream_loop)
 
     # --- bubbles ---------------------------------------------------------
 
@@ -124,6 +145,13 @@ class ChatView:
                     ]
                 )
             ]
+            if capture.status == CaptureStatus.PROCESSING:
+                # Live tokens render as plain text: growing Markdown flickers,
+                # because every unclosed ** or list item is re-laid-out as the
+                # next chunk completes it. The finished answer below is Markdown.
+                self._stream_capture_id = capture.id
+                self._stream_text = ft.Text(stream.get(capture.id), selectable=True)
+                content.insert(0, self._stream_text)
             return self._bubble(
                 content,
                 timestamp,
@@ -211,6 +239,49 @@ class ChatView:
         if summary.get("undone"):
             lines.append(ft.Text(t("chat.undone"), italic=True, size=12))
         return lines
+
+    # --- live answer -------------------------------------------------------
+
+    async def _stream_loop(self) -> None:
+        """Repaint the streaming bubble from the live buffer, for the lifetime
+        of the view.
+
+        Polling rather than a callback per token: the tokens arrive in the
+        worker thread, and one repaint per tick keeps the event loop free no
+        matter how fast the model writes. It also has to run continuously — a
+        capture goes from PENDING to PROCESSING with no event in between, so a
+        starting answer is something the view notices, not something it is told.
+        """
+        while True:
+            try:
+                self._stream_tick()
+            except Exception:  # noqa: BLE001 — a lifetime loop must survive
+                logging.getLogger(__name__).exception("stream tick failed")
+            await asyncio.sleep(STREAM_POLL_SECONDS)
+
+    def _stream_tick(self) -> None:
+        live = stream.active()
+        if live is None:
+            return
+        capture_id, text = live
+        if capture_id != self._stream_capture_id and capture_id != self._refreshed_for:
+            # First tokens of a new answer: rebuild once, so the bubble for this
+            # capture exists and can be filled from here on.
+            self._refreshed_for = capture_id
+            self.refresh()
+        # An empty buffer keeps the last text: the capture is finishing, and the
+        # refresh that swaps in the stored answer is already on its way.
+        if (
+            capture_id != self._stream_capture_id
+            or not text
+            or self._stream_text is None
+            or text == self._stream_text.value
+        ):
+            return
+        self._stream_text.value = text
+        if self._stream_text.page is not None:
+            self._stream_text.update()
+            self.messages.scroll_to(offset=-1)
 
     # --- actions -----------------------------------------------------------
 

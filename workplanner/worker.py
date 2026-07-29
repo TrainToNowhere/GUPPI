@@ -24,6 +24,7 @@ from workplanner.db.engine import session
 from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from workplanner.llm.client import LlmClient, SchemaValidationFailed
 from workplanner.pipeline import Pipeline
+from workplanner.services import stream
 from workplanner.worker_lock import WorkerLock
 
 log = logging.getLogger(__name__)
@@ -63,7 +64,9 @@ def process_one(client: LlmClient) -> bool:
     if capture is None:
         return False
     try:
-        pipeline = Pipeline(client)
+        # Tokens of the visible answer go into the live buffer for this capture;
+        # the chat views read it while the status is still PROCESSING.
+        pipeline = Pipeline(client, on_token=stream.collector(capture.id))
         if capture.mode == CaptureMode.ASK:
             summary = pipeline.process_ask(capture.raw_text)
         elif capture.mode == CaptureMode.REVIEW:
@@ -84,6 +87,10 @@ def process_one(client: LlmClient) -> bool:
             row.status = CaptureStatus.FAILED
             row.error_message = f"{type(e).__name__}: {e}"
             row.processed_at = datetime.now()
+    finally:
+        # The answer is in the DB (or the capture failed) — the live buffer has
+        # done its job and must not outlive the capture.
+        stream.finish(capture.id)
     return True
 
 

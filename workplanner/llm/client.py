@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 from abc import ABC, abstractmethod
-from typing import TypeVar
+from typing import Callable, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -33,8 +33,21 @@ class SchemaValidationFailed(Exception):
 
 class LlmClient(ABC):
     @abstractmethod
-    def generate(self, feature: str, system: str, user: str, model: str, think: bool = False) -> str:
-        """Free-text completion. think=True only for rare quality tasks (§4)."""
+    def generate(
+        self,
+        feature: str,
+        system: str,
+        user: str,
+        model: str,
+        think: bool = False,
+        on_token: Callable[[str], None] | None = None,
+    ) -> str:
+        """Free-text completion. think=True only for rare quality tasks (§4).
+
+        With on_token the answer is streamed: every chunk is handed over as it
+        arrives AND the full text is still returned, so callers that ignore the
+        stream behave exactly as before.
+        """
 
     @abstractmethod
     def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
@@ -80,9 +93,16 @@ class OllamaClient(LlmClient):
         return self._thinking_capable[model]
 
     def _chat(
-        self, messages: list[dict], model: str, format: dict | None = None, think: bool = False
+        self,
+        messages: list[dict],
+        model: str,
+        format: dict | None = None,
+        think: bool = False,
+        on_token: Callable[[str], None] | None = None,
     ) -> tuple[str, dict]:
         extra = {"think": think} if self._supports_thinking(model) else {}
+        if on_token is not None:
+            return self._stream_chat(messages, model, extra, on_token)
         response = self._client.chat(
             model=model,
             messages=messages,
@@ -96,10 +116,49 @@ class OllamaClient(LlmClient):
         }
         return response["message"]["content"], stats
 
-    def generate(self, feature: str, system: str, user: str, model: str, think: bool = False) -> str:
+    def _stream_chat(
+        self, messages: list[dict], model: str, extra: dict, on_token: Callable[[str], None]
+    ) -> tuple[str, dict]:
+        """Chunked variant of _chat, for free text only.
+
+        Streamed here means *displayed while it is written* — the caller still
+        gets the whole answer, and the inference log still gets one row with the
+        totals from the final chunk. Only `content` is passed on: a thinking
+        model streams its reasoning in `thinking`, which never belongs in a chat
+        bubble. Schema-constrained calls are deliberately not streamable —
+        partial JSON cannot be validated or shown.
+        """
+        parts: list[str] = []
+        stats = {"prompt_tokens": None, "output_tokens": None}
+        for chunk in self._client.chat(
+            model=model, messages=messages, options={"num_ctx": 8192}, stream=True, **extra
+        ):
+            piece = chunk["message"]["content"] or ""
+            if piece:
+                parts.append(piece)
+                on_token(piece)
+            if chunk.get("done"):
+                stats = {
+                    "prompt_tokens": chunk.get("prompt_eval_count"),
+                    "output_tokens": chunk.get("eval_count"),
+                }
+        return "".join(parts), stats
+
+    def generate(
+        self,
+        feature: str,
+        system: str,
+        user: str,
+        model: str,
+        think: bool = False,
+        on_token: Callable[[str], None] | None = None,
+    ) -> str:
         started = time.monotonic()
         content, stats = self._chat(
-            [{"role": "system", "content": system}, {"role": "user", "content": user}], model, think=think
+            [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            model,
+            think=think,
+            on_token=on_token,
         )
         log_inference(feature, model, int((time.monotonic() - started) * 1000), **stats)
         return content
