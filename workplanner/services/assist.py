@@ -53,14 +53,14 @@ def _today_data(now: datetime) -> str:
 
 def briefing_text(client: LlmClient, now: datetime | None = None) -> str:
     now = now or datetime.now()
-    model = settings.get("model_quality") or settings.get("model_standard") or "qwen3:8b"
+    model = settings.get("model_quality") or settings.get("model_standard") or settings.DEFAULT_MODEL
     # Runs once a day in the background — worth letting the model think.
     return client.generate("briefing", prompts.load("briefing"), _today_data(now), model, think=True)
 
 
 def day_plan_text(client: LlmClient, now: datetime | None = None) -> str:
     now = now or datetime.now()
-    model = settings.get("model_standard") or "qwen3:8b"
+    model = settings.get("model_standard") or settings.DEFAULT_MODEL
     return client.generate("day_plan", prompts.load("day_plan"), _today_data(now), model)
 
 

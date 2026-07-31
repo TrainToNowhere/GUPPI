@@ -5,6 +5,12 @@ from __future__ import annotations
 from workplanner.db.engine import session
 from workplanner.db.models import Setting
 
+# What a fresh install is set up with — the Makefile and the README pull
+# exactly these. Kept as names so the fallbacks elsewhere cannot drift away
+# from the default the setup actually installs.
+DEFAULT_MODEL = "qwen3.5:4b"
+DEFAULT_QUALITY_MODEL = "qwen3:14b"
+
 DEFAULTS: dict[str, str] = {
     "language": "de",
     "ollama_base_url": "http://localhost:11434",
@@ -12,8 +18,8 @@ DEFAULTS: dict[str, str] = {
     # model is enough and, unlike the 8B, fits on a 4 GB GPU. Empty means
     # "use the standard model", so an unpulled model can never break capture.
     "model_router": "",
-    "model_standard": "qwen3:8b",
-    "model_quality": "qwen3:14b",
+    "model_standard": DEFAULT_MODEL,
+    "model_quality": DEFAULT_QUALITY_MODEL,
     "briefing_time": "08:30",
 }
 

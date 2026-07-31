@@ -7,7 +7,13 @@ from datetime import datetime, timedelta
 from workplanner.db.models import ItemType
 from workplanner.services import items as items_service
 from workplanner.services import recurrence
-from workplanner.ui.views.appointments import DEFAULT_MINUTES, _minutes_of, _window_for
+from workplanner.ui.views.appointments import (
+    DEFAULT_MINUTES,
+    _clusters,
+    _lanes,
+    _minutes_of,
+    _window_for,
+)
 
 
 def _appointment(start: datetime, end: datetime | None):
@@ -70,3 +76,43 @@ def test_a_recurring_appointment_keeps_its_length():
     rolled = following[0]
     assert rolled.end_at is not None
     assert rolled.end_at - rolled.due_at == timedelta(minutes=45)
+
+
+# --- overlapping appointments share the width -----------------------------
+
+
+def placed(name: str, top: float, height: float) -> tuple:
+    """A drawn block; the layout only reads its geometry."""
+    return (name, top, height)
+
+
+def test_appointments_at_the_same_hour_end_up_in_separate_lanes():
+    cluster = _clusters([placed("A", 0, 54), placed("B", 10, 54)])
+    assert len(cluster) == 1, "two blocks at the same hour are one cluster"
+    lanes = _lanes(cluster[0])
+    assert [[e[0] for e in lane] for lane in lanes] == [["A"], ["B"]]
+
+
+def test_appointments_that_do_not_touch_stay_full_width():
+    clusters = _clusters([placed("A", 0, 54), placed("B", 58, 54)])
+    assert [[e[0] for e in c] for c in clusters] == [["A"], ["B"]]
+
+
+def test_a_chain_of_overlaps_is_one_cluster():
+    """A and C never meet, but B holds them in the same cluster — otherwise C
+    would be drawn over B."""
+    clusters = _clusters([placed("A", 0, 60), placed("B", 30, 60), placed("C", 70, 60)])
+    assert [[e[0] for e in c] for c in clusters] == [["A", "B", "C"]]
+
+
+def test_a_lane_is_reused_once_its_block_has_ended():
+    """Three blocks, but only two lanes: C fits under A."""
+    lanes = _lanes([placed("A", 0, 50), placed("B", 20, 100), placed("C", 60, 50)])
+    assert [[e[0] for e in lane] for lane in lanes] == [["A", "C"], ["B"]]
+
+
+def test_the_widest_block_of_a_cluster_leads():
+    """Sorted by start, then by length: the long entry takes the first lane, so
+    the short ones stack beside it instead of splitting it."""
+    cluster = _clusters([placed("kurz", 0, 26), placed("lang", 0, 120)])[0]
+    assert [e[0] for e in cluster] == ["lang", "kurz"]

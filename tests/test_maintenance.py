@@ -4,8 +4,7 @@ from conftest import FakeLlmClient
 
 from workplanner.db.engine import session
 from workplanner.db.models import Item, ItemType
-from workplanner.llm.schemas import CleanupSuggestion, CleanupSuggestions
-from workplanner.services import cleanup, inference, resurface
+from workplanner.services import inference, resurface
 from workplanner.services import items as items_service
 from workplanner.services import settings
 
@@ -18,72 +17,6 @@ def aged(item: Item, days: int) -> Item:
         row.created_at = stamp
         row.updated_at = stamp
     return items_service.get(item.id)
-
-
-# --- cleanup --------------------------------------------------------------
-
-
-def test_cleanup_only_offers_stale_candidates():
-    fresh = items_service.create(ItemType.TASK, "Heute angelegt")
-    old = aged(items_service.create(ItemType.TASK, "Alt"), days=30)
-    assert [i.id for i in cleanup.candidates()] == [old.id]
-    assert fresh.id not in [i.id for i in cleanup.candidates()]
-
-
-def test_cleanup_drops_hallucinated_ids():
-    old = aged(items_service.create(ItemType.TASK, "Alt"), days=30)
-    client = FakeLlmClient(
-        {
-            "cleanup": [
-                CleanupSuggestions(
-                    suggestions=[
-                        CleanupSuggestion(item_id=old.id, kind="OBSOLETE", reason="Termin vorbei."),
-                        CleanupSuggestion(item_id=9999, kind="DUPLICATE", reason="Erfunden."),
-                    ]
-                )
-            ]
-        }
-    )
-    suggestions = cleanup.suggest(client)
-    assert [s["item_id"] for s in suggestions] == [old.id]
-    assert suggestions[0]["title"] == "Alt"
-
-
-def test_cleanup_without_candidates_skips_inference():
-    items_service.create(ItemType.TASK, "Frisch")
-    client = FakeLlmClient({})
-    assert cleanup.suggest(client) == []
-    assert client.calls == []
-
-
-def test_cleanup_suggestion_archives_only_on_accept():
-    old = aged(items_service.create(ItemType.TASK, "Alt"), days=30)
-    client = FakeLlmClient(
-        {
-            "cleanup": [
-                CleanupSuggestions(
-                    suggestions=[CleanupSuggestion(item_id=old.id, kind="DONE", reason="Fertig.")]
-                )
-            ]
-        }
-    )
-    cleanup.suggest(client)
-    assert items_service.get(old.id).archived_at is None  # suggesting must not change data
-    cleanup.accept(old.id)
-    assert items_service.get(old.id).archived_at is not None
-
-
-def test_cleanup_is_due_weekly():
-    assert cleanup.is_due() is True  # never run before
-    cleanup.mark_run()
-    assert cleanup.is_due() is False
-    settings.set("cleanup_last_date", (datetime.now() - timedelta(days=8)).date().isoformat())
-    assert cleanup.is_due() is True
-
-
-def test_cleanup_is_due_with_corrupt_setting():
-    settings.set("cleanup_last_date", "not-a-date")
-    assert cleanup.is_due() is True
 
 
 # --- resurfacing ----------------------------------------------------------

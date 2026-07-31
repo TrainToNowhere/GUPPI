@@ -1,4 +1,4 @@
-"""Settings: language, Ollama URL, models, briefing time, export/import.
+"""Settings: language, Ollama URL, models, briefing time, sound, export/import.
 
 The GUI opens a native FilePicker for transfer; here the path is typed. It is
 prefilled with the same default name the GUI proposes, and ~ is expanded.
@@ -12,9 +12,10 @@ from pathlib import Path
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
-from textual.widgets import Button, Input, Label, Select, Static
+from textual.widgets import Button, Input, Label, Select, Static, Switch
 
 from workplanner.i18n import t
+from workplanner.services import announce
 from workplanner.services import ollama_check
 from workplanner.services import settings as settings_service
 from workplanner.services import transfer
@@ -63,6 +64,15 @@ class SettingsView(VerticalScroll):
 
         yield Label(t("settings.briefing_time"))
         yield Input(value=values.get("briefing_time") or "", id="briefing_time")
+
+        # Speech and chime share one stored value: switching one on switches
+        # the other off (see services/announce.py).
+        mode = announce.mode()
+        yield Label(t("settings.sound.speech"))
+        yield Switch(value=mode == announce.SPEECH, id="sound-speech")
+        yield Label(t("settings.sound.chime"))
+        yield Switch(value=mode == announce.CHIME, id="sound-chime")
+        yield Static(t("settings.sound.hint"), classes="hint")
 
         yield Button(t("action.save"), variant="primary", id="save-settings")
 
@@ -114,6 +124,26 @@ class SettingsView(VerticalScroll):
         elif event.button.id == "import":
             self._import()
 
+    def on_switch_changed(self, event: Switch.Changed) -> None:
+        """Only one of the two announcement channels may be on."""
+        pairs = {"sound-speech": "sound-chime", "sound-chime": "sound-speech"}
+        other_id = pairs.get(event.switch.id or "")
+        if other_id is None or not event.value:
+            return
+        other = self.query_one(f"#{other_id}", Switch)
+        if other.value:
+            # Programmatic, so it must not bounce back into this handler.
+            with other.prevent(Switch.Changed):
+                other.value = False
+        announce.preview(announce.SPEECH if event.switch.id == "sound-speech" else announce.CHIME)
+
+    def _sound_mode(self) -> str:
+        if self.query_one("#sound-speech", Switch).value:
+            return announce.SPEECH
+        if self.query_one("#sound-chime", Switch).value:
+            return announce.CHIME
+        return announce.OFF
+
     def _value(self, widget_id: str) -> str:
         widget = self.query_one(f"#{widget_id}")
         raw = widget.value if isinstance(widget, Input) else str(widget.value)
@@ -122,6 +152,7 @@ class SettingsView(VerticalScroll):
     def action_save(self) -> None:
         for key in ("language", "ollama_base_url", "model_router", "model_standard", "model_quality", "briefing_time"):
             settings_service.set(key, self._value(key))
+        announce.set_mode(self._sound_mode())
         self.notify(t("settings.saved"))
         self.on_saved()
 

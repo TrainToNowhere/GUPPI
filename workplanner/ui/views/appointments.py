@@ -6,6 +6,14 @@ time, so "where am I in the week" is answered before anything is read.
 
 An appointment with an end is drawn at its real length; one without falls back
 to `DEFAULT_MINUTES`, so an open-ended entry still reads as a block.
+
+Blocks that would sit on top of each other share the width instead: everything
+that overlaps on screen forms a cluster, the cluster is split into as many
+lanes as it needs, and the lanes divide the column between them. Two entries at
+the same hour end up half a column wide each, side by side — the way a calendar
+draws them. The lanes are computed on the *drawn* geometry, not on the times,
+so two entries whose blocks touch because of the minimum height are separated
+too.
 """
 
 from __future__ import annotations
@@ -33,6 +41,8 @@ GUTTER_WIDTH = 62
 HEADER_HEIGHT = 52
 DEFAULT_MINUTES = 60  # fallback length for an appointment with an open end
 MIN_BLOCK_HEIGHT = 26
+BLOCK_INSET = 3  # air between a block and the column edge
+LANE_GAP = 2  # air between two blocks sharing an hour
 
 
 class AppointmentsView:
@@ -222,11 +232,7 @@ class AppointmentsView:
             spacing=0,
             tight=True,
         )
-        layers: list[ft.Control] = [lines]
-        for item in by_day.get(day, []):
-            block = self._block(item)
-            if block is not None:
-                layers.append(block)
+        layers: list[ft.Control] = [lines] + self._blocks(by_day.get(day, []))
         if is_today:
             now_line = self._now_line()
             if now_line is not None:
@@ -243,20 +249,76 @@ class AppointmentsView:
             border=ft.border.only(left=ft.BorderSide(1, theme.NEUTRAL_900)),
         )
 
-    def _block(self, item: Item) -> ft.Control | None:
-        offset = self._offset_for(item.due_at)
-        if offset is None:
-            return None
-        minutes = _minutes_of(item)
-        height = max(MIN_BLOCK_HEIGHT, HOUR_HEIGHT * minutes / 60 - 4)
+    def _blocks(self, items: list[Item]) -> list[ft.Control]:
+        """The day's blocks, with everything that overlaps sharing the width."""
+        placed = []
+        for item in items:
+            offset = self._offset_for(item.due_at)
+            if offset is None:
+                continue  # outside the drawn window
+            height = max(MIN_BLOCK_HEIGHT, HOUR_HEIGHT * _minutes_of(item) / 60 - 4)
+            placed.append((item, offset, height))
+
+        controls: list[ft.Control] = []
+        for cluster in _clusters(placed):
+            if len(cluster) == 1:
+                item, top, height = cluster[0]
+                controls.append(self._block(item, top, height))
+                continue
+            lanes = _lanes(cluster)
+            top = min(entry[1] for entry in cluster)
+            bottom = max(entry[1] + entry[2] for entry in cluster)
+            controls.append(
+                ft.Container(
+                    ft.Row(
+                        [
+                            ft.Container(
+                                ft.Stack(
+                                    [
+                                        # Positioned inside the cluster, so the
+                                        # lane knows nothing about the day.
+                                        self._block(
+                                            item, offset - top, height, inset=0, compact=True
+                                        )
+                                        for item, offset, height in lane
+                                    ]
+                                ),
+                                expand=True,
+                            )
+                            for lane in lanes
+                        ],
+                        spacing=LANE_GAP,
+                        expand=True,
+                    ),
+                    top=top,
+                    left=BLOCK_INSET,
+                    right=BLOCK_INSET,
+                    height=bottom - top,
+                )
+            )
+        return controls
+
+    def _block(
+        self,
+        item: Item,
+        offset: float,
+        height: float,
+        inset: int = BLOCK_INSET,
+        compact: bool = False,
+    ) -> ft.Control:
+        # A block sharing its hour is half a column wide or less, so it shows
+        # the start only — "09:00–11:00" would wrap over three lines and push
+        # the title out of its own block.
         label = item.due_at.strftime("%H:%M")
-        if item.end_at is not None:
+        if item.end_at is not None and not compact:
             label += f"–{item.end_at.strftime('%H:%M')}"
         return ft.Container(
             ft.Column(
                 [
                     ft.Text(
                         label,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
                         style=ft.TextStyle(size=theme.SIZE_META, color=theme.ACCENT_200),
                     ),
                     ft.Text(
@@ -270,9 +332,12 @@ class AppointmentsView:
                 tight=True,
             ),
             top=offset,
-            left=3,
-            right=3,
+            left=inset,
+            right=inset,
             height=height,
+            # A shared lane can be too narrow for the title; hovering says what
+            # the block is without opening it.
+            tooltip=f"{label} · {item.title}",
             bgcolor=theme.ACCENT_800,
             border=ft.border.only(left=ft.BorderSide(2, theme.ACCENT_500)),
             border_radius=theme.RADIUS_SM,
@@ -315,6 +380,41 @@ class AppointmentsView:
 
 def _monday_of(day: date) -> date:
     return day - timedelta(days=day.weekday())
+
+
+# Both take and return "placed" entries — (item, top, height) triples. Only the
+# geometry is read, so they are testable without a page or a database.
+
+
+def _clusters(placed: list[tuple]) -> list[list[tuple]]:
+    """Split a day into runs of blocks that overlap on screen.
+
+    A cluster grows as long as the next block starts before the furthest end
+    reached so far — 9:00–11:00 and 10:00–10:30 and 10:15–12:00 are one
+    cluster of three, even though the first and the third never meet directly.
+    """
+    clusters: list[list[tuple]] = []
+    for entry in sorted(placed, key=lambda e: (e[1], -e[2])):
+        if clusters and entry[1] < max(e[1] + e[2] for e in clusters[-1]):
+            clusters[-1].append(entry)
+        else:
+            clusters.append([entry])
+    return clusters
+
+
+def _lanes(cluster: list[tuple]) -> list[list[tuple]]:
+    """Deal a cluster into lanes: each block goes into the first lane whose
+    last block has already ended, so a cluster uses as few lanes as it can."""
+    lanes: list[list[tuple]] = []
+    for entry in cluster:
+        for lane in lanes:
+            last = lane[-1]
+            if last[1] + last[2] <= entry[1]:
+                lane.append(entry)
+                break
+        else:
+            lanes.append([entry])
+    return lanes
 
 
 def _minutes_of(item: Item) -> int:

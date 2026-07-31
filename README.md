@@ -1,166 +1,107 @@
 # Work Planner
 
-Local-first AI work organizer — desktop port of the AI Planner Android app. All AI features run fully locally
-via [Ollama](https://ollama.com); no data leaves the machine. See `DESKTOP_PLAN.md` for the full plan.
+Everything you have to do arrives as a sentence — in a meeting, on the way to the car, in the middle of something
+else. Task managers make you stop and fill in a form instead, so it never gets written down.
 
-## Setup
+Work Planner takes the sentence. You type or dictate "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das
+Angebot kalkulieren" and a local AI turns it into an appointment and a task, with date, category and tags. Nothing is
+sent anywhere: the models run on your own machine via [Ollama](https://ollama.com), the data lives in one SQLite file
+next to them.
+
+## What it does
+
+- **Capture** — one input for everything. The AI decides what an entry is (task, appointment, idea, goal, note), when
+  it is due and where it belongs. Every capture can be undone.
+- **Ask** — questions answered from your own entries. Read-only: asking can never create or change anything.
+- **Review** — a Markdown report of what happened, for a status meeting or a standup.
+- **Heute** — the day as one timeline of appointments and due tasks, a day plan on request, and a morning briefing
+  that arrives as a desktop notification.
+- **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
+  bell. One of the two, switched on in the settings.
+- **Voice input** — press the mic, speak, press again. Transcribed locally with faster-whisper.
+- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas and goals are the same list down to the four
+  filter chips, each carrying its count; appointments get a week grid where entries sharing an hour split the column
+  between them, notes a tile grid. Recurring entries roll on their own.
+- **Export/import** — full JSON including the archive; the AI Planner Android export can be read back in.
+- **Two frontends** — a desktop app and a terminal app on the same database.
+
+## Install
+
+On Linux, `make` does the whole thing — virtualenv, dependencies, Ollama, the models and the voice — and starts the
+app:
+
+```bash
+make            # set up and run
+make setup      # set up only
+make help       # every target with one line about it
+```
+
+By hand, or on Windows:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e .
+pip install -e ".[extras,tui]"   # plain "-e ." also works, see below
 ```
 
-For phase-2+ features (voice capture, notifications):
+Install [Ollama](https://ollama.com) and pull the models the app is configured for:
 
 ```bash
-pip install -e ".[extras]"
+ollama pull qwen3.5:4b           # standard: capture, questions
+ollama pull qwen3:14b            # quality: review and briefing
 ```
 
-Without the extras the app runs fine: reminders fall back to a log line and voice input stays switched off.
+The app checks both at startup and says so in a banner if something is missing; manual entry works without Ollama.
+Both models can be changed in the settings — the router (stage one, a three-way classification) can run on something
+much smaller.
 
-### Ollama
+Without the extras the app also runs, it just gets quieter: reminders fall back to a log line, voice input and spoken
+notifications stay off. `tui` is only needed for the terminal frontend.
 
-Install Ollama and pull the default models:
+### A voice that does not sound like a machine
+
+Spoken notifications use a [Piper](https://github.com/OHF-Voice/piper1-gpl) voice if one is installed:
 
 ```bash
-ollama pull qwen3.5:4b
-ollama pull qwen3:14b
+make voice                       # or: VOICE=de_DE-kerstin-low make voice
 ```
 
-The app checks at startup whether Ollama is running and the configured models are available, and shows instructions in a
-banner otherwise. Manual item management works without Ollama.
+```bash
+# the same by hand
+python -m piper.download_voices de_DE-thorsten-medium \
+    --download-dir ~/.local/share/WorkPlanner/piper
+```
+
+The voice is picked by the app's language (`de_…` for German), runs offline from then on, and takes about a tenth of a
+second per notification. More voices: [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices). Without a
+model the app speaks in the system voice (speech-dispatcher, espeak, macOS `say`, Windows SAPI) — always available,
+unmistakably robotic.
 
 ## Run
 
 ```bash
-workplanner
-# or
-python -m workplanner.main
+make run           # or: workplanner
+make tui           # or: workplanner-tui
 ```
 
-The SQLite database lives in the platform data dir (Linux: `~/.local/share/WorkPlanner/`, Windows:
-`%LOCALAPPDATA%\WorkPlanner\`).
+The database, the log and the voice models live in the platform data dir (Linux `~/.local/share/WorkPlanner/`,
+Windows `%LOCALAPPDATA%\WorkPlanner\`). `make log` follows the log, `make doctor` prints what is installed and what
+the app would actually use.
 
-### Look and feel
-
-The desktop UI follows the **Nocturne** design system: a compact dark interface on a near-neutral blue-grey ground,
-Inter at medium weight, 8px radii, and a single blurple accent used as a line rather than a fill. Every color, spacing
-step and radius comes from `workplanner/ui/theme.py`, which also carries the building blocks the views compose
-(`card`, `section_title`, `chip`, `primary_button`, `text_field`, …). Change the look there rather than in a view, and
-take a token over a literal — a hard-coded hex in a view is a bug.
-
-Inter ships with the app in `workplanner/ui/assets/fonts/` (OFL, license alongside), so the typeface loads without a
-network round trip; `main.py` hands that directory to Flet as its assets dir.
-
-The system's look is not only its tokens. Two page-level treatments come from its templates rather than `styles.css`,
-and both live in `theme.py`: the **lit ground** (`theme.ground` — an accent bloom from the top right and a black
-fall-off at the lower left over the ground token, so panels sink into the page instead of sitting on a flat fill), and
-the **section mark** (`theme.section_title` — a solid short accent dash leading an uppercase accent label, the system's
-"the accent is a line and a mark").
-
-Three rules of the system are easy to break by accident:
-
-- **The accent is never a fill.** Primary actions are an accent outline on transparent; every button variant in the
-  theme lands on that treatment, so a `FilledButton` reached for by habit still cannot flood it.
-- **Headings stop at weight 500.** Hierarchy is size and space, never bold.
-- **There are no dividers.** Sections are separated by whitespace from the spacing scale — that is why `theme.py` has
-  no rule/divider helper and `section_title` carries its own leading space.
-
-The shell itself (`workplanner/ui/shell.py`) is built to the mockups in `mockup/`: a custom title bar (the OS bar is
-hidden, so brand, breadcrumb, active model and window buttons share one strip), a sidebar grouped into Planen / Denken /
-System with live counts, and a page header carrying each view's title, subline, search and single primary action. A view
-opts into the header by exposing `subtitle`, `primary_action` and `on_search` — the shell reaches no further into it.
-
-One deliberate deviation: the system prescribes Phosphor icons, while Flet ships Material only.
-
-### Appointments have a duration
-
-`items.end_at` (migration `0003`) holds an appointment's end. It is optional: an entry without one is drawn at a
-default hour in the week grid, and the grid widens its hour window so an early or late entry is never hidden. A
-recurring appointment keeps its length when it rolls.
-
-### Terminal frontend
-
-A second frontend built on [Textual](https://textual.textualize.io) runs the same app in the terminal — same database,
-same services, only the rendering differs:
-
-```bash
-pip install -e ".[tui]"
-workplanner-tui
-# or
-python -m workplanner.tui.main
-```
-
-All eleven views are ported — today dashboard, chat, the four item lists, appointments, categories, cleanup, inference
-and settings — including item create/edit, export/import and voice input.
-
-Navigation: `↑/↓` in the sidebar switches the view, `Enter` jumps into it, `Esc` goes back to the sidebar.
-
-| Where                             | Keys                                                                                                                                 |
-|-----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| Global                            | `Ctrl+N` new entry (type follows the view) · `Ctrl+P` command palette · `Ctrl+B` hide sidebar · `F5` re-check Ollama · `Ctrl+Q` quit |
-| Heute                             | `p` day plan · `r` refresh                                                                                                           |
-| Chat                              | `Enter` send · `Ctrl+M` cycle mode · `F2` or `Ctrl+R` or the mic button: voice recording                                             |
-| Lists (tasks, ideas, goals, wiki) | `Enter` edit · `Space` done · `a` archive · `n` new · `r` refresh                                                                    |
-| Termine                           | `Enter` edit, or create on the highlighted free day · `n` new                                                                        |
-| Kategorien                        | `Enter` open · `Backspace` back                                                                                                      |
-| Aufräumen                         | `s` ask for suggestions, then confirm each one                                                                                       |
-| Item dialog                       | `Ctrl+S` save · `Esc` cancel                                                                                                         |
-
-The dialog has no date picker — the due date is typed: `31.12.2026 14:30`, `31.12.`, `2026-12-31`, `heute`, `morgen`
-or `+3` (in three days). The time is optional everywhere.
-
-Voice input has three triggers on purpose: IDE terminals bind function keys themselves (JetBrains uses F2), so if the
-key does nothing, use `Ctrl+R` or click the mic button.
-
-### Log
-
-Both frontends log to `workplanner.log` in the data dir (rotating, 4 × 1 MB). Toasts and banners can only carry a
-one-line message; the traceback behind a failed dictation or a failed capture is in there.
-
-```bash
-tail -f ~/.local/share/WorkPlanner/workplanner.log
-workplanner-tui --debug        # DEBUG level, including the app's own modules
-```
-
-Running the TUI and the desktop app at the same time is fine. Both poll the same capture outbox, so an OS file lock
-(`workplanner/worker_lock.py`, `worker.lock` in the data dir) decides which process works the queue; the other one says
-so in a banner and takes over within five seconds of the holder exiting. The lock lives on the open file descriptor, so
-a crash releases it — there is no stale lock to clean up. `workplanner-tui --no-worker` opts out of processing
-altogether.
-
-## Features
-
-- **Chat** captures free-form input. The mode dropdown switches between *Erfassen* (default), *Fragen* (answers from
-  your own data) and *Rückblick* (Markdown report for status reports/standups). The chosen mode **stays** until it is
-  changed: it used to fall back to *Erfassen* after every send, which quietly turned a follow-up question into a
-  capture — and the router then extracted an entry out of the question. *Fragen* only reads; it can never write.
-  Every capture can be undone.
-  Answers are streamed: the text appears while the model writes it, instead of after a minute of "wird verarbeitet".
-- **Heute** shows today's appointments and due tasks, generates a day plan on demand, and resurfaces entries that have
-  been sitting undated for 3+ weeks.
-- **Morning briefing** fires once a day from the configured time as a desktop notification and lands in the chat.
-- **Voice input** (optional): mic button in the chat (TUI also `F2` / `Ctrl+R`) — press, speak, press again.
-  Transcription is local (faster-whisper, `small` by default); the text goes into the same capture queue as typing. The
-  model is loaded from the local cache, so after the first download nothing goes online for a dictation.
-- **Aufräumen** asks the quality model for conservative cleanup suggestions — nothing is archived without a
-  per-suggestion confirmation.
-- **Inferenz** logs latency, throughput and validation retries per model, which is what model decisions are based on.
-- **Export/import** (settings): full JSON including the archive. Import appends and also reads the AI Planner Android
-  export (shopping items are skipped).
+Running the desktop app and the terminal app at the same time is fine: both poll the same capture queue, and a file
+lock decides which process works it — the other one says so in a banner and takes over within five seconds of the
+holder exiting.
 
 ## Development
 
-Migrations use Alembic; the app upgrades to head automatically at startup. To create a new migration during development:
-
 ```bash
-alembic revision --autogenerate -m "describe change"
+make test                              # pytest, installs the dev extra if needed
+make migrate                           # alembic upgrade head (the app does this at startup too)
+make revision m="describe change"      # new migration from the models
 ```
 
-## Tests
+`make swap` is not part of the setup: it rebuilds the machine's swapfile (`sudo`, `SWAP_MB` MiB) to give local
+inference room to spill. Run it when you mean it.
 
-```bash
-pip install -e ".[dev]"
-pytest
-```
+The design system, the keyboard map of the terminal frontend and the rules the views are built to live in the module
+docstrings — `workplanner/ui/theme.py` and `workplanner/tui/` are the places to start.

@@ -1,14 +1,21 @@
 """One view for every item type, built to the mockups in `mockup/`.
 
-Three shapes, chosen by type:
+Two shapes, not four:
 
-* tasks and goals — a filter chip row over rows that carry a checkbox, the
-  entry's category as a tag, its priority and an archive action;
-* ideas — the same rows without priority, but with the conversion action that
-  turns a raw idea into a task ("rohes bleibt roh, bis du es umwandelst");
-* notes — a tile grid, since a note is a page rather than a line. A tile
-  expands in place to show the note; editing is deliberately behind its own
-  button, so opening a note to read it never puts it in an editor.
+* tasks, ideas and goals — the same list, down to the filter chips, the
+  checkbox and the actions. They are separate tabs because a goal is not a
+  task, not because they behave differently; anything that made one of them
+  special (ideas had no filters and a checkbox that archived) was a bug, not a
+  feature. Ideas keep exactly one thing of their own: the action that turns a
+  raw idea into a task ("rohes bleibt roh, bis du es umwandelst").
+* notes — a tile grid, since a note is a page rather than a line.
+
+Each of the four filter chips carries its own count, so the shape of a list is
+readable without clicking through it.
+
+Every tile opens in place: clicking it unfolds its notes and its actions
+instead of jumping into a dialog. Editing is deliberately behind its own
+button, so opening an entry to read it never puts it in an editor.
 """
 
 from __future__ import annotations
@@ -67,7 +74,7 @@ class ItemsListView:
         )
         self.filter = "open"  # open | today | done | all — tasks and goals only
         self.query = ""
-        self.expanded: set[int] = set()  # note tiles currently opened
+        self.expanded: set[int] = set()  # tiles currently unfolded
         self.body = ft.Column(
             [],
             spacing=theme.SPACE_2,
@@ -85,15 +92,7 @@ class ItemsListView:
     # --- data -------------------------------------------------------------
 
     def _items(self) -> list[Item]:
-        items = items_service.list_active(self.item_type)
-        if self.item_type in (ItemType.TASK, ItemType.GOAL):
-            if self.filter == "open":
-                items = [i for i in items if not i.done]
-            elif self.filter == "done":
-                items = [i for i in items if i.done]
-            elif self.filter == "today":
-                today = date.today()
-                items = [i for i in items if i.due_at and i.due_at.date() <= today]
+        items = self._filtered(items_service.list_active(self.item_type), self.filter)
         if self.query:
             needle = self.query.casefold()
             items = [
@@ -105,10 +104,23 @@ class ItemsListView:
             ]
         return items
 
+    @staticmethod
+    def _filtered(items: list[Item], key: str) -> list[Item]:
+        """One filter rule for every list, so the four chips mean the same
+        thing in Aufgaben, Ideen and Ziele."""
+        if key == "open":
+            return [i for i in items if not i.done]
+        if key == "done":
+            return [i for i in items if i.done]
+        if key == "today":
+            today = date.today()
+            return [i for i in items if i.due_at and i.due_at.date() <= today]
+        return items
+
     def refresh(self) -> None:
         items = self._items()
         controls: list[ft.Control] = []
-        if self.item_type in (ItemType.TASK, ItemType.GOAL):
+        if self.item_type is not ItemType.NOTE:
             controls.append(self._filters())
         if not items:
             controls.append(theme.empty_state(t("list.empty")))
@@ -130,12 +142,14 @@ class ItemsListView:
     # --- filters ----------------------------------------------------------
 
     def _filters(self) -> ft.Control:
-        open_count = len([i for i in items_service.list_active(self.item_type) if not i.done])
+        # Every chip carries its count, not just the first one: "Erledigt" with
+        # no number next to "Offen (5)" reads as a different kind of thing.
+        # Counted before the search, so the chips stay the shape of the list
+        # rather than of the query.
+        all_items = items_service.list_active(self.item_type)
         options = [
-            ("open", t("tasks.filter.open", n=open_count)),
-            ("today", t("tasks.filter.today")),
-            ("done", t("tasks.filter.done")),
-            ("all", t("tasks.filter.all")),
+            (key, t(f"tasks.filter.{key}", n=len(self._filtered(all_items, key))))
+            for key in ("open", "today", "done", "all")
         ]
         return ft.Container(
             ft.Row(
@@ -159,26 +173,24 @@ class ItemsListView:
     # --- rows -------------------------------------------------------------
 
     def _row(self, item: Item) -> ft.Control:
+        """A task/goal/idea tile: the line itself, and — once unfolded — its
+        notes and its actions. The tile never opens the editor; `Bearbeiten`
+        does, exactly as in the wiki grid."""
+        open_ = item.id in self.expanded
         lang = get_language()
         meta = [p for p in (due_label(item.due_at, lang),) if p]
         if item.tags:
             meta.append(" ".join(f"#{tag}" for tag in item.tags))
 
-        left: list[ft.Control] = []
-        if item.type in (ItemType.TASK, ItemType.GOAL):
-            left.append(
-                ft.Checkbox(
-                    value=item.done,
-                    on_change=lambda e, i=item.id: self._toggle_done(i, e.control.value),
-                )
+        # The same checkbox in all three lists: it ticks the entry off. It used
+        # to archive an idea instead — the same control silently doing
+        # something irreversible in one tab out of three.
+        left: list[ft.Control] = [
+            ft.Checkbox(
+                value=item.done,
+                on_change=lambda e, i=item.id: self._toggle_done(i, e.control.value),
             )
-        elif item.type is ItemType.IDEA:
-            left.append(
-                ft.Checkbox(
-                    value=False,
-                    on_change=lambda e, i=item.id: self._archive(i),
-                )
-            )
+        ]
 
         title = ft.Text(
             item.title,
@@ -198,45 +210,72 @@ class ItemsListView:
         trailing: list[ft.Control] = []
         if item.category:
             trailing.append(theme.tag(item.category, fill=theme.NEUTRAL_800, color=theme.NEUTRAL_200))
-        if item.type is ItemType.IDEA:
+        if item.priority is not None and item.type is not ItemType.IDEA:
             trailing.append(
+                ft.Text(
+                    t(f"item.priority.{item.priority.value}"),
+                    style=ft.TextStyle(
+                        size=theme.SIZE_SMALL, color=PRIORITY_COLORS[item.priority]
+                    ),
+                )
+            )
+        trailing.append(
+            ft.Icon(
+                ft.Icons.KEYBOARD_ARROW_UP if open_ else ft.Icons.KEYBOARD_ARROW_DOWN,
+                size=16,
+                color=theme.ACCENT if open_ else theme.NEUTRAL_600,
+            )
+        )
+
+        rows: list[ft.Control] = [
+            ft.Row(
+                left + [body] + trailing,
+                spacing=theme.SPACE_3,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
+        ]
+        if open_:
+            rows.append(self._details(item))
+        return ft.Container(
+            ft.Column(rows, spacing=theme.SPACE_3, tight=True),
+            bgcolor=theme.SURFACE,
+            border=ft.border.all(1, theme.ACCENT_800 if open_ else theme.NEUTRAL_900),
+            border_radius=theme.RADIUS_MD + 2,
+            padding=ft.padding.symmetric(theme.SPACE_4, theme.SPACE_4),
+            on_click=lambda e, i=item.id: self._toggle_tile(i),
+            ink=False,
+        )
+
+    def _details(self, item: Item) -> ft.Control:
+        """The unfolded half of a row: the entry's notes over its actions."""
+        actions: list[ft.Control] = [
+            theme.ghost_button(
+                t("action.edit"),
+                icon=ft.Icons.EDIT_OUTLINED,
+                on_click=lambda e, i=item.id: self._edit(i),
+            )
+        ]
+        if item.type is ItemType.IDEA:
+            actions.append(
                 theme.ghost_button(
                     f"→ {t('ideas.to_task')}",
                     on_click=lambda e, i=item.id: self._convert(i),
                 )
             )
-        else:
-            if item.priority is not None:
-                trailing.append(
-                    ft.Text(
-                        t(f"item.priority.{item.priority.value}"),
-                        style=ft.TextStyle(
-                            size=theme.SIZE_SMALL, color=PRIORITY_COLORS[item.priority]
-                        ),
-                    )
-                )
-            trailing.append(
-                ft.IconButton(
-                    ft.Icons.DELETE_OUTLINE,
-                    icon_size=17,
-                    icon_color=theme.NEUTRAL_600,
-                    tooltip=t("item.archive"),
-                    on_click=lambda e, i=item.id: self._archive(i),
-                )
+        actions.append(
+            theme.ghost_button(
+                t("item.archive"),
+                icon=ft.Icons.ARCHIVE_OUTLINED,
+                on_click=lambda e, i=item.id: self._archive(i),
             )
-
-        return ft.Container(
-            ft.Row(
-                left + [body] + trailing,
-                spacing=theme.SPACE_3,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            bgcolor=theme.SURFACE,
-            border=ft.border.all(1, theme.NEUTRAL_900),
-            border_radius=theme.RADIUS_MD + 2,
-            padding=ft.padding.symmetric(theme.SPACE_4, theme.SPACE_4),
-            on_click=lambda e, i=item.id: self._edit(i),
-            ink=False,
+        )
+        return ft.Column(
+            [
+                theme.body(item.notes) if item.notes else theme.muted(t("item.no_notes")),
+                ft.Row(actions, alignment=ft.MainAxisAlignment.END, spacing=theme.SPACE_1),
+            ],
+            spacing=theme.SPACE_2,
+            tight=True,
         )
 
     # --- tiles (notes) ----------------------------------------------------

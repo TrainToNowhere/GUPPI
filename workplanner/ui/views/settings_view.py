@@ -1,8 +1,8 @@
 """Settings, built to `mockup/`: three labelled groups, each one card.
 
-Interface (language, briefing time), AI models (one field per role, each with
-the line that says what that role is for), and Data (where the database lives,
-plus export/import).
+Interface (language, briefing time, how a notification announces itself), AI
+models (one field per role, each with the line that says what that role is
+for), and Data (where the database lives, plus export/import).
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import flet as ft
 
 from workplanner import paths
 from workplanner.i18n import t
+from workplanner.services import announce
 from workplanner.services import ollama_check
 from workplanner.services import settings as settings_service
 from workplanner.services import transfer
@@ -112,6 +113,22 @@ class SettingsView:
             width=FIELD_WIDTH,
         )
 
+        # The two announcement switches share one stored value, so the pair can
+        # never both be on — see services/announce.py.
+        self.sound_mode = announce.mode()
+        self.speech_sw = ft.Switch(
+            label=t("settings.sound.speech"),
+            value=self.sound_mode == announce.SPEECH,
+            active_color=theme.ACCENT,
+            on_change=lambda e: self._set_sound(announce.SPEECH, e.control.value),
+        )
+        self.chime_sw = ft.Switch(
+            label=t("settings.sound.chime"),
+            value=self.sound_mode == announce.CHIME,
+            active_color=theme.ACCENT,
+            on_change=lambda e: self._set_sound(announce.CHIME, e.control.value),
+        )
+
         interface = [
             self.language_dd,
             theme.muted(t("settings.language.restart"), size=theme.SIZE_META),
@@ -120,6 +137,9 @@ class SettingsView:
                 spacing=theme.SPACE_4,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
+            self.speech_sw,
+            self.chime_sw,
+            theme.muted(t("settings.sound.hint"), size=theme.SIZE_META),
         ]
 
         models: list[ft.Control] = [
@@ -169,6 +189,24 @@ class SettingsView:
                 )
             ]
         )
+
+    # --- notification sound -----------------------------------------------
+
+    def _set_sound(self, channel: str, enabled: bool) -> None:
+        """One switch on means the other goes off; the pair is one setting."""
+        if enabled:
+            self.sound_mode = channel
+        elif self.sound_mode == channel:
+            self.sound_mode = announce.OFF
+        self.speech_sw.value = self.sound_mode == announce.SPEECH
+        self.chime_sw.value = self.sound_mode == announce.CHIME
+        if self.speech_sw.page is not None:
+            self.speech_sw.update()
+            self.chime_sw.update()
+        # Switching one on plays it once: whether the machine can actually
+        # speak or beep is something you want to hear here, not at 08:30.
+        if enabled:
+            announce.preview(channel)
 
     # --- export / import --------------------------------------------------
 
@@ -226,5 +264,6 @@ class SettingsView:
         settings_service.set("model_standard", (self.model_standard_dd.value or "").strip())
         settings_service.set("model_quality", (self.model_quality_dd.value or "").strip())
         settings_service.set("briefing_time", (self.briefing_tf.value or "").strip())
+        announce.set_mode(self.sound_mode)
         self.page.open(ft.SnackBar(ft.Text(t("settings.saved"))))
         self.on_saved()

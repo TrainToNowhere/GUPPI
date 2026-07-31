@@ -1,8 +1,13 @@
-"""The Today dashboard, built to `mockup/` — a wide column beside a right rail.
+"""The Today dashboard, built to `mockup/` — one column, no right rail.
 
-Left: the morning briefing as a lit card, then the day plan as a timeline of
-the day's appointments and due tasks. Right: what is coming up, what is due,
-and a quick-capture box that drops straight into the outbox.
+The morning briefing as a lit card, then the day plan as a timeline of the
+day's appointments and due tasks.
+
+The timeline is the day's only list. The rail used to repeat it in two cards
+("Heute anstehend", "Fällig heute"), so every appointment and every due task
+stood on the page twice; a task carries its checkbox in the timeline row
+instead. Capturing lives in the chat and behind the header's primary action,
+which is why the rail's quick-capture box went with them.
 """
 
 from __future__ import annotations
@@ -12,18 +17,15 @@ from datetime import date
 
 import flet as ft
 
-from workplanner.db.models import CaptureMode, Item, ItemType
+from workplanner.db.models import Item, ItemType
 from workplanner.i18n import get_language, t
 from workplanner.llm.client import LlmClient
 from workplanner.services import assist
-from workplanner.services import capture as capture_service
 from workplanner.services import items as items_service
 from workplanner.services import resurface
 from workplanner.ui import theme
 from workplanner.ui.item_dialog import ItemDialog
 from workplanner.ui.shell import PrimaryAction
-
-RAIL_WIDTH = 380
 
 WEEKDAYS_LONG = {
     "de": ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
@@ -49,22 +51,9 @@ class TodayView:
         self.primary_action = PrimaryAction(
             label=t("item.new"), icon=ft.Icons.ADD, on_click=lambda e: self.open_new_dialog()
         )
-        self.quick_input = theme.text_field(
-            hint_text=t("today.quick.hint"),
-            prefix_icon=ft.Icons.MIC_NONE,
-            on_submit=self._quick_capture,
-        )
         self.main = ft.Column([], spacing=theme.SPACE_6, scroll=ft.ScrollMode.AUTO, expand=True)
-        self.rail = ft.Column(
-            [], spacing=theme.SPACE_4, scroll=ft.ScrollMode.AUTO, width=RAIL_WIDTH
-        )
         self.control = ft.Container(
-            ft.Row(
-                [self.main, self.rail],
-                spacing=theme.SPACE_6,
-                vertical_alignment=ft.CrossAxisAlignment.START,
-                expand=True,
-            ),
+            self.main,
             padding=ft.padding.only(theme.SPACE_8, 0, theme.SPACE_8, theme.SPACE_8),
             expand=True,
         )
@@ -82,15 +71,8 @@ class TodayView:
         main.append(self._plan_section(data))
         main += self._resurface_section()
         self.main.controls = main
-
-        self.rail.controls = [
-            self._upcoming_card(data["appointments"]),
-            self._due_card(data["tasks"]),
-            self._quick_card(),
-        ]
         if self.main.page is not None:
             self.main.update()
-            self.rail.update()
 
     def _subtitle(self, data: dict) -> str:
         lang = get_language()
@@ -232,7 +214,11 @@ class TodayView:
         return ft.Column(rows, spacing=theme.SPACE_3, tight=True)
 
     def _plan_row(self, item: Item) -> ft.Control:
-        """One line of the day: time, an accent tick, the entry, its meta."""
+        """One line of the day: time, an accent tick, the entry, its meta.
+
+        A task also carries its checkbox here — the timeline is the only place
+        the day is listed, so ticking it off has to work from the line itself.
+        """
         anchor = item.type is ItemType.APPOINTMENT
         return ft.Container(
             ft.Row(
@@ -251,6 +237,18 @@ class TodayView:
                         bgcolor=theme.ACCENT_500 if anchor else theme.NEUTRAL_700,
                         border_radius=999,
                     ),
+                ]
+                + (
+                    []
+                    if anchor
+                    else [
+                        ft.Checkbox(
+                            value=item.done,
+                            on_change=lambda e, i=item.id: self._set_done(i, e.control.value),
+                        )
+                    ]
+                )
+                + [
                     ft.Container(
                         ft.Text(
                             item.title,
@@ -288,126 +286,6 @@ class TodayView:
         finally:
             self.plan_running = False
         self.refresh()
-
-    # --- right rail -------------------------------------------------------
-
-    def _rail_card(
-        self, icon: str, title: str, trailing: str, body: list[ft.Control]
-    ) -> ft.Control:
-        head = ft.Row(
-            [
-                ft.Icon(icon, size=16, color=theme.NEUTRAL_500),
-                ft.Container(
-                    ft.Text(
-                        title,
-                        style=ft.TextStyle(
-                            size=theme.SIZE_H5, font_family=theme.FONT_HEADING, color=theme.TEXT
-                        ),
-                    ),
-                    expand=True,
-                ),
-                theme.muted(trailing, size=theme.SIZE_META),
-            ],
-            spacing=theme.SPACE_2,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        )
-        return theme.card(
-            ft.Column([head] + body, spacing=theme.SPACE_3, tight=True), padding=theme.SPACE_4
-        )
-
-    def _upcoming_card(self, appointments: list[Item]) -> ft.Control:
-        rows: list[ft.Control] = []
-        for item in sorted(appointments, key=lambda i: (i.due_at is None, i.due_at)):
-            rows.append(
-                ft.Container(
-                    ft.Row(
-                        [
-                            ft.Text(
-                                item.due_at.strftime("%H:%M") if item.due_at else "–",
-                                width=52,
-                                style=ft.TextStyle(
-                                    size=theme.SIZE_SMALL, color=theme.TEXT_MUTED
-                                ),
-                            ),
-                            ft.Column(
-                                [
-                                    ft.Text(
-                                        item.title,
-                                        style=ft.TextStyle(
-                                            size=theme.SIZE_SMALL, color=theme.TEXT
-                                        ),
-                                    )
-                                ]
-                                + (
-                                    [theme.muted(item.category, size=theme.SIZE_META)]
-                                    if item.category
-                                    else []
-                                ),
-                                spacing=1,
-                                tight=True,
-                                expand=True,
-                            ),
-                        ],
-                        spacing=theme.SPACE_3,
-                    ),
-                    on_click=lambda e, i=item.id: self._edit(i),
-                    ink=False,
-                    padding=ft.padding.symmetric(theme.SPACE_2, 0),
-                )
-            )
-        if not rows:
-            rows = [theme.muted(t("today.empty"), size=theme.SIZE_SMALL)]
-        return self._rail_card(ft.Icons.CALENDAR_TODAY_OUTLINED, t("today.upcoming"), "", rows)
-
-    def _due_card(self, tasks: list[Item]) -> ft.Control:
-        rows: list[ft.Control] = []
-        for item in tasks:
-            rows.append(
-                ft.Row(
-                    [
-                        ft.Checkbox(
-                            value=item.done,
-                            on_change=lambda e, i=item.id: self._set_done(i, e.control.value),
-                        ),
-                        ft.Column(
-                            [
-                                ft.Text(
-                                    item.title,
-                                    style=ft.TextStyle(size=theme.SIZE_SMALL, color=theme.TEXT),
-                                )
-                            ]
-                            + (
-                                [theme.muted(item.category, size=theme.SIZE_META)]
-                                if item.category
-                                else []
-                            ),
-                            spacing=1,
-                            tight=True,
-                            expand=True,
-                        ),
-                    ],
-                    spacing=theme.SPACE_2,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                )
-            )
-        if not rows:
-            rows = [theme.muted(t("today.empty"), size=theme.SIZE_SMALL)]
-        open_count = len([i for i in tasks if not i.done])
-        return self._rail_card(
-            ft.Icons.CHECK_BOX_OUTLINED, t("today.due"), t("today.due.open", n=open_count), rows
-        )
-
-    def _quick_card(self) -> ft.Control:
-        return self._rail_card(ft.Icons.BOLT_OUTLINED, t("today.quick"), "", [self.quick_input])
-
-    def _quick_capture(self, e: ft.ControlEvent) -> None:
-        text = (self.quick_input.value or "").strip()
-        if not text:
-            return
-        capture_service.enqueue(text, CaptureMode.CAPTURE)
-        self.quick_input.value = ""
-        self.quick_input.update()
-        self.page.open(ft.SnackBar(ft.Text(t("today.quick.queued"))))
 
     # --- resurfacing ------------------------------------------------------
 

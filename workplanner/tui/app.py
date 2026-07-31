@@ -1,7 +1,7 @@
 """TUI shell: sidebar navigation, view container, Ollama banner.
 
 Owns the background work that outlives a single view — the outbox worker and
-the reminder/briefing/cleanup loop — exactly as ui/app.py does for the GUI.
+the reminder/briefing loop — exactly as ui/app.py does for the GUI.
 """
 
 from __future__ import annotations
@@ -18,13 +18,11 @@ from workplanner import worker
 from workplanner.db.models import ItemType
 from workplanner.i18n import t
 from workplanner.llm.client import default_client
-from workplanner.services import assist, cleanup, ollama_check, recurrence, reminders
+from workplanner.services import assist, ollama_check, recurrence, reminders
 from workplanner.services import settings as settings_service
 from workplanner.tui.screens.item_dialog import ItemDialog
 from workplanner.tui.views.appointments import AppointmentsView
-from workplanner.tui.views.categories import CategoriesView
 from workplanner.tui.views.chat import ChatView
-from workplanner.tui.views.cleanup import CleanupView
 from workplanner.tui.views.inference_view import InferenceView
 from workplanner.tui.views.items_list import ItemsListView
 from workplanner.tui.views.settings_view import SettingsView
@@ -56,7 +54,6 @@ class WorkPlannerApp(App):
         self.client = default_client()
         self.run_worker_loop = run_worker_loop
         self._briefing_attempts: tuple[date, int] | None = None
-        self._cleanup_nudged: date | None = None
         self._last_roll: date | None = None
         self._worker_active: bool | None = None
         self._worker_was_idle = False  # only announce a takeover after an idle phase
@@ -70,8 +67,6 @@ class WorkPlannerApp(App):
             ("nav.ideas", "ideas"),
             ("nav.goals", "goals"),
             ("nav.wiki", "wiki"),
-            ("nav.categories", "categories-view"),
-            ("nav.cleanup", "cleanup-view"),
             ("nav.inference", "inference-view"),
             ("nav.settings", "settings-view"),
         ]
@@ -85,8 +80,6 @@ class WorkPlannerApp(App):
             ItemsListView(ItemType.IDEA, "ideas"),
             ItemsListView(ItemType.GOAL, "goals"),
             ItemsListView(ItemType.NOTE, "wiki"),
-            CategoriesView(),
-            CleanupView(self.client),
             InferenceView(),
             SettingsView(on_saved=self._on_settings_saved),
         ]
@@ -213,7 +206,6 @@ class WorkPlannerApp(App):
             if fired:
                 await self._refresh_current()
             await self._maybe_brief()
-            await self._maybe_nudge_cleanup()
         except Exception:  # noqa: BLE001 — background tick must survive
             log.exception("reminder tick failed")
 
@@ -232,14 +224,6 @@ class WorkPlannerApp(App):
         assist.store_briefing(text)
         self.notify(t("chat.kind.briefing"))
         await self._refresh_current()
-
-    async def _maybe_nudge_cleanup(self) -> None:
-        today = date.today()
-        if self._cleanup_nudged == today or not cleanup.is_due():
-            return
-        self._cleanup_nudged = today
-        await reminders.notify(t("nav.cleanup"), t("cleanup.due"))
-        self.notify(t("cleanup.due"), severity="warning")
 
     # --- ollama startup check ----------------------------------------------
 
