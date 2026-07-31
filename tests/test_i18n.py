@@ -34,5 +34,3 @@ def test_dynamic_key_families_are_complete():
         assert f"item.type.{item_type.value}" in TRANSLATIONS["en"]
     for priority in Priority:
         assert f"item.priority.{priority.value}" in TRANSLATIONS["en"]
-    for kind in ("DUPLICATE", "OBSOLETE", "DONE"):
-        assert f"cleanup.kind.{kind}" in TRANSLATIONS["en"]

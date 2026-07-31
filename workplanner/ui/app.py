@@ -3,8 +3,7 @@
 The shell is built to the design mockups in `mockup/` — see ui/shell.py for the
 three pieces it is made of. This module owns the wiring: which views exist,
 which group they sit in, what the header shows for each, and the background
-work that outlives a single view (the outbox worker and the reminder/briefing/
-cleanup loop).
+work that outlives a single view (the outbox worker and the reminder loop).
 """
 
 from __future__ import annotations
@@ -18,16 +17,14 @@ from datetime import date
 from workplanner import worker
 from workplanner.db.models import ItemType
 from workplanner.llm.client import default_client
-from workplanner.services import assist, cleanup, recurrence, reminders
+from workplanner.services import assist, recurrence, reminders
 from workplanner.i18n import t
 from workplanner.services import items as items_service
 from workplanner.services import ollama_check
 from workplanner.services import settings as settings_service
 from workplanner.ui import shell, theme
 from workplanner.ui.shell import Entry
-from workplanner.ui.views.categories import CategoriesView
 from workplanner.ui.views.chat import ChatView
-from workplanner.ui.views.cleanup import CleanupView
 from workplanner.ui.views.appointments import AppointmentsView
 from workplanner.ui.views.inference_view import InferenceView
 from workplanner.ui.views.items_list import ItemsListView
@@ -54,7 +51,6 @@ class App:
         self.page = page
         self.client = default_client()
         self._briefing_attempts: tuple[date, int] | None = None
-        self._cleanup_nudged: date | None = None
         self._worker_was_idle = False  # only announce a takeover after an idle phase
         page.title = t("app.title")
         page.window.width = 1440
@@ -80,10 +76,6 @@ class App:
                   ItemsListView(page, ItemType.GOAL)),
             Entry("nav.wiki", ft.Icons.MENU_BOOK_OUTLINED, "nav.group.think",
                   ItemsListView(page, ItemType.NOTE)),
-            Entry("nav.categories", ft.Icons.SELL_OUTLINED, "nav.group.think",
-                  CategoriesView(page)),
-            Entry("nav.cleanup", ft.Icons.CLEANING_SERVICES_OUTLINED, "nav.group.system",
-                  CleanupView(page, self.client)),
             Entry("nav.inference", ft.Icons.MONITOR_HEART_OUTLINED, "nav.group.system",
                   InferenceView(page)),
             Entry("nav.settings", ft.Icons.TUNE, "nav.group.system",
@@ -167,7 +159,6 @@ class App:
                 if fired:
                     self._refresh_current()
                 await self._maybe_brief()
-                await self._maybe_nudge_cleanup()
             except Exception:  # noqa: BLE001 — background loop must survive
                 logging.getLogger(__name__).exception("reminder loop iteration failed")
             await asyncio.sleep(60)
@@ -187,14 +178,6 @@ class App:
         await reminders.notify(t("chat.kind.briefing"), text)
         assist.store_briefing(text)
         self._refresh_current()
-
-    async def _maybe_nudge_cleanup(self) -> None:
-        """Remind once a day that the weekly cleanup is due; never run it unasked."""
-        today = date.today()
-        if self._cleanup_nudged == today or not cleanup.is_due():
-            return
-        self._cleanup_nudged = today
-        await reminders.notify(t("nav.cleanup"), t("cleanup.due"))
 
     # --- navigation -------------------------------------------------------
 

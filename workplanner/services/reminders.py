@@ -15,6 +15,7 @@ from sqlalchemy import or_, select
 from workplanner.db.engine import session
 from workplanner.db.models import Item, ItemType
 from workplanner.i18n import t
+from workplanner.services import announce as announce_service
 from workplanner.services import settings
 
 log = logging.getLogger(__name__)
@@ -62,6 +63,9 @@ def message_for(item: Item) -> tuple[str, str]:
 
 
 async def notify(title: str, body: str) -> bool:
+    # Announced either way: the banner is easy to miss, and a spoken or chimed
+    # reminder is the point of switching it on. Runs on its own thread.
+    announce_service.announce(title, body)
     try:
         from desktop_notifier import DesktopNotifier
     except ImportError:

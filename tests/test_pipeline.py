@@ -122,6 +122,68 @@ def test_ambiguous_command_uses_selection_call():
     assert items_service.get(first.id).due_at is None
 
 
+def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
+    """Measured: "termin: heute 14:35, AiWorkPlanner testen" comes back from the
+    small router model as a SET_DUE against an entry that never existed. The
+    capture must not be dropped — the input describes a new appointment."""
+    due = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=35, second=0, microsecond=0)
+    client = FakeLlmClient(
+        {
+            "router": [route(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(
+                            action="SET_DUE",
+                            search_terms=["AiWorkPlanner testen"],
+                            due_date=due.strftime("%Y-%m-%d"),
+                            due_time="14:35",
+                            reason="Termin festgelegt.",
+                        )
+                    ]
+                )
+            ],
+            "parse_items": [
+                ParsedItems(
+                    items=[
+                        ParsedItem(
+                            type="APPOINTMENT",
+                            title="AiWorkPlanner testen",
+                            due_date=due.strftime("%Y-%m-%d"),
+                            due_time="14:35",
+                        )
+                    ]
+                )
+            ],
+        }
+    )
+    summary = Pipeline(client).process("...")
+
+    assert [c["title"] for c in summary["created"]] == ["AiWorkPlanner testen"]
+    assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == due
+    assert summary["unresolved"] == []  # the failed command was the misreading
+
+
+def test_a_delete_that_matches_nothing_never_becomes_a_new_entry():
+    """The one guess that is never right: "weg damit" must not create an entry."""
+    client = FakeLlmClient(
+        {
+            "router": [route(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[ParsedCommand(action="DELETE", search_terms=["Backup"], reason="Weg damit.")]
+                )
+            ],
+            # no "parse_items" queued: reaching extraction would fail the test
+        }
+    )
+    summary = Pipeline(client).process("...")
+
+    assert summary["created"] == []
+    assert summary["unresolved"] == ["Weg damit."]
+    assert items_service.list_active() == []
+
+
 def test_unmatched_command_reported_not_guessed():
     items_service.create(ItemType.TASK, "A")
     items_service.create(ItemType.TASK, "A B")

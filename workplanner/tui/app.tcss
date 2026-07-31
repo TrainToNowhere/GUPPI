@@ -157,15 +157,15 @@ Screen {
     dock: bottom;
 }
 
-/* --- lists (tasks, ideas, goals, wiki, categories, appointments) -------- */
+/* --- lists (tasks, ideas, goals, wiki, appointments) -------------------- */
 
-#tasks-list, #ideas-list, #goals-list, #wiki-list, #categories, #weeks {
+#tasks-list, #ideas-list, #goals-list, #wiki-list, #weeks {
     height: 1fr;
     background: transparent;
 }
 
 #tasks-list > ListItem, #ideas-list > ListItem, #goals-list > ListItem,
-#wiki-list > ListItem, #categories > ListItem, #weeks > ListItem {
+#wiki-list > ListItem, #weeks > ListItem {
     padding: 0 1;
     height: auto;
     background: transparent;
@@ -175,12 +175,6 @@ Screen {
     color: $text-muted;
     text-style: bold;
     padding: 1 0 0 0;
-}
-
-/* --- cleanup ----------------------------------------------------------- */
-
-#suggestions {
-    height: 1fr;
 }
 
 /* --- inference --------------------------------------------------------- */

@@ -22,7 +22,8 @@ PRIORITY_MARKS = {
     Priority.LOW: "[dim]⚑[/dim] ",
 }
 
-DONE_TYPES = (ItemType.TASK, ItemType.GOAL)
+# Tasks, ideas and goals are one kind of list; only a note is not ticked off.
+DONE_TYPES = (ItemType.TASK, ItemType.IDEA, ItemType.GOAL)
 
 
 def item_line(item: Item) -> str:

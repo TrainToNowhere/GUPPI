@@ -42,9 +42,18 @@ MAX_SELECTION_CANDIDATES = 10
 DEFAULT_ASK_HORIZON = timedelta(days=14)
 DEFAULT_REVIEW_SPAN = timedelta(days=7)
 
+# Outcomes of a single command, see Pipeline._apply_command.
+APPLIED = "applied"
+NO_TARGET = "no_target"
+INVALID = "invalid"
+
+# Commands that must never be re-read as "then it is a new entry": an entry
+# that is to be deleted or ticked off is by definition not one to create.
+RESCUE_EXEMPT_ACTIONS = frozenset({"DELETE", "COMPLETE"})
+
 
 def _model() -> str:
-    return settings.get("model_standard") or "qwen3:8b"
+    return settings.get("model_standard") or settings.DEFAULT_MODEL
 
 
 def _quality_model() -> str:
@@ -93,7 +102,8 @@ class Pipeline:
         )
         summary: dict = {"created": [], "links_created": 0, "applied": [], "unresolved": []}
 
-        if route.new_items or not (route.commands or route.question):
+        extracted = route.new_items or not (route.commands or route.question)
+        if extracted:
             # Default to item extraction when the router matched nothing —
             # capturing too much beats silently dropping input.
             parsed = self._parse_items(raw_text, now)
@@ -108,8 +118,26 @@ class Pipeline:
             # command against the note it had just dictated (measured), and
             # letting that through corrupts a brand-new entry.
             protected = {entry["id"] for entry in summary["created"]}
+            missing_target = False
             for command in parsed_commands.commands:
-                self._apply_command(command, summary, protected)
+                outcome = self._apply_command(command, summary, protected)
+                missing_target = missing_target or (
+                    outcome == NO_TARGET and command.action not in RESCUE_EXEMPT_ACTIONS
+                )
+            if not extracted and not summary["applied"] and missing_target:
+                # A command that schedules or renames something which does not
+                # exist is usually a new entry the router misread: "termin:
+                # heute 14:35, AiWorkPlanner testen" comes back as SET_DUE
+                # against an entry that was never there (measured with the
+                # small router model), and the capture would be dropped.
+                # Recording it beats losing it — undo is one click away.
+                # DELETE and COMPLETE are exempt: turning "weg damit" into a
+                # brand-new entry is the one guess that is never right.
+                self._apply_items(self._parse_items(raw_text, now), capture_id, summary)
+                if summary["created"]:
+                    # It was a new entry after all; the failed command was the
+                    # misreading, not something the user needs to see.
+                    summary["unresolved"] = []
         if route.question:
             # A question inside a capture still deserves an answer; the ASK
             # pipeline fetches its own data, so this is independent of the above.
@@ -360,11 +388,15 @@ class Pipeline:
 
     def _apply_command(
         self, command: ParsedCommand, summary: dict, protected: set[int] | None = None
-    ) -> None:
+    ) -> str:
+        """Apply one command. Returns APPLIED, NO_TARGET (nothing matched the
+        search terms) or INVALID (matched, but the command itself was unusable)
+        — process() needs the difference to decide whether the input was in
+        truth a new entry."""
         target = self._resolve_target(command, command.search_terms, protected)
         if target is None:
             summary["unresolved"].append(command.reason or " ".join(command.search_terms))
-            return
+            return NO_TARGET
 
         applied = {"item_id": target.id, "action": command.action, "reason": command.reason}
         if command.action == "RENAME" and command.new_title:
@@ -386,7 +418,7 @@ class Pipeline:
             # (smaller models drop the date here; see BENCHMARK-quick.md).
             if due_at is None or not plausible:
                 summary["unresolved"].append(command.reason or " ".join(command.search_terms))
-                return
+                return INVALID
             applied["before"] = {"due_at": target.due_at.isoformat() if target.due_at else None}
             items_service.update(target.id, due_at=due_at)
         elif command.action == "SET_RECURRENCE" and command.recurrence:
@@ -397,11 +429,12 @@ class Pipeline:
             other = self._resolve_target(command, command.link_search_terms)
             if other is None or other.id == target.id:
                 summary["unresolved"].append(command.reason)
-                return
+                return INVALID
             with session() as s:
                 s.merge(ItemLink(a_id=target.id, b_id=other.id, relation=LinkRelation.RELATED))
             applied["link"] = [target.id, other.id, "RELATED"]
         else:
             summary["unresolved"].append(command.reason or command.action)
-            return
+            return INVALID
         summary["applied"].append(applied)
+        return APPLIED

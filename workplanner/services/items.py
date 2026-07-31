@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 
 from workplanner.db.engine import session
 from workplanner.db.models import Item, ItemLink, ItemType, Priority
@@ -43,12 +43,22 @@ def list_active(item_type: ItemType | None = None, now: datetime | None = None) 
 def list_today(now: datetime | None = None) -> dict[str, list[Item]]:
     """Dashboard data: today's appointments and due/overdue tasks."""
     now = now or datetime.now()
+    start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     end_of_day = now.replace(hour=23, minute=59, second=59, microsecond=0)
     with session() as s:
         appointments = list(
             s.scalars(
                 _active_filter(select(Item), now)
-                .where(Item.type == ItemType.APPOINTMENT, Item.due_at.is_not(None), Item.due_at <= end_of_day)
+                .where(
+                    Item.type == ItemType.APPOINTMENT,
+                    Item.due_at.is_not(None),
+                    # Today means today. The 24 h hide rule that keeps a past
+                    # appointment in the lists would otherwise put yesterday's
+                    # occurrence of a daily entry on the dashboard next to
+                    # today's — the same title twice, both showing only a time.
+                    Item.due_at >= start_of_day,
+                    Item.due_at <= end_of_day,
+                )
                 .order_by(Item.due_at)
             ).all()
         )
@@ -129,26 +139,6 @@ def delete_permanently(item_id: int) -> None:
         item = s.get(Item, item_id)
         if item is not None:
             s.delete(item)
-
-
-def list_by_category(category: str, now: datetime | None = None) -> list[Item]:
-    """Active items in one category, across all types (for the category drill-down)."""
-    now = now or datetime.now()
-    with session() as s:
-        q = _active_filter(select(Item), now).where(Item.category == category)
-        q = q.order_by(Item.type, Item.done, Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
-        return list(s.scalars(q).all())
-
-
-def categories_with_counts() -> list[tuple[str, int]]:
-    with session() as s:
-        rows = s.execute(
-            select(Item.category, func.count(Item.id))
-            .where(Item.archived_at.is_(None), Item.category.is_not(None))
-            .group_by(Item.category)
-            .order_by(func.count(Item.id).desc())
-        ).all()
-    return [(c, n) for c, n in rows]
 
 
 def links_for(item_id: int) -> list[tuple[ItemLink, Item]]:

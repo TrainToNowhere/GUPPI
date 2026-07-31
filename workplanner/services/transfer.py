@@ -12,7 +12,7 @@ Documented decisions:
   no shopping lists (plan §1), and there is no type to map them onto.
 - Import APPENDS; it never wipes existing data and never overwrites by id.
   Ids are reassigned, so importing the same file twice creates duplicates —
-  the weekly cleanup is the tool for that, not a guessing importer.
+  removing an entry by hand is the tool for that, not a guessing importer.
 - Captures, chat history and the inference log are not exported: they are a
   processing trail, not user data, and would dangle without their items.
 """

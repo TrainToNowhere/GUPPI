@@ -86,15 +86,3 @@ class Selection(BaseModel):
     """Stage 2 of target resolution: pick one candidate id (or none)."""
 
     selected_id: int | None
-
-
-class CleanupSuggestion(BaseModel):
-    item_id: int = Field(description="id of the entry to archive, from the candidate list")
-    kind: Literal["DUPLICATE", "OBSOLETE", "DONE"]
-    reason: str = Field(description="One short sentence why this entry can be archived")
-
-
-class CleanupSuggestions(BaseModel):
-    """Weekly cleanup: deliberately allowed to be empty (lesson learned #6)."""
-
-    suggestions: list[CleanupSuggestion] = Field(default_factory=list)
