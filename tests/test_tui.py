@@ -9,35 +9,63 @@ from datetime import datetime, timedelta
 import pytest
 from textual.widgets import Static
 
-from workplanner.db.engine import session
-from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
-from workplanner.i18n import t
-from workplanner.services import capture as capture_service
-from workplanner.services import items as items_service
-from workplanner.services import stream
-from workplanner.tui.app import WorkPlannerApp
-from workplanner.tui.views.chat import ChatView
-from workplanner.tui.views.today import TodayView
+from mindunload.db.engine import session
+from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
+from mindunload.i18n import t
+from mindunload.services import capture as capture_service
+from mindunload.services import items as items_service
+from mindunload.services import stream
+from mindunload.tui.app import MindUnloadApp
+from mindunload.tui.views.chat import ChatView
+from mindunload.tui.views.today import TodayView
 
 pytest.importorskip("textual")
 
 
-def app() -> WorkPlannerApp:
-    return WorkPlannerApp(run_worker_loop=False)
+def app() -> MindUnloadApp:
+    return MindUnloadApp(run_worker_loop=False)
+
+
+def _today_at(hour: int) -> datetime:
+    return datetime.now().replace(hour=hour, minute=0, second=0, microsecond=0)
 
 
 @pytest.mark.asyncio
-async def test_today_lists_due_tasks_and_appointments():
-    items_service.create(type=ItemType.TASK, title="Steuer machen", due_at=datetime.now() + timedelta(hours=2))
-    items_service.create(type=ItemType.APPOINTMENT, title="Standup", due_at=datetime.now() + timedelta(hours=1))
+async def test_today_lists_the_day_as_one_timeline():
+    """Appointments and due tasks share one list, in time order — the day is
+    listed once, as in the GUI, not once per kind."""
+    # Fixed hours of today, not now+n: "in two hours" is tomorrow late in the
+    # evening, and the dashboard is about the day, not the next 24 h.
+    items_service.create(type=ItemType.TASK, title="Steuer machen", due_at=_today_at(10))
+    items_service.create(type=ItemType.APPOINTMENT, title="Standup", due_at=_today_at(9))
 
     async with app().run_test() as pilot:
         today = pilot.app.query_one("#today", TodayView)
         await today.refresh_view()
-        titles = [str(entry.query_one("Static").render()) for entry in today.query("#tasks > ListItem")]
-        assert any("Steuer machen" in title for title in titles)
-        assert not today.query_one("#appointments").has_class("hidden")
+        titles = [str(entry.query_one("Static").render()) for entry in today.query("#plan-list > ListItem")]
+        assert len(titles) == 2
+        assert "Standup" in titles[0]  # the earlier entry leads
+        assert "Steuer machen" in titles[1]
         assert today.query_one("#today-empty").has_class("hidden")
+
+
+@pytest.mark.asyncio
+async def test_today_ticks_a_task_off_from_its_line():
+    task = items_service.create(type=ItemType.TASK, title="Rechnung schreiben", due_at=_today_at(9))
+    async with app().run_test() as pilot:
+        today = pilot.app.query_one("#today", TodayView)
+        await today.refresh_view()
+        today.query_one("#plan-list").index = 0
+        await today.action_toggle_done()
+        assert items_service.get(task.id).done is True
+
+
+@pytest.mark.asyncio
+async def test_today_subtitle_states_the_day():
+    async with app().run_test() as pilot:
+        today = pilot.app.query_one("#today", TodayView)
+        await today.refresh_view()
+        assert str(datetime.now().year) in today.subtitle
 
 
 @pytest.mark.asyncio
@@ -45,14 +73,15 @@ async def test_today_shows_empty_state_without_items():
     async with app().run_test() as pilot:
         today = pilot.app.query_one("#today", TodayView)
         assert not today.query_one("#today-empty").has_class("hidden")
-        assert today.query_one("#tasks").has_class("hidden")
+        assert today.query_one("#plan-list").has_class("hidden")
 
 
 @pytest.mark.asyncio
 async def test_chat_send_enqueues_and_keeps_the_mode():
     async with app().run_test() as pilot:
-        # down + enter on the sidebar: switch to chat AND move focus into it
-        await pilot.press("down", "enter")
+        # up + enter on the sidebar: chat sits above the groups, the app starts
+        # on Today. The PLANEN heading in between is stepped over, not selected.
+        await pilot.press("up", "enter")
         chat = pilot.app.query_one("#chat", ChatView)
         assert pilot.app.focused is chat.query_one("#chat-input")
         chat.query_one("#mode").value = CaptureMode.ASK.value
@@ -194,7 +223,7 @@ async def test_navigation_shows_exactly_one_view_at_a_time():
     async with app().run_test() as pilot:
         nav = pilot.app.query_one("#nav")
         for index in range(len(pilot.app.nav)):
-            nav.index = index
+            nav.index = pilot.app.row_of(index)
             await pilot.pause()
             visible = [
                 widget_id
@@ -202,3 +231,49 @@ async def test_navigation_shows_exactly_one_view_at_a_time():
                 if not pilot.app.query_one(f"#{widget_id}").has_class("hidden")
             ]
             assert visible == [pilot.app.nav[index][1]]
+
+
+@pytest.mark.asyncio
+async def test_the_sidebar_groups_the_destinations_like_the_gui():
+    """Chat above the groups, then PLANEN / DENKEN / SYSTEM — the GUI's order."""
+    from mindunload.tui.app import NavGroup, NavRow
+
+    async with app().run_test() as pilot:
+        rows = list(pilot.app.query_one("#nav").children)
+        assert [r.nav_key for r in rows if isinstance(r, NavRow)] == [
+            "nav.chat",
+            "nav.today",
+            "nav.appointments",
+            "nav.tasks",
+            "nav.ideas",
+            "nav.goals",
+            "nav.wiki",
+            "nav.inference",
+            "nav.settings",
+        ]
+        assert [rows.index(r) for r in rows if isinstance(r, NavGroup)] == [1, 5, 9]
+
+
+@pytest.mark.asyncio
+async def test_arrowing_steps_over_a_group_heading():
+    async with app().run_test() as pilot:
+        nav = pilot.app.query_one("#nav")
+        nav.index = pilot.app.row_of(3)  # tasks, the last entry under PLANEN
+        await pilot.pause()
+        await pilot.press("down")  # DENKEN sits in between
+        await pilot.pause()
+        assert pilot.app.nav[pilot.app._rows[nav.index]][1] == "ideas"
+
+        await pilot.press("up")
+        await pilot.pause()
+        assert pilot.app.nav[pilot.app._rows[nav.index]][1] == "tasks"
+
+
+@pytest.mark.asyncio
+async def test_the_sidebar_carries_live_counts():
+    items_service.create(type=ItemType.TASK, title="Eine Aufgabe")
+    items_service.create(type=ItemType.TASK, title="Noch eine")
+    async with app().run_test() as pilot:
+        pilot.app._update_counts()
+        row = pilot.app.query_one("#nav-tasks")
+        assert "2" in str(row.query_one(Static).render())

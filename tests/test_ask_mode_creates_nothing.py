@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from conftest import FakeLlmClient
 
-from workplanner import worker
-from workplanner.db.models import CaptureMode, ItemType
-from workplanner.llm.schemas import AskQuery
-from workplanner.pipeline import Pipeline
-from workplanner.services import capture as capture_service
-from workplanner.services import items as items_service
+from mindunload import worker
+from mindunload.db.models import CaptureMode, ItemType
+from mindunload.llm.schemas import AskQuery
+from mindunload.pipeline import Pipeline
+from mindunload.services import capture as capture_service
+from mindunload.services import items as items_service
 
 
 def _ask_client() -> FakeLlmClient:
@@ -84,7 +84,7 @@ def test_the_chat_keeps_the_chosen_mode_after_sending():
 
 def test_the_chat_view_sends_with_the_selected_mode_and_keeps_it():
     """Drive the desktop view itself: this is where the reset lived."""
-    from workplanner.ui.views.chat import ChatView
+    from mindunload.ui.views.chat import ChatView
 
     view = ChatView(_StubPage())
     view.mode_dd.value = CaptureMode.ASK.value

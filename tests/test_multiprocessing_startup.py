@@ -51,7 +51,7 @@ def _run(prewarm: str) -> str:
 
 
 def test_locks_work_inside_a_running_tui_after_prewarming():
-    prewarm = "from workplanner.bootstrap import prewarm_multiprocessing\nprewarm_multiprocessing()"
+    prewarm = "from mindunload.bootstrap import prewarm_multiprocessing\nprewarm_multiprocessing()"
     assert _run(prewarm) == "ok"
 
 

@@ -5,7 +5,7 @@ import urllib.error
 
 import pytest
 
-from workplanner.services import ollama_check
+from mindunload.services import ollama_check
 
 TAGS = {
     "models": [

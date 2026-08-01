@@ -1,4 +1,4 @@
-# Makefile for the Work Planner
+# Makefile for the MindUnload Desktop
 #
 # Quick start:
 #   make            # set everything up (venv, dependencies, Ollama models) and start the app
@@ -20,7 +20,7 @@ OLLAMA_MODELS ?= qwen3.5:4b qwen3:14b
 # de_DE-eva_k-x_low, en_US-lessac-medium — https://huggingface.co/rhasspy/piper-voices
 VOICE         ?= de_DE-thorsten-medium
 # Database, log and voice models (platformdirs; keep in sync with paths.py)
-DATA_DIR      ?= $(HOME)/.local/share/WorkPlanner
+DATA_DIR      ?= $(HOME)/.local/share/MindUnloadDesktop
 # Size of the swapfile `make swap` builds, in MiB. Local inference on a 14B
 # model wants room to spill.
 SWAP_MB       ?= 24576
@@ -81,11 +81,11 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 # --- Operation ---------------------------------------------------------------
 .PHONY: run
 run: $(STAMP)   ## Start the app
-	$(PY) -m workplanner.main
+	$(PY) -m mindunload.main
 
 .PHONY: tui
 tui: $(STAMP)   ## Start the terminal frontend
-	$(PY) -m workplanner.tui.main
+	$(PY) -m mindunload.tui.main
 
 .PHONY: migrate
 migrate: $(STAMP)   ## Apply database migrations to 'head'
@@ -98,7 +98,7 @@ revision: $(STAMP)   ## New migration from the models (m="what changed")
 
 .PHONY: log
 log:   ## Follow the app log (both frontends write to it)
-	tail -f "$(DATA_DIR)/workplanner.log"
+	tail -f "$(DATA_DIR)/mindunload.log"
 
 .PHONY: test
 test: $(STAMP)   ## Run the tests (installs the dev dependencies if needed)
@@ -119,7 +119,7 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 # --- Cleanup -----------------------------------------------------------------
 .PHONY: clean
 clean:   ## Remove the virtual environment and caches (never the database)
-	rm -rf $(VENV) .pytest_cache workplanner.egg-info
+	rm -rf $(VENV) .pytest_cache mindunload.egg-info
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 
 .PHONY: help

@@ -11,24 +11,24 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from workplanner.db.models import ItemType, Priority
-from workplanner.services import items as items_service
-from workplanner.tui.app import WorkPlannerApp
-from workplanner.tui.screens.item_dialog import NO_VALUE, ItemDialog
-from workplanner.tui.views.appointments import AppointmentsView, DayRow
-from workplanner.tui.views.items_list import ItemsListView
+from mindunload.db.models import ItemType, Priority
+from mindunload.services import items as items_service
+from mindunload.tui.app import MindUnloadApp
+from mindunload.tui.screens.item_dialog import NO_VALUE, ItemDialog
+from mindunload.tui.views.appointments import AppointmentsView, DayRow
+from mindunload.tui.views.items_list import ItemsListView
 
 pytest.importorskip("textual")
 
 
-def app() -> WorkPlannerApp:
-    return WorkPlannerApp(run_worker_loop=False)
+def app() -> MindUnloadApp:
+    return MindUnloadApp(run_worker_loop=False)
 
 
 async def goto(pilot, widget_id: str):
     """Select a view by its widget id and give it focus, as Enter on the sidebar does."""
     index = [wid for _key, wid in pilot.app.nav].index(widget_id)
-    pilot.app.query_one("#nav").index = index
+    pilot.app.query_one("#nav").index = pilot.app.row_of(index)
     await pilot.pause()
     pilot.app._enter_view(index)
     await pilot.pause()
@@ -40,20 +40,104 @@ async def goto(pilot, widget_id: str):
 
 @pytest.mark.asyncio
 async def test_task_list_toggles_done_and_archives():
-    items_service.create(type=ItemType.TASK, title="Angebot schreiben")
+    task = items_service.create(type=ItemType.TASK, title="Angebot schreiben")
     async with app().run_test() as pilot:
         view = await goto(pilot, "tasks")
         assert isinstance(view, ItemsListView)
         assert view.list_view.index == 0
 
         await pilot.press("space")
-        assert items_service.list_active(ItemType.TASK)[0].done is True
-        await pilot.press("space")
-        assert items_service.list_active(ItemType.TASK)[0].done is False
+        assert items_service.get(task.id).done is True
+        # Ticked off, it leaves "Offen" — and is waiting under "Erledigt".
+        assert not view.list_view.children
+        view.filter = "done"
+        await view.refresh_view()
+        assert len(view.list_view.children) == 1
 
+        await pilot.press("space")
+        assert items_service.get(task.id).done is False
+
+        view.filter = "all"
+        await view.refresh_view()
         await pilot.press("a")
         assert items_service.list_active(ItemType.TASK) == []
         assert not view.query_one("#tasks-empty").has_class("hidden")
+
+
+@pytest.mark.asyncio
+async def test_every_filter_carries_its_own_count():
+    from textual.widgets import Button
+
+    items_service.create(type=ItemType.TASK, title="Offen")
+    done = items_service.create(type=ItemType.TASK, title="Fertig")
+    items_service.set_done(done.id, True)
+
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "tasks")
+        await view.refresh_view()
+        labels = {
+            key: str(view.query_one(f"#tasks-filter-{key}", Button).label)
+            for key in ("open", "today", "done", "all")
+        }
+        assert "(1)" in labels["open"]
+        assert "(1)" in labels["done"]
+        assert "(2)" in labels["all"]
+
+
+@pytest.mark.asyncio
+async def test_done_entries_stay_in_the_tab_and_sink_to_the_bottom():
+    """The 24 h Ausblendregel answers "what still needs attention"; it must not
+    decide how long a finished entry may be looked back at (keep_done)."""
+    old = items_service.create(type=ItemType.TASK, title="Vorgestern erledigt")
+    items_service.update(old.id, done=True, done_at=datetime.now() - timedelta(days=2))
+    items_service.create(type=ItemType.TASK, title="Noch offen")
+
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "tasks")
+        view.filter = "all"
+        await view.refresh_view()
+        rendered = [str(row.query_one("Static").render()) for row in view.list_view.children]
+        assert len(rendered) == 2
+        assert "Noch offen" in rendered[0]
+        assert "Vorgestern erledigt" in rendered[1]
+
+
+@pytest.mark.asyncio
+async def test_the_header_search_filters_the_active_list():
+    items_service.create(type=ItemType.TASK, title="Steuer machen")
+    items_service.create(type=ItemType.TASK, title="Angebot schreiben")
+
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "tasks")
+        search = pilot.app.query_one("#search")
+        assert not search.disabled
+        search.value = "steuer"
+        await pilot.pause()
+        rendered = [str(row.query_one("Static").render()) for row in view.list_view.children]
+        assert len(rendered) == 1
+        assert "Steuer machen" in rendered[0]
+
+        # Switching views drops the query with the view it was typed for.
+        await goto(pilot, "ideas")
+        assert search.value == ""
+
+
+@pytest.mark.asyncio
+async def test_search_is_disabled_where_nothing_is_filtered():
+    async with app().run_test() as pilot:
+        await goto(pilot, "settings-view")
+        assert pilot.app.query_one("#search").disabled
+
+
+@pytest.mark.asyncio
+async def test_an_idea_becomes_a_task_in_place():
+    idea = items_service.create(type=ItemType.IDEA, title="Terminal selbst bauen")
+    async with app().run_test() as pilot:
+        await goto(pilot, "ideas")
+        await pilot.press("c")
+        updated = items_service.get(idea.id)
+        assert updated.type is ItemType.TASK
+        assert updated.id == idea.id  # in place: the entry keeps its history
 
 
 @pytest.mark.asyncio
@@ -238,8 +322,8 @@ async def test_ctrl_n_picks_the_type_from_the_active_view():
 
 
 @pytest.mark.asyncio
-async def test_appointment_weeks_show_free_days_and_entries():
-    when = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=1)
+async def test_appointment_week_shows_free_days_and_entries():
+    when = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
     items_service.create(type=ItemType.APPOINTMENT, title="Zahnarzt", due_at=when)
     async with app().run_test() as pilot:
         view = await goto(pilot, "appointments-view")
@@ -252,6 +336,30 @@ async def test_appointment_weeks_show_free_days_and_entries():
         assert booked[0].day == when.date()
         assert "Zahnarzt" in str(booked[0].query_one("Static").render())
         assert free, "free days must stay visible (plan §2)"
+        # One week at a time, exactly as the GUI's grid shows one.
+        assert len({r.day for r in rows if isinstance(r, DayRow)}) == 7
+
+
+@pytest.mark.asyncio
+async def test_the_week_can_be_stepped_and_brought_back():
+    """The GUI's chevrons and "Diese Woche", as keys."""
+    when = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(weeks=1)
+    items_service.create(type=ItemType.APPOINTMENT, title="Nächste Woche", due_at=when)
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "appointments-view")
+        assert not any(
+            r.item_id for r in view.query_one("#weeks").children if isinstance(r, DayRow)
+        )
+
+        this_monday = view.monday
+        await view.action_next_week()
+        assert view.monday == this_monday + timedelta(weeks=1)
+        booked = [r for r in view.query_one("#weeks").children if isinstance(r, DayRow) and r.item_id]
+        assert len(booked) == 1
+        assert "Nächste Woche" in str(booked[0].query_one("Static").render())
+
+        await view.action_this_week()
+        assert view.monday == this_monday
 
 
 @pytest.mark.asyncio
@@ -273,7 +381,7 @@ async def test_enter_on_a_free_day_prefills_that_date():
 
 @pytest.mark.asyncio
 async def test_settings_save_writes_values_back():
-    from workplanner.services import settings as settings_service
+    from mindunload.services import settings as settings_service
 
     async with app().run_test() as pilot:
         view = await goto(pilot, "settings-view")
@@ -292,7 +400,7 @@ async def test_settings_save_writes_values_back():
 async def test_settings_sound_switches_are_mutually_exclusive():
     from textual.widgets import Switch
 
-    from workplanner.services import announce
+    from mindunload.services import announce
 
     async with app().run_test() as pilot:
         view = await goto(pilot, "settings-view")

@@ -2,9 +2,9 @@ from datetime import datetime, timedelta
 
 from conftest import FakeLlmClient
 
-from workplanner.db.engine import session
-from workplanner.db.models import Item, ItemLink, ItemType, Priority
-from workplanner.llm.schemas import (
+from mindunload.db.engine import session
+from mindunload.db.models import Item, ItemLink, ItemType, Priority
+from mindunload.llm.schemas import (
     AskQuery,
     ParsedCommand,
     ParsedCommands,
@@ -15,9 +15,9 @@ from workplanner.llm.schemas import (
     RouterResult,
     Selection,
 )
-from workplanner.pipeline import Pipeline
-from workplanner.services import items as items_service
-from workplanner.services import research
+from mindunload.pipeline import Pipeline
+from mindunload.services import items as items_service
+from mindunload.services import research
 
 
 def route(new_items=False, commands=False, question=False):
@@ -123,7 +123,7 @@ def test_ambiguous_command_uses_selection_call():
 
 
 def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
-    """Measured: "termin: heute 14:35, AiWorkPlanner testen" comes back from the
+    """Measured: "termin: heute 14:35, MindUnloadDesktop testen" comes back from the
     small router model as a SET_DUE against an entry that never existed. The
     capture must not be dropped — the input describes a new appointment."""
     due = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=35, second=0, microsecond=0)
@@ -135,7 +135,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
                     commands=[
                         ParsedCommand(
                             action="SET_DUE",
-                            search_terms=["AiWorkPlanner testen"],
+                            search_terms=["MindUnloadDesktop testen"],
                             due_date=due.strftime("%Y-%m-%d"),
                             due_time="14:35",
                             reason="Termin festgelegt.",
@@ -148,7 +148,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
                     items=[
                         ParsedItem(
                             type="APPOINTMENT",
-                            title="AiWorkPlanner testen",
+                            title="MindUnloadDesktop testen",
                             due_date=due.strftime("%Y-%m-%d"),
                             due_time="14:35",
                         )
@@ -159,7 +159,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
     )
     summary = Pipeline(client).process("...")
 
-    assert [c["title"] for c in summary["created"]] == ["AiWorkPlanner testen"]
+    assert [c["title"] for c in summary["created"]] == ["MindUnloadDesktop testen"]
     assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == due
     assert summary["unresolved"] == []  # the failed command was the misreading
 
@@ -460,7 +460,7 @@ def test_command_cannot_target_an_entry_created_by_the_same_capture():
 
 def test_router_uses_its_own_model_only_when_configured():
     """Stage 1 may run on a small model; empty setting must not change behaviour."""
-    from workplanner.services import settings
+    from mindunload.services import settings
 
     class ModelRecordingClient(FakeLlmClient):
         def __init__(self, responses):

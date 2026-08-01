@@ -10,7 +10,7 @@ import types
 
 import pytest
 
-from workplanner.services.voice import DEFAULT_WHISPER_MODEL, VoiceCapture
+from mindunload.services.voice import DEFAULT_WHISPER_MODEL, VoiceCapture
 
 
 class FakeWhisperModel:
@@ -77,7 +77,7 @@ def test_progress_bars_are_switched_off_before_loading(fake_whisper, progress_ba
 
 
 def test_the_configured_model_name_is_used(fake_whisper, progress_bar_calls, monkeypatch):
-    from workplanner.services import settings
+    from mindunload.services import settings
 
     monkeypatch.setattr(settings, "get", lambda key: "medium" if key == "whisper_model" else None)
     voice = VoiceCapture()

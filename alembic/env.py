@@ -1,7 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine
 
-from workplanner.db.models import Base
+from mindunload.db.models import Base
 
 config = context.config
 target_metadata = Base.metadata

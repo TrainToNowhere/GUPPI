@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from benchmark_parse import QUICK_CASES, _check_quick, _weekday_dates  # noqa: E402
 
-from workplanner.llm.schemas import (  # noqa: E402
+from mindunload.llm.schemas import (  # noqa: E402
     ParsedCommand,
     ParsedCommands,
     ParsedItem,

@@ -1,12 +1,12 @@
 from conftest import FakeLlmClient
 
-from workplanner import worker
-from workplanner.db.engine import session
-from workplanner.db.models import Capture, CaptureStatus, ChatMessage, ItemLink, ItemType
-from workplanner.llm.client import SchemaValidationFailed
-from workplanner.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems, RouterResult
-from workplanner.services import capture as capture_service
-from workplanner.services import items as items_service
+from mindunload import worker
+from mindunload.db.engine import session
+from mindunload.db.models import Capture, CaptureStatus, ChatMessage, ItemLink, ItemType
+from mindunload.llm.client import SchemaValidationFailed
+from mindunload.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems, RouterResult
+from mindunload.services import capture as capture_service
+from mindunload.services import items as items_service
 
 
 def test_worker_processes_capture_end_to_end():

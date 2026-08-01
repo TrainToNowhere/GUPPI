@@ -1,7 +1,7 @@
 import pytest
 
-from workplanner.db import engine as db_engine
-from workplanner.services import stream
+from mindunload.db import engine as db_engine
+from mindunload.services import stream
 
 
 @pytest.fixture(autouse=True)
