@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from workplanner.services import announce
+from mindunload.services import announce
 
 
 def test_default_is_silent():
@@ -87,7 +87,7 @@ def test_piper_voice_is_picked_by_language(monkeypatch, tmp_path):
     voices.mkdir()
     (voices / "en_US-lessac-medium.onnx").touch()
     (voices / "de_DE-thorsten-medium.onnx").touch()
-    monkeypatch.setattr("workplanner.paths.data_dir", lambda: tmp_path)
+    monkeypatch.setattr("mindunload.paths.data_dir", lambda: tmp_path)
 
     assert announce.piper_model_path("de").name == "de_DE-thorsten-medium.onnx"
     assert announce.piper_model_path("en").name == "en_US-lessac-medium.onnx"
@@ -97,7 +97,7 @@ def test_piper_voice_is_picked_by_language(monkeypatch, tmp_path):
 
 
 def test_no_piper_voice_installed_is_not_an_error(monkeypatch, tmp_path):
-    monkeypatch.setattr("workplanner.paths.data_dir", lambda: tmp_path)
+    monkeypatch.setattr("mindunload.paths.data_dir", lambda: tmp_path)
     assert announce.piper_model_path("de") is None
     assert announce._speak_with_piper("Aufgabe fällig", "de") is False
 

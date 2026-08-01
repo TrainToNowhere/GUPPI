@@ -3,9 +3,9 @@
 import re
 from pathlib import Path
 
-from workplanner.i18n import TRANSLATIONS
+from mindunload.i18n import TRANSLATIONS
 
-UI_DIR = Path(__file__).resolve().parent.parent / "workplanner"
+UI_DIR = Path(__file__).resolve().parent.parent / "mindunload"
 
 
 def test_both_languages_define_the_same_keys():
@@ -26,7 +26,7 @@ def test_every_key_used_in_code_exists():
 
 
 def test_dynamic_key_families_are_complete():
-    from workplanner.db.models import CaptureMode, ItemType, Priority
+    from mindunload.db.models import CaptureMode, ItemType, Priority
 
     for mode in CaptureMode:
         assert f"chat.mode.{mode.value}" in TRANSLATIONS["en"]

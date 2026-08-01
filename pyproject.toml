@@ -1,5 +1,5 @@
 [project]
-name = "workplanner"
+name = "mindunload"
 version = "0.1.0"
 description = "Local-first AI work organizer (desktop port of the AI Planner Android app)"
 requires-python = ">=3.12"
@@ -31,19 +31,19 @@ extras = [
     # Web research mode (Recherche): DuckDuckGo search, no API key.
     "ddgs>=9.0",
 ]
-# Terminal frontend (workplanner-tui); the Flet GUI does not need it.
+# Terminal frontend (mindunload-tui); the Flet GUI does not need it.
 tui = ["textual>=1.0"]
 
 [project.scripts]
-workplanner = "workplanner.main:run"
-workplanner-tui = "workplanner.tui.main:run"
+mindunload = "mindunload.main:run"
+mindunload-tui = "mindunload.tui.main:run"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["workplanner*"]
+include = ["mindunload*"]
 
 [tool.setuptools.package-data]
-workplanner = ["prompts/*.txt", "tui/*.tcss"]
+mindunload = ["prompts/*.txt", "tui/*.tcss"]

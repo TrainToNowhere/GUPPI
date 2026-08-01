@@ -1,9 +1,9 @@
-# Work Planner
+# MindUnload Desktop
 
 Everything you have to do arrives as a sentence — in a meeting, on the way to the car, in the middle of something
 else. Task managers make you stop and fill in a form instead, so it never gets written down.
 
-Work Planner takes the sentence. You type or dictate "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das
+MindUnload Desktop takes the sentence. You type or dictate "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das
 Angebot kalkulieren" and a local AI turns it into an appointment and a task, with date, category and tags. Nothing is
 sent anywhere: the models run on your own machine via [Ollama](https://ollama.com), the data lives in one SQLite file
 next to them.
@@ -70,7 +70,7 @@ make voice                       # or: VOICE=de_DE-kerstin-low make voice
 ```bash
 # the same by hand
 python -m piper.download_voices de_DE-thorsten-medium \
-    --download-dir ~/.local/share/WorkPlanner/piper
+    --download-dir ~/.local/share/MindUnloadDesktop/piper
 ```
 
 The voice is picked by the app's language (`de_…` for German), runs offline from then on, and takes about a tenth of a
@@ -81,12 +81,12 @@ unmistakably robotic.
 ## Run
 
 ```bash
-make run           # or: workplanner
-make tui           # or: workplanner-tui
+make run           # or: mindunload
+make tui           # or: mindunload-tui
 ```
 
-The database, the log and the voice models live in the platform data dir (Linux `~/.local/share/WorkPlanner/`,
-Windows `%LOCALAPPDATA%\WorkPlanner\`). `make log` follows the log, `make doctor` prints what is installed and what
+The database, the log and the voice models live in the platform data dir (Linux `~/.local/share/MindUnloadDesktop/`,
+Windows `%LOCALAPPDATA%\MindUnloadDesktop\`). `make log` follows the log, `make doctor` prints what is installed and what
 the app would actually use.
 
 Running the desktop app and the terminal app at the same time is fine: both poll the same capture queue, and a file
@@ -105,4 +105,4 @@ make revision m="describe change"      # new migration from the models
 inference room to spill. Run it when you mean it.
 
 The design system, the keyboard map of the terminal frontend and the rules the views are built to live in the module
-docstrings — `workplanner/ui/theme.py` and `workplanner/tui/` are the places to start.
+docstrings — `mindunload/ui/theme.py` and `mindunload/tui/` are the places to start.

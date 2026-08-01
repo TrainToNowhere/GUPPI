@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from workplanner.tui.dateinput import DueFormatError, format_due_input, parse_due
+from mindunload.tui.dateinput import DueFormatError, format_due_input, parse_due
 
 NOW = datetime(2026, 7, 22, 15, 30)  # a Wednesday
 

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from workplanner.db.models import ItemType
-from workplanner.services import items as items_service
-from workplanner.services import recurrence
-from workplanner.ui.views.appointments import (
+from mindunload.db.models import ItemType
+from mindunload.services import items as items_service
+from mindunload.services import recurrence
+from mindunload.ui.views.appointments import (
     DEFAULT_MINUTES,
     _clusters,
     _lanes,

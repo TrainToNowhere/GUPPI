@@ -24,11 +24,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from workplanner.db.engine import init_db
-from workplanner.llm import prompts
-from workplanner.llm.client import OllamaClient, SchemaValidationFailed
-from workplanner.llm.schemas import ParsedCommands, ParsedItems, RouterResult
-from workplanner.services import settings
+from mindunload.db.engine import init_db
+from mindunload.llm import prompts
+from mindunload.llm.client import OllamaClient, SchemaValidationFailed
+from mindunload.llm.schemas import ParsedCommands, ParsedItems, RouterResult
+from mindunload.services import settings
 
 DEFAULT_MODELS = ["qwen3:8b", "qwen3:14b", "gemma3:12b"]
 

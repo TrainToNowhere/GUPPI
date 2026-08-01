@@ -8,13 +8,13 @@ nothing about the finished result changes.
 
 from conftest import FakeLlmClient
 
-from workplanner import worker
-from workplanner.db.engine import session
-from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, InferenceLog
-from workplanner.llm.client import OllamaClient
-from workplanner.llm.schemas import AskQuery
-from workplanner.services import capture as capture_service
-from workplanner.services import stream
+from mindunload import worker
+from mindunload.db.engine import session
+from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, InferenceLog
+from mindunload.llm.client import OllamaClient
+from mindunload.llm.schemas import AskQuery
+from mindunload.services import capture as capture_service
+from mindunload.services import stream
 
 
 class FakeOllama:

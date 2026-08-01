@@ -9,21 +9,21 @@ from datetime import datetime, timedelta
 import pytest
 from textual.widgets import Static
 
-from workplanner.db.engine import session
-from workplanner.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
-from workplanner.i18n import t
-from workplanner.services import capture as capture_service
-from workplanner.services import items as items_service
-from workplanner.services import stream
-from workplanner.tui.app import WorkPlannerApp
-from workplanner.tui.views.chat import ChatView
-from workplanner.tui.views.today import TodayView
+from mindunload.db.engine import session
+from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
+from mindunload.i18n import t
+from mindunload.services import capture as capture_service
+from mindunload.services import items as items_service
+from mindunload.services import stream
+from mindunload.tui.app import MindUnloadApp
+from mindunload.tui.views.chat import ChatView
+from mindunload.tui.views.today import TodayView
 
 pytest.importorskip("textual")
 
 
-def app() -> WorkPlannerApp:
-    return WorkPlannerApp(run_worker_loop=False)
+def app() -> MindUnloadApp:
+    return MindUnloadApp(run_worker_loop=False)
 
 
 @pytest.mark.asyncio

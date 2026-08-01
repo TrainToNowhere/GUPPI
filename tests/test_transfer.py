@@ -1,10 +1,10 @@
 import json
 from datetime import datetime
 
-from workplanner.db.engine import session
-from workplanner.db.models import Item, ItemLink, ItemType, LinkRelation, Priority
-from workplanner.services import items as items_service
-from workplanner.services import transfer
+from mindunload.db.engine import session
+from mindunload.db.models import Item, ItemLink, ItemType, LinkRelation, Priority
+from mindunload.services import items as items_service
+from mindunload.services import transfer
 
 
 def test_export_includes_archive_and_links():

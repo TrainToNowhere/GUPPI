@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from workplanner.db.models import ItemType
-from workplanner.services import items as items_service
+from mindunload.db.models import ItemType
+from mindunload.services import items as items_service
 
 NOW = datetime(2026, 7, 31, 9, 0)
 

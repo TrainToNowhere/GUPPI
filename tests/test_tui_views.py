@@ -11,18 +11,18 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from workplanner.db.models import ItemType, Priority
-from workplanner.services import items as items_service
-from workplanner.tui.app import WorkPlannerApp
-from workplanner.tui.screens.item_dialog import NO_VALUE, ItemDialog
-from workplanner.tui.views.appointments import AppointmentsView, DayRow
-from workplanner.tui.views.items_list import ItemsListView
+from mindunload.db.models import ItemType, Priority
+from mindunload.services import items as items_service
+from mindunload.tui.app import MindUnloadApp
+from mindunload.tui.screens.item_dialog import NO_VALUE, ItemDialog
+from mindunload.tui.views.appointments import AppointmentsView, DayRow
+from mindunload.tui.views.items_list import ItemsListView
 
 pytest.importorskip("textual")
 
 
-def app() -> WorkPlannerApp:
-    return WorkPlannerApp(run_worker_loop=False)
+def app() -> MindUnloadApp:
+    return MindUnloadApp(run_worker_loop=False)
 
 
 async def goto(pilot, widget_id: str):
@@ -273,7 +273,7 @@ async def test_enter_on_a_free_day_prefills_that_date():
 
 @pytest.mark.asyncio
 async def test_settings_save_writes_values_back():
-    from workplanner.services import settings as settings_service
+    from mindunload.services import settings as settings_service
 
     async with app().run_test() as pilot:
         view = await goto(pilot, "settings-view")
@@ -292,7 +292,7 @@ async def test_settings_save_writes_values_back():
 async def test_settings_sound_switches_are_mutually_exclusive():
     from textual.widgets import Switch
 
-    from workplanner.services import announce
+    from mindunload.services import announce
 
     async with app().run_test() as pilot:
         view = await goto(pilot, "settings-view")

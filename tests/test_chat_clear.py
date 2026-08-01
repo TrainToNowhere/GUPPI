@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from workplanner.db.models import CaptureMode, CaptureStatus, ItemType
-from workplanner.services import capture as capture_service
-from workplanner.services import items as items_service
+from mindunload.db.models import CaptureMode, CaptureStatus, ItemType
+from mindunload.services import capture as capture_service
+from mindunload.services import items as items_service
 
 
 def _finished_capture(text: str) -> int:
     capture = capture_service.enqueue(text, CaptureMode.CAPTURE)
-    from workplanner.db.engine import session
-    from workplanner.db.models import Capture
+    from mindunload.db.engine import session
+    from mindunload.db.models import Capture
 
     with session() as s:
         s.get(Capture, capture.id).status = CaptureStatus.DONE

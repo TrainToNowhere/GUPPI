@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from workplanner.llm import prompts
+from mindunload.llm import prompts
 
 
 def test_format_date_carries_the_weekday():

@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta
 
-from workplanner.db.models import ItemType, Priority
-from workplanner.services import items as items_service
-from workplanner.services import recurrence, reminders
-from workplanner.ui.item_dialog import RECURRENCE_OPTIONS
+from mindunload.db.models import ItemType, Priority
+from mindunload.services import items as items_service
+from mindunload.services import recurrence, reminders
+from mindunload.ui.item_dialog import RECURRENCE_OPTIONS
 
 
 def test_recurrence_dropdown_values_are_all_rollable():

@@ -12,9 +12,9 @@ import pathlib
 
 import pytest
 
-from workplanner import i18n
+from mindunload import i18n
 
-UI_ROOT = pathlib.Path(__file__).resolve().parent.parent / "workplanner"
+UI_ROOT = pathlib.Path(__file__).resolve().parent.parent / "mindunload"
 
 
 def _literal_keys() -> set[str]:
