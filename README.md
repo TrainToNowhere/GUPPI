@@ -19,9 +19,10 @@ next to them.
 - **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
   bell. One of the two, switched on in the settings.
 - **Voice input** — press the mic, speak, press again. Transcribed locally with faster-whisper.
-- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas and goals are the same list down to the four
-  filter chips, each carrying its count; appointments get a week grid where entries sharing an hour split the column
-  between them, notes a tile grid. Recurring entries roll on their own.
+- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list down to the
+  four filter chips, each carrying its count, and what is ticked off stays under "Erledigt", newest first, until you
+  archive it; appointments get a week grid where entries sharing an hour split the column between them. Recurring
+  entries roll on their own.
 - **Export/import** — full JSON including the archive; the AI Planner Android export can be read back in.
 - **Two frontends** — a desktop app and a terminal app on the same database.
 

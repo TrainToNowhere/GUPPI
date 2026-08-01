@@ -3,6 +3,11 @@
 Active lists follow the plan's rules: archived items are always excluded, and
 done items / past appointments disappear 24 h after done_at / due_at
 (DESKTOP_PLAN.md §5 "Ausblendregel"). Deleting means archiving.
+
+The Ausblendregel is about what still demands attention, which is not the same
+question as what happened. The tab lists ask with `keep_done=True` and so keep
+every ticked-off entry under "Erledigt" until it is archived; counts, the
+dashboard and the reminders keep the 24 h rule.
 """
 
 from __future__ import annotations
@@ -17,23 +22,31 @@ from workplanner.db.models import Item, ItemLink, ItemType, Priority
 HIDE_AFTER = timedelta(hours=24)
 
 
-def _active_filter(query, now: datetime):
+def _active_filter(query, now: datetime, keep_done: bool = False):
     hide_before = now - HIDE_AFTER
-    return query.where(
+    query = query.where(
         Item.archived_at.is_(None),
-        or_(Item.done.is_(False), Item.done_at.is_(None), Item.done_at >= hide_before),
         or_(
             Item.type != ItemType.APPOINTMENT,
             Item.due_at.is_(None),
             Item.due_at >= hide_before,
         ),
     )
+    if keep_done:
+        return query
+    return query.where(
+        or_(Item.done.is_(False), Item.done_at.is_(None), Item.done_at >= hide_before)
+    )
 
 
-def list_active(item_type: ItemType | None = None, now: datetime | None = None) -> list[Item]:
+def list_active(
+    item_type: ItemType | None = None,
+    now: datetime | None = None,
+    keep_done: bool = False,
+) -> list[Item]:
     now = now or datetime.now()
     with session() as s:
-        q = _active_filter(select(Item), now)
+        q = _active_filter(select(Item), now, keep_done)
         if item_type is not None:
             q = q.where(Item.type == item_type)
         q = q.order_by(Item.done, Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
