@@ -225,6 +225,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "reminder.task.title": "Task due",
         "week.label": "Week {week}",
         "week.free_day": "–",
+        "week.prev": "Week before",
+        "week.next": "Week after",
+        "action.filter": "Filter",
     },
     "de": {
         "app.title": "MindUnload Desktop",
@@ -446,6 +449,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "reminder.task.title": "Aufgabe fällig",
         "week.label": "KW {week}",
         "week.free_day": "–",
+        "week.prev": "Woche zurück",
+        "week.next": "Woche vor",
+        "action.filter": "Filter",
     },
 }
 

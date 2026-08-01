@@ -1,11 +1,18 @@
-"""Appointments: week blocks under month headers, free days stay visible (§2).
+"""Appointments, one week at a time — the GUI's week view in the terminal.
 
-Same layout rule as the GUI, but every day is a row you can act on: Enter on an
-appointment edits it, Enter on a free day creates one on that date.
+ui/views/appointments.py draws a week grid: an hour gutter, seven day columns,
+each appointment a block at its time. A terminal has no pixels to place a block
+in, so the week is a list of its days instead — but it is the *same* week: the
+same range, stepped with the same controls (`,` / `.` for the week before and
+after, `t` back to this one), the same count in the header, and free days kept
+visible so an empty Thursday reads as an empty Thursday (§2).
+
+Enter on an appointment edits it; Enter on a free day creates one on that date.
 """
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, time, timedelta
 
 from textual.app import ComposeResult
@@ -14,11 +21,12 @@ from textual.widgets import ListItem, ListView, Static
 
 from mindunload.db.models import Item, ItemType
 from mindunload.i18n import get_language, t
+from mindunload.services import agenda
 from mindunload.services import items as items_service
 from mindunload.tui.screens.item_dialog import ItemDialog
 from mindunload.ui.format import WEEKDAYS
 
-MIN_WEEKS = 5
+DEFAULT_HOUR = 9  # a new appointment on a free day starts here, as in the GUI
 
 MONTH_NAMES = {
     "de": ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
@@ -26,6 +34,10 @@ MONTH_NAMES = {
     "en": ["January", "February", "March", "April", "May", "June", "July",
            "August", "September", "October", "November", "December"],
 }
+
+
+def _monday_of(day: date) -> date:
+    return day - timedelta(days=day.weekday())
 
 
 class DayRow(ListItem):
@@ -38,7 +50,14 @@ class DayRow(ListItem):
             body = f"[dim]{t('week.free_day')}[/dim]"
         else:
             clock = item.due_at.strftime("%H:%M")
-            body = (f"{clock} " if clock != "00:00" else "") + item.title
+            span = clock if clock != "00:00" else ""
+            # An appointment with an end is drawn at its real length in the GUI;
+            # here the length is the only thing a line can show of it.
+            if item.end_at is not None and span:
+                span = f"{span}–{item.end_at.strftime('%H:%M')}"
+            body = (f"{span} " if span else "") + item.title
+            if item.category:
+                body += f"  [dim]{item.category}[/dim]"
         super().__init__(Static(f"{head}  {body}"))
         self.day = day
         self.item_id = item.id if item is not None else None
@@ -53,24 +72,27 @@ class MonthHeader(ListItem):
         self.item_id = None
 
 
-class WeekHeader(ListItem):
-    def __init__(self, text: str) -> None:
-        super().__init__(Static(text, classes="week-header"))
-        self.day = None
-        self.item_id = None
-
-
 class AppointmentsView(Vertical):
     BINDINGS = [
         ("enter", "open", t("item.edit")),
+        ("comma", "previous_week", t("week.prev")),
+        ("full_stop", "next_week", t("week.next")),
+        ("t", "this_week", t("week.this")),
         ("n", "new", t("item.new")),
         ("r", "refresh_view", t("action.refresh")),
     ]
 
     def __init__(self) -> None:
         super().__init__(id="appointments-view")
+        self.subtitle = t("appointments.subtitle")
+        self.monday = _monday_of(date.today())
+        self.query = ""
+        # Two refreshes interleaved (mount, view switch, the outbox worker)
+        # would clear and fill the week twice — every day on screen twice.
+        self._rebuilding = asyncio.Lock()
 
     def compose(self) -> ComposeResult:
+        yield Static("", id="week-head", classes="hint")
         yield ListView(id="weeks")
 
     async def on_mount(self) -> None:
@@ -79,48 +101,72 @@ class AppointmentsView(Vertical):
     def focus_list(self) -> None:
         self.query_one("#weeks", ListView).focus()
 
+    def apply_search(self, query: str) -> None:
+        self.query = query.strip()
+        self.run_worker(self.refresh_view())
+
     async def refresh_view(self) -> None:
+        async with self._rebuilding:
+            await self._rebuild()
+
+    async def _rebuild(self) -> None:
         view = self.query_one("#weeks", ListView)
         index = view.index
-        appointments = [i for i in items_service.list_active(ItemType.APPOINTMENT) if i.due_at is not None]
+        start = datetime.combine(self.monday, time.min)
+        end = start + timedelta(days=7)
+        items = [
+            i
+            for i in agenda.list_between(start, end)
+            if i.type is ItemType.APPOINTMENT and i.due_at is not None
+        ]
+        if self.query:
+            needle = self.query.casefold()
+            items = [i for i in items if needle in i.title.casefold()]
+
         by_day: dict[date, list[Item]] = {}
-        for item in appointments:
+        for item in items:
             by_day.setdefault(item.due_at.date(), []).append(item)
 
         today = date.today()
-        start_monday = today - timedelta(days=today.weekday())
-        last = max([item.due_at.date() for item in appointments], default=today)
-        weeks = max(MIN_WEEKS, (last - start_monday).days // 7 + 1)
         lang = get_language()
+        sunday = self.monday + timedelta(days=6)
+        month = MONTH_NAMES.get(lang, MONTH_NAMES["en"])[self.monday.month - 1]
+        self.query_one("#week-head", Static).update(
+            f"[b]{self.monday.strftime('%d.%m.')} – {sunday.strftime('%d.%m.%Y')}[/b]  "
+            f"[dim]{t('week.label', week=self.monday.isocalendar()[1])} · "
+            f"{t('week.count', n=len(items))}[/dim]"
+        )
 
-        rows: list[ListItem] = []
-        current_month = None
-        for week_index in range(weeks):
-            monday = start_monday + timedelta(weeks=week_index)
-            if (monday.year, monday.month) != current_month:
-                current_month = (monday.year, monday.month)
-                rows.append(MonthHeader(f"{MONTH_NAMES.get(lang, MONTH_NAMES['en'])[monday.month - 1]} {monday.year}"))
-            sunday = monday + timedelta(days=6)
-            rows.append(
-                WeekHeader(
-                    f"{t('week.label', week=monday.isocalendar()[1])} · "
-                    f"{monday.strftime('%d.%m.')}–{sunday.strftime('%d.%m.')}"
-                )
-            )
-            for offset in range(7):
-                day = monday + timedelta(days=offset)
-                entries = sorted(by_day.get(day, []), key=lambda i: i.due_at)
-                if entries:
-                    rows += [DayRow(day, item, today, lang) for item in entries]
-                else:
-                    rows.append(DayRow(day, None, today, lang))
+        rows: list[ListItem] = [MonthHeader(f"{month} {self.monday.year}")]
+        for offset in range(7):
+            day = self.monday + timedelta(days=offset)
+            entries = sorted(by_day.get(day, []), key=lambda i: i.due_at)
+            if entries:
+                rows += [DayRow(day, item, today, lang) for item in entries]
+            else:
+                rows.append(DayRow(day, None, today, lang))
 
         await view.clear()
         await view.extend(rows)
-        if rows:
-            # Land on a day, not on the month/week heading above it.
-            first_day = next((i for i, row in enumerate(rows) if isinstance(row, DayRow)), 0)
-            view.index = min(index if index is not None else first_day, len(rows) - 1)
+        # Land on a day, not on the month heading above it.
+        first_day = next((i for i, row in enumerate(rows) if isinstance(row, DayRow)), 0)
+        view.index = min(index if index is not None else first_day, len(rows) - 1)
+
+    # --- week navigation ---------------------------------------------------
+
+    async def _go(self, monday: date) -> None:
+        self.monday = monday
+        self.query_one("#weeks", ListView).index = None
+        await self.refresh_view()
+
+    async def action_previous_week(self) -> None:
+        await self._go(self.monday - timedelta(weeks=1))
+
+    async def action_next_week(self) -> None:
+        await self._go(self.monday + timedelta(weeks=1))
+
+    async def action_this_week(self) -> None:
+        await self._go(_monday_of(date.today()))
 
     # --- actions -----------------------------------------------------------
 
@@ -139,9 +185,12 @@ class AppointmentsView(Vertical):
             if item is not None:
                 self.app.push_screen(ItemDialog(item=item), lambda saved: self.run_worker(self._reload()))
             return
-        # free day → create an appointment there, 9:00 as the GUI's time picker does
+        # free day → create an appointment there, 9:00 as the GUI's picker does
         self.app.push_screen(
-            ItemDialog(default_type=ItemType.APPOINTMENT, default_due=datetime.combine(row.day, time(9, 0))),
+            ItemDialog(
+                default_type=ItemType.APPOINTMENT,
+                default_due=datetime.combine(row.day, time(DEFAULT_HOUR, 0)),
+            ),
             lambda saved: self.run_worker(self._reload()),
         )
 

@@ -38,9 +38,43 @@ Screen {
     padding: 0 1;
 }
 
+/* The sidebar's PLANEN / DENKEN / SYSTEM headings: a kicker, not a
+   destination — never highlighted, never focusable. */
+.nav-group {
+    color: $text-muted;
+    text-style: bold;
+    padding: 1 0 0 1;
+}
+
+#nav > ListItem.-highlight .nav-group {
+    background: transparent;
+}
+
 #content {
     width: 1fr;
     padding: 0 1;
+}
+
+/* --- page header ------------------------------------------------------- */
+
+#page-head {
+    height: auto;
+    padding: 0 0 1 0;
+}
+
+#page-title {
+    width: 1fr;
+}
+
+#page-model {
+    width: auto;
+}
+
+#search {
+    border: none;
+    height: 1;
+    background: $boost;
+    margin: 0 0 1 0;
 }
 
 /* --- shared ------------------------------------------------------------ */
@@ -73,7 +107,7 @@ Screen {
 
 #today ListView {
     height: auto;
-    max-height: 12;
+    max-height: 14;
     background: transparent;
 }
 
@@ -171,10 +205,14 @@ Screen {
     background: transparent;
 }
 
-.week-header {
-    color: $text-muted;
-    text-style: bold;
-    padding: 1 0 0 0;
+/* The four filters of a list, each with its own count. */
+.filters {
+    height: auto;
+    padding: 0 0 1 0;
+}
+
+.filters Button {
+    margin: 0 1 0 0;
 }
 
 /* --- inference --------------------------------------------------------- */
