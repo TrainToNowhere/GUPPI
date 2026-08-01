@@ -1,19 +1,19 @@
 """One view for every item type, built to the mockups in `mockup/`.
 
-Two shapes, not four:
-
-* tasks, ideas and goals — the same list, down to the filter chips, the
-  checkbox and the actions. They are separate tabs because a goal is not a
-  task, not because they behave differently; anything that made one of them
-  special (ideas had no filters and a checkbox that archived) was a bug, not a
-  feature. Ideas keep exactly one thing of their own: the action that turns a
-  raw idea into a task ("rohes bleibt roh, bis du es umwandelst").
-* notes — a tile grid, since a note is a page rather than a line.
+One shape, not four: tasks, ideas, goals and notes are the same list, down to
+the filter chips, the checkbox and the actions. They are separate tabs because
+a goal is not a task, not because they behave differently; anything that made
+one of them special (ideas had no filters and a checkbox that archived, the
+wiki was a tile grid you had to read across instead of down) was a bug, not a
+feature. Each type keeps only what it really has of its own: ideas the action
+that turns a raw idea into a task ("rohes bleibt roh, bis du es umwandelst"),
+notes the absence of a checkbox — a note is never "done".
 
 Each of the four filter chips carries its own count, so the shape of a list is
-readable without clicking through it.
+readable without clicking through it. "Erledigt" is an archive rather than a
+window: a ticked-off entry stays there, newest first, until it is archived.
 
-Every tile opens in place: clicking it unfolds its notes and its actions
+Every row opens in place: clicking it unfolds its notes and its actions
 instead of jumping into a dialog. Editing is deliberately behind its own
 button, so opening an entry to read it never puts it in an editor.
 """
@@ -54,11 +54,8 @@ NEW_LABEL = {
     ItemType.NOTE: "wiki.new",
 }
 
-TILE_WIDTH = 340
-
 # Rows stop well short of the right edge: content hugs the left and leaves the
-# right to air, the way the mockups (and Nocturne) lay a page out. Tiles are
-# exempt — a grid wants the full width.
+# right to air, the way the mockups (and Nocturne) lay a page out.
 LIST_WIDTH = 960
 
 
@@ -80,7 +77,7 @@ class ItemsListView:
             spacing=theme.SPACE_2,
             scroll=ft.ScrollMode.AUTO,
             expand=True,
-            width=None if item_type is ItemType.NOTE else LIST_WIDTH,
+            width=LIST_WIDTH,
             horizontal_alignment=ft.CrossAxisAlignment.START,
         )
         self.control = ft.Container(
@@ -91,8 +88,14 @@ class ItemsListView:
 
     # --- data -------------------------------------------------------------
 
+    def _all(self) -> list[Item]:
+        # keep_done: what is ticked off stays in its tab. The 24 h Ausblendregel
+        # answers "what still needs attention", which the four chips already do
+        # — it must not also decide how long you may look back.
+        return items_service.list_active(self.item_type, keep_done=True)
+
     def _items(self) -> list[Item]:
-        items = self._filtered(items_service.list_active(self.item_type), self.filter)
+        items = self._sorted(self._filtered(self._all(), self.filter))
         if self.query:
             needle = self.query.casefold()
             items = [
@@ -113,9 +116,19 @@ class ItemsListView:
         if key == "done":
             return [i for i in items if i.done]
         if key == "today":
+            # Only what is still owed: a task ticked off last Tuesday is not
+            # "heute fällig", however long it stays in the tab.
             today = date.today()
-            return [i for i in items if i.due_at and i.due_at.date() <= today]
+            return [i for i in items if not i.done and i.due_at and i.due_at.date() <= today]
         return items
+
+    @staticmethod
+    def _sorted(items: list[Item]) -> list[Item]:
+        """Open entries keep the query's order; done ones sink to the bottom,
+        most recently finished first — an archive is read backwards."""
+        done = [i for i in items if i.done]
+        done.sort(key=lambda i: i.done_at or i.updated_at, reverse=True)
+        return [i for i in items if not i.done] + done
 
     def refresh(self) -> None:
         items = self._items()
@@ -124,8 +137,6 @@ class ItemsListView:
             controls.append(self._filters())
         if not items:
             controls.append(theme.empty_state(t("list.empty")))
-        elif self.item_type is ItemType.NOTE:
-            controls.append(self._tiles(items))
         else:
             controls += [self._row(item) for item in items]
         self.body.controls = controls
@@ -146,7 +157,7 @@ class ItemsListView:
         # no number next to "Offen (5)" reads as a different kind of thing.
         # Counted before the search, so the chips stay the shape of the list
         # rather than of the query.
-        all_items = items_service.list_active(self.item_type)
+        all_items = self._all()
         options = [
             (key, t(f"tasks.filter.{key}", n=len(self._filtered(all_items, key))))
             for key in ("open", "today", "done", "all")
@@ -173,24 +184,35 @@ class ItemsListView:
     # --- rows -------------------------------------------------------------
 
     def _row(self, item: Item) -> ft.Control:
-        """A task/goal/idea tile: the line itself, and — once unfolded — its
-        notes and its actions. The tile never opens the editor; `Bearbeiten`
-        does, exactly as in the wiki grid."""
+        """One row: the line itself, and — once unfolded — its notes and its
+        actions. The row never opens the editor; `Bearbeiten` does."""
         open_ = item.id in self.expanded
         lang = get_language()
+        # When an entry was written is part of what it is — a two-week-old idea
+        # reads differently from this morning's. Notes say when they were last
+        # touched instead: a wiki page is worth what its last edit is worth.
         meta = [p for p in (due_label(item.due_at, lang),) if p]
+        if item.type is ItemType.NOTE:
+            meta.append(t("wiki.updated", date=_short_date(item.updated_at)))
+        else:
+            meta.append(t("item.created", date=_short_date(item.created_at)))
+        if item.done and item.done_at is not None:
+            meta.append(t("item.done_at", date=_short_date(item.done_at)))
         if item.tags:
             meta.append(" ".join(f"#{tag}" for tag in item.tags))
 
         # The same checkbox in all three lists: it ticks the entry off. It used
         # to archive an idea instead — the same control silently doing
-        # something irreversible in one tab out of three.
-        left: list[ft.Control] = [
-            ft.Checkbox(
-                value=item.done,
-                on_change=lambda e, i=item.id: self._toggle_done(i, e.control.value),
+        # something irreversible in one tab out of three. A note has none: it
+        # is a page, and a page is never done.
+        left: list[ft.Control] = []
+        if item.type is not ItemType.NOTE:
+            left.append(
+                ft.Checkbox(
+                    value=item.done,
+                    on_change=lambda e, i=item.id: self._toggle_done(i, e.control.value),
+                )
             )
-        ]
 
         title = ft.Text(
             item.title,
@@ -210,7 +232,7 @@ class ItemsListView:
         trailing: list[ft.Control] = []
         if item.category:
             trailing.append(theme.tag(item.category, fill=theme.NEUTRAL_800, color=theme.NEUTRAL_200))
-        if item.priority is not None and item.type is not ItemType.IDEA:
+        if item.priority is not None and item.type not in (ItemType.IDEA, ItemType.NOTE):
             trailing.append(
                 ft.Text(
                     t(f"item.priority.{item.priority.value}"),
@@ -269,78 +291,14 @@ class ItemsListView:
                 on_click=lambda e, i=item.id: self._archive(i),
             )
         )
+        empty = t("wiki.empty_note") if item.type is ItemType.NOTE else t("item.no_notes")
         return ft.Column(
             [
-                theme.body(item.notes) if item.notes else theme.muted(t("item.no_notes")),
+                theme.body(item.notes) if item.notes else theme.muted(empty),
                 ft.Row(actions, alignment=ft.MainAxisAlignment.END, spacing=theme.SPACE_1),
             ],
             spacing=theme.SPACE_2,
             tight=True,
-        )
-
-    # --- tiles (notes) ----------------------------------------------------
-
-    def _tiles(self, items: list[Item]) -> ft.Control:
-        return ft.Row(
-            [self._tile(item) for item in items],
-            wrap=True,
-            spacing=theme.SPACE_4,
-            run_spacing=theme.SPACE_4,
-        )
-
-    def _tile(self, item: Item) -> ft.Control:
-        open_ = item.id in self.expanded
-        rows: list[ft.Control] = [
-            ft.Row(
-                [
-                    ft.Container(
-                        theme.kicker(item.category or t("item.type.NOTE")), expand=True
-                    ),
-                    ft.Icon(
-                        ft.Icons.KEYBOARD_ARROW_UP if open_ else ft.Icons.KEYBOARD_ARROW_DOWN,
-                        size=16,
-                        color=theme.ACCENT if open_ else theme.NEUTRAL_600,
-                    ),
-                ]
-            ),
-            ft.Text(item.title, style=ft.TextStyle(size=theme.SIZE_H5, color=theme.TEXT)),
-            theme.muted(
-                t("wiki.updated", date=_short_date(item.updated_at)), size=theme.SIZE_SMALL
-            ),
-        ]
-        if open_:
-            rows.append(
-                theme.body(item.notes) if item.notes else theme.muted(t("wiki.empty_note"))
-            )
-            rows.append(
-                ft.Row(
-                    [
-                        theme.ghost_button(
-                            t("action.edit"),
-                            icon=ft.Icons.EDIT_OUTLINED,
-                            on_click=lambda e, i=item.id: self._edit(i),
-                        ),
-                        theme.ghost_button(
-                            t("item.archive"),
-                            icon=ft.Icons.ARCHIVE_OUTLINED,
-                            on_click=lambda e, i=item.id: self._archive(i),
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.END,
-                    spacing=theme.SPACE_1,
-                )
-            )
-        return ft.Container(
-            ft.Column(rows, spacing=theme.SPACE_2, tight=True),
-            width=TILE_WIDTH,
-            bgcolor=theme.SURFACE,
-            border=ft.border.all(1, theme.ACCENT_800 if open_ else theme.NEUTRAL_900),
-            border_radius=theme.RADIUS_MD + 2,
-            padding=theme.SPACE_4,
-            # Clicking the tile opens the note; editing has its own button, so
-            # reading a note never lands in a dialog.
-            on_click=lambda e, i=item.id: self._toggle_tile(i),
-            ink=False,
         )
 
     def _toggle_tile(self, item_id: int) -> None:
@@ -371,4 +329,4 @@ class ItemsListView:
 
 
 def _short_date(value: datetime | None) -> str:
-    return value.strftime("%d.%m.") if value else "–"
+    return value.strftime("%d.%m.%Y") if value else "–"
