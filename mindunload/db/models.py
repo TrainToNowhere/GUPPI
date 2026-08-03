@@ -15,6 +15,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -53,6 +54,9 @@ class CaptureMode(str, enum.Enum):
     ASK = "ASK"
     REVIEW = "REVIEW"
     RESEARCH = "RESEARCH"
+    # A recorded meeting: transcribed verbatim, then condensed into a wiki
+    # draft the user edits and accepts. Creates nothing on its own.
+    MEETING = "MEETING"
 
 
 class CaptureStatus(str, enum.Enum):
@@ -110,6 +114,12 @@ class Capture(Base):
     )
     error_message: Mapped[str | None] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
+    # A recorded capture keeps its audio: the recording is what was said, the
+    # transcript only what a model heard. Path is absolute, inside
+    # paths.recordings_dir(); the length is stored so a bubble can show it
+    # without opening the file.
+    audio_path: Mapped[str | None] = mapped_column(String(1000))
+    audio_seconds: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime)
 

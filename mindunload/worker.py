@@ -73,6 +73,9 @@ def process_one(client: LlmClient) -> bool:
             summary = pipeline.process_review(capture.raw_text)
         elif capture.mode == CaptureMode.RESEARCH:
             summary = pipeline.process_research(capture.raw_text)
+        elif capture.mode == CaptureMode.MEETING:
+            # Produces a draft for the user to accept — it writes nothing.
+            summary = pipeline.process_meeting(capture.raw_text)
         else:
             summary = pipeline.process(capture.raw_text, capture_id=capture.id)
         with session() as s:

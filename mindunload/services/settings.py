@@ -21,6 +21,9 @@ DEFAULTS: dict[str, str] = {
     "model_standard": DEFAULT_MODEL,
     "model_quality": DEFAULT_QUALITY_MODEL,
     "briefing_time": "08:30",
+    # Minutes before an entry is due at which it is announced; several are
+    # allowed, see services/reminders.py.
+    "reminder_leads": "15, 0",
 }
 
 

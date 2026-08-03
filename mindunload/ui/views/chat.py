@@ -10,20 +10,32 @@ it. Questions creating entries "at random" was that reset, not the ask
 pipeline (which cannot write at all). The selector keeps what was chosen, and
 shows it.
 
+Each mode keeps its own transcript. Captured entries, questions, reviews and
+meetings are four different conversations that happen to share one input line;
+read interleaved, none of them could be followed. Switching the selector
+switches the transcript with it, and clearing only clears the mode on screen.
+
 While an answer is being generated its tokens are shown as they arrive, from
 the live buffer in services/stream.py.
+
+A meeting is recorded from here too (the record button next to the mic). Its
+bubble is the recording itself — playable, with the verbatim transcript folded
+away underneath — and the answer to it is a wiki draft: editable in place, and
+written to the wiki only when the user accepts it (services/meeting.py).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 
 import flet as ft
 
 from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from mindunload.i18n import t
 from mindunload.services import capture as capture_service
+from mindunload.services import meeting as meeting_service
 from mindunload.services import stream
 from mindunload.services.voice import VoiceCapture, VoiceUnavailable
 from mindunload.ui import theme
@@ -43,6 +55,22 @@ SCROLL_SETTLE_SECONDS = (0.0, 0.15, 0.4, 0.9, 1.6)
 # content change, which is what re-triggers the list's auto-scroll.
 END_ANCHOR = "chat-end"
 
+# How often the running-time of a meeting recording is redrawn.
+CLOCK_TICK_SECONDS = 1.0
+
+# Rows the draft editor shows without scrolling. A condensed meeting is a page,
+# not a line — a four-row box would make editing it a chore.
+DRAFT_MIN_LINES = 12
+DRAFT_MAX_LINES = 30
+
+
+def format_clock(seconds: float) -> str:
+    """Seconds as mm:ss (h:mm:ss past the hour) — a recording's length."""
+    total = int(seconds)
+    if total >= 3600:
+        return f"{total // 3600}:{total // 60 % 60:02d}:{total % 60:02d}"
+    return f"{total // 60}:{total % 60:02d}"
+
 
 class ChatView:
     def __init__(self, page: ft.Page):
@@ -52,7 +80,24 @@ class ChatView:
         self.voice = VoiceCapture(
             on_captured=self._on_voice_captured, on_error=self._on_voice_error
         )
+        # The meeting recorder is the same machinery with two differences: the
+        # audio is kept, and the capture is a MEETING — so it is summarized into
+        # a wiki draft instead of parsed for entries.
+        self.meeting = VoiceCapture(
+            on_captured=self._on_voice_captured,
+            on_error=self._on_voice_error,
+            mode=CaptureMode.MEETING,
+            keep_audio=True,
+        )
         self._voice_message: str | None = None
+        self._clock_running = False
+        # Draft edits, per chat message: the view is rebuilt whenever the worker
+        # finishes anything, and an edit in progress must survive that.
+        self._drafts: dict[int, dict[str, str]] = {}
+        # One Audio control per played recording, kept in the page overlay.
+        self._players: dict[int, ft.Audio] = {}
+        self._play_buttons: dict[int, ft.IconButton] = {}
+        self._playing: int | None = None
         # The bubble currently receiving live tokens, if any.
         self._stream_capture_id: int | None = None
         self._stream_text: ft.Text | None = None
@@ -76,6 +121,7 @@ class ChatView:
                 ft.dropdown.Option(mode.value, t(f"chat.mode.{mode.value}"))
                 for mode in CaptureMode
             ],
+            on_change=self._mode_changed,
         )
         self.input_tf = theme.text_field(
             hint_text=t("chat.input.hint"),
@@ -92,6 +138,28 @@ class ChatView:
             icon_color=theme.NEUTRAL_400,
             tooltip=t("chat.voice"),
             on_click=self._toggle_voice,
+        )
+        self.meeting_btn = ft.IconButton(
+            ft.Icons.FIBER_MANUAL_RECORD,
+            icon_size=18,
+            icon_color=theme.NEUTRAL_400,
+            tooltip=t("meeting.record"),
+            on_click=self._toggle_meeting,
+        )
+        # Sits above the composer while a meeting runs: an open microphone is
+        # not something to leave to a button's colour.
+        self.meeting_status = theme.muted("", size=theme.SIZE_META)
+        self.meeting_status_row = ft.Container(
+            ft.Row(
+                [
+                    ft.Container(width=8, height=8, bgcolor=theme.ERROR, border_radius=999),
+                    self.meeting_status,
+                ],
+                spacing=theme.SPACE_2,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            padding=ft.padding.only(theme.SPACE_6, 0, theme.SPACE_6, 0),
+            visible=False,
         )
         send_btn = ft.IconButton(
             ft.Icons.SEND,
@@ -119,10 +187,11 @@ class ChatView:
                     padding=ft.padding.only(theme.SPACE_6, 0, theme.SPACE_6, 0),
                 ),
                 self.messages,
+                self.meeting_status_row,
                 # The composer is set off by its own space, not by a rule.
                 ft.Container(
                     ft.Row(
-                        [self.input_tf, self.mic_btn, send_btn],
+                        [self.input_tf, self.mic_btn, self.meeting_btn, send_btn],
                         spacing=theme.SPACE_2,
                         vertical_alignment=ft.CrossAxisAlignment.END,
                     ),
@@ -135,14 +204,56 @@ class ChatView:
             spacing=0,
         )
 
+    @property
+    def mode(self) -> CaptureMode:
+        return CaptureMode(self.mode_dd.value)
+
+    def _mode_changed(self, e: ft.ControlEvent) -> None:
+        """Another mode is another conversation — show it."""
+        self.refresh()
+
+    def _render_mode_options(self) -> None:
+        """Every mode carries what arrived in it while you were elsewhere.
+
+        On the selector rather than beside it: the count belongs to the mode it
+        counts, and "Fragen (2)" in the list you switch with is read on the way
+        to the answer, not looked for afterwards.
+        """
+        counts = capture_service.unseen_counts()
+        self.mode_dd.options = [
+            ft.dropdown.Option(
+                mode.value,
+                t(f"chat.mode.{mode.value}")
+                + (f"  ({counts.get(mode, 0)})" if counts.get(mode) else ""),
+            )
+            for mode in CaptureMode
+        ]
+        if self.mode_dd.page is not None:
+            self.mode_dd.update()
+
     def refresh(self) -> None:
+        # Looking at a transcript is reading it — the badge of the mode on
+        # screen is cleared before the counts are drawn.
+        capture_service.mark_seen(self.mode)
         rows: list[ft.Control] = []
         self._stream_capture_id = None  # re-established by the bubbles below
         self._stream_text = None
-        for capture, message in capture_service.history():
+        history = capture_service.history(mode=self.mode)
+        for capture, message in history:
             rows.append(self._user_bubble(capture))
             rows.append(self._response_bubble(capture, message))
+        if not history:
+            # An empty transcript must read as "this mode is empty", not as a
+            # chat that failed to load.
+            rows.append(
+                ft.Container(
+                    theme.muted(t("chat.empty", mode=t(f"chat.mode.{self.mode.value}"))),
+                    padding=ft.padding.symmetric(theme.SPACE_6, theme.SPACE_6),
+                    alignment=ft.alignment.center,
+                )
+            )
         rows.append(ft.Container(key=END_ANCHOR, height=1))
+        self._render_mode_options()
         self.messages.controls = rows
         if self.messages.page is not None:
             self.messages.update()
@@ -187,7 +298,9 @@ class ChatView:
             surface_tint_color=ft.Colors.TRANSPARENT,
             elevation=0,
             shape=ft.RoundedRectangleBorder(radius=theme.RADIUS_LG),
-            title=theme.heading(t("chat.clear.title")),
+            title=theme.heading(
+                t("chat.clear.title", mode=t(f"chat.mode.{self.mode.value}"))
+            ),
             content=ft.Container(theme.muted(t("chat.clear.body")), width=380),
             actions=[
                 theme.ghost_button(
@@ -204,7 +317,7 @@ class ChatView:
         self.page.open(dialog)
 
     def _clear(self, dialog: ft.AlertDialog) -> None:
-        removed = capture_service.clear_history()
+        removed = capture_service.clear_history(self.mode)
         self.page.close(dialog)
         self.refresh()
         self.page.open(ft.SnackBar(ft.Text(t("chat.clear.done", n=removed))))
@@ -250,13 +363,64 @@ class ChatView:
 
     def _user_bubble(self, capture: Capture) -> ft.Control:
         # Own turns take a deep accent step — a tint from the ramp, not a flood.
+        content: list[ft.Control] = (
+            self._recording_content(capture)
+            if capture.audio_path
+            else [ft.Text(capture.raw_text, color=theme.ACCENT_200, size=theme.SIZE_SMALL)]
+        )
         return self._bubble(
-            [ft.Text(capture.raw_text, color=theme.ACCENT_200, size=theme.SIZE_SMALL)],
+            content,
             capture.created_at,
             right=True,
             bgcolor=theme.ACCENT_900,
             border_color=theme.ACCENT_800,
         )
+
+    def _recording_content(self, capture: Capture) -> list[ft.Control]:
+        """A recording reads as a voice note: play button, name, length — and
+        the verbatim transcript folded away, because it is the raw material of
+        the summary, not something to read every time the chat is opened."""
+        play = ft.IconButton(
+            ft.Icons.PLAY_ARROW,
+            icon_size=20,
+            icon_color=theme.ACCENT_200,
+            tooltip=t("meeting.play"),
+            on_click=lambda e, cid=capture.id: self._toggle_playback(cid),
+        )
+        self._play_buttons[capture.id] = play
+        head = ft.Row(
+            [
+                play,
+                ft.Column(
+                    [
+                        ft.Text(t("meeting.note"), size=theme.SIZE_SMALL, color=theme.ACCENT_200),
+                        theme.muted(
+                            format_clock(capture.audio_seconds or 0), size=theme.SIZE_META
+                        ),
+                    ],
+                    spacing=0,
+                    tight=True,
+                    expand=True,
+                ),
+                ft.Icon(ft.Icons.GRAPHIC_EQ, size=18, color=theme.ACCENT_500),
+            ],
+            spacing=theme.SPACE_2,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        transcript = ft.ExpansionTile(
+            title=theme.muted(t("meeting.transcript"), size=theme.SIZE_META),
+            controls=[
+                ft.Container(
+                    ft.Text(capture.raw_text, size=theme.SIZE_META, selectable=True),
+                    padding=ft.padding.only(bottom=theme.SPACE_2),
+                )
+            ],
+            tile_padding=ft.padding.all(0),
+            controls_padding=ft.padding.all(0),
+            collapsed_bgcolor=ft.Colors.TRANSPARENT,
+            bgcolor=ft.Colors.TRANSPARENT,
+        )
+        return [head, transcript]
 
     def _response_bubble(
         self, capture: Capture, message: ChatMessage | None
@@ -312,6 +476,10 @@ class ChatView:
 
         # DONE
         summary = message.summary_json if message else {}
+        if summary.get("meeting") and message is not None:
+            return self._bubble(
+                self._draft_editor(message, summary), timestamp, right=False, bgcolor=theme.SURFACE
+            )
         content = self._summary_lines(summary)
         has_changes = bool(summary.get("created") or summary.get("applied"))
         if has_changes and not summary.get("undone") and message is not None:
@@ -327,6 +495,76 @@ class ChatView:
                 )
             )
         return self._bubble(content, timestamp, right=False, bgcolor=theme.SURFACE)
+
+    # --- meeting draft ------------------------------------------------------
+
+    def _draft_editor(self, message: ChatMessage, summary: dict) -> list[ft.Control]:
+        """The condensed meeting, editable, with the button that files it.
+
+        The text lives in the fields, not in a Markdown block: what the model
+        misheard is corrected here, and only what stands here when the button is
+        pressed goes into the wiki.
+        """
+        draft = self._drafts.get(message.id) or dict(summary["meeting"])
+        accepted_id = summary.get("accepted_item_id")
+
+        title_tf = theme.text_field(label=t("meeting.draft.title"), value=draft.get("title", ""))
+        text_tf = theme.text_field(
+            value=draft.get("text", ""),
+            multiline=True,
+            min_lines=DRAFT_MIN_LINES,
+            max_lines=DRAFT_MAX_LINES,
+        )
+
+        def remember(_: ft.ControlEvent) -> None:
+            self._drafts[message.id] = {
+                "title": title_tf.value or "",
+                "text": text_tf.value or "",
+            }
+
+        title_tf.on_change = remember
+        text_tf.on_change = remember
+        # Persisted on blur rather than per keystroke: a draft is a page, and a
+        # write per typed character would be a write per typed character.
+        title_tf.on_blur = lambda e, mid=message.id: self._save_draft(mid)
+        text_tf.on_blur = lambda e, mid=message.id: self._save_draft(mid)
+
+        rows: list[ft.Control] = [
+            theme.kicker(t("meeting.draft")),
+            title_tf,
+            text_tf,
+            ft.Row(
+                [
+                    theme.primary_button(
+                        t("meeting.accept.again") if accepted_id else t("meeting.accept"),
+                        icon=ft.Icons.MENU_BOOK_OUTLINED,
+                        on_click=lambda e, mid=message.id: self._accept_draft(mid),
+                    )
+                ],
+                alignment=ft.MainAxisAlignment.END,
+            ),
+        ]
+        if accepted_id:
+            rows.insert(
+                0,
+                theme.muted(t("meeting.accepted", title=draft.get("title", "")), size=theme.SIZE_META),
+            )
+        return rows
+
+    def _save_draft(self, message_id: int) -> None:
+        draft = self._drafts.get(message_id)
+        if draft is not None:
+            meeting_service.save_draft(message_id, draft.get("title"), draft.get("text"))
+
+    def _accept_draft(self, message_id: int) -> None:
+        draft = self._drafts.get(message_id) or {}
+        item = meeting_service.accept(message_id, draft.get("title"), draft.get("text"))
+        if item is None:
+            self.page.open(ft.SnackBar(ft.Text(t("meeting.accept.empty"))))
+            return
+        self._drafts.pop(message_id, None)  # the stored draft is the truth from here on
+        self.refresh()
+        self.page.open(ft.SnackBar(ft.Text(t("meeting.accepted", title=item.title))))
 
     def _summary_lines(self, summary: dict) -> list[ft.Control]:
         lines: list[ft.Control] = []
@@ -415,7 +653,7 @@ class ChatView:
         if not text:
             return
         # The mode is taken as chosen and left as chosen — see the module note.
-        capture_service.enqueue(text, CaptureMode(self.mode_dd.value))
+        capture_service.enqueue(text, self.mode)
         self.input_tf.value = ""
         self.refresh()
         if self.input_tf.page is not None:
@@ -430,6 +668,10 @@ class ChatView:
             self._set_mic(recording=False)
             self.page.open(ft.SnackBar(ft.Text(t("voice.transcribing"))))
             return
+        # Dictation is typing by voice, so it lands where typing would: in the
+        # mode on screen. Anything else would drop the sentence into a
+        # transcript the user is not looking at.
+        self.voice.mode = self.mode
         try:
             self.voice.begin_recording()
         except VoiceUnavailable as error:
@@ -446,6 +688,136 @@ class ChatView:
         if self.mic_btn.page is not None:
             self.mic_btn.update()
 
+    # --- meeting recording --------------------------------------------------
+
+    def _toggle_meeting(self, e: ft.ControlEvent) -> None:
+        if self.meeting.recording:
+            self.meeting.finish_recording()  # transcription + enqueue run in the background
+            self._set_meeting_button(recording=False)
+            self.meeting_status.value = t("meeting.transcribing")
+            self.meeting_status_row.update()
+            return
+        try:
+            self.meeting.begin_recording()
+        except VoiceUnavailable as error:
+            self.page.open(ft.SnackBar(ft.Text(t("voice.unavailable", error=error))))
+            return
+        # A meeting belongs in the meeting transcript, and that is where its
+        # draft will appear — so the chat goes there now, not once the
+        # recording is done and the user wonders where it went.
+        self.mode_dd.value = CaptureMode.MEETING.value
+        if self.mode_dd.page is not None:
+            self.mode_dd.update()
+        self.refresh()
+        self._set_meeting_button(recording=True)
+        if not self._clock_running:
+            self._clock_running = True
+            self.page.run_task(self._clock_loop)
+
+    def _set_meeting_button(self, recording: bool) -> None:
+        self.meeting_btn.icon = (
+            ft.Icons.STOP_CIRCLE if recording else ft.Icons.FIBER_MANUAL_RECORD
+        )
+        self.meeting_btn.icon_color = theme.ERROR if recording else theme.NEUTRAL_400
+        self.meeting_btn.tooltip = (
+            t("meeting.record.stop") if recording else t("meeting.record")
+        )
+        self.meeting_status_row.visible = True
+        self.meeting_status.value = t(
+            "meeting.recording", clock=format_clock(self.meeting.elapsed_seconds)
+        )
+        if self.meeting_btn.page is not None:
+            self.meeting_btn.update()
+            self.meeting_status_row.update()
+
+    async def _clock_loop(self) -> None:
+        """Count the recording up while it runs, then leave the status line to
+        the transcription message and clear it once that is through."""
+        try:
+            while self.meeting.recording:
+                self.meeting_status.value = t(
+                    "meeting.recording", clock=format_clock(self.meeting.elapsed_seconds)
+                )
+                if self.meeting_status.page is not None:
+                    self.meeting_status.update()
+                await asyncio.sleep(CLOCK_TICK_SECONDS)
+        finally:
+            self._clock_running = False
+
+    def _hide_meeting_status(self) -> None:
+        self.meeting_status_row.visible = False
+        if self.meeting_status_row.page is not None:
+            self.meeting_status_row.update()
+
+    # --- playback -----------------------------------------------------------
+
+    def _toggle_playback(self, capture_id: int) -> None:
+        """Play the recording of a bubble, or pause the one that is running.
+
+        The Audio control is created on first play and kept in the page overlay:
+        building one per bubble on every refresh would load every recording of
+        the transcript into memory to show a list.
+        """
+        if self._playing == capture_id:
+            player = self._players.get(capture_id)
+            if player is not None:
+                player.pause()
+            self._set_play_icon(capture_id, playing=False)
+            self._playing = None
+            return
+
+        if self._playing is not None:
+            previous = self._players.get(self._playing)
+            if previous is not None:
+                previous.pause()
+            self._set_play_icon(self._playing, playing=False)
+            self._playing = None
+
+        player = self._players.get(capture_id)
+        if player is None:
+            path = self._audio_path(capture_id)
+            if path is None:
+                self.page.open(ft.SnackBar(ft.Text(t("meeting.missing_audio"))))
+                return
+            player = ft.Audio(
+                src=path,
+                autoplay=False,
+                on_state_changed=lambda e, cid=capture_id: self._playback_state(cid, e),
+            )
+            self._players[capture_id] = player
+            self.page.overlay.append(player)
+            self.page.update()
+            player.play()
+        else:
+            # An hour-long meeting must not start over because it was paused to
+            # write something down.
+            player.resume()
+        self._playing = capture_id
+        self._set_play_icon(capture_id, playing=True)
+
+    @staticmethod
+    def _audio_path(capture_id: int) -> str | None:
+        capture = capture_service.get(capture_id)
+        if capture is None or not capture.audio_path:
+            return None
+        return capture.audio_path if Path(capture.audio_path).exists() else None
+
+    def _playback_state(self, capture_id: int, e: ft.ControlEvent) -> None:
+        if str(e.data).lower() != "completed":
+            return
+        self._set_play_icon(capture_id, playing=False)
+        if self._playing == capture_id:
+            self._playing = None
+
+    def _set_play_icon(self, capture_id: int, playing: bool) -> None:
+        button = self._play_buttons.get(capture_id)
+        if button is None:
+            return
+        button.icon = ft.Icons.PAUSE if playing else ft.Icons.PLAY_ARROW
+        button.tooltip = t("meeting.pause") if playing else t("meeting.play")
+        if button.page is not None:
+            button.update()
+
     def _on_voice_captured(self) -> None:
         """Called from the transcription thread once a dictation is enqueued."""
         self.page.run_task(self._refresh_async)
@@ -456,9 +828,15 @@ class ChatView:
         self.page.run_task(self._show_voice_message)
 
     async def _refresh_async(self) -> None:
+        # A finished transcription is the end of the meeting status line — but
+        # only if the user has not already started the next recording.
+        if not self.meeting.recording:
+            self._hide_meeting_status()
         self.refresh()
 
     async def _show_voice_message(self) -> None:
+        if not self.meeting.recording:
+            self._hide_meeting_status()
         if self._voice_message is not None:
             self.page.open(ft.SnackBar(ft.Text(self._voice_message)))
             self._voice_message = None

@@ -17,6 +17,7 @@ from textual.widgets import Button, Input, Label, Select, Static, Switch
 from mindunload.i18n import t
 from mindunload.services import announce
 from mindunload.services import ollama_check
+from mindunload.services import reminders
 from mindunload.services import settings as settings_service
 from mindunload.services import transfer
 
@@ -64,6 +65,10 @@ class SettingsView(VerticalScroll):
 
         yield Label(t("settings.briefing_time"))
         yield Input(value=values.get("briefing_time") or "", id="briefing_time")
+
+        yield Label(t("settings.reminder_leads"))
+        yield Input(value=values.get("reminder_leads") or "", id="reminder_leads")
+        yield Static(t("settings.reminder_leads.hint"), classes="hint")
 
         # Speech and chime share one stored value: switching one on switches
         # the other off (see services/announce.py).
@@ -152,6 +157,11 @@ class SettingsView(VerticalScroll):
     def action_save(self) -> None:
         for key in ("language", "ollama_base_url", "model_router", "model_standard", "model_quality", "briefing_time"):
             settings_service.set(key, self._value(key))
+        # Stored normalized, so the field shows what the reminders actually do
+        # rather than what was typed ("15,60,x" comes back as "60, 15").
+        settings_service.set(
+            "reminder_leads", reminders.format_leads(reminders.parse_leads(self._value("reminder_leads")))
+        )
         announce.set_mode(self._sound_mode())
         self.notify(t("settings.saved"))
         self.on_saved()

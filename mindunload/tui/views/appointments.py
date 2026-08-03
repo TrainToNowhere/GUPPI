@@ -79,6 +79,7 @@ class AppointmentsView(Vertical):
         ("full_stop", "next_week", t("week.next")),
         ("t", "this_week", t("week.this")),
         ("n", "new", t("item.new")),
+        ("a", "archive", t("item.archive")),
         ("r", "refresh_view", t("action.refresh")),
     ]
 
@@ -193,6 +194,18 @@ class AppointmentsView(Vertical):
             ),
             lambda saved: self.run_worker(self._reload()),
         )
+
+    async def action_archive(self) -> None:
+        """Delete the appointment on the row — archiving it, as everywhere else
+        in the app (services/items.py: "Deleting means archiving"), so a week
+        cleared by mistake is not gone. A free day has nothing to delete."""
+        row = self._current()
+        item_id = getattr(row, "item_id", None) if row is not None else None
+        if item_id is None:
+            return
+        items_service.archive(item_id)
+        await self.refresh_view()
+        self.notify(t("item.archived"))
 
     def action_new(self) -> None:
         self.app.push_screen(

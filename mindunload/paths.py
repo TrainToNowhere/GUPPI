@@ -20,6 +20,14 @@ def data_dir() -> Path:
     return d
 
 
+def recordings_dir() -> Path:
+    """Where meeting recordings are kept — next to the database, never in the
+    repo, so the audio lives and dies with the app's data."""
+    d = data_dir() / "recordings"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def db_path() -> Path:
     return data_dir() / "mindunload.db"
 

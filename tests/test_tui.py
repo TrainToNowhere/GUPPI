@@ -122,6 +122,7 @@ async def test_chat_shows_the_answer_while_it_is_still_being_written():
 
     async with app().run_test() as pilot:
         chat = pilot.app.query_one("#chat", ChatView)
+        chat.query_one("#mode").value = CaptureMode.ASK.value  # its mode, its transcript
         await chat.refresh_view()
         bubble = chat.query_one(f"#stream-{capture.id}", Static)
         assert t("chat.processing") in str(bubble.render())  # nothing streamed yet
@@ -153,6 +154,7 @@ async def test_brackets_in_a_streamed_answer_do_not_break_the_bubble():
 
     async with app().run_test() as pilot:
         chat = pilot.app.query_one("#chat", ChatView)
+        chat.query_one("#mode").value = CaptureMode.ASK.value
         await chat.refresh_view()
 
         sink("Siehe [Link](https://x.de) und [")
@@ -190,6 +192,7 @@ async def test_chat_picks_up_an_answer_that_starts_without_a_ui_event():
 
     async with app().run_test() as pilot:
         chat = pilot.app.query_one("#chat", ChatView)
+        chat.query_one("#mode").value = CaptureMode.ASK.value
         await chat.refresh_view()
         assert not chat.query(f"#stream-{capture.id}")  # still PENDING
 

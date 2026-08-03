@@ -17,7 +17,7 @@ from sqlalchemy import String, cast, or_, select
 from mindunload.db.engine import session
 from mindunload.db.models import Item, ItemLink, ItemType, LinkRelation, Priority
 from mindunload.llm import prompts
-from mindunload.llm.client import LlmClient
+from mindunload.llm.client import DEFAULT_NUM_CTX, LlmClient
 from mindunload.i18n import t
 from mindunload.llm.schemas import (
     AskQuery,
@@ -83,6 +83,41 @@ def _resolve_due(due_date: str | None, due_time: str | None) -> tuple[datetime |
     if value < now - MAX_PAST or value > now + MAX_FUTURE:
         return value, False
     return value, True
+
+
+# Context window for a meeting. Ollama drops silently whatever does not fit,
+# and dropping is exactly what the meeting prompt forbids — so the window is
+# sized from the transcript instead of left at the default. ~3 characters per
+# token is the pessimistic end for German; the room for the answer on top is
+# generous because the page may be long.
+CHARS_PER_TOKEN = 3
+MEETING_ANSWER_TOKENS = 4096
+MAX_NUM_CTX = 32768
+
+
+def meeting_num_ctx(transcript: str) -> int:
+    """How much context the transcript needs, within what a desktop can hold."""
+    needed = len(transcript) // CHARS_PER_TOKEN + MEETING_ANSWER_TOKENS
+    return max(DEFAULT_NUM_CTX, min(needed, MAX_NUM_CTX))
+
+
+def split_title(text: str, now: datetime) -> tuple[str, str]:
+    """Take the page's title off its first line.
+
+    The meeting prompt asks for `# Titel` first; a model that forgets the hash
+    still puts the title on line one, and one that forgets both leaves us the
+    date. The title is stored separately because the wiki entry needs one, and
+    it is removed from the body so the page does not carry it twice.
+    """
+    lines = text.strip().splitlines()
+    first = lines[0].strip() if lines else ""
+    if first.startswith("#"):
+        return first.lstrip("#").strip() or t("meeting.title.fallback", date=now.strftime("%d.%m.%Y")), "\n".join(
+            lines[1:]
+        ).strip()
+    if first and len(first) <= 120 and not first.endswith((".", "!", "?")) and len(lines) > 1:
+        return first, "\n".join(lines[1:]).strip()
+    return t("meeting.title.fallback", date=now.strftime("%d.%m.%Y")), text.strip()
 
 
 class Pipeline:
@@ -209,6 +244,39 @@ class Pipeline:
             "review", prompts.load("review"), user, _quality_model(), think=True, on_token=self.on_token
         )
         return {"answer": answer}
+
+    # --- meetings ----------------------------------------------------------
+
+    def process_meeting(self, raw_text: str, now: datetime | None = None) -> dict:
+        """Condense a meeting transcript into a wiki draft. Creates nothing.
+
+        The one pipeline whose result is a *proposal*: the draft goes back into
+        the chat, the user edits it there and accepts it (services/meeting.py).
+        Nothing is written to the wiki behind their back, because a transcript
+        is long enough that nobody would notice what a model got wrong.
+
+        The whole transcript goes into one call — a meeting summarized in
+        chunks loses exactly what the prompt is there to preserve, the thread
+        running through it. Long recordings therefore need a model whose
+        context window fits them; that is the quality model's job.
+        """
+        now = now or datetime.now()
+        user = (
+            f"Recording date: {prompts.format_date(now)}, time {now.strftime('%H:%M')}.\n\n"
+            f"Transcript:\n{raw_text}"
+        )
+        # Streamed like the other free-text generations, so a summary that takes
+        # a minute is visibly being written rather than apparently hung.
+        text = self.client.generate(
+            "meeting_notes",
+            prompts.load("meeting_notes"),
+            user,
+            _quality_model(),
+            on_token=self.on_token,
+            num_ctx=meeting_num_ctx(raw_text),
+        ).strip()
+        title, body = split_title(text, now)
+        return {"meeting": {"title": title, "text": body}}
 
     # --- research (web) --------------------------------------------------
 

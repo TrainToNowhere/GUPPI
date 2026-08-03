@@ -13,12 +13,21 @@ next to them.
 - **Capture** — one input for everything. The AI decides what an entry is (task, appointment, idea, goal, note), when
   it is due and where it belongs. Every capture can be undone.
 - **Ask** — questions answered from your own entries. Read-only: asking can never create or change anything.
+- **One transcript per mode** — capturing, asking, reviewing and meetings are four conversations sharing one input
+  line. The chat shows the mode you are in and nothing else, and clearing clears only that one. Whatever arrived in
+  the modes you were not looking at is counted on the mode selector.
 - **Review** — a Markdown report of what happened, for a status meeting or a standup.
 - **Heute** — the day as one timeline of appointments and due tasks, a day plan on request, and a morning briefing
   that arrives as a desktop notification.
 - **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
-  bell. One of the two, switched on in the settings.
+  bell. One of the two, switched on in the settings. When they fire is yours to set, and it can be more than once:
+  "60, 15, 0" warns an hour before, a quarter of an hour before, and at the time itself. Thresholds you missed while
+  the app was closed collapse into a single notification.
 - **Voice input** — press the mic, speak, press again. Transcribed locally with faster-whisper.
+- **Meeting recording** — record a meeting from the chat. The recording stays as a playable voice note with its
+  verbatim transcript folded away, and the AI condenses it into a wiki page: nothing of substance dropped, only
+  smalltalk, sorted into sections instead of reproduced sentence by sentence. The page arrives as a draft you edit in
+  the chat and file into the wiki with one button — nothing is written before you accept it.
 - **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list down to the
   four filter chips, each carrying its count, and what is ticked off stays under "Erledigt", newest first, until you
   archive it; appointments get a week grid where entries sharing an hour split the column between them. Recurring

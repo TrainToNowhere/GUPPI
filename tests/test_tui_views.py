@@ -11,11 +11,23 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mindunload.db.models import ItemType, Priority
+from textual.widgets import Button, Static, TextArea
+
+from mindunload.db.engine import session
+from mindunload.db.models import (
+    Capture,
+    CaptureMode,
+    CaptureStatus,
+    ChatMessage,
+    ItemType,
+    Priority,
+)
+from mindunload.services import capture as capture_service
 from mindunload.services import items as items_service
 from mindunload.tui.app import MindUnloadApp
 from mindunload.tui.screens.item_dialog import NO_VALUE, ItemDialog
 from mindunload.tui.views.appointments import AppointmentsView, DayRow
+from mindunload.tui.views.chat import ChatView
 from mindunload.tui.views.items_list import ItemsListView
 
 pytest.importorskip("textual")
@@ -302,6 +314,76 @@ async def test_priority_and_recurrence_default_to_none():
         assert item.recurrence is None
 
 
+# --- meeting draft in the chat --------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_meeting_draft_is_editable_and_accepted_into_the_wiki():
+    """The recording's bubble names the file; the answer is a draft, not an entry."""
+    capture = capture_service.enqueue(
+        "also guten morgen ähm das budget bleibt bei 40k",
+        CaptureMode.MEETING,
+        audio_path="/tmp/meeting-test.wav",
+        audio_seconds=95,
+    )
+    with session() as s:
+        s.get(Capture, capture.id).status = CaptureStatus.DONE
+        s.add(
+            ChatMessage(
+                capture_id=capture.id,
+                summary_json={"meeting": {"title": "Sprint-Planung", "text": "## Budget\n40k."}},
+            )
+        )
+    with session() as s:
+        message_id = s.query(ChatMessage).one().id
+
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "chat")
+        assert isinstance(view, ChatView)
+        view.query_one("#mode").value = CaptureMode.MEETING.value  # its mode, its transcript
+        await pilot.pause()
+        rendered = " ".join(str(w.render()) for w in view.query(Static))
+        assert "1:35" in rendered  # the recording's length, as a voice note shows it
+
+        text = view.query_one(f"#draft-text-{message_id}", TextArea)
+        text.text = "## Budget\n40k, korrigiert."
+        await pilot.pause()
+        view.query_one(f"#accept-{message_id}", Button).press()
+        await pilot.pause()
+        await pilot.pause()
+
+    notes = items_service.list_active(ItemType.NOTE)
+    assert [n.title for n in notes] == ["Sprint-Planung"]
+    assert "korrigiert" in notes[0].notes
+
+
+@pytest.mark.asyncio
+async def test_an_edited_draft_survives_a_rebuild_of_the_transcript():
+    capture = capture_service.enqueue("transkript", CaptureMode.MEETING)
+    with session() as s:
+        s.get(Capture, capture.id).status = CaptureStatus.DONE
+        s.add(
+            ChatMessage(
+                capture_id=capture.id,
+                summary_json={"meeting": {"title": "Meeting", "text": "roh"}},
+            )
+        )
+    with session() as s:
+        message_id = s.query(ChatMessage).one().id
+
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "chat")
+        view.query_one("#mode").value = CaptureMode.MEETING.value
+        await pilot.pause()
+        view.query_one(f"#draft-text-{message_id}", TextArea).text = "halb getippt"
+        await pilot.pause()
+
+        await view.refresh_view()  # what the outbox worker triggers on every result
+        await pilot.pause()
+
+        assert view.query_one(f"#draft-text-{message_id}", TextArea).text == "halb getippt"
+
+
 # --- global new-item shortcut ---------------------------------------------
 
 
@@ -338,6 +420,30 @@ async def test_appointment_week_shows_free_days_and_entries():
         assert free, "free days must stay visible (plan §2)"
         # One week at a time, exactly as the GUI's grid shows one.
         assert len({r.day for r in rows if isinstance(r, DayRow)}) == 7
+
+
+@pytest.mark.asyncio
+async def test_an_appointment_can_be_deleted_from_the_week():
+    when = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    items_service.create(type=ItemType.APPOINTMENT, title="Zahnarzt", due_at=when)
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "appointments-view")
+        rows = list(view.query_one("#weeks").children)
+        booked = next(i for i, r in enumerate(rows) if isinstance(r, DayRow) and r.item_id is not None)
+        view.query_one("#weeks").index = booked
+        await pilot.pause()
+
+        await view.action_archive()
+        assert items_service.list_active(ItemType.APPOINTMENT) == []
+        assert not [
+            r for r in view.query_one("#weeks").children if isinstance(r, DayRow) and r.item_id is not None
+        ]
+
+        # A free day has nothing to delete — the key must not act on the day.
+        free = next(i for i, r in enumerate(view.query_one("#weeks").children) if isinstance(r, DayRow))
+        view.query_one("#weeks").index = free
+        await view.action_archive()
+        await pilot.pause()
 
 
 @pytest.mark.asyncio
@@ -388,12 +494,16 @@ async def test_settings_save_writes_values_back():
         view.query_one("#ollama_base_url").value = "http://otherhost:11434"
         view.query_one("#briefing_time").value = "07:15"
         view.query_one("#language").value = "en"
+        # Several reminder times, written as they come to mind — stored sorted
+        # and cleaned up, so the field shows what the reminders really do.
+        view.query_one("#reminder_leads").value = "15, 60, quatsch"
         view.action_save()
         await pilot.pause()
 
         assert settings_service.get("ollama_base_url") == "http://otherhost:11434"
         assert settings_service.get("briefing_time") == "07:15"
         assert settings_service.get("language") == "en"
+        assert settings_service.get("reminder_leads") == "60, 15"
 
 
 @pytest.mark.asyncio
