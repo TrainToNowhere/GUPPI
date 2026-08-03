@@ -2,29 +2,61 @@
 
 Same rules as the Flet chat (ui/views/chat.py): auto-scroll to the newest
 message, the chosen mode is kept after a send (resetting it turned follow-up
-questions into captures, which then created entries), and a running answer
-is shown token by token from the live buffer. Sending only enqueues — the
-outbox worker in tui/app.py picks it up and calls back here.
+questions into captures, which then created entries), every mode keeps its own
+transcript — four different conversations sharing one input line — and a
+running answer is shown token by token from the live buffer. Sending only
+enqueues — the outbox worker in tui/app.py picks it up and calls back here.
+
+Meetings are recorded here as well (`ctrl+t`, or the button in the header).
+The recording is kept as a file and the bubble names it with its length — a
+terminal cannot play it back, so it says where it lies instead. What comes
+back is a wiki draft in an editable box with the button that files it; the
+GUI's bubble does the same thing with a text field.
 """
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
-from textual.widgets import Button, Input, Markdown, Select, Static
+from textual.widgets import (
+    Button,
+    Collapsible,
+    Input,
+    Label,
+    Markdown,
+    Select,
+    Static,
+    TextArea,
+)
 
 from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from mindunload.i18n import t
 from mindunload.paths import log_path
 from mindunload.services import capture as capture_service
+from mindunload.services import meeting as meeting_service
 from mindunload.services import stream
 from mindunload.services.voice import VoiceCapture, VoiceUnavailable
 
 # Repaint cadence for a streaming answer — see ui/views/chat.py.
 STREAM_POLL_SECONDS = 0.2
+
+# How often the running-time of a meeting recording is redrawn.
+CLOCK_TICK_SECONDS = 1.0
+
+# Rows of the draft box. A condensed meeting is a page, not a line.
+DRAFT_HEIGHT = 16
+
+
+def format_clock(seconds: float) -> str:
+    """Seconds as mm:ss (h:mm:ss past the hour) — a recording's length."""
+    total = int(seconds)
+    if total >= 3600:
+        return f"{total // 3600}:{total // 60 % 60:02d}:{total % 60:02d}"
+    return f"{total // 60}:{total % 60:02d}"
 
 
 class ChatView(Vertical):
@@ -35,6 +67,7 @@ class ChatView(Vertical):
         # F2 alone. The mic button next to the mode select does the same thing.
         ("f2", "toggle_voice", t("chat.voice")),
         ("ctrl+r", "toggle_voice", t("chat.voice")),
+        ("ctrl+t", "toggle_meeting", t("meeting.record")),
     ]
 
     def __init__(self) -> None:
@@ -42,6 +75,22 @@ class ChatView(Vertical):
         # A local recorder, independent of the global push-to-talk hotkey, which
         # many desktops (Wayland) block.
         self.voice = VoiceCapture(on_captured=self._on_voice_captured, on_error=self._on_voice_error)
+        # Same machinery, two differences: the audio is kept, and the capture is
+        # a MEETING — summarized into a wiki draft instead of parsed for entries.
+        self.meeting = VoiceCapture(
+            on_captured=self._on_voice_captured,
+            on_error=self._on_voice_error,
+            mode=CaptureMode.MEETING,
+            keep_audio=True,
+        )
+        self._clock = None  # the timer counting a running recording up
+        # Draft edits per message: the transcript is rebuilt whenever the worker
+        # finishes anything, and an edit in progress must survive that.
+        self._drafts: dict[int, dict[str, str]] = {}
+        self._rebuilding = asyncio.Lock()
+        # What the mode select currently shows, so a rebuild only touches it
+        # when a count actually changed.
+        self._mode_options: list[tuple[str, str]] = []
         # The bubble currently receiving live tokens, if any.
         self._stream_capture_id: int | None = None
         self._stream_shown = ""
@@ -57,6 +106,7 @@ class ChatView(Vertical):
                 id="mode",
             )
             yield Button(f"● {t('chat.voice')}", id="mic", compact=True)
+            yield Button(f"◉ {t('meeting.record')}", id="meeting", compact=True)
         yield VerticalScroll(id="messages")
         yield Static("", id="voice-status", classes="hint hidden")
         yield Input(placeholder=t("chat.input.hint"), id="chat-input")
@@ -74,22 +124,100 @@ class ChatView(Vertical):
 
     # --- rendering ---------------------------------------------------------
 
+    @property
+    def mode(self) -> CaptureMode:
+        return CaptureMode(self.query_one("#mode", Select).value)
+
     async def refresh_view(self) -> None:
+        # Rebuilding means clearing the transcript and mounting it again. Two of
+        # those interleaved — a mode switch while the worker reports a result —
+        # mount the same bubble twice, and Textual refuses a duplicate id.
+        async with self._rebuilding:
+            await self._rebuild()
+
+    def _render_mode_options(self) -> None:
+        """Every mode carries what arrived in it while you were elsewhere.
+
+        On the selector rather than beside it: the count belongs to the mode it
+        counts. set_options drops the selection, so it is set back afterwards —
+        without prompting the change event, which would rebuild the transcript
+        from inside the rebuild.
+        """
+        select = self.query_one("#mode", Select)
+        current = select.value
+        counts = capture_service.unseen_counts()
+        options = [
+            (
+                t(f"chat.mode.{mode.value}")
+                + (f"  ({counts.get(mode, 0)})" if counts.get(mode) else ""),
+                mode.value,
+            )
+            for mode in CaptureMode
+        ]
+        if options == self._mode_options:
+            return  # nothing changed; leave the widget (and its focus) alone
+        self._mode_options = options
+        with select.prevent(Select.Changed):
+            select.set_options(options)
+            select.value = current
+
+    async def _rebuild(self) -> None:
+        # Looking at a transcript is reading it — the badge of the mode on
+        # screen is cleared before the counts are drawn.
+        if getattr(self.app, "_active_view", lambda: self)() is self:
+            capture_service.mark_seen(self.mode)
+        self._render_mode_options()
         container = self.query_one("#messages", VerticalScroll)
         await container.remove_children()
         self._stream_capture_id = None  # re-established by the bubbles below
         self._stream_shown = ""
-        for capture, message in capture_service.history():
+        history = capture_service.history(mode=self.mode)
+        for capture, message in history:
             await container.mount(*self._user_bubble(capture))
             await container.mount(*self._response_bubble(capture, message))
+        if not history:
+            # An empty transcript must read as "this mode is empty", not as a
+            # chat that failed to load.
+            await container.mount(
+                Static(
+                    Content.styled(
+                        t("chat.empty", mode=t(f"chat.mode.{self.mode.value}")), "dim"
+                    ),
+                    classes="empty",
+                )
+            )
         container.scroll_end(animate=False)
+
+    async def on_select_changed(self, event: Select.Changed) -> None:
+        """Another mode is another conversation — show it."""
+        if event.select.id == "mode":
+            await self.refresh_view()
 
     def _stamp(self, value: datetime) -> str:
         return value.strftime("%d.%m. %H:%M")
 
     def _user_bubble(self, capture: Capture):
+        if capture.audio_path:
+            return self._recording_bubble(capture)
         body = Content.assemble(capture.raw_text, "\n", (self._stamp(capture.created_at), "dim"))
         return [Static(body, classes="bubble user")]
+
+    def _recording_bubble(self, capture: Capture):
+        """A recording, named with its length — and the verbatim transcript
+        folded away, because it is the raw material of the summary, not
+        something to read every time the chat is opened."""
+        head = Content.assemble(
+            f"🎙 {t('meeting.note')} · {format_clock(capture.audio_seconds or 0)}\n",
+            (capture.audio_path, "dim"),
+            "\n",
+            (self._stamp(capture.created_at), "dim"),
+        )
+        transcript = Collapsible(
+            Static(Content(capture.raw_text)),
+            title=t("meeting.transcript"),
+            collapsed=True,
+        )
+        return [Static(head, classes="bubble user"), transcript]
 
     def _response_bubble(self, capture: Capture, message: ChatMessage | None):
         stamp = self._stamp(capture.processed_at or capture.created_at)
@@ -125,6 +253,8 @@ class ChatView(Vertical):
             ]
 
         summary = message.summary_json if message else {}
+        if summary.get("meeting") and message is not None:
+            return self._draft_widgets(message, summary, stamp)
         widgets = self._summary_widgets(summary, stamp)
         has_changes = bool(summary.get("created") or summary.get("applied"))
         if has_changes and not summary.get("undone") and message is not None:
@@ -134,6 +264,81 @@ class ChatView(Vertical):
                 )
             )
         return widgets
+
+    # --- meeting draft -----------------------------------------------------
+
+    def _draft_widgets(self, message: ChatMessage, summary: dict, stamp: str) -> list:
+        """The condensed meeting, editable, with the button that files it.
+
+        Text areas rather than a Markdown block: what the model misheard is
+        corrected here, and only what stands here when the button is pressed
+        goes into the wiki.
+        """
+        draft = self._drafts.get(message.id) or dict(summary["meeting"])
+        accepted = summary.get("accepted_item_id")
+
+        title = Input(value=draft.get("title", ""), id=f"draft-title-{message.id}")
+        title.border_title = t("meeting.draft.title")
+        text = TextArea(draft.get("text", ""), id=f"draft-text-{message.id}", soft_wrap=True)
+        text.styles.height = DRAFT_HEIGHT
+
+        widgets: list = [Label(t("meeting.draft"), classes="section")]
+        if accepted:
+            widgets.append(
+                Static(
+                    Content.styled(t("meeting.accepted", title=draft.get("title", "")), "dim")
+                )
+            )
+        widgets += [
+            title,
+            text,
+            Horizontal(
+                Button(
+                    t("meeting.accept.again") if accepted else t("meeting.accept"),
+                    id=f"accept-{message.id}",
+                    variant="primary",
+                    compact=True,
+                ),
+                classes="bubble-actions",
+            ),
+            Static(Content.styled(stamp, "dim"), classes="bubble assistant"),
+        ]
+        return widgets
+
+    def _draft_of(self, message_id: int) -> dict[str, str]:
+        """What stands in the two boxes of this message right now."""
+        title = next(iter(self.query(f"#draft-title-{message_id}")), None)
+        text = next(iter(self.query(f"#draft-text-{message_id}")), None)
+        draft = dict(self._drafts.get(message_id) or {})
+        if title is not None:
+            draft["title"] = title.value
+        if text is not None:
+            draft["text"] = text.text
+        return draft
+
+    async def _accept_draft(self, message_id: int) -> None:
+        draft = self._draft_of(message_id)
+        item = meeting_service.accept(message_id, draft.get("title"), draft.get("text"))
+        if item is None:
+            self.notify(t("meeting.accept.empty"), severity="warning")
+            return
+        self._drafts.pop(message_id, None)  # the stored draft is the truth from here on
+        await self.refresh_view()
+        self.notify(t("meeting.accepted", title=item.title))
+
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        """Keep an edit that a rebuild would otherwise drop — the transcript is
+        rebuilt whenever the worker finishes anything."""
+        widget_id = event.text_area.id or ""
+        if widget_id.startswith("draft-text-"):
+            message_id = int(widget_id.removeprefix("draft-text-"))
+            self._drafts[message_id] = self._draft_of(message_id)
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        widget_id = event.input.id or ""
+        if widget_id.startswith("draft-title-"):
+            message_id = int(widget_id.removeprefix("draft-title-"))
+            self._drafts[message_id] = self._draft_of(message_id)
 
     def _summary_widgets(self, summary: dict, stamp: str) -> list:
         created = summary.get("created", [])
@@ -215,11 +420,14 @@ class ChatView(Vertical):
     # --- actions -----------------------------------------------------------
 
     async def on_input_submitted(self, event: Input.Submitted) -> None:
+        # Only the composer sends; Enter in a draft's title box must not post
+        # the title as a new capture.
+        if event.input.id != "chat-input":
+            return
         text = event.value.strip()
         if not text:
             return
-        mode = CaptureMode(self.query_one("#mode", Select).value)
-        capture_service.enqueue(text, mode)
+        capture_service.enqueue(text, self.mode)
         event.input.value = ""
         await self.refresh_view()
 
@@ -228,6 +436,12 @@ class ChatView(Vertical):
         if button_id == "mic":
             self.action_toggle_voice()
             self.query_one("#chat-input", Input).focus()  # typing stays possible while recording
+            return
+        if button_id == "meeting":
+            self.action_toggle_meeting()
+            return
+        if button_id.startswith("accept-"):
+            await self._accept_draft(int(button_id.removeprefix("accept-")))
             return
         if button_id.startswith("retry-"):
             capture_service.retry(int(button_id.removeprefix("retry-")))
@@ -250,6 +464,9 @@ class ChatView(Vertical):
             self.voice.finish_recording()  # transcription + enqueue run in the background
             self._set_voice_state("transcribing")
             return
+        # Dictation is typing by voice, so it lands where typing would: in the
+        # mode on screen.
+        self.voice.mode = self.mode
         try:
             self.voice.begin_recording()
         except VoiceUnavailable as error:
@@ -258,6 +475,55 @@ class ChatView(Vertical):
             self._set_voice_state("idle")
             return
         self._set_voice_state("recording")
+
+    # --- meeting recording -------------------------------------------------
+
+    def action_toggle_meeting(self) -> None:
+        if self.meeting.recording:
+            self.meeting.finish_recording()  # transcription + enqueue run in the background
+            self._set_meeting_state("transcribing")
+            return
+        try:
+            self.meeting.begin_recording()
+        except VoiceUnavailable as error:
+            self.notify(t("voice.unavailable", error=error), severity="warning", timeout=10)
+            self._set_meeting_state("idle")
+            return
+        # A meeting belongs in the meeting transcript, and that is where its
+        # draft will appear — so the chat goes there now (the Select's change
+        # event rebuilds the transcript).
+        self.query_one("#mode", Select).value = CaptureMode.MEETING.value
+        self._set_meeting_state("recording")
+
+    def _set_meeting_state(self, state: str) -> None:
+        """The three visible states of a meeting recording, in one place — a
+        running recording is counted up, so an open microphone is never a thing
+        you have to remember."""
+        status = self.query_one("#voice-status", Static)
+        button = self.query_one("#meeting", Button)
+        if self._clock is not None:
+            self._clock.stop()
+            self._clock = None
+        if state == "recording":
+            self._tick_clock()
+            self._clock = self.set_interval(CLOCK_TICK_SECONDS, self._tick_clock)
+            status.remove_class("hidden")
+            button.label = f"■ {t('meeting.record.stop')}"
+            button.variant = "error"
+        elif state == "transcribing":
+            status.update(f"[dim]{t('meeting.transcribing')}[/dim]")
+            status.remove_class("hidden")
+            button.label = f"◉ {t('meeting.record')}"
+            button.variant = "default"
+        else:
+            status.add_class("hidden")
+            button.label = f"◉ {t('meeting.record')}"
+            button.variant = "default"
+
+    def _tick_clock(self) -> None:
+        self.query_one("#voice-status", Static).update(
+            f"[red]● {t('meeting.recording', clock=format_clock(self.meeting.elapsed_seconds))}[/red]"
+        )
 
     def _set_voice_state(self, state: str) -> None:
         """One place for the three visible states, so the button and the status
@@ -279,6 +545,15 @@ class ChatView(Vertical):
             button.label = f"● {t('chat.voice')}"
             button.variant = "default"
 
+    def _reset_recorders(self) -> None:
+        """Both recorders share these callbacks, so a finished transcription
+        clears whichever of the two is not running — but never the one that is:
+        the next recording may already have been started."""
+        if not self.meeting.recording:
+            self._set_meeting_state("idle")
+        if not self.voice.recording:
+            self._set_voice_state("idle")
+
     def _on_voice_captured(self) -> None:
         """Called from the transcription thread once a dictation is enqueued."""
         self.app.call_from_thread(self._voice_done)
@@ -288,10 +563,10 @@ class ChatView(Vertical):
         self.app.call_from_thread(self._voice_failed, message)
 
     def _voice_done(self) -> None:
-        self._set_voice_state("idle")
+        self._reset_recorders()
         self.run_worker(self.refresh_view())
 
     def _voice_failed(self, message: str) -> None:
-        self._set_voice_state("idle")
+        self._reset_recorders()
         # The full traceback is in the log file — a toast cannot carry one.
         self.notify(f"{message}\n{t('log.see', path=log_path())}", severity="warning", timeout=15)

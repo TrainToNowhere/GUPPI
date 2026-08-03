@@ -17,6 +17,7 @@ from mindunload import paths
 from mindunload.i18n import t
 from mindunload.services import announce
 from mindunload.services import ollama_check
+from mindunload.services import reminders
 from mindunload.services import settings as settings_service
 from mindunload.services import transfer
 from mindunload.ui import theme
@@ -107,6 +108,11 @@ class SettingsView:
             value=values.get("briefing_time") or "",
             width=200,
         )
+        self.leads_tf = theme.text_field(
+            label=t("settings.reminder_leads"),
+            value=values.get("reminder_leads") or "",
+            width=200,
+        )
         self.ollama_url_tf = theme.text_field(
             label=t("settings.ollama_base_url"),
             value=values.get("ollama_base_url") or "",
@@ -134,6 +140,14 @@ class SettingsView:
             theme.muted(t("settings.language.restart"), size=theme.SIZE_META),
             ft.Row(
                 [self.briefing_tf, theme.muted(t("settings.briefing.hint"), size=theme.SIZE_META)],
+                spacing=theme.SPACE_4,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            ft.Row(
+                [
+                    self.leads_tf,
+                    theme.muted(t("settings.reminder_leads.hint"), size=theme.SIZE_META, expand=True),
+                ],
                 spacing=theme.SPACE_4,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
@@ -264,6 +278,11 @@ class SettingsView:
         settings_service.set("model_standard", (self.model_standard_dd.value or "").strip())
         settings_service.set("model_quality", (self.model_quality_dd.value or "").strip())
         settings_service.set("briefing_time", (self.briefing_tf.value or "").strip())
+        # Stored normalized, so the field shows what the reminders actually do
+        # rather than what was typed ("15,60,x" comes back as "60, 15").
+        leads = reminders.parse_leads(self.leads_tf.value)
+        settings_service.set("reminder_leads", reminders.format_leads(leads))
+        self.leads_tf.value = reminders.format_leads(leads)
         announce.set_mode(self.sound_mode)
         self.page.open(ft.SnackBar(ft.Text(t("settings.saved"))))
         self.on_saved()

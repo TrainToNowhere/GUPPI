@@ -24,7 +24,8 @@ from mindunload.db.models import InferenceLog
 
 T = TypeVar("T", bound=BaseModel)
 
-STRUCTURED_OPTIONS = {"temperature": 0, "num_ctx": 8192}
+DEFAULT_NUM_CTX = 8192
+STRUCTURED_OPTIONS = {"temperature": 0, "num_ctx": DEFAULT_NUM_CTX}
 
 
 class SchemaValidationFailed(Exception):
@@ -41,12 +42,17 @@ class LlmClient(ABC):
         model: str,
         think: bool = False,
         on_token: Callable[[str], None] | None = None,
+        num_ctx: int | None = None,
     ) -> str:
         """Free-text completion. think=True only for rare quality tasks (§4).
 
         With on_token the answer is streamed: every chunk is handed over as it
         arrives AND the full text is still returned, so callers that ignore the
         stream behave exactly as before.
+
+        num_ctx widens the context window for the one input that can exceed it:
+        a meeting transcript. Ollama silently drops what does not fit, so a
+        caller with a long input has to ask for the room it needs.
         """
 
     @abstractmethod
@@ -99,15 +105,16 @@ class OllamaClient(LlmClient):
         format: dict | None = None,
         think: bool = False,
         on_token: Callable[[str], None] | None = None,
+        num_ctx: int | None = None,
     ) -> tuple[str, dict]:
         extra = {"think": think} if self._supports_thinking(model) else {}
         if on_token is not None:
-            return self._stream_chat(messages, model, extra, on_token)
+            return self._stream_chat(messages, model, extra, on_token, num_ctx)
         response = self._client.chat(
             model=model,
             messages=messages,
             format=format,
-            options=STRUCTURED_OPTIONS if format else {"num_ctx": 8192},
+            options=STRUCTURED_OPTIONS if format else {"num_ctx": num_ctx or DEFAULT_NUM_CTX},
             **extra,
         )
         stats = {
@@ -117,7 +124,12 @@ class OllamaClient(LlmClient):
         return response["message"]["content"], stats
 
     def _stream_chat(
-        self, messages: list[dict], model: str, extra: dict, on_token: Callable[[str], None]
+        self,
+        messages: list[dict],
+        model: str,
+        extra: dict,
+        on_token: Callable[[str], None],
+        num_ctx: int | None = None,
     ) -> tuple[str, dict]:
         """Chunked variant of _chat, for free text only.
 
@@ -131,7 +143,11 @@ class OllamaClient(LlmClient):
         parts: list[str] = []
         stats = {"prompt_tokens": None, "output_tokens": None}
         for chunk in self._client.chat(
-            model=model, messages=messages, options={"num_ctx": 8192}, stream=True, **extra
+            model=model,
+            messages=messages,
+            options={"num_ctx": num_ctx or DEFAULT_NUM_CTX},
+            stream=True,
+            **extra,
         ):
             piece = chunk["message"]["content"] or ""
             if piece:
@@ -152,6 +168,7 @@ class OllamaClient(LlmClient):
         model: str,
         think: bool = False,
         on_token: Callable[[str], None] | None = None,
+        num_ctx: int | None = None,
     ) -> str:
         started = time.monotonic()
         content, stats = self._chat(
@@ -159,6 +176,7 @@ class OllamaClient(LlmClient):
             model,
             think=think,
             on_token=on_token,
+            num_ctx=num_ctx,
         )
         log_inference(feature, model, int((time.monotonic() - started) * 1000), **stats)
         return content

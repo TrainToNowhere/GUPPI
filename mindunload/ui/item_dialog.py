@@ -147,6 +147,25 @@ class ItemDialog:
                 width=FORM_WIDTH,
             ),
             actions=[
+                # An existing entry can be deleted from where it is open. The
+                # week grid has no room for a control on a block — an
+                # appointment at 9:00 next to one at 9:15 is half a column wide
+                # — so the dialog it opens carries the action, the way the row
+                # in ui/views/items_list.py carries it there. Deleting means
+                # archiving (services/items.py), so it is not the destructive
+                # button it reads as; it sits left of Cancel/Save all the same.
+                *(
+                    [
+                        theme.ghost_button(
+                            t("item.archive"),
+                            icon=ft.Icons.ARCHIVE_OUTLINED,
+                            on_click=self._archive,
+                        ),
+                        ft.Container(expand=True),
+                    ]
+                    if item is not None
+                    else []
+                ),
                 theme.ghost_button(t("action.cancel"), on_click=lambda e: self.page.close(self.dialog)),
                 theme.primary_button(t("action.save"), on_click=self._save),
             ],
@@ -246,6 +265,14 @@ class ItemDialog:
         self.due_text.update()
         self.end_text.value = self._end_display()
         self.end_text.update()
+
+    def _archive(self, e: ft.ControlEvent) -> None:
+        if self.item is None:
+            return
+        items_service.archive(self.item.id)
+        self.page.close(self.dialog)
+        self.page.open(ft.SnackBar(ft.Text(t("item.archived"))))
+        self.on_saved()  # the view behind the dialog has one entry less
 
     def _save(self, e: ft.ControlEvent) -> None:
         title = (self.title_tf.value or "").strip()
