@@ -20,6 +20,7 @@ from mindunload.services import ollama_check
 from mindunload.services import reminders
 from mindunload.services import settings as settings_service
 from mindunload.services import transfer
+from mindunload.services import voice
 from mindunload.ui import theme
 
 log = logging.getLogger(__name__)
@@ -77,6 +78,36 @@ class SettingsView:
         setattr(self, f"{key}_dd", field)
         return [field, theme.muted(hint, size=theme.SIZE_META)]
 
+    def _device_field(self, key: str, current: str, devices: list[str]) -> ft.Control:
+        """A recording device, chosen by name, with an empty option meaning
+        "system default" for the mic and "off" for the system sound."""
+        names = list(devices)
+        if current and current not in names:
+            # A device that is unplugged right now must not be dropped from the
+            # setting just because this form was opened without it.
+            names.append(current)
+        return theme.dropdown(
+            label=t(f"settings.{key}"),
+            value=current,
+            width=FIELD_WIDTH,
+            options=[ft.dropdown.Option("", t(f"settings.{key}.empty"))]
+            + [ft.dropdown.Option(name) for name in names],
+        )
+
+    def _audio_hint(self, devices: list[str]) -> str:
+        """What to pick for the system sound. The monitor input is named
+        differently on every machine, so the guess is offered as a suggestion
+        rather than switched on: recording what the speakers play is a decision
+        the user makes, not one a heuristic makes for them."""
+        if not devices:
+            return t("settings.audio.none")
+        hint = t("settings.system_audio_device.hint")
+        guess = voice.guess_system_audio_device(devices)
+        if guess and not (self.system_audio_dd.value or "").strip():
+            suggestion = t("settings.system_audio_device.guess", device=guess)
+            return f"{hint} {suggestion}"
+        return hint
+
     def _group(self, label: str, body: list[ft.Control]) -> list[ft.Control]:
         return [
             theme.section_title(label),
@@ -119,6 +150,18 @@ class SettingsView:
             width=FIELD_WIDTH,
         )
 
+        # Recording devices, by name: an index would point at a different
+        # device as soon as a headset is plugged in (see services/voice.py).
+        input_devices = voice.list_input_devices()
+        self.audio_input_dd = self._device_field(
+            "audio_input_device", values.get("audio_input_device") or "", input_devices
+        )
+        self.system_audio_dd = self._device_field(
+            "system_audio_device",
+            values.get("system_audio_device") or "",
+            input_devices,
+        )
+
         # The two announcement switches share one stored value, so the pair can
         # never both be on — see services/announce.py.
         self.sound_mode = announce.mode()
@@ -154,6 +197,9 @@ class SettingsView:
             self.speech_sw,
             self.chime_sw,
             theme.muted(t("settings.sound.hint"), size=theme.SIZE_META),
+            self.audio_input_dd,
+            self.system_audio_dd,
+            theme.muted(self._audio_hint(input_devices), size=theme.SIZE_META),
         ]
 
         models: list[ft.Control] = [
@@ -278,6 +324,8 @@ class SettingsView:
         settings_service.set("model_standard", (self.model_standard_dd.value or "").strip())
         settings_service.set("model_quality", (self.model_quality_dd.value or "").strip())
         settings_service.set("briefing_time", (self.briefing_tf.value or "").strip())
+        settings_service.set("audio_input_device", (self.audio_input_dd.value or "").strip())
+        settings_service.set("system_audio_device", (self.system_audio_dd.value or "").strip())
         # Stored normalized, so the field shows what the reminders actually do
         # rather than what was typed ("15,60,x" comes back as "60, 15").
         leads = reminders.parse_leads(self.leads_tf.value)

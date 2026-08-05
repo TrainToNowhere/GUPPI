@@ -7,11 +7,14 @@ transcript — four different conversations sharing one input line — and a
 running answer is shown token by token from the live buffer. Sending only
 enqueues — the outbox worker in tui/app.py picks it up and calls back here.
 
-Meetings are recorded here as well (`ctrl+t`, or the button in the header).
-The recording is kept as a file and the bubble names it with its length — a
-terminal cannot play it back, so it says where it lies instead. What comes
-back is a wiki draft in an editable box with the button that files it; the
-GUI's bubble does the same thing with a text field.
+The mic button (`f2`/`ctrl+r`, or the button in the header) records with the
+audio kept, in whichever mode is on screen — a meeting recorded while
+"Meeting" is selected turns into a wiki draft; the same button in another
+mode just transcribes into that mode's transcript. The recording is kept as a
+file and the bubble names it with its length — a terminal cannot play it
+back, so it says where it lies instead. A meeting draft comes back in an
+editable box with the button that files it; the GUI's bubble does the same
+thing with a text field.
 """
 
 from __future__ import annotations
@@ -67,21 +70,21 @@ class ChatView(Vertical):
         # F2 alone. The mic button next to the mode select does the same thing.
         ("f2", "toggle_voice", t("chat.voice")),
         ("ctrl+r", "toggle_voice", t("chat.voice")),
-        ("ctrl+t", "toggle_meeting", t("meeting.record")),
     ]
 
     def __init__(self) -> None:
         super().__init__(id="chat")
         # A local recorder, independent of the global push-to-talk hotkey, which
-        # many desktops (Wayland) block.
-        self.voice = VoiceCapture(on_captured=self._on_voice_captured, on_error=self._on_voice_error)
-        # Same machinery, two differences: the audio is kept, and the capture is
-        # a MEETING — summarized into a wiki draft instead of parsed for entries.
-        self.meeting = VoiceCapture(
+        # many desktops (Wayland) block. The audio is always kept and the
+        # machine's sound output recorded along with the mic, so a meeting
+        # caught in Meeting mode is not just the half of it that happens in
+        # this room; in any other mode the recording is just the raw material
+        # behind the transcribed text.
+        self.voice = VoiceCapture(
             on_captured=self._on_voice_captured,
             on_error=self._on_voice_error,
-            mode=CaptureMode.MEETING,
             keep_audio=True,
+            system_audio=True,
         )
         self._clock = None  # the timer counting a running recording up
         # Draft edits per message: the transcript is rebuilt whenever the worker
@@ -106,7 +109,6 @@ class ChatView(Vertical):
                 id="mode",
             )
             yield Button(f"● {t('chat.voice')}", id="mic", compact=True)
-            yield Button(f"◉ {t('meeting.record')}", id="meeting", compact=True)
         yield VerticalScroll(id="messages")
         yield Static("", id="voice-status", classes="hint hidden")
         yield Input(placeholder=t("chat.input.hint"), id="chat-input")
@@ -437,9 +439,6 @@ class ChatView(Vertical):
             self.action_toggle_voice()
             self.query_one("#chat-input", Input).focus()  # typing stays possible while recording
             return
-        if button_id == "meeting":
-            self.action_toggle_meeting()
-            return
         if button_id.startswith("accept-"):
             await self._accept_draft(int(button_id.removeprefix("accept-")))
             return
@@ -457,15 +456,16 @@ class ChatView(Vertical):
         modes = [mode.value for mode in CaptureMode]
         select.value = modes[(modes.index(select.value) + 1) % len(modes)]
 
-    # --- voice -------------------------------------------------------------
+    # --- voice / recording --------------------------------------------------
 
     def action_toggle_voice(self) -> None:
         if self.voice.recording:
             self.voice.finish_recording()  # transcription + enqueue run in the background
             self._set_voice_state("transcribing")
             return
-        # Dictation is typing by voice, so it lands where typing would: in the
-        # mode on screen.
+        # The recording lands where the composer would: in the mode on screen.
+        # A meeting recorded here is a meeting because "Meeting" was chosen —
+        # not because this button is special to it.
         self.voice.mode = self.mode
         try:
             self.voice.begin_recording()
@@ -476,31 +476,17 @@ class ChatView(Vertical):
             return
         self._set_voice_state("recording")
 
-    # --- meeting recording -------------------------------------------------
+    def _tick_clock(self) -> None:
+        self.query_one("#voice-status", Static).update(
+            f"[red]● {t('voice.recording.clock', clock=format_clock(self.voice.elapsed_seconds))}[/red]"
+        )
 
-    def action_toggle_meeting(self) -> None:
-        if self.meeting.recording:
-            self.meeting.finish_recording()  # transcription + enqueue run in the background
-            self._set_meeting_state("transcribing")
-            return
-        try:
-            self.meeting.begin_recording()
-        except VoiceUnavailable as error:
-            self.notify(t("voice.unavailable", error=error), severity="warning", timeout=10)
-            self._set_meeting_state("idle")
-            return
-        # A meeting belongs in the meeting transcript, and that is where its
-        # draft will appear — so the chat goes there now (the Select's change
-        # event rebuilds the transcript).
-        self.query_one("#mode", Select).value = CaptureMode.MEETING.value
-        self._set_meeting_state("recording")
-
-    def _set_meeting_state(self, state: str) -> None:
-        """The three visible states of a meeting recording, in one place — a
-        running recording is counted up, so an open microphone is never a thing
-        you have to remember."""
+    def _set_voice_state(self, state: str) -> None:
+        """The three visible states of a recording, in one place — a running
+        recording is counted up, so an open microphone is never a thing you
+        have to remember."""
         status = self.query_one("#voice-status", Static)
-        button = self.query_one("#meeting", Button)
+        button = self.query_one("#mic", Button)
         if self._clock is not None:
             self._clock.stop()
             self._clock = None
@@ -508,35 +494,10 @@ class ChatView(Vertical):
             self._tick_clock()
             self._clock = self.set_interval(CLOCK_TICK_SECONDS, self._tick_clock)
             status.remove_class("hidden")
-            button.label = f"■ {t('meeting.record.stop')}"
-            button.variant = "error"
-        elif state == "transcribing":
-            status.update(f"[dim]{t('meeting.transcribing')}[/dim]")
-            status.remove_class("hidden")
-            button.label = f"◉ {t('meeting.record')}"
-            button.variant = "default"
-        else:
-            status.add_class("hidden")
-            button.label = f"◉ {t('meeting.record')}"
-            button.variant = "default"
-
-    def _tick_clock(self) -> None:
-        self.query_one("#voice-status", Static).update(
-            f"[red]● {t('meeting.recording', clock=format_clock(self.meeting.elapsed_seconds))}[/red]"
-        )
-
-    def _set_voice_state(self, state: str) -> None:
-        """One place for the three visible states, so the button and the status
-        line can never disagree about whether the mic is open."""
-        status = self.query_one("#voice-status", Static)
-        button = self.query_one("#mic", Button)
-        if state == "recording":
-            status.update(f"[red]● {t('voice.recording')}[/red]")
-            status.remove_class("hidden")
             button.label = f"■ {t('chat.voice.stop')}"
             button.variant = "error"
         elif state == "transcribing":
-            status.update(f"[dim]{t('voice.transcribing')}[/dim]")
+            status.update(f"[dim]{t('voice.transcribing.long')}[/dim]")
             status.remove_class("hidden")
             button.label = f"● {t('chat.voice')}"
             button.variant = "default"
@@ -546,11 +507,6 @@ class ChatView(Vertical):
             button.variant = "default"
 
     def _reset_recorders(self) -> None:
-        """Both recorders share these callbacks, so a finished transcription
-        clears whichever of the two is not running — but never the one that is:
-        the next recording may already have been started."""
-        if not self.meeting.recording:
-            self._set_meeting_state("idle")
         if not self.voice.recording:
             self._set_voice_state("idle")
 

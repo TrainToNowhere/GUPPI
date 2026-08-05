@@ -21,6 +21,16 @@ from mindunload.ui import theme
 
 CHART_HEIGHT = 210
 TILE_WIDTH = 210
+# Width the model column of the recent list gets. Bounded rather than free:
+# without a limit the model pushes the request's feature out of its own row.
+RECENT_MODEL_WIDTH = 130
+
+# A model name is one unbreakable token — "hf.co/bartowski/Qwen_Qwen3.6-35B-
+# A3B-GGUF:Q4_K_M" has no space to wrap at, so it runs straight out of its
+# card. Every free-text cell on this board is therefore clipped to its line and
+# carries the full value as a tooltip: the columns stay where they are, and
+# nothing that was measured is lost — it is one hover away.
+CLIPPED = {"max_lines": 1, "overflow": ft.TextOverflow.ELLIPSIS}
 
 
 class InferenceView:
@@ -227,12 +237,17 @@ class InferenceView:
                                     [
                                         ft.Text(
                                             row["model"],
+                                            tooltip=row["model"],
                                             style=ft.TextStyle(
                                                 size=theme.SIZE_SMALL, color=theme.TEXT
                                             ),
+                                            **CLIPPED,
                                         ),
                                         theme.muted(
-                                            ", ".join(row["features"][:3]), size=theme.SIZE_META
+                                            ", ".join(row["features"][:3]),
+                                            size=theme.SIZE_META,
+                                            tooltip=", ".join(row["features"]),
+                                            **CLIPPED,
                                         ),
                                     ],
                                     spacing=1,
@@ -298,11 +313,22 @@ class InferenceView:
                         ft.Container(
                             ft.Text(
                                 entry.feature,
+                                tooltip=entry.feature,
                                 style=ft.TextStyle(size=theme.SIZE_SMALL, color=theme.TEXT),
+                                **CLIPPED,
                             ),
                             expand=True,
                         ),
-                        theme.muted(entry.model, size=theme.SIZE_META),
+                        ft.Container(
+                            theme.muted(
+                                entry.model,
+                                size=theme.SIZE_META,
+                                tooltip=entry.model,
+                                text_align=ft.TextAlign.RIGHT,
+                                **CLIPPED,
+                            ),
+                            width=RECENT_MODEL_WIDTH,
+                        ),
                         ft.Text(
                             _seconds(entry.duration_ms),
                             width=54,

@@ -507,6 +507,26 @@ async def test_settings_save_writes_values_back():
 
 
 @pytest.mark.asyncio
+async def test_settings_save_writes_the_recording_devices(monkeypatch):
+    """A meeting records the mic plus a monitor input — both are picked here."""
+    from mindunload.services import settings as settings_service
+    from mindunload.services import voice
+
+    monkeypatch.setattr(
+        voice, "list_input_devices", lambda: ["HD Webcam Mic", "Monitor of Speakers"]
+    )
+    async with app().run_test() as pilot:
+        view = await goto(pilot, "settings-view")
+        view.query_one("#audio_input_device").value = "HD Webcam Mic"
+        view.query_one("#system_audio_device").value = "Monitor of Speakers"
+        view.action_save()
+        await pilot.pause()
+
+        assert settings_service.get("audio_input_device") == "HD Webcam Mic"
+        assert settings_service.get("system_audio_device") == "Monitor of Speakers"
+
+
+@pytest.mark.asyncio
 async def test_settings_sound_switches_are_mutually_exclusive():
     from textual.widgets import Switch
 

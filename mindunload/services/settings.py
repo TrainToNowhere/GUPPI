@@ -21,6 +21,11 @@ DEFAULTS: dict[str, str] = {
     "model_standard": DEFAULT_MODEL,
     "model_quality": DEFAULT_QUALITY_MODEL,
     "briefing_time": "08:30",
+    # Recording devices, by name (see services/voice.py). Empty microphone =
+    # the system default; empty system sound = a meeting records the microphone
+    # only, which is what a machine without a loopback source can do.
+    "audio_input_device": "",
+    "system_audio_device": "",
     # Minutes before an entry is due at which it is announced; several are
     # allowed, see services/reminders.py.
     "reminder_leads": "15, 0",

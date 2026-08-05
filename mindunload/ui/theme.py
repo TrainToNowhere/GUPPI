@@ -670,6 +670,11 @@ def markdown(value: str, **kwargs) -> ft.Markdown:
     return ft.Markdown(
         value,
         selectable=True,
+        # A single newline is a line break here. CommonMark would swallow it
+        # into the paragraph, which is right for prose and wrong for everything
+        # this app renders: a note is typed line by line, and a day plan is a
+        # list. Block markup (headings, bullets) is unaffected either way.
+        soft_line_break=True,
         md_style_sheet=ft.MarkdownStyleSheet(
             # A model's answer is a card's body copy: one step off full strength.
             p_text_style=ft.TextStyle(size=SIZE_SMALL, color=NEUTRAL_300, height=LINE_BODY),
