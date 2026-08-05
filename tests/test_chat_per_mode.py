@@ -94,23 +94,29 @@ async def test_an_empty_mode_says_it_is_empty():
 
 
 @pytest.mark.asyncio
-async def test_a_meeting_recording_takes_the_chat_to_the_meeting_transcript():
-    """The draft will appear there — the chat goes there before it does."""
+async def test_a_meeting_recording_stays_in_the_meeting_mode_on_screen():
+    """The mic records with audio kept in whichever mode is on screen — a
+    meeting is a meeting because that mode was already chosen, not because the
+    button switches the chat there."""
     async with app().run_test() as pilot:
         chat = pilot.app.query_one("#chat", ChatView)
+        chat.query_one("#mode").value = CaptureMode.MEETING.value
+        await pilot.pause()
 
         class _Recorder:
             recording = False
+            mode = CaptureMode.CAPTURE
             elapsed_seconds = 0.0
 
             def begin_recording(self):
                 self.recording = True
 
-        chat.meeting = _Recorder()
-        chat.action_toggle_meeting()
+        chat.voice = _Recorder()
+        chat.action_toggle_voice()
         await pilot.pause()
 
         assert chat.mode is CaptureMode.MEETING
+        assert chat.voice.mode is CaptureMode.MEETING
 
 
 @pytest.mark.asyncio
@@ -124,6 +130,7 @@ async def test_a_dictation_lands_in_the_mode_on_screen():
         class _Recorder:
             recording = False
             mode = CaptureMode.CAPTURE
+            elapsed_seconds = 0.0
 
             def begin_recording(self):
                 self.recording = True

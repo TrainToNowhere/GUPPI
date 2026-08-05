@@ -89,7 +89,9 @@ class OllamaClient(LlmClient):
         self._thinking_capable: dict[str, bool] = {}
 
     def _supports_thinking(self, model: str) -> bool:
-        """Passing `think` to a model without the capability is an error, so ask first."""
+        """Passing `think: true` to a model without the capability is an error,
+        so that direction asks first. `think: false` is accepted by every model
+        (thinking or not) and is always sent as-is — see _chat."""
         if model not in self._thinking_capable:
             try:
                 capabilities = self._client.show(model).get("capabilities") or []
@@ -107,7 +109,10 @@ class OllamaClient(LlmClient):
         on_token: Callable[[str], None] | None = None,
         num_ctx: int | None = None,
     ) -> tuple[str, dict]:
-        extra = {"think": think} if self._supports_thinking(model) else {}
+        # think=False is accepted by every model, capable or not, so it is
+        # always sent explicitly — the API is only probed for capability when
+        # thinking is actually being requested.
+        extra = {} if think and not self._supports_thinking(model) else {"think": think}
         if on_token is not None:
             return self._stream_chat(messages, model, extra, on_token, num_ctx)
         response = self._client.chat(
