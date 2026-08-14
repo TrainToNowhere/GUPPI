@@ -294,7 +294,11 @@ class ItemsListView:
         empty = t("wiki.empty_note") if item.type is ItemType.NOTE else t("item.no_notes")
         return ft.Column(
             [
-                theme.body(item.notes) if item.notes else theme.muted(empty),
+                # Markdown, not plain text: a note is where an accepted meeting
+                # page lands (services/meeting.py), headings and bullet lists
+                # included — and a wiki page that shows its own "##" is a wiki
+                # page nobody reads. Hand-typed notes pass through unharmed.
+                theme.markdown(item.notes) if item.notes else theme.muted(empty),
                 ft.Row(actions, alignment=ft.MainAxisAlignment.END, spacing=theme.SPACE_1),
             ],
             spacing=theme.SPACE_2,

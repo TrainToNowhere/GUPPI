@@ -20,7 +20,12 @@ from mindunload.db.models import (
 )
 from mindunload.services import capture as capture_service
 from mindunload.services import items as items_service
-from mindunload.ui.views.chat import ChatView, format_clock
+from mindunload.ui.views.chat import (
+    BUBBLE_WIDTH,
+    DRAFT_BUBBLE_WIDTH,
+    ChatView,
+    format_clock,
+)
 
 
 class FakePage:
@@ -100,6 +105,36 @@ def test_the_draft_is_editable_and_accepting_writes_what_stands_in_the_boxes():
     assert [n.title for n in notes] == ["Sprint-Planung"]
     assert "korrigiert" in notes[0].notes
     assert page.snackbars  # the user is told where it went
+
+
+def _bubble_widths(view: ChatView) -> list[int]:
+    """The width of every bubble in the transcript, in order."""
+    return [
+        control.controls[0].width
+        for control in view.messages.controls
+        if isinstance(control, ft.Row) and control.controls
+    ]
+
+
+def test_the_draft_gets_twice_the_width_of_a_bubble():
+    """A draft is a wiki page being edited, not a turn of the conversation."""
+    view, _page, _message_id = _drafted()
+
+    user_bubble, draft_bubble = _bubble_widths(view)
+    assert user_bubble == BUBBLE_WIDTH
+    assert draft_bubble == DRAFT_BUBBLE_WIDTH == 2 * BUBBLE_WIDTH
+
+
+def test_the_draft_never_grows_past_the_chat_column():
+    """The window goes down to 1100 px — a bubble sticking out past the edge
+    takes its “file it” button off-screen with it."""
+    view, page, _message_id = _drafted()
+    page.width = 1100
+
+    view.refresh()
+
+    assert _bubble_widths(view)[1] < DRAFT_BUBBLE_WIDTH
+    assert _bubble_widths(view)[1] >= BUBBLE_WIDTH
 
 
 def test_an_edit_survives_a_rebuild_of_the_transcript():

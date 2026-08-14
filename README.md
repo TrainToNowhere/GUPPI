@@ -27,7 +27,9 @@ next to them.
 - **Meeting recording** — record a meeting from the chat. The recording stays as a playable voice note with its
   verbatim transcript folded away, and the AI condenses it into a wiki page: nothing of substance dropped, only
   smalltalk, sorted into sections instead of reproduced sentence by sentence. The page arrives as a draft you edit in
-  the chat and file into the wiki with one button — nothing is written before you accept it.
+  the chat and file into the wiki with one button — nothing is written before you accept it. Pick a monitor/loopback
+  input under Settings → Interface and the recording is the microphone *plus* what the machine plays, so a video call
+  is in the transcript with headphones on; without one it stays microphone-only.
 - **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list down to the
   four filter chips, each carrying its count, and what is ticked off stays under "Erledigt", newest first, until you
   archive it; appointments get a week grid where entries sharing an hour split the column between them. Recurring

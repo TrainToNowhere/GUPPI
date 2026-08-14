@@ -20,6 +20,7 @@ from mindunload.services import ollama_check
 from mindunload.services import reminders
 from mindunload.services import settings as settings_service
 from mindunload.services import transfer
+from mindunload.services import voice
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +71,17 @@ class SettingsView(VerticalScroll):
         yield Input(value=values.get("reminder_leads") or "", id="reminder_leads")
         yield Static(t("settings.reminder_leads.hint"), classes="hint")
 
+        # Recording devices, by name: an index points at a different device as
+        # soon as a headset is plugged in (see services/voice.py). The empty
+        # option means the system default for the mic, and "microphone only"
+        # for the system sound — recording what the speakers play is chosen.
+        input_devices = voice.list_input_devices()
+        for key in ("audio_input_device", "system_audio_device"):
+            options, value = self._device_options(input_devices, values.get(key) or "", key)
+            yield Label(t(f"settings.{key}"))
+            yield Select(options, value=value, allow_blank=False, id=key)
+        yield Static(self._audio_hint(input_devices, values), classes="hint")
+
         # Speech and chime share one stored value: switching one on switches
         # the other off (see services/announce.py).
         mode = announce.mode()
@@ -107,6 +119,27 @@ class SettingsView(VerticalScroll):
         if value not in {v for _, v in options}:
             options.append((value, value))
         return options, value
+
+    def _device_options(self, devices: list[str], current: str, key: str):
+        """Pick from the machine's recording devices; a device that is unplugged
+        right now stays selectable rather than falling out of the setting."""
+        names = list(devices)
+        if current and current not in names:
+            names.append(current)
+        options = [(t(f"settings.{key}.empty"), NO_MODEL)] + [(name, name) for name in names]
+        return options, current or NO_MODEL
+
+    def _audio_hint(self, devices: list[str], values: dict) -> str:
+        """What to pick for the system sound — the monitor input is named
+        differently on every machine, so its name is offered as a suggestion
+        rather than switched on behind the user's back."""
+        if not devices:
+            return t("settings.audio.none")
+        hint = t("settings.system_audio_device.hint")
+        guess = voice.guess_system_audio_device(devices)
+        if guess and not (values.get("system_audio_device") or "").strip():
+            return f"{hint} {t('settings.system_audio_device.guess', device=guess)}"
+        return hint
 
     def focus_list(self) -> None:
         self.query_one("#language", Select).focus()
@@ -155,7 +188,10 @@ class SettingsView(VerticalScroll):
         return "" if raw == NO_MODEL else raw.strip()
 
     def action_save(self) -> None:
-        for key in ("language", "ollama_base_url", "model_router", "model_standard", "model_quality", "briefing_time"):
+        for key in (
+            "language", "ollama_base_url", "model_router", "model_standard", "model_quality",
+            "briefing_time", "audio_input_device", "system_audio_device",
+        ):
             settings_service.set(key, self._value(key))
         # Stored normalized, so the field shows what the reminders actually do
         # rather than what was typed ("15,60,x" comes back as "60, 15").
