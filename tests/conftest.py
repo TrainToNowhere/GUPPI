@@ -11,6 +11,43 @@ def fresh_db(tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_desktop_queries(monkeypatch):
+    """No test talks to the user's desktop.
+
+    The settings form asks the display server which monitors exist, and the
+    meeting capture asks the portal for a picture. Both are real D-Bus calls
+    that would answer with whatever the developer happens to have plugged in —
+    slow, machine-dependent, and none of a test's business. A test that wants a
+    layout sets one up itself.
+    """
+    from mindunload.services import screens
+
+    monkeypatch.setattr(screens, "monitors", lambda refresh=False: [])
+
+    def no_picture(*args, **kwargs):
+        raise screens.ScreenUnavailable("no screen in a test")
+
+    # Not `take` itself: that is the composed path a test may want to walk.
+    monkeypatch.setattr(screens, "capture", no_picture)
+    # OCR loads an ONNX session (a second, and a few hundred megabytes of
+    # models) that no test needs: what is read off a picture is checked against
+    # a fixed text, and the picture itself against its geometry.
+    monkeypatch.setattr(screens, "ocr", lambda png: ("", False))
+
+
+@pytest.fixture(autouse=True)
+def no_provider_catalogue(monkeypatch):
+    """The statistics dashboard prices a cloud call with the provider's model
+    catalogue. Fetching it would be a real network call in every test that
+    opens the dashboard — slow and dependent on whether the machine happens to
+    be online. The catalogue is empty instead, so the cost column says
+    "price unknown" rather than inventing a number."""
+    from mindunload.llm import openrouter
+
+    monkeypatch.setattr(openrouter, "refresh_models", lambda *a, **k: [])
+
+
+@pytest.fixture(autouse=True)
 def clean_stream_buffers():
     """The live answer buffers are process-wide; a leftover from a test that
     stops mid-answer would show up as a running answer in the next one."""

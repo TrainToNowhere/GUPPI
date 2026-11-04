@@ -17,7 +17,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import or_, select
 
 from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemLink, ItemType, Priority
+from mindunload.db.models import Item, ItemType, Priority
+from mindunload.services import recurrence
 
 HIDE_AFTER = timedelta(hours=24)
 
@@ -50,7 +51,45 @@ def list_active(
         if item_type is not None:
             q = q.where(Item.type == item_type)
         q = q.order_by(Item.done, Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
-        return list(s.scalars(q).all())
+        return [item for item in s.scalars(q).all() if not recurrence.is_exception(item)]
+
+
+def search_all(item_type: ItemType, query: str) -> list[Item]:
+    """Every unarchived entry of one type that matches, not just today's window.
+
+    The list views apply the 24 h hide rule; a search should not. It answers
+    "where is that appointment?" across the whole stored history, so a past or
+    far-future entry is found just as well as this week's.
+    """
+    needle = query.strip()
+    if not needle:
+        return []
+    with session() as s:
+        rows = s.scalars(
+            select(Item)
+            .where(Item.archived_at.is_(None), Item.type == item_type)
+            .order_by(Item.due_at.is_(None), Item.due_at.desc(), Item.created_at.desc())
+        ).all()
+    return [item for item in rows if matches(item, needle)]
+
+
+def search_everywhere(query: str) -> list[Item]:
+    """Search every unarchived entry, across every category.
+
+    The compact search window asks one question and expects one answer list;
+    it should not make the user pick the category first. Ordering keeps the
+    results grouped by type, with dated entries first inside each group.
+    """
+    needle = query.strip()
+    if not needle:
+        return []
+    with session() as s:
+        rows = s.scalars(
+            select(Item)
+            .where(Item.archived_at.is_(None))
+            .order_by(Item.type, Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
+        ).all()
+    return [item for item in rows if matches(item, needle) and not recurrence.is_exception(item)]
 
 
 def list_today(now: datetime | None = None) -> dict[str, list[Item]]:
@@ -88,7 +127,24 @@ def list_today(now: datetime | None = None) -> dict[str, list[Item]]:
                 .order_by(Item.due_at)
             ).all()
         )
+    appointments = [item for item in appointments if not recurrence.is_exception(item)]
+    tasks = [item for item in tasks if not recurrence.is_exception(item)]
     return {"appointments": appointments, "tasks": tasks}
+
+
+def matches(item: Item, needle: str) -> bool:
+    """Does an entry answer to this search?
+
+    One rule for every list, the week grid and the chat's task query, so a
+    search that finds a wiki page in one place finds it in all of them. The
+    notes are part of it: a wiki page keeps its whole content there, and a Wiki
+    tab you cannot search in is a Wiki tab you browse by hand.
+    """
+    needle = needle.strip().casefold()
+    if not needle:
+        return True
+    haystack = (item.title, item.category or "", item.notes or "", " ".join(item.tags or []))
+    return any(needle in part.casefold() for part in haystack)
 
 
 def get(item_id: int) -> Item | None:
@@ -148,22 +204,6 @@ def archive(item_id: int) -> Item | None:
 def delete_permanently(item_id: int) -> None:
     """Real delete — only used when undoing a capture (plan §5)."""
     with session() as s:
-        s.query(ItemLink).filter(or_(ItemLink.a_id == item_id, ItemLink.b_id == item_id)).delete()
         item = s.get(Item, item_id)
         if item is not None:
             s.delete(item)
-
-
-def links_for(item_id: int) -> list[tuple[ItemLink, Item]]:
-    """All links of an item together with the item on the other end."""
-    with session() as s:
-        links = list(
-            s.scalars(select(ItemLink).where(or_(ItemLink.a_id == item_id, ItemLink.b_id == item_id))).all()
-        )
-        result = []
-        for link in links:
-            other_id = link.b_id if link.a_id == item_id else link.a_id
-            other = s.get(Item, other_id)
-            if other is not None:
-                result.append((link, other))
-    return result

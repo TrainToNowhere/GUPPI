@@ -4,18 +4,26 @@ version = "0.1.0"
 description = "Local-first AI work organizer (desktop port of the AI Planner Android app)"
 requires-python = ">=3.12"
 dependencies = [
-    # Pinned to the classic (pre-1.0) API line; migrating to flet 1.x is a
-    # separate task once the app is feature-complete.
-    "flet[all]>=0.28.3,<0.29",
     "SQLAlchemy>=2.0",
     "alembic>=1.13",
     "pydantic>=2.7",
     "platformdirs>=4.0",
     "ollama>=0.4",
+    # AES-256-GCM for the encrypted chat sync (services/mail_sync.py). SMTP
+    # and IMAP themselves come from the standard library.
+    "cryptography>=42",
+    # The desktop shell and the local API behind the Vue frontend.
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pywebview>=5.0",
+    "python-multipart>=0.0.9",
+    # Web research (Recherche) needs a search backend and an HTTP client.
+    "requests>=2.31",
+    "ddgs>=9.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27"]
 # Phase 2+ features (voice capture, notifications, scheduling)
 extras = [
     "APScheduler>=3.10",
@@ -28,15 +36,19 @@ extras = [
     "piper-tts>=1.6",
     "pyttsx3>=2.90",
     "pynput>=1.7",
-    # Web research mode (Recherche): DuckDuckGo search, no API key.
-    "ddgs>=9.0",
+    # Calendar subscription (services/ics_sync.py): one .ics URL, series
+    # expanded here instead of re-implemented.
+    "icalendar>=7.0",
+    "recurring-ical-events>=3.0",
+    # Screen snapshots during a meeting (services/screens.py): text recognition
+    # on the CPU, models fetched on first use. Pulls opencv in — heavy, but it
+    # is the only OCR that installs without a system package and reads German.
+    "rapidocr-onnxruntime>=1.2",
 ]
-# Terminal frontend (mindunload-tui); the Flet GUI does not need it.
-tui = ["textual>=1.0"]
 
 [project.scripts]
-mindunload = "mindunload.main:run"
-mindunload-tui = "mindunload.tui.main:run"
+mindunload = "mindunload.web.main:main"
+mindunload-web = "mindunload.web.main:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -46,4 +58,9 @@ build-backend = "setuptools.build_meta"
 include = ["mindunload*"]
 
 [tool.setuptools.package-data]
-mindunload = ["prompts/*.txt", "tui/*.tcss"]
+mindunload = [
+    "prompts/*.txt",
+    "web/assets/fonts/*",
+    "web/vue_dist/*",
+    "web/vue_dist/assets/*",
+]

@@ -11,31 +11,126 @@ next to them.
 ## What it does
 
 - **Capture** — one input for everything. The AI decides what an entry is (task, appointment, idea, goal, note), when
-  it is due and where it belongs. Every capture can be undone.
-- **Ask** — questions answered from your own entries. Read-only: asking can never create or change anything.
+  it is due and where it belongs: **every entry gets a category and at least one tag per topic it is about** — the
+  model names them, the app guarantees them (services/taxonomy.py) and folds a new spelling onto the one already in
+  use, so filtering does not fragment. **What is stored is written, not dictated**: filler words, false starts and
+  repetitions are taken out, punctuation and case fixed, and material with several points comes back as headings
+  and bullets — while the content itself stays put. Numbers are counted afterwards, and a capture whose notes lost
+  a figure goes back to the model once (measured on a dictation: "also ähm das angebot muss bis freitag raus ja
+  und dann…" became two clean entries, 8 % and 4488 intact). Every capture can be undone.
+- **Ask** — questions answered from your own entries, **including their notes**: a wiki page *is* its text, so a
+  question about a decision, a number or a name is answered from there and not from the heading. Read-only: asking can
+  never create or change anything. A period in a question means one of two dates, and both work: when an entry is due
+  ("what is on next week") or when it was added ("what did I capture today") — a freshly captured entry usually has no
+  due date at all. Categories and tags are filters, not search words: "was ist in der Kategorie Arbeit offen?" and
+  "was habe ich mit #kunde?" cross the period with the category or tag instead of mixing everything together.
+- **Open tasks, ready to hand over** — "which tasks are still open" is answered from the database, not guessed by a
+  model, so it is exact and works with Ollama switched off. "offene Aufgaben zu stadtwerke" narrows it to one topic.
+  The answer carries the whole list as one prompt — numbered, with weekday and due time, priority, category, tags and
+  notes — one button away from the clipboard, for whichever model you plan with.
 - **One transcript per mode** — capturing, asking, reviewing and meetings are four conversations sharing one input
   line. The chat shows the mode you are in and nothing else, and clearing clears only that one. Whatever arrived in
-  the modes you were not looking at is counted on the mode selector.
+  the modes you were not looking at is counted on the mode selector. Every message is selectable, can be copied with
+  one click, and can be deleted on its own — the input together with its answer, and only the conversation: what a
+  capture created stays.
+- **Encrypted chat sync between devices** — the four transcripts can travel: every finished entry is sent as its own mail to a configured mailbox, encrypted with AES-256-GCM under a shared secret, and the mailbox is scanned every fifteen minutes for entries from other instances. An imported turn lands in the mode it was written in, the tasks/appointments/shopping items/notes it created are created here too, and nothing is echoed back. Changing or completing an entry sends a small update mail: the other instance changes the same entry and writes a line into its Verlauf. The wire format is the same one the Android app uses, so a phone and this desktop can share one mailbox. Configured under Settings → Chat sync via email; off by default. A sync reports in the sidebar when it moved entries or failed — a manual one always, an automatic one only when there is something to say.
 - **Review** — a Markdown report of what happened, for a status meeting or a standup.
 - **Heute** — the day as one timeline of appointments and due tasks, a day plan on request, and a morning briefing
-  that arrives as a desktop notification.
+  that arrives as a desktop notification. The briefing is structured Markdown, folds open and shut on the dashboard,
+  and is deliberately not shortened: one bullet per appointment, due task and open entry, with no token or sentence
+  cap. It looks both ways — yesterday's finished work, new entries and conversations, then today's appointments,
+  what is due, and which goal the day pays into. The notification carries the same text as plain text.
 - **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
   bell. One of the two, switched on in the settings. When they fire is yours to set, and it can be more than once:
   "60, 15, 0" warns an hour before, a quarter of an hour before, and at the time itself. Thresholds you missed while
   the app was closed collapse into a single notification.
-- **Voice input** — press the mic, speak, press again. Transcribed locally with faster-whisper.
-- **Meeting recording** — record a meeting from the chat. The recording stays as a playable voice note with its
-  verbatim transcript folded away, and the AI condenses it into a wiki page: nothing of substance dropped, only
+- **Voice input** — press the mic, speak, press again. Transcribed locally with faster-whisper, `large-v3-turbo` by
+  default — the model is a choice in the settings, and every one of them runs offline once it is downloaded.
+- **Meeting recording** — record a meeting from the chat. The recording is in the chat from the first second (playable
+  while it is still being transcribed) and the transcript grows in the bubble as whisper decodes it, with a bar for how
+  much of the recording has been heard. The recording stays as a playable voice note with its verbatim transcript
+  folded away, and the AI condenses it into a wiki page: nothing of substance dropped, only
   smalltalk, sorted into sections instead of reproduced sentence by sentence. The page arrives as a draft you edit in
   the chat and file into the wiki with one button — nothing is written before you accept it. Pick a monitor/loopback
   input under Settings → Interface and the recording is the microphone *plus* what the machine plays, so a video call
-  is in the transcript with headphones on; without one it stays microphone-only.
+  is in the transcript with headphones on; without one it stays microphone-only. The two inputs are transcribed
+  separately, so the transcript says who spoke: „Ich“ for the microphone, „Andere“ for what came out of the machine —
+  speaker attribution without a diarization model, because the two channels already are the two sides of the call.
+  Over speakers the microphone hears the other side too; that copy is subtracted from the microphone track before
+  transcription, so nobody's sentence is written down twice — not even half of it under the wrong speaker.
 - **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list down to the
   four filter chips, each carrying its count, and what is ticked off stays under "Erledigt", newest first, until you
-  archive it; appointments get a week grid where entries sharing an hour split the column between them. Recurring
-  entries roll on their own.
+  archive it. A priority is a badge in the accent / warning / neutral tone of its level, so "hoch" is seen before the
+  title is read. Appointments get a week grid where entries sharing an hour split the column between them, and every
+  block carries the ✕ that deletes that one appointment (with an Undo in the message). Recurring entries roll on their
+  own, and a series is projected into the week agenda for a rolling year ahead — one virtual occurrence per matching
+  week, without filling the database with copies. Editing or deleting asks whether it applies to one occurrence or
+  the whole series; a single edit becomes a detached appointment, a single deletion is a synchronised exception.
+- **Einkäufe under PLANEN** — pending purchases have their own page, grouped by list (the Android list name arrives in
+  the category), folded per list, with the checkbox that settles a purchase in place. Captures like "Milch, Brot und
+  Spülmittel" become shopping items, and the Android app's shopping entries now sync over instead of being folded onto
+  notes.
+- **Search that finds things** — the box in the header filters whatever list is on screen, notes included, so the Wiki
+  is searchable by its content and not just its titles; the day on Heute filters too. A query belongs to the view it
+  was typed in and goes away with it, and a background refresh never empties the box under your cursor.
+- **Calendar subscription** — point it at an `.ics` address (Outlook, Nextcloud, Google, iCloud and others publish
+  calendars that way) and its appointments show up in the week and on Heute, refreshed every fifteen minutes, and a pull that changed the week says so in the sidebar. Series are
+  expanded on arrival, so a moved occurrence is its own appointment; cancellations and deletions follow along. One-way by
+  nature: nothing is written back, and an appointment deleted here stays deleted.
+- **A meeting is filed under the appointment it was recorded in.** A wiki page made from a recording takes the name
+  of the calendar appointment whose block overlaps that recording — "Refinement", "Code-Review" — because that is
+  what the meeting was; without one, the category stays what the model read from the text. The recording's span is
+  its audio length backwards from the moment its capture was written, so a meeting that started ten minutes late
+  still lands in its appointment. A timed appointment beats an all-day entry (the day's context is not the
+  meeting), and the appointment that began closest to the recording wins when two overlap. **Category and tags
+  are editable in the draft**, next to the title and the text: the calendar's name for the meeting is a
+  suggestion the model cannot make, not a decision taken behind the user's back — and what stands in the
+  editor when the button is pressed is what the page gets, a tag that was deleted included.
 - **Export/import** — full JSON including the archive; the AI Planner Android export can be read back in.
-- **Two frontends** — a desktop app and a terminal app on the same database.
+- **A backup that makes itself** — point the app at a folder and it writes a dated copy of everything into it once a
+  day, keeping the newest N. Written beside the target and renamed at the end, so an interrupted backup never eats
+  yesterday's file, and only files the app wrote are ever deleted.
+- **A day, then gone** — audio and screen pictures are the evidence behind a transcript, not an archive: they are
+  deleted 24 hours after the recording, while the capture, its transcript and every entry it created stay. On this
+  machine that folder had grown to 652 MB of files nobody would open twice. The chat keeps reading the recording as a
+  recording ("Recording deleted after a day — the transcript stays"); a file that is still being transcribed is never
+  touched, and the sweep only ever looks at files this app wrote itself.
+- **A history on the dashboard** — below the day, the last seven days with a hairline between them. "Dazu" and
+  "Erledigt" lead in the accent, every entry carries a timestamp with date and time, and there is room between rows.
+
+  Tasks keep type, category, due date, tags, priority badge and notes; an appointment shows its title and its
+  start–end span, a wiki entry only its title — no "and N more". Appointments from a calendar subscription are left
+  out of "came in" — a first sync would otherwise report two hundred entries as yesterday's work. The search box
+  narrows the history along with the day.
+- **No more linked entries** — the model used to connect entries from one capture ("related", "depends on"), and the
+  item dialog showed the result. It was a relation nobody asked for; entries that belong together share a category or
+  a tag, and both are searchable. The prompt, the LINK command, the table and the export field are gone.
+- **A spinner in the button that started the work** — transcribing a recorded meeting takes a minute, reading a
+  screenshot about two seconds. The mic and the screen button used to look ready the whole time, so the next press
+  started a second job. The button that was pressed becomes a progress ring in its own footprint until the work is
+  through — success or failure.
+- **One optional way out of the machine** — everything is answered locally, and a very long wiki entry is where a 4B
+  model on 4 GB of VRAM stops being patient (a 317 601-character meeting took 3,2 min in 18 parts). The last card in
+  the settings can send such inputs to OpenRouter instead. Three locks: the switch is off by default, a key must be
+  stored, and the input must be longer than the set threshold — a normal capture never leaves. What goes out is
+  exactly the prompt the local model would have gotten. If the call fails, the local model answers as
+  before — and says why it had to: "OpenRouter did not answer (…is not a valid model ID) — the local model
+  answered instead." The model is picked from a dropdown with the five newest models each from Anthropic, OpenAI,
+  Google, DeepSeek, Meta, MiniMax, MoonshotAI and Qwen, each row carrying its input/output price per 1M tokens;
+  a "Test the connection" button answers the same question in a second.
+- **Messages in the sidebar, not over the composer** — "screenshot taken", "copied", "appointment deleted" used to
+  arrive as snackbars at the bottom of the window, exactly where the chat's input and a running recording's buttons sit.
+  They now stand at the lower end of the sidebar: a confirmation goes away by itself after a few seconds, an error stays
+  until it is clicked, at most three stand at once, and one of them can carry the one action that belongs to it (the undo
+  of a deletion). No snackbars are left in the app at all.
+- **Settings that explain themselves** — the form is a form: a field and the one line under it that says what the field
+  is for, one block per setting, spaced so each hint stays with its own field. **No Save button**: every control writes
+  its own setting the moment it changes — a dropdown or a switch at once, a text field as it is typed and tidied when
+  it is left. The form is never rebuilt by its own saving, so the field being typed in keeps its focus. Everything
+  longer lives in the
+  **Anleitung** (its own page in the sidebar), and every field that has a paragraph carries the ⓘ that shows that same
+  paragraph on hover — one text, two ways to reach it, so the two cannot drift apart.
+- **One desktop app, one database** — everything in a single SQLite file next to the models, nothing behind a service.
 
 ## Install
 
@@ -53,7 +148,7 @@ By hand, or on Windows:
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[extras,tui]"   # plain "-e ." also works, see below
+pip install -e ".[extras]"       # plain "-e ." also works, see below
 ```
 
 Install [Ollama](https://ollama.com) and pull the models the app is configured for:
@@ -68,7 +163,15 @@ Both models can be changed in the settings — the router (stage one, a three-wa
 much smaller.
 
 Without the extras the app also runs, it just gets quieter: reminders fall back to a log line, voice input and spoken
-notifications stay off. `tui` is only needed for the terminal frontend.
+notifications stay off.
+
+### Speech recognition
+
+Voice input and meeting transcripts use a [faster-whisper](https://github.com/SYSTRAN/faster-whisper) model, downloaded
+once into the Hugging Face cache and then used offline. `make setup` fetches the default one;
+`make whisper WHISPER_MODEL=medium` fetches another, and `make doctor` says which is on disk. Which one the app uses is
+picked under Settings → AI models — `large-v3-turbo` is the default because it is a distilled `large-v3` and still fits
+4 GB of VRAM, with `small` and `medium` as the cheaper options and `large-v3` as the most accurate one.
 
 ### A voice that does not sound like a machine
 
@@ -89,20 +192,275 @@ second per notification. More voices: [rhasspy/piper-voices](https://huggingface
 model the app speaks in the system voice (speech-dispatcher, espeak, macOS `say`, Windows SAPI) — always available,
 unmistakably robotic.
 
+### Wenn ein Modell auf der CPU läuft
+
+Lokale Inferenz ist nur so schnell wie der Prozessor, auf dem sie landet. Ollama legt ein Modell in den VRAM, so weit
+es passt, und rechnet den Rest auf der CPU — bei einer 4-GB-Karte und einem 3,4-GB-Modell bleibt für den Kontext
+nichts übrig, und die Antwort kriecht. Wo das gerade passiert, steht an zwei Stellen:
+
+```bash
+make doctor                 # Zeile "on the gpu": welches Modell wieviel Prozent auf der GPU hat
+ollama ps                   # dieselbe Zahl direkt von Ollama (PROCESSOR-Spalte)
+```
+
+und in der App unter **Statistik → „Gerade im Speicher"** (mit Balken, VRAM-Anteil und Kontext), sowie als Größenangabe
+neben den Modellfeldern in den Einstellungen — dort steht auch, wenn ein Modell die Karte füllt. Ein Hinweis am
+Kontextfenster sagt, was ein kleineres Fenster bringt.
+
+Gemessen auf einer RTX 500 Ada (4 GB VRAM), Kontext 8192:
+
+| Modell | Größe | auf der GPU (Kontext 8192 → 2048) | Bemerkung |
+|---|---|---|---|
+| `phi4-mini` | 2,3 GB | 73 % → **94 %** | passt fast ganz, sobald der Kontext klein bleibt |
+| `qwen3.5:4b` | 3,2 GB | 58 % → 61 % | die Gewichte allein füllen die Karte, mehr geht nicht |
+| 35B-MoE (Q4) | 21,6 GB | 0 % | passt nicht, bleibt auf der CPU |
+
+Was hilft, in dieser Reihenfolge:
+
+1. **Ein kleineres Modell für die Rolle, die oft läuft.** Router und Standard-Modell machen die meiste Arbeit; ein
+   1–2-GB-Modell ist dort vollständig auf der GPU und antwortet entsprechend schneller.
+2. **Kleineres Kontextfenster** — Einstellungen → KI-Modelle → *Kontextfenster* (2048, 4096, 8192 …). Das Fenster
+   liegt als KV-Cache ebenfalls im VRAM, deshalb ist das der einzige Hebel, den die App selbst hat: bei `phi4-mini`
+   sind es 73 % GPU mit 8192 und 94 % mit 2048. Der Preis ist real — eine lange Eingabe wird früher abgeschnitten —,
+   darum bleibt 8192 der Standard.
+3. **KV-Cache quantisieren.** In der Ollama-Unit (oder der Umgebung des Dienstes):
+   `OLLAMA_FLASH_ATTENTION=1` und `OLLAMA_KV_CACHE_TYPE=q8_0`, danach `systemctl restart ollama`. Das halbiert den
+   Speicher für den Kontext und holt damit weitere Layer auf die GPU — zusätzlich zum kleineren Fenster.
+4. **Teilweise Auslagerung ist kein Fehler.** 58 % GPU ist immer noch schneller als 0 %; ein Modell, das überhaupt
+   nicht passt, ist langsamer als ein kleineres, das ganz passt.
+
+### Statistik: was die App gemacht hat und was es gekostet hat
+
+Das Dashboard (rechte Leiste → **Statistik**) ist in zwei Master-Ansichten geteilt, weil es
+zwei verschiedene Fragen beantwortet:
+
+**Wissensbasis & Produktivität** — die Inhaltsseite. KPI-Leiste mit Gesamtzahl, Neuzugängen
+(heute/Woche/Monat) und Verarbeitungsstatus; links die granulare Aufteilung nach Typ
+(Termin, Notiz, Aufgabe, Idee, Einkauf, Ziel), rechts die Gewichtung nach Top-Kategorien
+(Kalender, Wiki, Gesundheit …) plus der Zähler für Einträge ohne Kategorie.
+
+**KI-Infrastruktur & Performance** — die technisch-finanzielle Seite. Oben das
+OpenRouter-Guthaben als Ring (verbleibender Kredit, verbraucht, gesamt) daneben das
+Budget (Kosten im laufenden Monat, Kosten über 30 Tage, Kosten je Anfrage, Token gesamt).
+Mitte die Live-Performance (Anfragen heute, Ø Latenz, Durchsatz, Retries, Modelle) und
+die beiden Verläufe (Token und Kosten je Tag, Anfragen der letzten 24 h). Unten die
+**Modell-Matrix**: eine Tabelle, die je Modell Aufrufe, Token, Kosten, Ø Dauer, Durchsatz
+und Retries nebeneinander zeigt — das war vorher zwei getrennte Tabellen über dieselben
+Modelle. Der Hardware-Status („Gerade im Speicher") steht kompakt daneben.
+
+Die Zahlen im Einzelnen:
+
+- **Nutzung.** Wie viele Einträge gibt es, wie viele wurden heute, diese Woche
+  und diesen Monat angelegt, und wie verteilen sie sich auf Typ und Kategorie?
+  Die Zahlen kommen aus derselben Tabelle, aus der auch die Listen lesen —
+  archivierte Einträge zählen nicht mit.
+- **OpenRouter-Guthaben.** Der verbleibende Kredit wird bei jedem Öffnen der
+  Seite über `GET /api/v1/credits` abgefragt (2 Minuten Cache). Ohne hinterlegten
+  Schlüssel oder bei ausgeschalteter Cloud steht dort ein Zustand statt einer
+  Zahl — kein Fehler, keine leere Seite. Der Knopf *Aktualisieren* erzwingt eine
+  frische Abfrage. Der Cloud-Schalter ist dabei ohne Bedeutung: er sagt, ob Eingaben
+  hinausgehen dürfen — das Guthaben gehört zum Konto.
+- **Token und Kosten je Anfrage.** Das Inferenz-Log schreibt Prompt- und
+  Ausgabe-Token mit; daraus werden Summen, Tageswerte und die Modell-Matrix.
+  Die Kosten sind eine Schätzung aus dem OpenRouter-Preiskatalog: lokale Modelle
+  kosten 0, ein Cloud-Aufruf wird mit dem Listenpreis des Modells bewertet.
+  Wo der Preis nicht bekannt ist, steht „Preis unbekannt" — nicht 0,00, weil
+  „nichts" und „nicht gemessen" verschiedene Dinge sind.
+
+Farben trennen die Datenreihen: jede Typ-Art, jede Kategorie und jeder Datenstrom
+(Anfragen, Latenz, Eingabe-, Ausgabe-Token, Kosten) hat ihre eigene Farbe, und ein
+Typ behält sie überall. Die Palette liegt als `--data-1` bis `--data-8` in der CSS.
+
+### A picture of the shared screen, when it matters
+
+Half a meeting is what is *shown*: the slide with the numbers, the table, the
+chat message. Audio cannot carry that. The button next to the microphone takes
+one picture of the screen and reads the text off it.
+
+Where that text goes depends on the mode, because that is where it is worth
+something:
+
+- **Meeting** (while a recording runs): into the transcript, as its own block
+  with the time — the condensed page keeps the numbers next to what was said.
+- **Capture and Research**: into the input box, under whatever you were about to
+  write. It is material for a sentence, not a capture of its own — sending it
+  alone would answer a question nobody asked. "Was ist mit dem Rabatt?" plus a
+  screenshot of the slide is answered from the slide (measured), and "notiere die
+  Zahlen von der Folie" becomes an entry about it.
+- **Ask and Review** have no button: both answer from what is stored, and a slide
+  is not stored data.
+
+**Pictures from the clipboard** go the same way: copy an image anywhere, press
+the picture button next to the camera, and its text joins the input (or the
+meeting's transcript). In the browser the picture is read with the Clipboard API,
+or a copied path / `file://` URI is sent to the local OCR endpoint. Images can
+also simply be pasted into the chat input.
+
+**Automatic pictures during a meeting** (setting: every how many seconds, 60 by
+default, 0 = off): the app looks at the screen by itself and keeps a picture
+only when the screen actually changed — a new slide, a window that opened, a page
+that scrolled. Not every picture: the screen is shrunk to a 320-pixel-wide grey
+strip and compared cell by cell with the last look. Measured on a 1920x1080
+slide: a different slide changes **358** comparison cells, one more line **126**,
+a new chat message **141** — a ticking clock and a moving mouse pointer change
+**none**. The first look is only the yardstick, so a meeting showing one still
+picture takes no photos at all, and a video call (which changes every frame) is
+capped at 120 pictures per recording. A check costs about **1.4 s** (half a
+second portal, one decode of a 13-megapixel screenshot, the comparison), a kept
+picture another **2.5–4 s** of text recognition.
+
+In a meeting the transcript then carries a block like
+
+```
+Bildschirm (12:31):
+• Gesamtbudget bleibt bei 40.000 € — vom Einkauf bestätigt
+• Rabatt für den Kunden: 8 % ab 01.11.
+```
+
+and the condensed wiki page keeps those numbers next to what was said. The
+picture itself is kept beside the recording (`-screen-0.png` in the data dir)
+and deleted with it.
+
+How it works, and what it costs:
+
+- The frame comes from the desktop portal (`org.freedesktop.portal.Screenshot`),
+  the only way to the screen on Wayland — GNOME's own screenshot API answers
+  `AccessDenied` to anything but the shell. The first snapshot asks for
+  permission once; after that a picture takes about **half a second**.
+- **Which screen** is a setting. The portal always photographs the whole
+  desktop, every monitor as one picture, so the choice is a cut-out: the layout
+  is read from Mutter's DisplayConfig, each screen's rectangle is derived from
+  the picture (logical layout × the largest scale factor) and cut with Pillow.
+  Measured on two monitors (1920×1080 at 1.0 and 3840×2160 at 1.25): the 4K
+  screen comes out at exactly its native 3840×2160, the laptop screen at
+  2400×1350, and the pixel counts of the two cut-outs add up to the whole
+  picture — they really are disjoint halves. An unplugged monitor means "the
+  whole picture", never a guess.
+- **Silence, and no flash.** GNOME announces every picture twice: a
+  camera-shutter sound through the sound server (`media.role=Notification`,
+  measured: 7 notification streams per snapshot — it lands in the meeting
+  recording and everyone on the call hears it) and a white flash over all
+  screens. Neither has an option in the portal; the only switches that reach
+  them are the desktop's own, so both are turned off for the moment a picture
+  takes and put back exactly as they were, in a `finally`:
+
+  | setting | what it is | measured |
+  |---|---|---|
+  | `org.gnome.desktop.sound event-sounds` | the shutter sound | 7 notification streams on, 0 off |
+  | `org.gnome.desktop.interface enable-animations` | the white flash | (found by the user; the flash is an animation) |
+
+  The window is about a second — the picture plus a quarter second of grace,
+  because the flash is drawn *after* the grab and restoring the setting the
+  instant the file is written would let it through (verified end to end: both
+  settings `false` during the picture, both unchanged afterwards). The price is
+  that the rest of the desktop does without animations for that second. One
+  switch in the settings turns the whole arrangement off, for anyone who wants
+  the desktop left alone.
+- **A meeting longer than one window is summarized in parts** and the parts are
+  merged afterwards — nothing is left out, it only takes more calls. Measured on
+  the extreme case (60 minutes of talking plus 60 automatic screen readings,
+  **317,601 characters**): the old single call silently fell back on the capped
+  32,768-token window and lost the beginning, the middle *and* the end of the
+  meeting; the new path splits it into 18 parts, condenses each, merges the
+  notes and finishes in **3.2 minutes** with all three test facts (one at the
+  start, one in the middle, one at the end) present. A transcript that fits one
+  window still goes in as one piece — the short path is unchanged.
+- The text is read by RapidOCR on the CPU with the **Latin** recognition model,
+  which is fetched once into `<data dir>/ocr` (about 8 MB). That detail matters:
+  the model bundled with the package cannot read umlauts ("bestatigt", "fur"),
+  the Latin one reads German business text verbatim — on a slide-like test image
+  12 of 12 lines, umlauts, ß, € and the table pipes included, in **2 s**. Without
+  the download (offline) the bundled model still works, it just guesses.
+- Deliberately not a video stream and not a vision model: `gemma4:e4b` needs
+  **40-63 s per frame** here and only 381 MB of it fits in VRAM — anything
+  per-frame is out, and a stream would record the screen for an hour. One
+  picture per deliberate press is also the only variant whose privacy story is
+  clear: nothing is captured that was not asked for.
+- Text recognition misreads single characters; the meeting prompt is told so,
+  and told that the spoken number wins when the two disagree.
+
+### A backup that makes itself
+
+Settings → Daten → **Automatische Sicherung**: einen Ordner wählen, eine Uhrzeit (Standard 20:00) und wie viele Kopien
+bleiben sollen (Standard 30, `0` behält alle). Dann liegt dort jeden Tag `mindunload-2026-10-29.json` — dasselbe
+Format, das der Export-Knopf schreibt, inklusive Archiv. War die App zur Uhrzeit aus, holt sie die Sicherung beim
+nächsten Start nach, statt den Tag zu überspringen. „Jetzt sichern" daneben schreibt sofort eine Kopie und zeigt, ob
+der Ordner überhaupt beschreibbar ist; das ist die Frage, die man vor dem ersten Ausfall beantworten will.
+
+Ein Netzlaufwerk, das gerade nicht eingebunden ist, führt zu einer Meldung in den Einstellungen und einem Eintrag im
+Log — nicht zu einer Fehlerschleife jede Minute.
+
+### A calendar that comes in
+
+Outlook (web), Nextcloud, Google Calendar and most others can *publish* a calendar as one `.ics` file:
+
+- **Outlook / Microsoft 365:** Kalender → Freigeben → „Kalender veröffentlichen" → den ICS-Link kopieren. Bei
+  outlook.com dieselbe Ecke unter „Freigeben".
+- **Nextcloud/Google:** Kalender-Einstellungen → „Link abonnieren" bzw. „Geheime Adresse im iCal-Format".
+
+Diesen Link unter Settings → Daten → **Kalender-Abo** eintragen, fertig: die App holt ihn alle 15 Minuten (und auf
+Knopfdruck daneben). Ein Pfad zu einer exportierten `.ics`-Datei funktioniert genauso — nützlich, wenn du den Kalender
+lieber manuell exportierst.
+
+Zwei Dinge, die man vorher wissen sollte:
+
+- **Der veröffentlichte Link ist ein Geheimnis, keine Anmeldung.** Wer die URL hat, kann den Kalender lesen. Wenn das
+  nicht in Frage kommt, bleibt der Datei-Weg oder eine Anbindung über die Microsoft-Graph-API (nicht eingebaut).
+- **Der Abgleich läuft in eine Richtung.** Was hier entsteht, landet nicht in Outlook; importierte Termine sind im
+  Wochenraster und in den Listen als „aus dem Kalender" gekennzeichnet, und sie hier zu löschen blendet sie nur aus —
+  im Kalender bleiben sie stehen.
+
 ## Run
 
 ```bash
 make run           # or: mindunload
-make tui           # or: mindunload-tui
 ```
 
 The database, the log and the voice models live in the platform data dir (Linux `~/.local/share/MindUnloadDesktop/`,
 Windows `%LOCALAPPDATA%\MindUnloadDesktop\`). `make log` follows the log, `make doctor` prints what is installed and what
 the app would actually use.
 
-Running the desktop app and the terminal app at the same time is fine: both poll the same capture queue, and a file
-lock decides which process works it — the other one says so in a banner and takes over within five seconds of the
-holder exiting.
+Starting the app twice is fine: both poll the same capture queue, and a file lock decides which process works it —
+the other one says so in a banner and takes over within five seconds of the holder exiting.
+
+On a Linux desktop the app registers itself for automatic start at login
+(`~/.config/autostart/mindunload.desktop`) the first time it runs. That is what makes reminders and the morning
+briefing arrive without opening the window first. The switch is under Settings → Interface → *Mit dem System starten*;
+turning it off removes exactly the file the app wrote.
+
+## Frontend
+
+The desktop app is **Vue 3 + Vite** inside a **pywebview** window, with a local
+**FastAPI** API in front of the same services and SQLite file. The Vue source is
+in `webui/`; its build output is committed under `mindunload/web/vue_dist` and
+served by the local API.
+
+```bash
+make                # set up, build the Vue frontend and start the app
+make run            # build the Vue frontend and start the app
+# or by hand
+cd webui && npm install && npm run build && cd ..
+pip install -e ".[extras]"
+python -m mindunload.web.main
+python -m mindunload.web.main --browser   # same API, system browser
+```
+
+The login entry starts `python -m mindunload.web.main`; there is no second
+frontend to switch to. `make doctor` reports whether the GStreamer media plugins
+for WebKit are present.
+
+### Development notes
+
+- **Views** live in `webui/src/views/`: Today, Chat, Tasks/Ideas/Goals/Wiki,
+  Shopping, Appointments, Settings, Statistics and Guide.
+- **Shell components** (`Sidebar`, `TitleBar`, `PageHeader`, `ItemDialog`) live in
+  `webui/src/components/`.
+- `webui/src/store.js` holds the small reactive app store; `webui/src/api.js` is
+  the one HTTP boundary.
+- The Nocturne tokens and component CSS are in `webui/src/base.css`.
+- `make run` (and therefore plain `make`) builds the Vue bundle before starting;
+  there is no separate build target. The API restart picks up the new hashed
+  bundle.
 
 ## Development
 
@@ -115,5 +473,5 @@ make revision m="describe change"      # new migration from the models
 `make swap` is not part of the setup: it rebuilds the machine's swapfile (`sudo`, `SWAP_MB` MiB) to give local
 inference room to spill. Run it when you mean it.
 
-The design system, the keyboard map of the terminal frontend and the rules the views are built to live in the module
-docstrings — `mindunload/ui/theme.py` and `mindunload/tui/` are the places to start.
+The design system and the rules the views are built to live in `webui/src/base.css` and the Vue components; the
+Python services are the source of truth for their data.

@@ -13,6 +13,7 @@ the rare, non-interactive quality generations opt back in.
 
 from __future__ import annotations
 
+import logging
 import time
 from abc import ABC, abstractmethod
 from typing import Callable, TypeVar
@@ -24,8 +25,27 @@ from mindunload.db.models import InferenceLog
 
 T = TypeVar("T", bound=BaseModel)
 
+log = logging.getLogger(__name__)
+
 DEFAULT_NUM_CTX = 8192
-STRUCTURED_OPTIONS = {"temperature": 0, "num_ctx": DEFAULT_NUM_CTX}
+# What the user picked in the settings. Every call asks for the same window on
+# purpose: Ollama keeps one runner per (model, options) pair, so mixing widths
+# would reload the model between two calls of the same capture.
+CONTEXT_CHOICES = (2048, 4096, 8192, 16384, 32768)
+
+
+def default_num_ctx() -> int:
+    """The configured context window — the knob that decides how much of a
+    model fits on the graphics card. A smaller window means less KV cache and
+    therefore more layers in VRAM, which is the usual reason a local answer
+    crawls (see the README)."""
+    from mindunload.services import settings
+
+    try:
+        value = int(settings.get("num_ctx") or DEFAULT_NUM_CTX)
+    except ValueError:
+        return DEFAULT_NUM_CTX
+    return value if value in CONTEXT_CHOICES else DEFAULT_NUM_CTX
 
 
 class SchemaValidationFailed(Exception):
@@ -119,7 +139,13 @@ class OllamaClient(LlmClient):
             model=model,
             messages=messages,
             format=format,
-            options=STRUCTURED_OPTIONS if format else {"num_ctx": num_ctx or DEFAULT_NUM_CTX},
+            options=(
+                # num_predict=-1 is Ollama's "until the context is full":
+                # nowhere in the app is a model's answer cut to a token count.
+                {"temperature": 0, "num_ctx": num_ctx or default_num_ctx(), "num_predict": -1}
+                if format
+                else {"num_ctx": num_ctx or default_num_ctx(), "num_predict": -1}
+            ),
             **extra,
         )
         stats = {
@@ -150,7 +176,7 @@ class OllamaClient(LlmClient):
         for chunk in self._client.chat(
             model=model,
             messages=messages,
-            options={"num_ctx": num_ctx or DEFAULT_NUM_CTX},
+            options={"num_ctx": num_ctx or default_num_ctx(), "num_predict": -1},
             stream=True,
             **extra,
         ):
@@ -176,13 +202,23 @@ class OllamaClient(LlmClient):
         num_ctx: int | None = None,
     ) -> str:
         started = time.monotonic()
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         content, stats = self._chat(
-            [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            model,
-            think=think,
-            on_token=on_token,
-            num_ctx=num_ctx,
+            messages, model, think=think, on_token=on_token, num_ctx=num_ctx
         )
+        if think and not (content or "").strip():
+            # A thinking model can spend the whole window on its reasoning and
+            # hand back an empty answer — measured on qwen3.5:4b with the
+            # briefing prompt: 493 s, then nothing. Asking again without
+            # thinking is the cheap way out; thinking is a bonus, not the task.
+            log.warning("%s: empty answer with think=True — asking again without", feature)
+            content, second = self._chat(
+                messages, model, think=False, on_token=on_token, num_ctx=num_ctx
+            )
+            if on_token is None:  # a stream was already shown; do not double the totals
+                for key in ("prompt_tokens", "output_tokens"):
+                    if stats.get(key) is None:
+                        stats[key] = second.get(key)
         log_inference(feature, model, int((time.monotonic() - started) * 1000), **stats)
         return content
 
@@ -222,7 +258,100 @@ class OllamaClient(LlmClient):
         return result
 
 
+class Routed(LlmClient):
+    """The client the app actually uses: local, unless the input is big and the
+    cloud door is open (llm/openrouter.py explains the three locks).
+
+    On any failure the local model answers instead. A capture that ran into a
+    missing network must not be lost — it is only slower, which is where it
+    started.
+    """
+
+    def __init__(self, local: LlmClient):
+        self.local = local
+        # True when the last answer came from the cloud — the settings show it.
+        self.last_remote = False
+        # Called with the provider's reason when a cloud call failed and the
+        # local model answered instead. Set by the app: this layer may not talk
+        # to the user, but it must not swallow the reason either.
+        self.on_remote_error: Callable[[str], None] | None = None
+        self._last_reason: str | None = None
+
+    def _remote(self, system: str, user: str) -> LlmClient | None:
+        """Decided by the length of the whole prompt: a short question with a
+        long meeting transcript in its context is a long input."""
+        from mindunload.llm import openrouter
+
+        self.last_remote = False
+        try:
+            return openrouter.client_if_wanted(f"{system}\n{user}")
+        except Exception:  # noqa: BLE001 — settings trouble must never break a call
+            log.exception("could not decide about the cloud client")
+            return None
+
+    def _fallback(self, feature: str, error: Exception) -> None:
+        log.warning(
+            "OpenRouter failed for %s (%s: %s) — using the local model",
+            feature,
+            type(error).__name__,
+            error,
+        )
+        reason = str(error) or type(error).__name__
+        if reason == self._last_reason:
+            # A map-reduce asks eighteen times; one broken key is one problem,
+            # not eighteen notices.
+            return
+        self._last_reason = reason
+        callback = self.on_remote_error
+        if callback is not None:
+            try:
+                callback(reason)
+            except Exception:  # noqa: BLE001 — a broken notice must not break the answer
+                log.exception("could not report the cloud failure")
+
+    def generate(
+        self,
+        feature: str,
+        system: str,
+        user: str,
+        model: str,
+        think: bool = False,
+        on_token: Callable[[str], None] | None = None,
+        num_ctx: int | None = None,
+    ) -> str:
+        remote = self._remote(system, user)
+        if remote is not None:
+            try:
+                answer = remote.generate(
+                    feature, system, user, model, think=think, on_token=on_token, num_ctx=num_ctx
+                )
+            except Exception as error:  # noqa: BLE001 — see the class docstring
+                self._fallback(feature, error)
+            else:
+                self.last_remote = True
+                self._last_reason = None
+                return answer
+        return self.local.generate(
+            feature, system, user, model, think=think, on_token=on_token, num_ctx=num_ctx
+        )
+
+    def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
+        remote = self._remote(system, user)
+        if remote is not None:
+            try:
+                answer = remote.structured(feature, system, user, schema, model)
+            except Exception as error:  # noqa: BLE001 — see the class docstring
+                self._fallback(feature, error)
+            else:
+                self.last_remote = True
+                self._last_reason = None
+                return answer
+        return self.local.structured(feature, system, user, schema, model)
+
+
 def default_client() -> LlmClient:
     from mindunload.services import settings
 
-    return OllamaClient(settings.get("ollama_base_url") or "http://localhost:11434")
+    return Routed(
+        OllamaClient(settings.get("ollama_base_url") or "http://localhost:11434")
+    )

@@ -16,6 +16,11 @@ PIP           := $(BIN)/pip
 # DEFAULT_QUALITY_MODEL, otherwise a fresh install pulls models the app then
 # does not ask for and greets you with a banner.
 OLLAMA_MODELS ?= qwen3.5:4b qwen3:14b
+# Speech recognition for voice input and meeting transcripts — must match
+# settings.DEFAULT_WHISPER_MODEL / voice.DEFAULT_WHISPER_MODEL, so a fresh
+# install has the model ready instead of downloading it at the first dictation.
+# Any faster-whisper id works: tiny, base, small, medium, large-v3, large-v3-turbo.
+WHISPER_MODEL ?= large-v3-turbo
 # Neural voice for spoken notifications. Others: de_DE-kerstin-low,
 # de_DE-eva_k-x_low, en_US-lessac-medium — https://huggingface.co/rhasspy/piper-voices
 VOICE         ?= de_DE-thorsten-medium
@@ -36,7 +41,7 @@ STAMP := $(VENV)/.install-stamp
 all: setup run   ## Set everything up and start the app
 
 .PHONY: setup
-setup: $(STAMP) ollama models voice  ## Fully prepare the app (venv, dependencies, Ollama, models, voice)
+setup: $(STAMP) ollama models voice whisper  ## Fully prepare the app (venv, dependencies, Ollama, models, voice)
 
 .PHONY: venv
 venv: $(VENV)/pyvenv.cfg   ## Create the virtual environment
@@ -49,7 +54,7 @@ $(VENV)/pyvenv.cfg:
 install: $(STAMP)   ## Install dependencies (including extras)
 
 $(STAMP): pyproject.toml | venv
-	$(PIP) install -e ".[extras,tui]"
+	$(PIP) install -e ".[extras]"
 	@touch $(STAMP)
 
 .PHONY: ollama
@@ -68,6 +73,11 @@ models: ollama   ## Download the required Ollama models
 		ollama pull $$m; \
 	done
 
+.PHONY: whisper
+whisper: $(STAMP)   ## Download the speech-recognition model (voice input)
+	$(PY) -c "from faster_whisper import WhisperModel; WhisperModel('$(WHISPER_MODEL)', device='cpu', compute_type='int8')" \
+		&& echo ">> speech recognition ready: $(WHISPER_MODEL)"
+
 .PHONY: voice
 voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 	@if [ -f "$(DATA_DIR)/piper/$(VOICE).onnx" ]; then \
@@ -80,12 +90,9 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 
 # --- Operation ---------------------------------------------------------------
 .PHONY: run
-run: $(STAMP)   ## Start the app
-	$(PY) -m mindunload.main
-
-.PHONY: tui
-tui: $(STAMP)   ## Start the terminal frontend
-	$(PY) -m mindunload.tui.main
+run: $(STAMP)   ## Build the Vue frontend and start the app
+	cd webui && npm install --silent && npm run build
+	$(PY) -m mindunload.web.main
 
 .PHONY: migrate
 migrate: $(STAMP)   ## Apply database migrations to 'head'
@@ -97,7 +104,7 @@ revision: $(STAMP)   ## New migration from the models (m="what changed")
 	$(BIN)/alembic revision --autogenerate -m "$(m)"
 
 .PHONY: log
-log:   ## Follow the app log (both frontends write to it)
+log:   ## Follow the app log
 	tail -f "$(DATA_DIR)/mindunload.log"
 
 .PHONY: test
@@ -111,7 +118,11 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- ollama      : $$(command -v ollama >/dev/null 2>&1 && ollama --version 2>/dev/null || echo 'not installed')"
 	@echo "-- models      :"; ollama list 2>/dev/null | tail -n +2 | awk '{print "   " $$1}' || echo "   (ollama not reachable)"
 	@echo "-- data dir    : $(DATA_DIR)"
+	@echo "-- gpu         : $$($(PY) -c "from mindunload.services import ollama_check as o; c=o.gpu(); print(f'{c[0]} ({c[1]/1024**3:.0f} GB VRAM)' if c else 'no NVIDIA GPU found')" 2>/dev/null || echo 'unknown')"
+	@echo "-- on the gpu  : $$($(PY) -c "from mindunload.services import ollama_check as o; m=o.loaded('http://localhost:11434'); print(', '.join(f'{x.name} {x.gpu_share*100:.0f}% GPU' for x in m) or 'no model loaded')" 2>/dev/null || echo 'unknown')"
+	@echo "-- whisper     : $$($(PY) -c "from pathlib import Path; from faster_whisper.utils import _MODELS; print('$(WHISPER_MODEL)' if Path.home().joinpath('.cache/huggingface/hub/models--' + _MODELS['$(WHISPER_MODEL)'].replace('/', '--')).is_dir() else 'not downloaded — run make whisper')" 2>/dev/null || echo 'faster-whisper not installed')"
 	@echo "-- voice       : $$([ -f '$(DATA_DIR)/piper/$(VOICE).onnx' ] && echo '$(VOICE)' || echo 'none — system voice will be used')"
+	@echo "-- web media   : $$(gst-inspect-1.0 fakevideosink >/dev/null 2>&1 && echo 'gstreamer ready' || echo 'missing gstreamer1.0-plugins-bad')"
 	@for c in spd-say espeak-ng espeak say; do \
 		command -v $$c >/dev/null 2>&1 && { echo "-- system voice: $$c"; exit 0; }; \
 	done; echo "-- system voice: none (speech falls back to pyttsx3)"

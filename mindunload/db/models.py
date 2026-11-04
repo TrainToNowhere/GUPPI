@@ -8,6 +8,7 @@ single-user desktop app, all scheduling is in the user's local timezone.
 from __future__ import annotations
 
 import enum
+import uuid
 from datetime import datetime
 
 from sqlalchemy import (
@@ -17,9 +18,11 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -33,6 +36,10 @@ class ItemType(str, enum.Enum):
     IDEA = "IDEA"
     GOAL = "GOAL"
     APPOINTMENT = "APPOINTMENT"
+    # A purchase, not a task: the Android app keeps shopping on its own page
+    # with its own list names, and the sync already speaks the type. Desktop
+    # used to fold it onto NOTE; it now has the PLANEN entry it belongs to.
+    SHOPPING_ITEM = "SHOPPING_ITEM"
     NOTE = "NOTE"
 
 
@@ -40,13 +47,6 @@ class Priority(str, enum.Enum):
     LOW = "LOW"
     MEDIUM = "MEDIUM"
     HIGH = "HIGH"
-
-
-class LinkRelation(str, enum.Enum):
-    RELATED = "RELATED"
-    SAME_TOPIC = "SAME_TOPIC"
-    DEPENDS_ON = "DEPENDS_ON"
-    PART_OF = "PART_OF"
 
 
 class CaptureMode(str, enum.Enum):
@@ -61,6 +61,12 @@ class CaptureMode(str, enum.Enum):
 
 class CaptureStatus(str, enum.Enum):
     PENDING = "PENDING"
+    # A recording is being transcribed: the capture row is already there — the
+    # audio is on disk and playable — but the words are still arriving. The
+    # worker does not touch it until this is over, which is why the transcript
+    # has a state of its own instead of being "PROCESSING" like the model's
+    # work: the two look the same in the chat and mean very different things.
+    TRANSCRIBING = "TRANSCRIBING"
     PROCESSING = "PROCESSING"
     DONE = "DONE"
     FAILED = "FAILED"
@@ -68,6 +74,11 @@ class CaptureStatus(str, enum.Enum):
 
 def _str_enum(e: type[enum.Enum], length: int = 20) -> Enum:
     return Enum(e, native_enum=False, length=length, values_callable=lambda x: [m.value for m in x])
+
+
+def _new_sync_id() -> str:
+    """Cross-instance id of one chat entry — see services/mail_sync.py."""
+    return uuid.uuid4().hex
 
 
 class Item(Base):
@@ -84,23 +95,66 @@ class Item(Base):
     end_at: Mapped[datetime | None] = mapped_column(DateTime)
     priority: Mapped[Priority | None] = mapped_column(_str_enum(Priority))
     recurrence: Mapped[str | None] = mapped_column(String(100))
+    # ISO start times of occurrences edited or deleted individually. Keeping
+    # the exceptions on the series makes them exportable and synchronisable.
+    recurrence_exceptions: Mapped[list[str] | None] = mapped_column(JSON, default=list)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     done_at: Mapped[datetime | None] = mapped_column(DateTime)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime)
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime)
     source_capture_id: Mapped[int | None] = mapped_column(ForeignKey("captures.id"))
+    # Where the entry came from, when it was not typed here: an external
+    # calendar's id for it ("ics", "outlook:<uid>@<occurrence>"). Local entries
+    # leave both empty, and the pair is what makes a sync idempotent — the same
+    # appointment pulled twice updates its row instead of filling the week with
+    # copies. See services/ics_sync.py.
+    external_source: Mapped[str | None] = mapped_column(String(40), index=True)
+    external_id: Mapped[str | None] = mapped_column(String(255), index=True)
+    # Cross-instance identity and the hash of the last state that was sent. The
+    # hash is local bookkeeping: a change makes it differ, which is how the sync
+    # finds entries that need an update mail.
+    sync_id: Mapped[str | None] = mapped_column(String(64), default=_new_sync_id)
+    sync_hash: Mapped[str | None] = mapped_column(String(64))
+    # An imported appointment that lasts a day rather than an hour: the time of
+    # day means nothing for it, and a calendar that draws it at 00:00 lies.
+    all_day: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
+    # One row per external occurrence: pulling the same calendar twice must
+    # update, not duplicate. The condition keeps locally created entries out of
+    # it — their two NULLs would otherwise collide on the first repeat.
+    __table_args__ = (
+        Index(
+            "ix_items_external",
+            "external_source",
+            "external_id",
+            unique=True,
+            sqlite_where=text("external_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_items_sync_id",
+            "sync_id",
+            unique=True,
+            sqlite_where=text("sync_id IS NOT NULL"),
+        ),
+    )
 
-class ItemLink(Base):
-    __tablename__ = "item_links"
 
-    a_id: Mapped[int] = mapped_column(ForeignKey("items.id"), primary_key=True)
-    b_id: Mapped[int] = mapped_column(ForeignKey("items.id"), primary_key=True)
-    relation: Mapped[LinkRelation] = mapped_column(_str_enum(LinkRelation), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+class ItemEvent(Base):
+    """A change to an existing entry — what the Verlauf needs beyond created/done.
+
+    The history is otherwise derived from the item rows themselves; a rename or a
+    reschedule leaves no trace there, so a synced change gets its own small row.
+    """
+    __tablename__ = "item_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="changed")
+    title: Mapped[str] = mapped_column(String(500))
+    item_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class Capture(Base):
@@ -122,6 +176,23 @@ class Capture(Base):
     audio_seconds: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Mail sync: a stable id shared with the instances the entry travels to, and
+    # the outbox marker. NULL synced_at = still to be sent; imported entries are
+    # stamped immediately so they are never echoed back.
+    sync_id: Mapped[str | None] = mapped_column(String(64), default=_new_sync_id)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Whether the entries an imported turn reported were created here. Entries
+    # imported before item sync existed can be repaired once on re-delivery.
+    sync_items_imported: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    __table_args__ = (
+        Index(
+            "ix_captures_sync_id",
+            "sync_id",
+            unique=True,
+            sqlite_where=text("sync_id IS NOT NULL"),
+        ),
+    )
 
 
 class ChatMessage(Base):

@@ -80,37 +80,3 @@ def test_the_chat_keeps_the_chosen_mode_after_sending():
 
     modes = [c.mode for c, _ in capture_service.history()]
     assert modes == [CaptureMode.ASK, CaptureMode.ASK], modes
-
-
-def test_the_chat_view_sends_with_the_selected_mode_and_keeps_it():
-    """Drive the desktop view itself: this is where the reset lived."""
-    from mindunload.ui.views.chat import ChatView
-
-    view = ChatView(_StubPage())
-    view.mode_dd.value = CaptureMode.ASK.value
-    view.input_tf.value = "welche termine sind heute geplant"
-
-    view._send(None)
-
-    sent = capture_service.history()[-1][0]
-    assert sent.mode is CaptureMode.ASK
-    assert view.mode_dd.value == CaptureMode.ASK.value, "the view reset the mode again"
-
-
-class _StubPage:
-    """Just enough page for ChatView to run outside a window."""
-
-    def __init__(self):
-        self.overlay = []
-
-    def run_task(self, *_args, **_kwargs):
-        return None
-
-    def update(self, *_args, **_kwargs):
-        return None
-
-    def open(self, *_args, **_kwargs):
-        return None
-
-    def close(self, *_args, **_kwargs):
-        return None

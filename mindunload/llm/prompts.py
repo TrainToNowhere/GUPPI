@@ -1,4 +1,12 @@
-"""Prompt loading: file-based English prompts + runtime language rule (§5)."""
+"""Prompt loading: file-based English prompts + runtime language rule (§5).
+
+A prompt that works is extended *additively*. `ask_query.txt` was rewritten
+into a clearer shape — nested bullets, the new field first, examples — and the
+4B model it feeds answered every question with `null` from then on: it stopped
+resolving periods and keywords at all, and the chat replied with a summary of
+everything instead of an answer. What works is the proven wording plus one
+short bullet at the end (tests/test_ask_prompt.py keeps it that way).
+"""
 
 from __future__ import annotations
 

@@ -8,32 +8,44 @@ Two input dialects are accepted:
    accepted per field.
 
 Documented decisions:
-- SHOPPING_ITEM entries from the Android app are skipped: the work context has
-  no shopping lists (plan §1), and there is no type to map them onto.
+- SHOPPING_ITEM entries from the Android app arrive as SHOPPING_ITEM: the
+  desktop has its own Einkäufe page now, and the Android list name is carried
+  in the category so the lists stay lists.
 - Import APPENDS; it never wipes existing data and never overwrites by id.
   Ids are reassigned, so importing the same file twice creates duplicates —
   removing an entry by hand is the tool for that, not a guessing importer.
 - Captures, chat history and the inference log are not exported: they are a
   processing trail, not user data, and would dangle without their items.
+
+The same export is what runs on its own once a day, into a folder the user
+points at (see the "automatic export" section at the bottom): a backup nobody
+makes is a backup nobody has, and a menu entry you have to remember is exactly
+the friction this app is trying to remove.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
+import logging
+from datetime import datetime, time
 from pathlib import Path
 
 from sqlalchemy import select
 
 from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemLink, ItemType, LinkRelation, Priority
+from mindunload.db.models import Item, ItemType, Priority
+from mindunload.services import settings
+
+log = logging.getLogger(__name__)
 
 EXPORT_VERSION = 1
-SKIPPED_TYPES = {"SHOPPING_ITEM"}
+# Kept as a named set so an older payload with an unsupported type is still
+# reported rather than silently swallowed.
+SKIPPED_TYPES: set[str] = set()
 
 _ITEM_FIELDS = (
     "type", "title", "notes", "category", "tags", "due_at", "end_at", "priority",
-    "recurrence", "done", "done_at", "archived_at", "snoozed_until",
+    "recurrence", "recurrence_exceptions", "done", "done_at", "archived_at", "snoozed_until",
     "reminded_at", "created_at", "updated_at",
 )
 
@@ -41,14 +53,13 @@ _ITEM_FIELDS = (
 class ImportReport:
     def __init__(self) -> None:
         self.items = 0
-        self.links = 0
         self.skipped_shopping = 0
         self.skipped_invalid = 0
 
     def __repr__(self) -> str:  # pragma: no cover — debugging aid
         return (
-            f"ImportReport(items={self.items}, links={self.links}, "
-            f"skipped_shopping={self.skipped_shopping}, skipped_invalid={self.skipped_invalid})"
+            f"ImportReport(items={self.items}, skipped_shopping={self.skipped_shopping}, "
+            f"skipped_invalid={self.skipped_invalid})"
         )
 
 
@@ -62,7 +73,6 @@ def _iso(value: datetime | None) -> str | None:
 def export_data(now: datetime | None = None) -> dict:
     with session() as s:
         items = list(s.scalars(select(Item).order_by(Item.id)).all())
-        links = list(s.scalars(select(ItemLink)).all())
     return {
         "app": "mindunload",
         "version": EXPORT_VERSION,
@@ -79,6 +89,7 @@ def export_data(now: datetime | None = None) -> dict:
                 "end_at": _iso(item.end_at),
                 "priority": item.priority.value if item.priority else None,
                 "recurrence": item.recurrence,
+                "recurrence_exceptions": list(item.recurrence_exceptions or []),
                 "done": item.done,
                 "done_at": _iso(item.done_at),
                 "archived_at": _iso(item.archived_at),
@@ -89,16 +100,25 @@ def export_data(now: datetime | None = None) -> dict:
             }
             for item in items
         ],
-        "links": [
-            {"a_id": link.a_id, "b_id": link.b_id, "relation": link.relation.value} for link in links
-        ],
     }
 
 
 def export_to_file(path: str | Path, now: datetime | None = None) -> int:
-    """Write the full export. Returns the number of exported items."""
+    """Write the full export. Returns the number of exported items.
+
+    Written next to the target and renamed at the end: a backup interrupted by
+    a full disk leaves the previous day's file intact instead of half of this
+    one. That is the whole point of having yesterday's file.
+    """
     data = export_data(now)
-    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    target = Path(path)
+    partial = target.with_name(target.name + ".part")
+    try:
+        partial.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        partial.replace(target)
+    except OSError:
+        partial.unlink(missing_ok=True)  # a half-written file is not a backup
+        raise
     return len(data["items"])
 
 
@@ -143,16 +163,25 @@ def _parse_item(entry: dict) -> dict | None:
     if raw_priority is not None and str(raw_priority).upper() in {p.value for p in Priority}:
         priority = Priority(str(raw_priority).upper())
     created_at = _parse_dt(_pick(entry, "created_at", "createdAt")) or datetime.now()
+    # The Android shopping page groups by list name; on the desktop the list
+    # name is the category, which is also what the Einkäufe page groups by.
+    category = _pick(entry, "category") or (
+        _pick(entry, "listName") if raw_type == "SHOPPING_ITEM" else None
+    )
+    notes = _pick(entry, "notes", "note")
+    if notes is None and raw_type == "SHOPPING_ITEM":
+        notes = _pick(entry, "quantity")
     return {
         "type": ItemType(raw_type),
         "title": str(title).strip(),
-        "notes": _pick(entry, "notes", "note"),
-        "category": _pick(entry, "category"),
+        "notes": notes,
+        "category": category,
         "tags": _parse_tags(_pick(entry, "tags")),
         "due_at": _parse_dt(_pick(entry, "due_at", "dueAt")),
         "end_at": _parse_dt(_pick(entry, "end_at", "endAt")),
         "priority": priority,
         "recurrence": _pick(entry, "recurrence", "recurrenceRule"),
+        "recurrence_exceptions": [str(value) for value in (_pick(entry, "recurrence_exceptions", "recurrenceExceptions") or [])],
         "done": bool(_pick(entry, "done", "isDone") or False),
         "done_at": _parse_dt(_pick(entry, "done_at", "doneAt")),
         "archived_at": _parse_dt(_pick(entry, "archived_at", "archivedAt")),
@@ -173,7 +202,7 @@ def import_data(payload: dict) -> ImportReport:
                 report.skipped_invalid += 1
                 continue
             if str(_pick(entry, "type", "itemType") or "").upper() in SKIPPED_TYPES:
-                report.skipped_shopping += 1
+                report.skipped_invalid += 1
                 continue
             fields = _parse_item(entry)
             if fields is None:
@@ -187,23 +216,9 @@ def import_data(payload: dict) -> ImportReport:
                 id_map[str(old_id)] = item.id
             report.items += 1
 
-        for entry in payload.get("links") or []:
-            if not isinstance(entry, dict):
-                report.skipped_invalid += 1
-                continue
-            a_id = id_map.get(str(_pick(entry, "a_id", "aId")))
-            b_id = id_map.get(str(_pick(entry, "b_id", "bId")))
-            raw_relation = str(_pick(entry, "relation") or LinkRelation.RELATED.value).upper()
-            if a_id is None or b_id is None or a_id == b_id:
-                report.skipped_invalid += 1  # link to a skipped or unknown entry
-                continue
-            relation = (
-                LinkRelation(raw_relation)
-                if raw_relation in {r.value for r in LinkRelation}
-                else LinkRelation.RELATED
-            )
-            s.merge(ItemLink(a_id=a_id, b_id=b_id, relation=relation))
-            report.links += 1
+        # A "links" list in an older export is skipped without a word: the
+        # entries are imported, the relations between them are not a thing this
+        # app has any more (categories and tags are how they are found).
     return report
 
 
@@ -212,3 +227,112 @@ def import_from_file(path: str | Path) -> ImportReport:
     if not isinstance(payload, dict):
         raise ValueError("expected a JSON object with an 'items' list")
     return import_data(payload)
+
+
+# --- the automatic export --------------------------------------------------
+
+# What the files are called and how many of them stay. One per day, named by
+# the day: a folder of backups you cannot tell apart is a folder you stop
+# opening.
+AUTO_PREFIX = "mindunload-"
+AUTO_PATTERN = "mindunload-????-??-??.json"
+AUTO_TIME = "20:00"
+AUTO_KEEP = 30
+
+
+def auto_dir() -> Path | None:
+    """The folder backups go into, or None when the feature is off."""
+    configured = (settings.get("export_dir") or "").strip()
+    return Path(configured).expanduser() if configured else None
+
+
+def auto_is_due(now: datetime | None = None) -> bool:
+    """Is today's backup still owed? False when no folder is configured.
+
+    Once a day from the configured time onwards — and, when the app was closed
+    at that time, at the first chance after it. Missed backups are caught up
+    rather than skipped: the export is a copy of the database, and "I opened the
+    app at 22:00" is no reason to have no copy of that day.
+    """
+    if auto_dir() is None:
+        return False
+    now = now or datetime.now()
+    if now.time() < _auto_time():
+        return False
+    last = _last_attempt()
+    return last is None or last.date() != now.date()
+
+
+def _auto_time() -> time:
+    try:
+        return datetime.strptime(settings.get("export_time") or AUTO_TIME, "%H:%M").time()
+    except ValueError:  # a hand-edited row must not stop the backup
+        return datetime.strptime(AUTO_TIME, "%H:%M").time()
+
+
+def _auto_keep() -> int:
+    try:
+        return max(0, int((settings.get("export_keep") or str(AUTO_KEEP)).strip()))
+    except ValueError:
+        return AUTO_KEEP
+
+
+def _last_attempt() -> datetime | None:
+    try:
+        return datetime.fromisoformat(settings.get("export_last") or "")
+    except ValueError:
+        return None
+
+
+def auto_export(now: datetime | None = None) -> Path | None:
+    """Write today's backup and prune the folder. Returns the file, or None.
+
+    The attempt is noted even when it failed: a backup folder on a share that
+    is not mounted must be retried tomorrow, not every minute for the rest of
+    the evening. The error stays visible in the settings, which is where the
+    user set the folder up in the first place.
+    """
+    now = now or datetime.now()
+    directory = auto_dir()
+    if directory is None:
+        return None
+
+    target = auto_file(now)
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        export_to_file(target, now)
+        kept = prune(directory, _auto_keep())
+        settings.set("export_last", now.isoformat())
+        settings.set("export_last_error", "")
+        log.info("automatic export written to %s, %s file(s) kept", target, kept)
+        return target
+    except OSError as error:
+        settings.set("export_last", now.isoformat())
+        settings.set("export_last_error", f"{type(error).__name__}: {error}")
+        log.warning("automatic export to %s failed: %s", directory, error)
+        return None
+
+
+def auto_file(now: datetime) -> Path:
+    """The file a backup of that day is written to — one per day, named by it."""
+    directory = auto_dir()
+    name = f"{AUTO_PREFIX}{now:%Y-%m-%d}.json"
+    return directory / name if directory is not None else Path(name)
+
+
+def prune(directory: Path, keep: int) -> int:
+    """Delete the oldest backups beyond `keep`. Returns how many are left.
+
+    Only files this app wrote are touched — the folder may be the user's own
+    backup directory, and a tidy-up that eats other people's files is worse than
+    no tidy-up at all.
+    """
+    files = sorted(directory.glob(AUTO_PATTERN))
+    if keep <= 0 or len(files) <= keep:
+        return len(files)
+    for old in files[: len(files) - keep]:
+        try:
+            old.unlink()
+        except OSError:  # noqa: PERF203 — a locked file must not stop the rest
+            log.warning("could not remove old backup %s", old, exc_info=True)
+    return len(list(directory.glob(AUTO_PATTERN)))

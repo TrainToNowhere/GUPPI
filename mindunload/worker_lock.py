@@ -1,6 +1,6 @@
 """Advisory lock that makes exactly one process the outbox worker.
 
-Both frontends poll the same `captures` table. Without a lock, two running
+Every instance polls the same `captures` table. Without a lock, two running
 instances each claim rows through worker._claim_next(), and — worse — each
 would run reset_stale() and hand rows the *other* one is currently processing
 back to PENDING.

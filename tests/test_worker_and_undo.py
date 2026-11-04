@@ -2,7 +2,7 @@ from conftest import FakeLlmClient
 
 from mindunload import worker
 from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureStatus, ChatMessage, ItemLink, ItemType
+from mindunload.db.models import Capture, CaptureStatus, ChatMessage, ItemType
 from mindunload.llm.client import SchemaValidationFailed
 from mindunload.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems, RouterResult
 from mindunload.services import capture as capture_service
@@ -91,8 +91,6 @@ def test_undo_deletes_created_items_and_reverts_commands():
     reverted = items_service.get(existing.id)
     assert reverted.done is False and reverted.done_at is None
     assert capture_service.undo(message_id) is False  # idempotent
-    with session() as s:
-        assert s.query(ItemLink).count() == 0
 
 
 def test_history_pairs_captures_with_messages():

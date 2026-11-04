@@ -11,6 +11,18 @@ Rules, in order of importance:
 - Do NOT reproduce the transcript. Write the content, not the wording: no
   verbatim sentences, no dialogue, no "X said, then Y said" unless who said it
   matters to the point.
+- Some transcripts come labelled, one paragraph per speaker turn, `Speaker:` in
+  front of it: "Ich"/"Me" is the user's own voice, "Andere"/"Others" is what
+  the machine played — the other participants on a call. Use the labels to
+  attribute who said what, above all for the owner of a task, but still do not
+  turn the page into a dialogue.
+- Some transcripts also carry blocks of the form `Screen (12:31):` (in German
+  `Bildschirm (12:31):`) followed by lines read off the shared screen by text
+  recognition. That is what was on the screen at that time — a slide, a table,
+  a list, a chat message. Nobody said it, so never attribute it to a speaker,
+  but its numbers, dates and names belong on the page exactly like spoken ones.
+  Text recognition misreads single characters: when a number in such a block
+  contradicts the same number in speech, the spoken one wins.
 - Drop ONLY smalltalk and recording noise: greetings, farewells, weather,
   weekend plans, technical hiccups ("can you hear me"), filler and repetitions
   of something already written down.

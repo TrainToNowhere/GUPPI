@@ -120,12 +120,14 @@ class StreamingSpy(FakeLlmClient):
         self.capture_id = capture_id
         self.seen: list[str] = []
 
-    def generate(self, feature, system, user, model, think=False, on_token=None):
+    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
         def spy(chunk: str) -> None:
             on_token(chunk)
             self.seen.append(stream.get(self.capture_id))
 
-        return super().generate(feature, system, user, model, think, spy if on_token else None)
+        return super().generate(
+            feature, system, user, model, think, spy if on_token else None, num_ctx
+        )
 
 
 def test_worker_fills_the_live_buffer_before_the_capture_is_done():

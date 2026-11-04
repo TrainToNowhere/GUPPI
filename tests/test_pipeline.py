@@ -3,28 +3,28 @@ from datetime import datetime, timedelta
 from conftest import FakeLlmClient
 
 from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemLink, ItemType, Priority
+from mindunload.db.models import Item, ItemType, Priority
 from mindunload.llm.schemas import (
     AskQuery,
     ParsedCommand,
     ParsedCommands,
     ParsedItem,
     ParsedItems,
-    ParsedLink,
     ResearchQuery,
     RouterResult,
     Selection,
 )
+from mindunload.llm import openrouter
 from mindunload.pipeline import Pipeline
 from mindunload.services import items as items_service
-from mindunload.services import research
+from mindunload.services import research, settings
 
 
 def route(new_items=False, commands=False, question=False):
     return RouterResult(new_items=new_items, commands=commands, question=question)
 
 
-def test_capture_creates_items_and_links():
+def test_capture_creates_items_with_category_and_tags():
     # Must stay in the future: list_active hides appointments 24 h after due_at.
     meeting_at = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
     client = FakeLlmClient(
@@ -41,21 +41,17 @@ def test_capture_creates_items_and_links():
                             due_time="14:00",
                         ),
                     ],
-                    links=[ParsedLink(a_index=0, b_index=1, relation="RELATED")],
                 )
             ],
         }
     )
-    summary = Pipeline(client).process("...", capture_id=None)
+    summary = Pipeline(client).process("Morgen 14:00 Meeting mit Weber", capture_id=None)
 
     assert [c["title"] for c in summary["created"]] == ["Jira-Ticket anlegen", "Meeting mit Weber"]
-    assert summary["links_created"] == 1
     tasks = items_service.list_active(ItemType.TASK)
     assert tasks[0].tags == ["jira"]  # normalized
     appointments = items_service.list_active(ItemType.APPOINTMENT)
     assert appointments[0].due_at == meeting_at
-    with session() as s:
-        assert s.query(ItemLink).count() == 1
 
 
 def test_implausible_date_triggers_repair_retry():
@@ -67,10 +63,74 @@ def test_implausible_date_triggers_repair_retry():
     client = FakeLlmClient(
         {"router": [route(new_items=True)], "parse_items": [bad], "parse_items_repair": [good]}
     )
-    summary = Pipeline(client).process("...")
+    summary = Pipeline(client).process("Morgen X")
     assert any(feature == "parse_items_repair" for feature, _ in client.calls)
     assert summary["created"][0]["title"] == "X"
     assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == repaired_at
+
+
+def test_a_date_the_input_never_mentioned_is_not_stored():
+    """Measured: "Wocheneinkauf ..." came back with tomorrow as the due date.
+
+    The current-date line lists every upcoming weekday, and the small model
+    treated that list as a default. Without a temporal wording the due date
+    must stay empty, whatever the model resolved.
+    """
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    client = FakeLlmClient(
+        {
+            "router": [route(new_items=True)],
+            "parse_items": [
+                ParsedItems(
+                    items=[
+                        ParsedItem(
+                            type="SHOPPING_ITEM",
+                            title="Wocheneinkauf",
+                            due_date=tomorrow.strftime("%Y-%m-%d"),
+                        ),
+                        ParsedItem(
+                            type="TASK",
+                            title="Wohnung putzen",
+                            due_date=tomorrow.strftime("%Y-%m-%d"),
+                        ),
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Wocheneinkauf: Milch, Brot, Käse. Danach die Wohnung putzen.")
+
+    assert summary["created"]
+    assert all(items_service.get(entry["id"]).due_at is None for entry in summary["created"])
+
+
+def test_an_explicit_date_is_still_applied():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    client = FakeLlmClient(
+        {
+            "router": [route(new_items=True)],
+            "parse_items": [
+                ParsedItems(
+                    items=[
+                        ParsedItem(
+                            type="SHOPPING_ITEM",
+                            title="Milch kaufen",
+                            due_date=tomorrow.strftime("%Y-%m-%d"),
+                        )
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Milch kaufen morgen")
+
+    assert items_service.get(summary["created"][0]["id"]).due_at == tomorrow
 
 
 def test_command_unique_hit_applies_without_selection_call():
@@ -157,7 +217,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
             ],
         }
     )
-    summary = Pipeline(client).process("...")
+    summary = Pipeline(client).process("morgen um 14:35 Uhr MindUnloadDesktop testen")
 
     assert [c["title"] for c in summary["created"]] == ["MindUnloadDesktop testen"]
     assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == due
@@ -260,8 +320,8 @@ def test_question_is_answered_from_fetched_data():
 
 def test_research_answers_from_search_results_and_lists_sources(monkeypatch):
     hits = [
-        research.SearchResult("Flet Docs", "https://flet.dev", "Build apps in Python."),
-        research.SearchResult("Flet GitHub", "https://github.com/flet-dev/flet", "Source repo."),
+        research.SearchResult("Vue Docs", "https://vuejs.org", "The progressive JavaScript framework."),
+        research.SearchResult("Vue GitHub", "https://github.com/vuejs/core", "Source repo."),
     ]
     captured: dict = {}
 
@@ -272,23 +332,43 @@ def test_research_answers_from_search_results_and_lists_sources(monkeypatch):
     monkeypatch.setattr(research, "search", fake_search)
     client = FakeLlmClient(
         {
-            "research_query": [ResearchQuery(query="flet python framework")],
-            "research": ["Flet is a Python UI framework [1][2]."],
+            "research_query": [ResearchQuery(query="vue javascript framework")],
+            "research": ["Vue is a JavaScript UI framework [1][2]."],
         }
     )
-    summary = Pipeline(client).process_research("Was ist Flet?")
+    summary = Pipeline(client).process_research("Was ist Vue?")
 
-    assert captured["q"] == "flet python framework"  # model-generated query drives the search
+    assert captured["q"] == "vue javascript framework"  # model-generated query drives the search
     # Answer synthesized from results, and every source listed for verification.
-    assert "Flet is a Python UI framework" in summary["answer"]
-    assert "https://flet.dev" in summary["answer"]
+    assert "Vue is a JavaScript UI framework" in summary["answer"]
+    assert "https://vuejs.org" in summary["answer"]
     assert summary["sources"] == [
-        {"title": "Flet Docs", "url": "https://flet.dev"},
-        {"title": "Flet GitHub", "url": "https://github.com/flet-dev/flet"},
+        {"title": "Vue Docs", "url": "https://vuejs.org"},
+        {"title": "Vue GitHub", "url": "https://github.com/vuejs/core"},
     ]
     # The synthesis call must actually receive the fetched snippets (lesson #2).
     answer_user_message = next(user for feature, user in client.calls if feature == "research")
-    assert "Build apps in Python." in answer_user_message
+    assert "The progressive JavaScript framework." in answer_user_message
+
+
+def test_research_can_use_an_explicit_cloud_model(monkeypatch):
+    settings.set("research_model", "qwen/qwen3-32b")
+    hits = [research.SearchResult("Vue Docs", "https://vuejs.org", "The framework.")]
+    monkeypatch.setattr(research, "search", lambda q, max_results=6: hits)
+    local = FakeLlmClient({})
+    cloud = FakeLlmClient(
+        {
+            "research_query": [ResearchQuery(query="vue framework")],
+            "research": ["Cloud answer [1]."],
+        }
+    )
+    monkeypatch.setattr(openrouter, "client_for_model", lambda model: cloud)
+
+    summary = Pipeline(local).process_research("Was ist Vue?")
+
+    assert "Cloud answer" in summary["answer"]
+    assert any(feature == "research" for feature, _ in cloud.calls)
+    assert local.calls == []
 
 
 def test_research_without_results_reports_it_and_skips_the_answer_call(monkeypatch):
@@ -372,50 +452,17 @@ def test_series_split_into_occurrences_is_collapsed_to_one_entry():
                         ParsedItem(type="APPOINTMENT", title="Team-Retro", due_date=first.strftime("%Y-%m-%d"),
                                    due_time="15:30", recurrence="weekly:2"),
                     ],
-                    links=[ParsedLink(a_index=0, b_index=1, relation="RELATED")],
                 )
             ],
         }
     )
-    summary = Pipeline(client).process("...")
+    summary = Pipeline(client).process("Jeden zweiten Dienstag Team-Retro 15:30")
 
     assert len(summary["created"]) == 1
     appointments = items_service.list_active(ItemType.APPOINTMENT)
     assert len(appointments) == 1
     assert appointments[0].due_at == first  # earliest occurrence kept
     assert appointments[0].recurrence == "weekly:2"
-    assert summary["links_created"] == 0  # the link between the two halves is gone with them
-
-
-def test_dedupe_keeps_distinct_entries_and_remaps_link_indices():
-    # Must stay in the future: list_active hides appointments 24 h after due_at.
-    first = (datetime.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    second = first + timedelta(days=14)
-    client = FakeLlmClient(
-        {
-            "router": [route(new_items=True)],
-            "parse_items": [
-                ParsedItems(
-                    items=[
-                        ParsedItem(type="APPOINTMENT", title="Retro", due_date=first.strftime("%Y-%m-%d"),
-                                   recurrence="weekly:2"),
-                        ParsedItem(type="APPOINTMENT", title="Retro", due_date=second.strftime("%Y-%m-%d"),
-                                   recurrence="weekly:2"),  # dropped duplicate at index 1
-                        ParsedItem(type="TASK", title="Retro vorbereiten"),
-                    ],
-                    # index 2 must still mean "Retro vorbereiten" after the drop
-                    links=[ParsedLink(a_index=0, b_index=2, relation="RELATED")],
-                )
-            ],
-        }
-    )
-    summary = Pipeline(client).process("...")
-
-    assert [c["title"] for c in summary["created"]] == ["Retro", "Retro vorbereiten"]
-    assert summary["links_created"] == 1
-    retro, prep = (items_service.list_active(ItemType.APPOINTMENT)[0],
-                   items_service.list_active(ItemType.TASK)[0])
-    assert summary["link_keys"] == [[retro.id, prep.id, "RELATED"]]
 
 
 def test_same_title_without_recurrence_is_not_deduped():
@@ -511,3 +558,58 @@ def test_set_due_without_a_date_is_reported_not_a_silent_clear():
     assert summary["applied"] == []
     assert summary["unresolved"] == ["Verschoben."]
     assert items_service.get(target.id).due_at == datetime(2026, 8, 1, 9, 0)  # unchanged
+
+
+# --- the recurrence the user plainly wrote --------------------------------
+
+MONDAY_AFTERNOON = datetime(2026, 11, 2, 13, 0)  # a Monday, after 06:00
+
+
+def test_a_missed_weekly_appointment_is_repaired_from_the_words():
+    """Measured: a small model returned a one-off TASK for “termin: … jeden
+    montag um sechs uhr morgens wiederholen”. The wording is the stronger
+    signal; the app makes it the series the user asked for."""
+    client = FakeLlmClient(
+        {
+            "parse_items": [
+                ParsedItems(
+                    items=[ParsedItem(type="TASK", title="Outlook-Termin-Management")]
+                )
+            ]
+        }
+    )
+
+    parsed = Pipeline(client)._parse_items(
+        "termin: outlook-termin-management (zu/absagen) jeden montag um sechs uhr morgens wiederholen.",
+        MONDAY_AFTERNOON,
+    )
+
+    item = parsed.items[0]
+    assert item.type == "APPOINTMENT"
+    assert item.recurrence == "weekly:1"
+    assert item.due_date == "2026-11-09"  # next Monday, 06:00 has passed
+    assert item.due_time == "06:00"
+
+
+def test_an_every_second_weekday_keeps_its_step():
+    client = FakeLlmClient(
+        {
+            "parse_items": [
+                ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="Retro")])
+            ],
+            "parse_items_repair": [
+                ParsedItems(
+                    items=[ParsedItem(type="APPOINTMENT", title="Retro", due_time="15:30")]
+                )
+            ],
+        }
+    )
+
+    parsed = Pipeline(client)._parse_items(
+        "jeden zweiten Dienstag um 15:30 Uhr Team-Retro", MONDAY_AFTERNOON
+    )
+
+    item = parsed.items[0]
+    assert item.recurrence == "weekly:2"
+    assert item.due_date == "2026-11-03"
+    assert item.due_time == "15:30"

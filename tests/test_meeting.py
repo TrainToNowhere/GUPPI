@@ -1,10 +1,10 @@
-"""Recorded meetings: transcript in, wiki draft out, nothing written by itself.
+"""Recorded meetings: transcript in, wiki page out, saved by the worker.
 
 The rules the feature stands on: the whole transcript goes to the model in one
-call, the result is a *draft* (no entry is created behind the user's back), the
-draft is editable and only `accept()` files it — as a note, which is what the
-wiki is made of. The recording itself is kept, so a bubble can play back what
-was actually said.
+call, the worker writes the resulting page as a note, and the first chat view
+opens that note once and offers undo once. The recording itself is kept, so a
+bubble can play back what was actually said. The explicit `accept()` path stays
+available to the service tests for filing rules.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from conftest import FakeLlmClient
 from mindunload import worker
 from mindunload.db.engine import session
 from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
+from mindunload import pipeline
+from mindunload.llm import prompts
 from mindunload.pipeline import Pipeline, split_title
 from mindunload.services import capture as capture_service
 from mindunload.services import items as items_service
@@ -35,8 +37,54 @@ Das Budget bleibt bei 40k.
 TRANSCRIPT = "also guten morgen erstmal wie war euer wochenende ähm also das budget bleibt bei 40k"
 
 
-def _client(page: str = PAGE) -> FakeLlmClient:
-    return FakeLlmClient({"meeting_notes": [page]})
+def _client(page: str = PAGE, meta: dict | None = None) -> FakeLlmClient:
+    """The two calls a meeting makes: the page, then what it is filed under."""
+    from mindunload.llm.schemas import MeetingMeta
+
+    return FakeLlmClient(
+        {
+            "meeting_notes": [page],
+            "meeting_meta": [
+                MeetingMeta(**(meta or {"category": "Projekt Polaris", "tags": ["budget"]}))
+            ],
+        }
+    )
+
+
+def _chunked_client(parts: int | None):
+    """The calls a meeting makes when it is summarized in parts.
+
+    `parts=None` means "as many as the transcript needs", which is what a test
+    of the splitting itself wants.
+    """
+    from mindunload.llm.schemas import MeetingMeta
+
+    counter = {"n": 0}
+
+    class Chunked(FakeLlmClient):
+        def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+            if feature == "meeting_part":
+                counter["n"] += 1
+                if on_token is not None:
+                    on_token("")
+                self.calls.append((feature, user))
+                self.context[feature] = num_ctx
+                return f"Notiz zu Teil {counter['n']}"
+            if feature == "meeting_merge":
+                self.calls.append((feature, user))
+                self.context[feature] = num_ctx
+                if on_token is not None:
+                    on_token("# Zusammengeführtes Meeting\n\n## Budget\n40k")
+                return "# Zusammengeführtes Meeting\n\n## Budget\n40k"
+            return super().generate(
+                feature, system, user, model, think=think, on_token=on_token, num_ctx=num_ctx
+            )
+
+    return Chunked(
+        {
+            "meeting_meta": [MeetingMeta(category="Polaris", tags=["budget"])],
+        }
+    )
 
 
 # --- the summarizing call --------------------------------------------------
@@ -52,18 +100,87 @@ def test_the_whole_transcript_goes_into_one_call_with_the_date():
     assert "2026-07-29" in user
 
 
-def test_a_long_transcript_gets_a_context_window_that_holds_it():
+def test_a_transcript_that_fits_gets_a_window_that_holds_it():
     """Ollama drops silently what does not fit — which is what the prompt forbids."""
-    long_meeting = "wort " * 20000  # ~100k characters, an hour of talking
+    long_meeting = "wort " * 12000  # ~60k characters: an hour of talking, still one call
     client = _client()
 
     Pipeline(client).process_meeting(long_meeting)
 
+    assert [call[0] for call in client.calls] == ["meeting_notes", "meeting_meta"]
     assert client.context["meeting_notes"] > 8192
 
     short = _client()
     Pipeline(short).process_meeting("kurz")
     assert short.context["meeting_notes"] == 8192  # no window bought for nothing
+
+
+def test_a_transcript_too_long_for_a_window_is_summarized_in_parts(monkeypatch):
+    """An hour of talking plus a screen reading every minute is several hundred
+    thousand characters — more than any window this app will ask for. Then the
+    meeting is condensed part by part and the parts are merged."""
+    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 70_000)  # 200k characters → 3 parts
+    client = _chunked_client(parts=3)
+
+    Pipeline(client).process_meeting("wort " * 40000)  # ~200k characters
+
+    features = [call[0] for call in client.calls]
+    assert features == ["meeting_part"] * 3 + ["meeting_merge", "meeting_meta"]
+
+
+def test_no_part_of_the_transcript_is_left_out():
+    """The whole point of the long path: every character of the transcript goes
+    into exactly one part call."""
+    transcript = "".join(f"Ich: Satz Nummer {index}.\n" for index in range(6000))
+    client = _chunked_client(parts=None)
+
+    Pipeline(client).process_meeting(transcript)
+
+    parts = [user for feature, user in client.calls if feature == "meeting_part"]
+    assert len(parts) > 1
+    joined = "".join(part.split("of the transcript:\n\n", 1)[1] for part in parts)
+    assert joined == transcript
+
+
+def test_the_merge_sees_the_notes_of_every_part(monkeypatch):
+    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 45_000)
+    client = _chunked_client(parts=4)
+
+    Pipeline(client).process_meeting("wort " * 40000)
+
+    merge_user = next(user for feature, user in client.calls if feature == "meeting_merge")
+    for index in range(1, 5):
+        assert f"### Part {index}" in merge_user
+        assert f"Notiz zu Teil {index}" in merge_user
+
+
+def test_each_part_gets_a_window_that_holds_it_not_the_whole_meeting(monkeypatch):
+    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 60_000)
+    client = _chunked_client(parts=3)
+
+    Pipeline(client).process_meeting("wort " * 40000)
+
+    part_windows = [client.context[feature] for feature, _ in client.calls if feature == "meeting_part"]
+    assert part_windows and max(part_windows) <= pipeline.MAX_NUM_CTX
+    assert max(part_windows) < client.context["meeting_merge"] + 10**6  # sanity, not a wall
+
+
+def test_the_merged_page_is_what_the_draft_carries(monkeypatch):
+    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 100_000)
+    client = _chunked_client(parts=2)
+
+    summary = Pipeline(client).process_meeting("wort " * 40000)
+
+    assert summary["meeting"]["title"] == "Zusammengeführtes Meeting"
+    assert "## Budget" in summary["meeting"]["text"]
+
+
+def test_the_meeting_prompt_keeps_its_format_rules_for_the_merge():
+    """One file of format rules, so the two paths cannot drift apart."""
+    assert "The message does NOT contain a transcript this time" in pipeline.MERGE_RULE
+    assert "No preamble, no closing remark" in prompts.load(
+        "meeting_notes", with_language_rule=False
+    )
 
 
 def test_the_result_is_a_draft_and_creates_nothing():
@@ -101,7 +218,7 @@ def test_the_title_is_taken_off_the_first_line(text, title, body_start):
 # --- through the worker ----------------------------------------------------
 
 
-def test_the_worker_routes_a_meeting_to_the_draft_pipeline():
+def test_the_worker_saves_the_meeting_page_and_marks_the_first_view():
     capture = capture_service.enqueue(TRANSCRIPT, CaptureMode.MEETING)
 
     assert worker.process_one(_client()) is True
@@ -109,18 +226,58 @@ def test_the_worker_routes_a_meeting_to_the_draft_pipeline():
     with session() as s:
         assert s.get(Capture, capture.id).status == CaptureStatus.DONE
         message = s.query(ChatMessage).filter_by(capture_id=capture.id).one()
-    assert message.summary_json["meeting"]["title"] == "Sprint-Planung Q3"
-    assert items_service.list_active() == []  # a draft, not an entry
+        summary = dict(message.summary_json)
+        message_id = message.id
+    assert summary["meeting"]["title"] == "Sprint-Planung Q3"
+    notes = items_service.list_active(ItemType.NOTE)
+    assert [note.title for note in notes] == ["Sprint-Planung Q3"]
+    assert summary["meeting_auto_saved"] is True
+    assert summary["accepted_item_id"] == notes[0].id
+    assert meeting_service.claim_editor_jump(message_id) == notes[0].id
+    assert meeting_service.claim_editor_jump(message_id) is None  # only the first view
+
+
+def test_undo_removes_an_automatically_saved_meeting_page():
+    capture = capture_service.enqueue(TRANSCRIPT, CaptureMode.MEETING)
+    assert worker.process_one(_client()) is True
+    with session() as s:
+        message = s.query(ChatMessage).filter_by(capture_id=capture.id).one()
+        message_id = message.id
+        item_id = message.summary_json["accepted_item_id"]
+
+    assert capture_service.undo(message_id) is True
+
+    assert items_service.get(item_id) is None
+    with session() as s:
+        summary = dict(s.get(ChatMessage, message_id).summary_json)
+    assert summary["undone"] is True
+    assert "accepted_item_id" not in summary
 
 
 # --- accepting -------------------------------------------------------------
 
 
 def _drafted() -> ChatMessage:
+    """A stored page without the worker's automatic save.
+
+    The service still supports an explicit `accept()`; the tests below exercise
+    that path directly so the filing rules stay covered independently of the
+    worker.
+    """
     capture = capture_service.enqueue(TRANSCRIPT, CaptureMode.MEETING)
-    worker.process_one(_client())
+    summary = {
+        "meeting": {
+            "title": "Sprint-Planung Q3",
+            "text": "## Budget\nDas Budget bleibt bei 40k.",
+            "category": "Projekt Polaris",
+            "tags": ["budget"],
+        }
+    }
     with session() as s:
-        return s.query(ChatMessage).filter_by(capture_id=capture.id).one()
+        message = ChatMessage(capture_id=capture.id, summary_json=summary)
+        s.add(message)
+        s.flush()
+        return message
 
 
 def test_accepting_writes_the_edited_text_to_the_wiki():
@@ -197,7 +354,9 @@ def test_a_finished_recording_is_enqueued_as_a_meeting_with_its_audio(monkeypatc
 
     monkeypatch.setattr(paths, "recordings_dir", lambda: tmp_path)
     recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, keep_audio=True)
-    monkeypatch.setattr(recorder, "_transcribe", lambda audio: " also das budget ")
+    monkeypatch.setattr(
+        recorder, "_transcribe_live", lambda capture_id, sources, seconds: " also das budget "
+    )
 
     recorder._transcribe_and_enqueue([numpy.zeros((voice.SAMPLE_RATE * 2, 1), dtype="float32")])
 
@@ -219,7 +378,9 @@ def test_a_dictation_still_leaves_no_audio_behind(monkeypatch, tmp_path):
     recordings.mkdir()
     monkeypatch.setattr(paths, "recordings_dir", lambda: recordings)
     recorder = voice.VoiceCapture()
-    monkeypatch.setattr(recorder, "_transcribe", lambda audio: "Notiz: X")
+    monkeypatch.setattr(
+        recorder, "_transcribe_live", lambda capture_id, sources, seconds: "Notiz: X"
+    )
 
     recorder._transcribe_and_enqueue([numpy.zeros((voice.SAMPLE_RATE, 1), dtype="float32")])
 

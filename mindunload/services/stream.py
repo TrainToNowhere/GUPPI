@@ -37,6 +37,17 @@ def collector(capture_id: int) -> Callable[[str], None]:
     return append
 
 
+def publish(capture_id: int, text: str) -> None:
+    """Replace what the buffer holds, opening it if needed.
+
+    For a producer that re-renders its whole output on every step — a
+    transcript that grows turn by turn cannot be appended to, because a later
+    segment can belong *before* an earlier one once two channels are merged.
+    """
+    with _lock:
+        _buffers[capture_id] = text
+
+
 def get(capture_id: int) -> str:
     """Text streamed so far; empty once the capture is finished or unknown."""
     with _lock:

@@ -197,7 +197,9 @@ def test_finishing_a_meeting_hands_both_tracks_to_the_transcription(
     monkeypatch.setattr(
         VoiceCapture,
         "_transcribe_and_enqueue",
-        lambda self, frames, system_frames=None: handed.append((frames, system_frames)),
+        lambda self, frames, system_frames=None, snapshots=None: handed.append(
+            (frames, system_frames, snapshots)
+        ),
     )
 
     capture = VoiceCapture(system_audio=True)
@@ -207,7 +209,7 @@ def test_finishing_a_meeting_hands_both_tracks_to_the_transcription(
     system_stream.feed([0.2, 0.2])
     capture.finish_recording()
 
-    frames, system_frames = handed[0]
+    frames, system_frames, _ = handed[0]
     assert np.allclose(np.concatenate(frames).flatten(), [0.1, 0.1])
     assert np.allclose(np.concatenate(system_frames).flatten(), [0.2, 0.2])
     assert mic_stream.closed and system_stream.closed

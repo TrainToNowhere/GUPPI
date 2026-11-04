@@ -1,10 +1,10 @@
 """Log to a file, never to the console.
 
 Without this the root logger has no handler, so Python's last-resort handler
-writes warnings and tracebacks to stderr. In the Flet GUI they vanish into the
-launching shell; in the TUI they are swallowed or scribble over the rendered
-screen. Either way `log.exception(...)` — the app's only record of *why*
-something failed — was unreachable for the user.
+writes warnings and tracebacks to stderr. Launched from a desktop icon that is
+a stream nobody reads; launched from a shell it is a wall of text the user has
+already scrolled past. Either way `log.exception(...)` — the app's only record
+of *why* something failed — was unreachable.
 
 Third-party loggers are pinned to WARNING: httpx/huggingface alone emit dozens
 of DEBUG lines per transcription and would bury the app's own messages.
@@ -43,7 +43,7 @@ def setup_logging(level: int = logging.INFO, path: Path | None = None) -> Path:
     )
     root = logging.getLogger()
     root.setLevel(level)
-    # Replace rather than append: any stderr handler would corrupt the TUI.
+    # Replace rather than append: two handlers mean every line twice.
     for existing in list(root.handlers):
         root.removeHandler(existing)
         existing.close()

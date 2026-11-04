@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import calendar
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -25,6 +26,166 @@ from mindunload.db.models import Item
 
 DAILY_RE = re.compile(r"^daily:(\d+)$")
 WEEKLY_RE = re.compile(r"^weekly:(\d+)$")
+
+# The calendar shows recurring series one year ahead. The window moves with the
+# clock: a series that has run for a year is immediately visible for the next
+# one, without materializing fifty-two database rows per series.
+HORIZON_DAYS = 365
+MAX_OCCURRENCES = 500
+
+
+@dataclass(frozen=True)
+class Occurrence:
+    """One virtual occurrence of a recurring item; the row stays the series."""
+
+    item: Item
+    due_at: datetime
+    end_at: datetime | None
+
+
+def _exception_key(value: datetime) -> str:
+    return value.isoformat(timespec="minutes")
+
+
+def is_exception(item: Item, due_at: datetime | None = None) -> bool:
+    value = due_at or item.due_at
+    return bool(value and _exception_key(value) in set(item.recurrence_exceptions or []))
+
+
+def _with_exception(item: Item, occurrence_at: datetime, present: bool) -> None:
+    values = set(item.recurrence_exceptions or [])
+    key = _exception_key(occurrence_at)
+    if present:
+        values.add(key)
+    else:
+        values.discard(key)
+    # SQLAlchemy does not detect an in-place mutation of a plain JSON list.
+    item.recurrence_exceptions = sorted(values)
+
+
+def _require_occurrence(item: Item, occurrence_at: datetime) -> None:
+    if not item.recurrence or item.due_at is None:
+        raise ValueError("item is not a recurring series")
+    if _exception_key(occurrence_at) in set(item.recurrence_exceptions or []):
+        raise ValueError("occurrence is already an exception")
+    # Asking about one exact slot also validates dates outside the display's
+    # rolling year; the horizon is moved back purely for this membership test.
+    found = occurrences_between(
+        item,
+        occurrence_at,
+        occurrence_at,
+        now=occurrence_at - timedelta(days=HORIZON_DAYS),
+    )
+    if not found:
+        raise ValueError("occurrence does not belong to this series")
+
+
+def skip_occurrence(series_id: int, occurrence_at: datetime) -> Item | None:
+    """Skip exactly one occurrence, leaving every other repetition intact."""
+    with session() as s:
+        item = s.get(Item, series_id)
+        if item is None:
+            return None
+        _require_occurrence(item, occurrence_at)
+        _with_exception(item, occurrence_at, True)
+        s.flush()
+        return item
+
+
+def restore_occurrence(series_id: int, occurrence_at: datetime) -> Item | None:
+    """Undo a single-occurrence deletion."""
+    with session() as s:
+        item = s.get(Item, series_id)
+        if item is None:
+            return None
+        _with_exception(item, occurrence_at, False)
+        s.flush()
+        return item
+
+
+def split_occurrence(series_id: int, occurrence_at: datetime, **fields) -> Item | None:
+    """Detach one occurrence as a normal appointment and skip its series slot.
+
+    Both writes share one transaction: there can never be a visible duplicate
+    (detached row without exception) nor a lost appointment (exception without
+    its detached row).
+    """
+    with session() as s:
+        series = s.get(Item, series_id)
+        if series is None:
+            return None
+        _require_occurrence(series, occurrence_at)
+        duration = (series.end_at - series.due_at) if series.end_at else None
+        detached = Item(
+            type=series.type,
+            title=series.title,
+            notes=series.notes,
+            category=series.category,
+            tags=list(series.tags or []),
+            due_at=occurrence_at,
+            end_at=(occurrence_at + duration) if duration else None,
+            priority=series.priority,
+            recurrence=None,
+            all_day=series.all_day,
+            source_capture_id=series.source_capture_id,
+        )
+        for key, value in fields.items():
+            if key not in {"id", "recurrence", "recurrence_exceptions"} and hasattr(detached, key):
+                setattr(detached, key, value)
+        _with_exception(series, occurrence_at, True)
+        s.add(detached)
+        s.flush()
+        return detached
+
+
+def occurrences_between(
+    item: Item,
+    start: datetime,
+    end: datetime,
+    now: datetime | None = None,
+    horizon_days: int = HORIZON_DAYS,
+) -> list[Occurrence]:
+    """The series' occurrences in [start, end], capped to a rolling year.
+
+    Nothing is written: the item row remains the series and the calendar gets
+    one virtual occurrence per matching slot. A year from *now* is the furthest
+    the projection goes, so the window rolls forward as time passes.
+    """
+    if item.due_at is None or not item.recurrence:
+        return []
+    now = now or datetime.now()
+    horizon_end = now + timedelta(days=horizon_days)
+    limit_end = min(end, horizon_end)
+    if start > limit_end:
+        return []
+
+    current = item.due_at
+    if current < start:
+        # First occurrence at or after start. The tiny step back makes an
+        # occurrence exactly on `start` count instead of being skipped.
+        current = next_occurrence(
+            current, item.recurrence, start - timedelta(microseconds=1)
+        )
+    if current is None or current > limit_end:
+        return []
+
+    duration = (item.end_at - item.due_at) if item.end_at else None
+    exceptions = set(item.recurrence_exceptions or [])
+    found: list[Occurrence] = []
+    while current is not None and current <= limit_end and len(found) < MAX_OCCURRENCES:
+        if _exception_key(current) not in exceptions:
+            found.append(
+                Occurrence(
+                    item=item,
+                    due_at=current,
+                    end_at=(current + duration) if duration else None,
+                )
+            )
+        following = next_occurrence(current, item.recurrence, current)
+        if following is None or following <= current:
+            break
+        current = following
+    return found
 
 
 def next_occurrence(due: datetime, rule: str, now: datetime | None = None) -> datetime | None:
@@ -124,6 +285,8 @@ def roll(now: datetime | None = None) -> int:
                     end_at=(following + duration) if duration else None,
                     priority=item.priority,
                     recurrence=rule,
+                    recurrence_exceptions=list(item.recurrence_exceptions or []),
+                    all_day=item.all_day,
                     source_capture_id=item.source_capture_id,
                 )
             )

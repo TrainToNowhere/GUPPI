@@ -1,0 +1,501 @@
+"""Settings described as data, so the Vue form can render every group.
+
+The frontend gets label, kind, current value, options and the one-line hint
+from here. Saving is the same key/value write either way — this module only
+decides what a control looks like.
+"""
+
+from __future__ import annotations
+
+from mindunload import paths
+from mindunload.i18n import t
+from mindunload.llm import openrouter
+from mindunload.llm.client import CONTEXT_CHOICES
+from mindunload.services import announce
+from mindunload.services import autostart
+from mindunload.services import ics_sync
+from mindunload.services import mail_sync
+from mindunload.services import ollama_check
+from mindunload.services import screens
+from mindunload.services import settings as settings_service
+from mindunload.services import transfer
+from mindunload.services import voice
+
+
+def _option(value: str, label: str, group: str | None = None) -> dict:
+    entry = {"value": value, "label": label}
+    if group:
+        entry["group"] = group
+    return entry
+
+
+def _field(key: str, kind: str, label: str, value, hint: str = "", **extra) -> dict:
+    entry = {
+        "key": key,
+        "kind": kind,
+        "label": label,
+        "value": value,
+        "hint": hint,
+    }
+    entry.update(extra)
+    return entry
+
+
+def _switch(key: str, label: str, on: bool, hint: str = "", **extra) -> dict:
+    return _field(key, "switch", label, "1" if on else "0", hint, **extra)
+
+
+def _models(values: dict) -> list[str]:
+    base_url = values.get("ollama_base_url") or "http://localhost:11434"
+    installed = ollama_check.list_models(base_url)
+    names = list(installed)
+    for key in ("model_router", "model_standard", "model_quality"):
+        current = (values.get(key) or "").strip()
+        if current and current not in names:
+            names.append(current)
+    return names
+
+
+def _model_options(names: list[str], allow_empty: str | None = None) -> list[dict]:
+    options = [_option("", allow_empty)] if allow_empty is not None else []
+    options += [_option(name, name) for name in names]
+    return options
+
+
+def cloud_model_options(current: str = "", empty_label: str | None = None) -> list[dict]:
+    """The five-newest-per-provider list the settings UI shows."""
+    models = openrouter.newest_models()
+    known = {model.id for model in models}
+    options = [_option("", empty_label or t("settings.cloud.model.choose"))]
+    if current and current not in known:
+        options.append(
+            _option(current, t("settings.cloud.model.current", model=current))
+        )
+    for model in models:
+        if model.prompt_cost is None and model.completion_cost is None:
+            cost = t("settings.cloud.model.cost.unknown")
+        else:
+            cost = t(
+                "settings.cloud.model.cost",
+                input=openrouter.format_cost(model.prompt_cost),
+                output=openrouter.format_cost(model.completion_cost),
+            )
+        options.append(
+            _option(
+                model.id,
+                t(
+                    "settings.cloud.model.option",
+                    model=model.short_name,
+                    cost=cost,
+                ),
+                group=model.provider,
+            )
+        )
+    return options
+
+
+def build() -> dict:
+    """Everything the settings page needs: groups, controls, values, statuses."""
+    values = settings_service.all_with_defaults()
+    model_names = _models(values)
+    input_devices = voice.list_input_devices()
+    monitor_names = [monitor.name for monitor in screens.monitors()]
+
+    language = _field(
+        "language",
+        "select",
+        t("settings.language"),
+        values.get("language") or "de",
+        t("settings.language.restart"),
+        section=t("settings.section.general"),
+        options=[
+            _option("de", t("settings.language.de")),
+            _option("en", t("settings.language.en")),
+        ],
+    )
+    sound_mode = announce.mode()
+    sound = _field(
+        "notify_sound",
+        "select",
+        t("settings.sound.mode"),
+        sound_mode,
+        t("settings.sound.hint"),
+        options=[
+            _option(announce.OFF, t("settings.sound.off")),
+            _option(announce.SPEECH, t("settings.sound.speech")),
+            _option(announce.CHIME, t("settings.sound.chime")),
+        ],
+    )
+
+    interface = [
+        language,
+        _switch(
+            "autostart",
+            t("settings.autostart"),
+            (values.get("autostart") or autostart.DEFAULT) != "0",
+            t("settings.autostart.hint")
+            if autostart.is_supported()
+            else t("settings.autostart.unsupported"),
+            disabled=not autostart.is_supported(),
+        ),
+        _field(
+            "briefing_time",
+            "text",
+            t("settings.briefing_time"),
+            values.get("briefing_time") or "",
+            t("settings.briefing.hint"),
+            section=t("settings.section.briefing"),
+        ),
+        _field(
+            "reminder_leads",
+            "text",
+            t("settings.reminder_leads"),
+            values.get("reminder_leads") or "",
+            t("settings.reminder_leads.hint"),
+        ),
+        sound,
+        _field(
+            "audio_input_device",
+            "select",
+            t("settings.audio_input_device"),
+            values.get("audio_input_device") or "",
+            t("settings.audio.none") if not input_devices else "",
+            section=t("settings.section.audio"),
+            options=[_option("", t("settings.audio_input_device.empty"))]
+            + [_option(name, name) for name in input_devices],
+        ),
+        _field(
+            "system_audio_device",
+            "select",
+            t("settings.system_audio_device"),
+            values.get("system_audio_device") or "",
+            t("settings.system_audio_device.hint"),
+            options=[_option("", t("settings.system_audio_device.empty"))]
+            + [_option(name, name) for name in input_devices],
+        ),
+        _field(
+            "screen_monitor",
+            "select",
+            t("settings.screen_monitor"),
+            values.get("screen_monitor") or "",
+            "",
+            options=[_option("", t("settings.screen_monitor.all"))]
+            + [_option(name, name) for name in monitor_names],
+        ),
+        _field(
+            "screen_auto",
+            "text",
+            t("settings.screen_auto"),
+            values.get("screen_auto") or "",
+            t("settings.screen_auto.hint"),
+        ),
+        _switch(
+            "screen_silent",
+            t("settings.screen_silent"),
+            (values.get("screen_silent") or "1") != "0",
+            t("settings.screen_silent.hint"),
+        ),
+    ]
+
+    models = [
+        _field(
+            "ollama_base_url",
+            "text",
+            t("settings.ollama_base_url"),
+            values.get("ollama_base_url") or "",
+            t("settings.models.hint") if model_names else t("settings.models.unreachable"),
+            section=t("settings.section.local_models"),
+        ),
+        _field(
+            "model_router",
+            "select",
+            t("settings.model_router"),
+            values.get("model_router") or "",
+            t("settings.model_router.hint"),
+            reloadable=True,
+            options=_model_options(model_names, t("settings.model_router.empty")),
+        ),
+        _field(
+            "model_standard",
+            "select",
+            t("settings.model_standard"),
+            values.get("model_standard") or "",
+            t("settings.model_standard.hint"),
+            reloadable=True,
+            options=_model_options(model_names),
+        ),
+        _field(
+            "model_quality",
+            "select",
+            t("settings.model_quality"),
+            values.get("model_quality") or "",
+            t("settings.model_quality.hint"),
+            reloadable=True,
+            options=_model_options(model_names),
+        ),
+        _field(
+            "num_ctx",
+            "select",
+            t("settings.num_ctx"),
+            str(values.get("num_ctx") or ""),
+            t("settings.num_ctx.hint"),
+            options=[_option(str(choice), str(choice)) for choice in CONTEXT_CHOICES],
+        ),
+        _field(
+            "whisper_model",
+            "select",
+            t("settings.whisper_model"),
+            values.get("whisper_model") or "",
+            t("settings.whisper_model.hint"),
+            section=t("settings.section.speech"),
+            options=[_option(name, name) for name in voice.WHISPER_MODELS],
+        ),
+    ]
+
+    cloud_models = cloud_model_options(values.get("openrouter_model") or "")
+    cloud = [
+        _switch(
+            "openrouter_enabled",
+            t("settings.cloud.enabled"),
+            (values.get("openrouter_enabled") or "0") == "1",
+            t("settings.cloud.enabled.hint"),
+            section=t("settings.section.cloud"),
+        ),
+        _field(
+            "openrouter_api_key",
+            "password",
+            t("settings.cloud.key"),
+            values.get("openrouter_api_key") or "",
+            t("settings.cloud.key.hint"),
+            placeholder=t("settings.cloud.key.empty"),
+        ),
+        _field(
+            "openrouter_model",
+            "select",
+            t("settings.cloud.model"),
+            values.get("openrouter_model") or "",
+            t("settings.cloud.model.hint"),
+            options=cloud_models,
+            reloadable=True,
+        ),
+        _field(
+            "openrouter_min_chars",
+            "select",
+            t("settings.cloud.min_chars"),
+            str(values.get("openrouter_min_chars") or ""),
+            t("settings.cloud.min_chars.hint"),
+            options=[
+                _option(str(choice), str(choice))
+                for choice in (10000, 20000, 50000, 100000)
+            ],
+        ),
+    ]
+
+    research = [
+        _field(
+            "research_model",
+            "select",
+            t("settings.research_model"),
+            values.get("research_model") or "",
+            t("settings.research_model.hint"),
+            section=t("settings.section.research"),
+            reloadable=True,
+            options=cloud_model_options(
+                values.get("research_model") or "",
+                empty_label=t("settings.research.local"),
+            ),
+        ),
+    ]
+
+    data = [
+        _field(
+            "export_dir",
+            "text",
+            t("settings.export_dir"),
+            values.get("export_dir") or "",
+            t("settings.export_dir.hint"),
+            section=t("settings.section.backup"),
+            placeholder=t("settings.export_dir.empty"),
+        ),
+        _field(
+            "export_time",
+            "text",
+            t("settings.export_time"),
+            values.get("export_time") or transfer.AUTO_TIME,
+            "",
+        ),
+        _field(
+            "export_keep",
+            "text",
+            t("settings.export_keep"),
+            values.get("export_keep") or str(transfer.AUTO_KEEP),
+            t("settings.export_keep.hint"),
+        ),
+    ]
+
+    calendar = [
+        _field(
+            "ics_url",
+            "text",
+            t("settings.ics_url"),
+            values.get("ics_url") or "",
+            t("settings.ics_url.hint"),
+            section=t("settings.section.calendar"),
+        )
+    ]
+
+    mail = [
+        _switch(
+            "mail_sync_enabled",
+            t("settings.mail.enabled"),
+            (values.get("mail_sync_enabled") or "0") == "1",
+            t("settings.mail.enabled.hint"),
+            section=t("settings.section.mail_account"),
+        ),
+        _field(
+            "mail_sync_address",
+            "text",
+            t("settings.mail.address"),
+            values.get("mail_sync_address") or "",
+            t("settings.mail.address.hint"),
+        ),
+        _field(
+            "mail_sync_password",
+            "password",
+            t("settings.mail.password"),
+            values.get("mail_sync_password") or "",
+            t("settings.mail.password.hint"),
+        ),
+        _field(
+            "mail_sync_smtp_host",
+            "text",
+            t("settings.mail.host"),
+            values.get("mail_sync_smtp_host") or "",
+            "",
+            section=t("settings.mail.smtp"),
+        ),
+        _field(
+            "mail_sync_smtp_port",
+            "text",
+            t("settings.mail.port"),
+            values.get("mail_sync_smtp_port") or "587",
+            "",
+            section=t("settings.mail.smtp"),
+        ),
+        _field(
+            "mail_sync_smtp_security",
+            "select",
+            t("settings.mail.security"),
+            values.get("mail_sync_smtp_security") or mail_sync.STARTTLS,
+            t("settings.mail.security.hint"),
+            options=[
+                _option(security, t(f"settings.mail.security.{security.lower()}"))
+                for security in mail_sync.SECURITIES
+            ],
+        ),
+        _field(
+            "mail_sync_imap_host",
+            "text",
+            t("settings.mail.host"),
+            values.get("mail_sync_imap_host") or "",
+            "",
+            section=t("settings.mail.imap"),
+        ),
+        _field(
+            "mail_sync_imap_port",
+            "text",
+            t("settings.mail.port"),
+            values.get("mail_sync_imap_port") or "993",
+            "",
+            section=t("settings.mail.imap"),
+        ),
+        _field(
+            "mail_sync_imap_security",
+            "select",
+            t("settings.mail.security"),
+            values.get("mail_sync_imap_security") or mail_sync.SSL,
+            "",
+            options=[
+                _option(security, t(f"settings.mail.security.{security.lower()}"))
+                for security in mail_sync.SECURITIES
+            ],
+        ),
+        _field(
+            "mail_sync_secret",
+            "password",
+            t("settings.mail.secret"),
+            values.get("mail_sync_secret") or "",
+            t("settings.mail.secret.hint"),
+            section=t("settings.section.mail_secret"),
+        ),
+    ]
+
+    return {
+        "values": values,
+        "db_path": str(paths.db_path()),
+        "groups": [
+            {"key": "general", "label": t("settings.group.general"), "fields": interface},
+            {"key": "models", "label": t("settings.group.models"), "fields": models + cloud + research},
+            {"key": "data", "label": t("settings.group.data"), "fields": data + calendar},
+            {"key": "mail", "label": t("settings.group.mail"), "fields": mail},
+        ],
+        "status": {
+            "export": _export_status(values),
+            "ics": _ics_status(values),
+            "cloud": t(f"settings.cloud.state.{openrouter.state()}"),
+            "mail": _mail_status(values),
+        },
+    }
+
+
+def _export_status(values: dict) -> str:
+    if not (values.get("export_dir") or "").strip():
+        return t("settings.export.nothing")
+    error = (values.get("export_last_error") or "").strip()
+    if error:
+        return t("settings.export.failed", error=error)
+    last = (values.get("export_last") or "").strip()
+    if not last:
+        return t("settings.export.never")
+    return t("settings.export.last", when=last[:16].replace("T", " "), path=values.get("export_dir"))
+
+
+def _ics_status(values: dict) -> str:
+    if not (values.get("ics_url") or "").strip():
+        return t("settings.ics.nothing")
+    raw = values.get("ics_last_sync") or ""
+    if not raw:
+        return t("settings.ics.never")
+    return t("settings.ics.last", when=raw[:16].replace("T", " "))
+
+
+def _mail_status(values: dict) -> str:
+    if (values.get("mail_sync_enabled") or "0") != "1":
+        return t("settings.mail.off")
+    required = (
+        values.get("mail_sync_address"),
+        values.get("mail_sync_password"),
+        values.get("mail_sync_smtp_host"),
+        values.get("mail_sync_imap_host"),
+        values.get("mail_sync_secret"),
+    )
+    if not all(required):
+        return t("settings.mail.incomplete")
+    raw = (values.get("mail_sync_last_sync") or "").strip()
+    if not raw:
+        return t("settings.mail.never")
+    return t("settings.mail.last", when=raw[:16].replace("T", " "))
+
+
+def save(key: str, value: str) -> None:
+    """Write one setting, with the few side effects the key owns."""
+    if key == "notify_sound":
+        announce.set_mode(value)
+        return
+    settings_service.set(key, value)
+    if key == "language":
+        from mindunload import i18n
+
+        i18n.set_language(value or "de")
+    elif key == "autostart":
+        autostart.ensure()

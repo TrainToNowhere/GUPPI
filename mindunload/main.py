@@ -1,19 +1,12 @@
-"""Entry point: init DB, apply language setting, start the Flet app."""
+"""Compatibility entry point: start the desktop app."""
 
 from __future__ import annotations
 
-import flet as ft
-
-from mindunload import paths
-from mindunload.bootstrap import init_app
-from mindunload.ui.app import main as app_main
+from mindunload.web.main import main
 
 
 def run() -> None:
-    init_app()
-    # assets_dir makes the bundled Inter files reachable under /fonts, so the
-    # design system's typeface loads without a network round trip.
-    ft.app(target=app_main, assets_dir=str(paths.assets_dir()))
+    main()
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 """Log routing — the app's only record of why a background task failed.
 
-A TUI cannot show a traceback and swallows stderr, so `log.exception(...)` has
-to reach a file or it reaches nobody.
+A desktop window cannot show a traceback and a launch from an icon leaves
+stderr nowhere, so `log.exception(...)` has to reach a file or it reaches
+nobody.
 """
 
 import logging
@@ -24,7 +25,7 @@ def test_exceptions_land_in_the_file_with_their_traceback(tmp_path):
 
 
 def test_nothing_is_written_to_the_console(tmp_path):
-    """A stderr handler would scribble over the rendered TUI."""
+    """Two handlers mean every line twice, and stderr goes where nobody looks."""
     setup_logging(logging.INFO, tmp_path / "app.log")
     handlers = logging.getLogger().handlers
 
@@ -49,15 +50,16 @@ def test_third_party_debug_noise_is_suppressed(tmp_path):
     assert "ours" in content
 
 
-def test_init_app_prewarms_multiprocessing(monkeypatch, tmp_path):
-    """Wiring guard: the prewarm is useless if startup does not call it."""
+def test_init_app_sets_up_logging_database_and_language(monkeypatch, tmp_path):
+    """Wiring guard: logging first, so a broken migration ends up in the file."""
     from mindunload import bootstrap
 
-    calls = []
-    monkeypatch.setattr(bootstrap, "prewarm_multiprocessing", lambda: calls.append(True))
-    monkeypatch.setattr(bootstrap, "setup_logging", lambda level: tmp_path / "app.log")
-    monkeypatch.setattr(bootstrap, "init_db", lambda: None)
+    calls: list[str] = []
+    monkeypatch.setattr(bootstrap, "setup_logging", lambda level: calls.append("logging") or tmp_path / "app.log")
+    monkeypatch.setattr(bootstrap, "init_db", lambda: calls.append("db"))
+    monkeypatch.setattr(bootstrap.i18n, "set_language", lambda lang: calls.append(f"lang:{lang}"))
 
     bootstrap.init_app()
 
-    assert calls == [True]
+    assert calls[:2] == ["logging", "db"]
+    assert calls[2].startswith("lang:")

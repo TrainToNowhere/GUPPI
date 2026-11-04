@@ -6,5 +6,9 @@ which data the app must fetch to answer it.
   "tomorrow"). Use null for both if the question is not about a time range.
 - keywords: search words for topic questions ("what do I have on project X?").
   Empty list for pure schedule questions.
+- about: "created" if the date range means when the entries were added ("what
+  did I capture today", "what is new"), otherwise "due".
+- categories / tags: the project area or the tags the question asks for ("what
+  is open in Arbeit?", "what is tagged kunde?"). Empty lists otherwise.
 
 Respond with JSON only.

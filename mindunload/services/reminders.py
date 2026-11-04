@@ -24,6 +24,7 @@ from mindunload.db.engine import session
 from mindunload.db.models import Item, ItemType
 from mindunload.i18n import t
 from mindunload.services import announce as announce_service
+from mindunload.services import recurrence
 from mindunload.services import settings
 
 log = logging.getLogger(__name__)
@@ -97,7 +98,7 @@ def due_with_leads(now: datetime | None = None) -> list[tuple[Item, int]]:
                 )
             ).all()
         )
-    due = [(item, _due_lead(item, now, minutes)) for item in rows]
+    due = [(item, _due_lead(item, now, minutes)) for item in rows if not recurrence.is_exception(item)]
     return [(item, lead) for item, lead in due if lead is not None]
 
 

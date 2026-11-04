@@ -20,10 +20,9 @@ from mindunload.db.models import (
     CaptureStatus,
     ChatMessage,
     Item,
-    ItemLink,
-    LinkRelation,
 )
 from mindunload.services import items as items_service
+from mindunload.services import screens as screens_service
 from mindunload.services import settings
 
 log = logging.getLogger(__name__)
@@ -53,6 +52,122 @@ def enqueue(
 def get(capture_id: int) -> Capture | None:
     with session() as s:
         return s.get(Capture, capture_id)
+
+
+def start_recording(
+    mode: CaptureMode,
+    audio_path: str | None = None,
+    audio_seconds: float | None = None,
+    snapshots: list | None = None,
+) -> Capture:
+    """Put a recording into the chat before it has a single word.
+
+    Transcription of a meeting takes minutes, and until now nothing existed to
+    look at in that time — the recording sat in a temporary array and the bubble
+    appeared when the last word was decoded. The audio is on disk as soon as
+    this is called, so the bubble can show it (and play it) while the transcript
+    is still being written. The status keeps the worker away: it only claims
+    PENDING captures, and this one is not done being heard yet.
+    """
+    capture = Capture(
+        raw_text="",
+        mode=mode,
+        status=CaptureStatus.TRANSCRIBING,
+        audio_path=audio_path,
+        audio_seconds=audio_seconds,
+    )
+    with session() as s:
+        s.add(capture)
+        s.flush()
+    # Pictures of the shared screen, filed under the capture they belong to:
+    # the files next to the audio, their text appended to the transcript when
+    # the last word has been decoded (finish_transcript).
+    if snapshots:
+        screens_service.save(_screen_key(capture), snapshots)
+    return capture
+
+
+def _screen_key(capture: Capture) -> str:
+    """The name a capture's screen pictures are filed under.
+
+    The recording's own file name, not the capture's row id: ids are handed out
+    again by a fresh database, and a picture of somebody else's meeting turning
+    up in a new transcript is not a mistake worth risking for a shorter name.
+    """
+    if capture.audio_path:
+        return Path(capture.audio_path).stem
+    return f"capture-{capture.id}"
+
+
+def finish_transcript(
+    capture_id: int, text: str, audio_seconds: float | None = None
+) -> bool:
+    """The recording has been heard: keep the words and let the worker have it.
+
+    PENDING, not PROCESSING: what happens next is the model's work (a meeting
+    becomes a draft), and that is the status the outbox worker looks for.
+    """
+    with session() as s:
+        capture = s.get(Capture, capture_id)
+        if capture is None:
+            return False
+        capture.raw_text = with_screens(_screen_key(capture), text.strip())
+        if audio_seconds is not None:
+            capture.audio_seconds = audio_seconds
+        capture.status = CaptureStatus.PENDING
+        return True
+
+
+def with_screens(key: str, text: str) -> str:
+    """The transcript, plus what was on the shared screen.
+
+    After the spoken part rather than mixed into it: the turns are ordered by
+    whisper's own timestamps, which say nothing about when a picture was taken,
+    and inventing an interleaving would be a lie about the order. A separate
+    block per snapshot — each with its clock time — keeps both readable and
+    lets the condensing prompt tell speech from screen.
+    """
+    section = screens_service.section(key)
+    if not section:
+        return text
+    return f"{text}\n\n{section}" if text else section
+
+
+def fail_recording(capture_id: int, error: str) -> None:
+    """The transcription itself broke.
+
+    The bubble stays — the audio is on disk and still worth listening to — but
+    it says what happened instead of showing "transcribing…" forever, waiting
+    for a thread that is gone.
+    """
+    with session() as s:
+        capture = s.get(Capture, capture_id)
+        if capture is None:
+            return
+        capture.status = CaptureStatus.FAILED
+        capture.error_message = error
+        capture.processed_at = datetime.now()
+
+
+def discard_recording(capture_id: int) -> None:
+    """Nothing usable came out of it — take the bubble and its audio away again.
+
+    Deliberately not `delete()`: that refuses anything the user could still be
+    waiting for, and a recording that turned out to be silence is exactly the
+    case where waiting is over.
+    """
+    with session() as s:
+        capture = s.get(Capture, capture_id)
+        if capture is not None:
+            _forget(s, capture)
+
+
+def message_for(capture_id: int) -> ChatMessage | None:
+    """The answer stored for a capture, if it has one yet."""
+    with session() as s:
+        return s.scalars(
+            select(ChatMessage).where(ChatMessage.capture_id == capture_id)
+        ).first()
 
 
 def retry(capture_id: int) -> None:
@@ -158,25 +273,79 @@ def clear_history(mode: CaptureMode | None = None) -> int:
         if mode is not None:
             query = query.where(Capture.mode == mode)
         captures = list(s.scalars(query).all())
-        ids = [c.id for c in captures]
-        if not ids:
-            return 0
-        # Items keep their history but must stop pointing at a row that is gone.
-        for item in s.scalars(select(Item).where(Item.source_capture_id.in_(ids))).all():
-            item.source_capture_id = None
-        for message in s.scalars(
-            select(ChatMessage).where(ChatMessage.capture_id.in_(ids))
-        ).all():
-            s.delete(message)
         for capture in captures:
-            # A recording outlives nothing: with its bubble gone there is
-            # nothing left that could play or re-transcribe it.
-            _remove_audio(capture)
-            s.delete(capture)
-    return len(ids)
+            _forget(s, capture)
+    return len(captures)
+
+
+def delete(capture_id: int) -> bool:
+    """Remove one turn from the transcript: its input and its answer.
+
+    The unit is the turn, not the single bubble: an answer without the question
+    it belongs to cannot be read, and a question whose answer is gone silently
+    asks again. Same rule as clearing the transcript — only the conversation
+    goes, whatever the capture created is the user's data and stays. A capture
+    still being worked on is refused, so the worker does not lose it mid-flight.
+    """
+    with session() as s:
+        capture = s.get(Capture, capture_id)
+        if capture is None or capture.status not in (CaptureStatus.DONE, CaptureStatus.FAILED):
+            return False
+        _forget(s, capture)
+    return True
+
+
+def forget_media(capture_id: int) -> int:
+    """Delete a capture's audio and screen pictures, keep its words.
+
+    Called by the daily sweep (services/housekeeping.py) and by nothing else: a
+    recording is a day old at that point, listened to if it was going to be. The
+    capture row loses its `audio_path` so the chat stops offering a play button
+    for a file that is gone; the transcript, the bubble and every item it
+    created stay exactly as they are.
+
+    Returns how many files were removed, so the sweep can count them.
+    """
+    with session() as s:
+        capture = s.get(Capture, capture_id)
+        if capture is None:
+            return 0
+        key = _screen_key(capture)
+        audio = capture.audio_path
+        pictures = screens_service.count(key) + (1 if screens_service.sidecar_of(key).exists() else 0)
+        if not audio and not pictures:
+            return 0
+        capture.audio_path = None
+    screens_service.forget(key)
+    removed = pictures
+    if audio:
+        try:
+            Path(audio).unlink(missing_ok=True)
+            removed += 1
+        except OSError:  # noqa: PERF203 — a locked file must not stop the sweep
+            log.warning("could not remove recording %s", audio, exc_info=True)
+    return removed
+
+
+def _forget(s, capture: Capture) -> None:
+    """Drop one capture, its answer and its recording from the transcript."""
+    # Items keep their history but must stop pointing at a row that is gone.
+    for item in s.scalars(select(Item).where(Item.source_capture_id == capture.id)).all():
+        item.source_capture_id = None
+    for message in s.scalars(
+        select(ChatMessage).where(ChatMessage.capture_id == capture.id)
+    ).all():
+        s.delete(message)
+    # A recording outlives nothing: with its bubble gone there is nothing left
+    # that could play or re-transcribe it.
+    _remove_audio(capture)
+    s.delete(capture)
 
 
 def _remove_audio(capture: Capture) -> None:
+    # The screen pictures belong to the recording: with the bubble gone there
+    # is nothing left they could document.
+    screens_service.forget(_screen_key(capture))
     if not capture.audio_path:
         return
     try:
@@ -195,15 +364,15 @@ def undo(message_id: int) -> bool:
 
         for created in summary.get("created", []):
             items_service.delete_permanently(created["id"])
-        for a_id, b_id, relation in summary.get("link_keys", []):
-            s.query(ItemLink).filter_by(a_id=a_id, b_id=b_id, relation=LinkRelation(relation)).delete()
-
+        # A meeting page is created by the worker itself, not through the draft
+        # editor any more. Undoing it must take that page away again.
+        accepted_id = summary.get("accepted_item_id")
+        if accepted_id:
+            items_service.delete_permanently(accepted_id)
+            summary.pop("accepted_item_id", None)
+            summary["meeting_auto_saved"] = False
         for applied in summary.get("applied", []):
             item = s.get(Item, applied["item_id"])
-            if "link" in applied:
-                a_id, b_id, relation = applied["link"]
-                s.query(ItemLink).filter_by(a_id=a_id, b_id=b_id, relation=LinkRelation(relation)).delete()
-                continue
             if item is None:
                 continue
             before = applied.get("before", {})

@@ -2,48 +2,43 @@ import json
 from datetime import datetime
 
 from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemLink, ItemType, LinkRelation, Priority
+from mindunload.db.models import Item, ItemType, Priority
 from mindunload.services import items as items_service
 from mindunload.services import transfer
 
 
-def test_export_includes_archive_and_links():
-    kept = items_service.create(ItemType.TASK, "Aktiv", tags=["a"], priority=Priority.HIGH)
+def test_export_includes_the_archive_and_no_links():
+    """Linked entries are gone; an export that still carried them would promise
+    a relation the app cannot show any more."""
+    items_service.create(ItemType.TASK, "Aktiv", tags=["a"], priority=Priority.HIGH)
     gone = items_service.create(ItemType.IDEA, "Archiviert")
     items_service.archive(gone.id)
-    with session() as s:
-        s.add(ItemLink(a_id=kept.id, b_id=gone.id, relation=LinkRelation.RELATED))
 
     data = transfer.export_data()
 
     assert {i["title"] for i in data["items"]} == {"Aktiv", "Archiviert"}
     archived = next(i for i in data["items"] if i["title"] == "Archiviert")
     assert archived["archived_at"] is not None
-    assert data["links"] == [{"a_id": kept.id, "b_id": gone.id, "relation": "RELATED"}]
+    assert "links" not in data
 
 
 def test_export_import_roundtrip_through_file(tmp_path):
     a = items_service.create(ItemType.TASK, "Erste", due_at=datetime(2026, 8, 10, 9, 0), tags=["x"])
-    b = items_service.create(ItemType.NOTE, "Zweite", notes="Details")
-    with session() as s:
-        s.add(ItemLink(a_id=a.id, b_id=b.id, relation=LinkRelation.PART_OF))
+    items_service.create(ItemType.NOTE, "Zweite", notes="Details")
     path = tmp_path / "export.json"
     transfer.export_to_file(path)
 
     # Import into a DB that already holds the originals: ids must be reassigned.
     report = transfer.import_from_file(path)
 
-    assert report.items == 2 and report.links == 1
+    assert report.items == 2
     titles = [i.title for i in items_service.list_active()]
     assert titles.count("Erste") == 2
     copy = [i for i in items_service.list_active(ItemType.TASK) if i.id != a.id][0]
     assert copy.due_at == datetime(2026, 8, 10, 9, 0) and copy.tags == ["x"]
-    with session() as s:
-        assert s.query(ItemLink).count() == 2
-        assert s.query(ItemLink).filter_by(a_id=copy.id).one().relation == LinkRelation.PART_OF
 
 
-def test_android_import_skips_shopping_items_and_maps_camel_case():
+def test_android_import_keeps_shopping_items_and_maps_camel_case():
     payload = {
         "items": [
             {
@@ -55,27 +50,37 @@ def test_android_import_skips_shopping_items_and_maps_camel_case():
                 "tags": "jira, backend",
                 "createdAt": 1785000000000,
             },
-            {"id": "2", "itemType": "SHOPPING_ITEM", "title": "Milch"},
+            {
+                "id": "2",
+                "itemType": "SHOPPING_ITEM",
+                "title": "Milch",
+                "listName": "Supermarkt",
+                "quantity": "2 l",
+            },
             {"id": "3", "itemType": "NOTE", "title": "Wissen", "note": "Text"},
             {"id": "4", "itemType": "TASK"},  # no title — unusable
         ],
         "links": [
             {"aId": "1", "bId": "3", "relation": "SAME_TOPIC"},
-            {"aId": "1", "bId": "2", "relation": "RELATED"},  # points at the skipped shopping item
+            {"aId": "1", "bId": "2", "relation": "RELATED"},
         ],
     }
 
     report = transfer.import_data(payload)
 
-    assert report.items == 2
-    assert report.skipped_shopping == 1
-    assert report.skipped_invalid == 2  # the untitled task and the dangling link
-    assert report.links == 1
+    # The "links" list in the file is ignored: an old export still imports,
+    # it just brings no relations with it.
+    assert report.items == 3
+    assert report.skipped_shopping == 0
+    assert report.skipped_invalid == 1  # the untitled task
     titles = {i.title for i in items_service.list_active()}
-    assert titles == {"Ticket anlegen", "Wissen"}
+    assert titles == {"Ticket anlegen", "Wissen", "Milch"}
     task = items_service.list_active(ItemType.TASK)[0]
     assert task.tags == ["jira", "backend"]
     assert task.due_at == datetime.fromtimestamp(1786000000000 / 1000)
+    shopping = items_service.list_active(ItemType.SHOPPING_ITEM)[0]
+    assert shopping.category == "Supermarkt"
+    assert shopping.notes == "2 l"
 
 
 def test_import_rejects_non_object_payload(tmp_path):

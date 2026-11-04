@@ -21,7 +21,7 @@ class RouterResult(BaseModel):
 
 
 class ParsedItem(BaseModel):
-    type: Literal["TASK", "IDEA", "GOAL", "APPOINTMENT", "NOTE"]
+    type: Literal["TASK", "IDEA", "GOAL", "APPOINTMENT", "SHOPPING_ITEM", "NOTE"]
     title: str
     notes: str | None = None
     category: str | None = Field(default=None, description="Project or topic area")
@@ -34,22 +34,13 @@ class ParsedItem(BaseModel):
     )
 
 
-class ParsedLink(BaseModel):
-    """Link between two items of the same parse result, by list index."""
-
-    a_index: int
-    b_index: int
-    relation: Literal["RELATED", "SAME_TOPIC", "DEPENDS_ON", "PART_OF"] = "RELATED"
-
-
 class ParsedItems(BaseModel):
     items: list[ParsedItem]
-    links: list[ParsedLink] = Field(default_factory=list)
 
 
 class ParsedCommand(BaseModel):
     action: Literal[
-        "RENAME", "COMPLETE", "DELETE", "SET_PRIORITY", "SET_DUE", "SET_RECURRENCE", "LINK"
+        "RENAME", "COMPLETE", "DELETE", "SET_PRIORITY", "SET_DUE", "SET_RECURRENCE"
     ]
     search_terms: list[str] = Field(description="Words identifying the target entry")
     new_title: str | None = None
@@ -57,9 +48,6 @@ class ParsedCommand(BaseModel):
     due_date: str | None = None
     due_time: str | None = None
     recurrence: str | None = None
-    link_search_terms: list[str] = Field(
-        default_factory=list, description="For LINK: words identifying the second entry"
-    )
     reason: str = Field(description="One short sentence confirming the change, for the chat")
 
 
@@ -74,12 +62,48 @@ class AskQuery(BaseModel):
     period_start: str | None = Field(default=None, description="YYYY-MM-DD or null")
     period_end: str | None = Field(default=None, description="YYYY-MM-DD or null")
     keywords: list[str] = Field(default_factory=list, description="Search words, empty for pure period questions")
+    # A period can mean two different things, and answering one with the other
+    # is how "what did I capture today" came back empty: the window was applied
+    # to due dates, and what was captured this morning had no due date at all.
+    about: Literal["due", "created"] = Field(
+        default="due",
+        description=(
+            "'due' when the question is about when entries are due or what is "
+            "scheduled, 'created' when it is about when they were added "
+            "('what did I capture', 'what is new')"
+        ),
+    )
+    # Structural filters, not search words: a question that names a category
+    # wants the entries *of* it, not everything plus those. They restrict what
+    # was fetched by period and keywords (see pipeline._ask_data).
+    categories: list[str] = Field(
+        default_factory=list, description="Project areas the question asks for, empty otherwise"
+    )
+    tags: list[str] = Field(
+        default_factory=list, description="Tags the question asks for (without '#'), empty otherwise"
+    )
 
 
 class ResearchQuery(BaseModel):
     """Recherche stage 1: turn the user's request into one web-search query."""
 
     query: str = Field(description="A concise web-search query (keywords, no full sentence)")
+
+
+class MeetingMeta(BaseModel):
+    """Where a condensed meeting page belongs and what it covers.
+
+    Asked after the page is written, from the page: the sections are its topics,
+    and the category is the area the meeting belonged to. Its own call rather
+    than a line in the page, because the page is what the user edits and reads —
+    metadata squeezed into it is metadata that gets edited away.
+    """
+
+    category: str = Field(description="The project or area the meeting belonged to")
+    tags: list[str] = Field(
+        default_factory=list,
+        description="3-6 short lowercase keywords, one per topic the page covers",
+    )
 
 
 class Selection(BaseModel):

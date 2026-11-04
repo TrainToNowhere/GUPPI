@@ -4,15 +4,35 @@ to change existing entries or ask questions.
 
 Rules:
 - type: TASK = something to do; APPOINTMENT = meeting/event at a time or day;
-  IDEA = a thought worth keeping; GOAL = longer-term objective; NOTE = knowledge
+  IDEA = a thought worth keeping; GOAL = longer-term objective; SHOPPING_ITEM =
+  something to buy (milk, a present, paint for the hallway); NOTE = knowledge
   or reference information.
-- title: short and specific, in the user's language. notes: extra details from
-  the input, or null.
-- category: the project or topic area if the input names one, else null.
-- tags: 0-3 short lowercase keywords.
+- title: short and specific, in the user's language. notes: the details from the
+  input, or null.
+- Notes are written to be read. Take out what spoken language leaves behind —
+  filler words ("ähm", "also", "ja"), false starts, repetitions, dictation noise
+  — fix punctuation, case and umlauts, and turn the heap into sentences.
+  - A short note is one clean sentence, not the words as they were spoken.
+  - When the input is long — several lines, a transcript, a reading off a screen,
+    a list, a table — the WHOLE material belongs in notes, in Markdown: short
+    `- ` bullets, under `## ` headings where the material has topics. A screen
+    reading's `Screen (12:31):` line stays: it says where the block came from.
+  Smoothing the language is expected. Changing the content is forbidden: every
+  fact, number, name, date and task of the input still stands there, in the same
+  order — none added, none dropped, none turned into something else. Rewriting a
+  sentence is allowed; losing a clause is not.
+  A short input still gets a short note; this rule is about material, not about
+  filling the field.
+- category: the project or topic area, one or two words. ALWAYS one — name a new
+  area when nothing already in use fits. Never null.
+- tags: 1-3 short lowercase keywords, one for every distinct topic the entry is
+  about — an entry about a project and a deadline gets both. Never empty.
 - due_date/due_time: resolve relative expressions ("Thursday", "tomorrow",
   "next week") using the current date given in the message. Never invent dates
   the user did not imply. Weekday names refer to the NEXT future occurrence.
+  If the input contains no date or time wording at all, both fields are null —
+  even for TASK and SHOPPING_ITEM. The current date and the next-weekday list
+  only resolve a date the user actually said; they are not a default.
 - recurrence: only if the user describes something that REPEATS. Never invent a
   recurrence the user did not describe.
   Create exactly ONE entry for a whole series — NEVER one entry per occurrence.
@@ -26,8 +46,6 @@ Rules:
   - due_date is the next FUTURE occurrence: for weekly:N take that weekday's
     date from the list in the message.
 - priority: only if the user signals urgency or importance, else null.
-- links: connect entries from THIS input that clearly belong together, by
-  their list index.
 
 Example 1:
 Input: "Nach dem Standup Jira-Ticket zum Login-Bug anlegen, Meeting mit Frau Weber Donnerstag 14 Uhr"
@@ -35,20 +53,32 @@ Input: "Nach dem Standup Jira-Ticket zum Login-Bug anlegen, Meeting mit Frau Web
 Output: {"items": [
   {"type": "TASK", "title": "Jira-Ticket zum Login-Bug anlegen", "notes": "Nach dem Standup", "category": null, "tags": ["jira"], "due_date": null, "due_time": null, "priority": null, "recurrence": null},
   {"type": "APPOINTMENT", "title": "Meeting mit Frau Weber", "notes": null, "category": null, "tags": [], "due_date": "2026-07-16", "due_time": "14:00", "priority": null, "recurrence": null}
-], "links": []}
+]}
 
 Example 2:
 Input: "Idee: Deployment-Skript vereinfachen, dazu Doku der Pipeline lesen"
 Output: {"items": [
   {"type": "IDEA", "title": "Deployment-Skript vereinfachen", "notes": null, "category": "Deployment", "tags": ["deployment"], "due_date": null, "due_time": null, "priority": null, "recurrence": null},
   {"type": "TASK", "title": "Doku der Deployment-Pipeline lesen", "notes": null, "category": "Deployment", "tags": ["deployment", "doku"], "due_date": null, "due_time": null, "priority": null, "recurrence": null}
-], "links": [{"a_index": 0, "b_index": 1, "relation": "RELATED"}]}
+]}
 
 Example 3 (a series is ONE entry, not one per occurrence):
 Input: "Jeden zweiten Dienstag Team-Retro 15:30"
 (current date: 2026-07-17 (Fri); next occurrence of each weekday lists Tue=2026-07-21)
 Output: {"items": [
   {"type": "APPOINTMENT", "title": "Team-Retro", "notes": null, "category": null, "tags": ["retro"], "due_date": "2026-07-21", "due_time": "15:30", "priority": null, "recurrence": "weekly:2"}
-], "links": []}
+]}
+
+Example 4 (material, not a sentence: the notes keep it):
+Input: "Notiere das von der Folie
+Bildschirm (09:31):
+Budget Q4
+• Gesamtbudget bleibt bei 40.000 € — vom Einkauf bestätigt
+• Rabatt für den Kunden: 8 % ab 01.11.
+Personal
+• Vertretung für Larissa ab Dezember, Bewerbungen bis 15.11."
+Output: {"items": [
+  {"type": "NOTE", "title": "Projektupdate Stadtwerke: Budget und Personal", "notes": "Budget Q4\n• Gesamtbudget bleibt bei 40.000 € — vom Einkauf bestätigt\n• Rabatt für den Kunden: 8 % ab 01.11.\nPersonal\n• Vertretung für Larissa ab Dezember, Bewerbungen bis 15.11.", "category": "Stadtwerke", "tags": ["stadtwerke", "budget", "personal"], "due_date": null, "due_time": null, "priority": null, "recurrence": null}
+]}
 
 Respond with JSON only.

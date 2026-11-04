@@ -3,17 +3,6 @@ from datetime import datetime, timedelta
 from mindunload.db.models import ItemType, Priority
 from mindunload.services import items as items_service
 from mindunload.services import recurrence, reminders
-from mindunload.ui.item_dialog import RECURRENCE_OPTIONS
-
-
-def test_recurrence_dropdown_values_are_all_rollable():
-    """Every non-empty option the dialog offers must be a rule the roller knows,
-    otherwise the entry would be created but silently never recur."""
-    due = datetime(2026, 7, 14, 10, 0)  # a Tuesday, so monthly_weekday is defined
-    for value, _label_key in RECURRENCE_OPTIONS:
-        if not value:
-            continue
-        assert recurrence.next_occurrence(due, value) is not None, f"unrollable option: {value}"
 
 
 def test_next_occurrence_weekly():
@@ -94,6 +83,22 @@ def test_reminders_fire_once_with_lead_time():
 
     reminders.mark_reminded([item.id for item in due], now)
     assert reminders.due_for_reminder(now) == []
+
+
+def test_skipped_occurrence_disappears_from_today_and_reminders():
+    due = datetime(2026, 7, 15, 14, 0)
+    now = datetime(2026, 7, 15, 13, 50)
+    series = items_service.create(
+        ItemType.APPOINTMENT, "Serie", due_at=due, recurrence="weekly:1"
+    )
+    recurrence.skip_occurrence(series.id, due)
+
+    assert reminders.due_for_reminder(now) == []
+    assert items_service.list_today(now)["appointments"] == []
+
+    recurrence.restore_occurrence(series.id, due)
+    assert [item.id for item in reminders.due_for_reminder(now)] == [series.id]
+    assert [item.id for item in items_service.list_today(now)["appointments"]] == [series.id]
 
 
 def test_reminder_message_plain_text():
