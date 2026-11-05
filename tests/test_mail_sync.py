@@ -183,8 +183,8 @@ def test_a_desktop_summary_is_left_alone():
 # --- outbox -----------------------------------------------------------------
 
 
-def test_push_sends_each_finished_entry_once(monkeypatch):
-    configure()
+def test_the_collected_entries_travel_in_one_mail(monkeypatch):
+    configure(mail_sync_batch_size="1")
     capture_id, sync_id = finished_capture()
     sent: list[tuple[str, str]] = []
     monkeypatch.setattr(mail_sync, "smtp_send", lambda c, subject, body: sent.append((subject, body)))
@@ -198,18 +198,56 @@ def test_push_sends_each_finished_entry_once(monkeypatch):
     entry = mail_sync.decode_payload(
         mail_sync.decrypt("correct horse battery staple", body)
     )
-    assert entry["syncId"] == sync_id
-    assert entry["mode"] == "CAPTURE"
-    assert "Angebot" in entry["summary"]
-    assert entry["items"][0]["title"] == "Angebot"
-    assert entry["items"][0]["priority"] == "HIGH"
-    assert entry["items"][0]["dueAt"] is not None
-    assert entry["items"][0]["syncId"]
+    assert entry["kind"] == "bundle"
+    turn = entry["captures"][0]
+    assert turn["syncId"] == sync_id
+    assert turn["mode"] == "CAPTURE"
+    assert "Angebot" in turn["summary"]
+    assert turn["items"][0]["title"] == "Angebot"
+    assert turn["items"][0]["priority"] == "HIGH"
+    assert turn["items"][0]["dueAt"] is not None
+    assert turn["items"][0]["syncId"]
     with session() as s:
         assert s.get(Capture, capture_id).synced_at is not None
     # The settings card reads this, so a successful push must not leave it
     # saying "never synced".
     assert settings.get("mail_sync_last_activity")
+
+
+def test_the_entries_wait_for_the_threshold(monkeypatch):
+    """Nothing leaves the machine before enough entries have gathered."""
+    configure(mail_sync_batch_size="3")
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(mail_sync, "smtp_send", lambda c, subject, body: sent.append((subject, body)))
+
+    finished_capture()
+    assert mail_sync.push_pending() == 0
+    assert sent == []
+
+    finished_capture()
+    assert mail_sync.push_pending() == 0
+    assert sent == []
+
+    finished_capture()
+    assert mail_sync.push_pending() == 3
+    assert len(sent) == 1  # and all three in one mail
+    entry = mail_sync.decode_payload(
+        mail_sync.decrypt("correct horse battery staple", sent[0][1])
+    )
+    assert len(entry["captures"]) == 3
+
+
+def test_the_sync_routine_may_send_fewer_entries_than_the_threshold(monkeypatch):
+    configure(mail_sync_batch_size="10")
+    finished_capture()
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(mail_sync, "smtp_send", lambda c, subject, body: sent.append((subject, body)))
+
+    assert mail_sync.push_pending() == 0
+    assert sent == []
+
+    assert mail_sync.push_pending(force=True) == 1
+    assert len(sent) == 1
 
 
 def test_push_does_nothing_while_the_sync_is_off(monkeypatch):
@@ -415,25 +453,145 @@ def test_an_android_shopping_item_arrives_as_a_shopping_item(monkeypatch):
 # --- changed and completed entries -----------------------------------------
 
 
-def test_a_changed_item_is_sent_as_its_own_event(monkeypatch):
-    configure()
+def test_a_changed_item_travels_in_the_bundle(monkeypatch):
+    configure(mail_sync_batch_size="1")
     item = items_service.create(ItemType.TASK, "Alter Titel")
-    assert mail_sync.push_item_events() == 0  # first run hashes the backlog silently
+    assert mail_sync.push_pending(force=True) == 0  # first run hashes the backlog silently
     items_service.update(item.id, title="Neuer Titel", notes="Mit Text")
     sent: list[tuple[str, str]] = []
     monkeypatch.setattr(mail_sync, "smtp_send", lambda c, subject, body: sent.append((subject, body)))
 
-    assert mail_sync.push_item_events() == 1
-    assert mail_sync.push_item_events() == 0  # the hash is now the sent state
+    assert mail_sync.push_pending() == 1
+    assert mail_sync.push_pending() == 0  # the hash is now the sent state
 
-    assert "ITEMS" in sent[0][0]
+    assert "BUNDLE" in sent[0][0]
     event = mail_sync.decode_payload(
         mail_sync.decrypt("correct horse battery staple", sent[0][1])
     )
-    assert event["kind"] == "items"
+    assert event["kind"] == "bundle"
     assert event["items"][0]["title"] == "Neuer Titel"
     assert event["items"][0]["notes"] == "Mit Text"
     assert event["items"][0]["syncId"] == item.sync_id
+
+
+def test_a_bundle_is_imported(monkeypatch):
+    """The other side stores the turns and the changed entries of a bundle."""
+    configure()
+    turn = {
+        "v": 1,
+        "kind": "chat",
+        "syncId": "bundle-turn",
+        "mode": "CAPTURE",
+        "text": "Aus dem Bündel",
+        "createdAt": int(datetime.now().timestamp() * 1000),
+        "summary": json.dumps(
+            {"items": [{"type": "TASK", "title": "Bündel-Aufgabe"}]},
+            ensure_ascii=False,
+        ),
+        "instance": "other-device",
+        "items": [],
+    }
+    entry = {
+        "v": 1,
+        "kind": "bundle",
+        "eventId": "bundle-1",
+        "instance": "other-device",
+        "createdAt": int(datetime.now().timestamp() * 1000),
+        "captures": [turn],
+        "items": [
+            {
+                "syncId": "bundle-item",
+                "type": "TASK",
+                "title": "Geänderter Eintrag",
+                "priority": "NONE",
+                "tags": [],
+            }
+        ],
+    }
+    body = mail_sync.encrypt(
+        "correct horse battery staple", json.dumps(entry, ensure_ascii=False)
+    )
+    monkeypatch.setattr(mail_sync, "imap_fetch", lambda c, since, limit=300: [body])
+
+    # The turn and the changed entry are two new things.
+    assert mail_sync.pull_new() == 2
+    assert mail_sync.pull_new() == 0  # the same bundle delivered twice is a no-op
+
+    with session() as s:
+        capture = s.query(Capture).filter(Capture.sync_id == "bundle-turn").one()
+        assert capture.raw_text == "Aus dem Bündel"
+        item = s.query(Item).filter(Item.sync_id == "bundle-item").one()
+        assert item.title == "Geänderter Eintrag"
+
+
+def test_every_change_of_an_entry_reaches_the_mail(monkeypatch):
+    """Each field that travels must change the fingerprint — otherwise the
+    change stays on this machine for ever."""
+    configure(mail_sync_batch_size="1")
+    item = items_service.create(ItemType.TASK, "Titel")
+    assert mail_sync.push_pending(force=True) == 0  # first run hashes the backlog silently
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(mail_sync, "smtp_send", lambda c, subject, body: sent.append((subject, body)))
+
+    changes = (
+        ("title", "Neuer Titel"),
+        ("notes", "Mit Text"),
+        ("category", "Arbeit"),
+        ("tags", ["kunde"]),
+        ("due_at", datetime(2026, 11, 6, 12, 0)),
+        ("end_at", datetime(2026, 11, 6, 13, 0)),
+        ("all_day", True),
+        ("priority", Priority.LOW),
+        ("recurrence", "weekly:1"),
+        ("done", True),
+        ("done_at", datetime(2026, 11, 6, 12, 0)),
+        ("archived_at", datetime(2026, 11, 6, 12, 0)),
+    )
+    for number, (field, value) in enumerate(changes, start=1):
+        items_service.update(item.id, **{field: value})
+        assert mail_sync.push_pending() == 1, f"{field} reaches the other instance"
+        assert len(sent) == number
+
+    event = mail_sync.decode_payload(
+        mail_sync.decrypt("correct horse battery staple", sent[-1][1])
+    )
+    snapshot = event["items"][0]
+    assert snapshot["title"] == "Neuer Titel"
+    assert snapshot["notes"] == "Mit Text"
+    assert snapshot["category"] == "Arbeit"
+    assert snapshot["tags"] == ["kunde"]
+    assert snapshot["dueAt"] is not None
+    assert snapshot["endAt"] is not None
+    assert snapshot["allDay"] is True
+    assert snapshot["priority"] == "LOW"
+    assert snapshot["recurrence"] == "weekly:1"
+    assert snapshot["done"] is True
+    assert snapshot["doneAt"] is not None
+    assert snapshot["archivedAt"] is not None
+
+
+def test_an_archived_entry_arrives_as_archived(monkeypatch):
+    configure()
+    item = items_service.create(ItemType.TASK, "Weg damit")
+    snapshot = mail_sync._wire_item(item)
+    snapshot["archivedAt"] = int(datetime.now().timestamp() * 1000)
+    event = {
+        "v": 1,
+        "kind": "items",
+        "eventId": "archive-event",
+        "instance": "other-device",
+        "createdAt": int(datetime.now().timestamp() * 1000),
+        "items": [snapshot],
+    }
+    body = mail_sync.encrypt(
+        "correct horse battery staple", json.dumps(event, ensure_ascii=False)
+    )
+    monkeypatch.setattr(mail_sync, "imap_fetch", lambda c, since, limit=300: [body])
+
+    mail_sync.pull_new()
+
+    with session() as s:
+        assert s.get(Item, item.id).archived_at is not None
 
 
 def test_an_item_event_updates_the_entry_and_writes_a_history_line(monkeypatch):
@@ -495,7 +653,7 @@ def test_a_completed_item_event_marks_it_done(monkeypatch):
 
 def test_run_reports_both_directions(monkeypatch):
     configure()
-    monkeypatch.setattr(mail_sync, "push_pending", lambda: 2)
+    monkeypatch.setattr(mail_sync, "push_pending", lambda **kwargs: 2)
     monkeypatch.setattr(mail_sync, "pull_new", lambda: 3)
 
     report = mail_sync.run()
@@ -508,7 +666,7 @@ def test_run_reports_both_directions(monkeypatch):
 def test_a_failing_send_does_not_stop_the_import(monkeypatch):
     configure()
 
-    def boom():
+    def boom(**kwargs):
         raise OSError("smtp down")
 
     monkeypatch.setattr(mail_sync, "push_pending", boom)
@@ -524,14 +682,14 @@ def test_a_failing_send_does_not_stop_the_import(monkeypatch):
 def test_calendar_mirrors_are_never_mailed(monkeypatch):
     """Both instances subscribe to the same .ics; a mirror is not a change."""
     configure()
-    assert mail_sync.push_item_events() == 0  # baseline
+    assert mail_sync.push_pending(force=True) == 0  # baseline
     with session() as s:
         s.add(Item(type=ItemType.APPOINTMENT, title="Refinement", category="Kalender"))
         s.add(Item(type=ItemType.APPOINTMENT, title="Kickoff", external_source="ics"))
     sent: list[tuple[str, str]] = []
     monkeypatch.setattr(mail_sync, "smtp_send", lambda c, subject, body: sent.append((subject, body)))
 
-    assert mail_sync.push_item_events() == 0
+    assert mail_sync.push_pending(force=True) == 0
     assert sent == []
 
 

@@ -114,6 +114,21 @@ async function exportNow() {
   } catch (error) { notify(t('settings.export.failed', { error: error.message }), 'error') }
   finally { busy.exportNow = false }
 }
+// A click on the backup folder shows it in the file manager of the system.
+async function openFolder(path) {
+  if (!path) return
+  try {
+    await api('/api/open-folder', { method: 'POST', body: JSON.stringify({ path }) })
+  } catch (error) { notify(error.message, 'error') }
+}
+// The folder icon opens the dialog of the system — the folder picked there
+// is written into the field.
+async function pickFolder(field) {
+  try {
+    const result = await api('/api/pick-folder', { method: 'POST', body: JSON.stringify({ title: field.label }) })
+    if (result.path) save(field.key, result.path)
+  } catch (error) { notify(error.message, 'error') }
+}
 function exportJson() {
   if (busy.export) return
   busy.export = true
@@ -222,6 +237,19 @@ watch(() => store.dataTick, load)
               </div>
             </div>
 
+            <div v-else-if="field.key === 'export_dir'" class="setting setting-openable" @click="openFolder(field.value)">
+              <div class="setting-context">
+                <label class="setting-label" :for="`setting-${field.key}`">{{ field.label }}</label>
+                <div v-if="field.hint" class="hint">{{ field.hint }}</div>
+              </div>
+              <div class="setting-control">
+                <div class="field-wrap">
+                  <input :id="`setting-${field.key}`" type="text" :value="field.value || ''" :placeholder="field.placeholder || ''" @click.stop @change="save(field.key, $event.target.value)">
+                  <button class="field-icon" :title="t('settings.export_dir.pick')" @click.stop="pickFolder(field)"><Icon name="folder" :size="18" /></button>
+                </div>
+              </div>
+            </div>
+
             <div v-else-if="!serverParts.has(field.key)" class="setting">
               <div class="setting-context">
                 <label class="setting-label" :for="`setting-${field.key}`">{{ field.label }}</label>
@@ -233,15 +261,19 @@ watch(() => store.dataTick, load)
                   <span class="switch-state">{{ t(field.value === '1' ? 'settings.toggle.on' : 'settings.toggle.off') }}</span>
                 </div>
                 <div v-else-if="field.kind === 'select'" class="setting-row">
-                  <DropdownSelect :id="`setting-${field.key}`" :model-value="field.value" :options="field.options || []" @change="save(field.key, $event)" />
-                  <button v-if="field.reloadable" class="icon-btn" :disabled="modelBusy(field.key)" :title="t('settings.model.reload')" @click="reloadModels(field.key)">
-                    <span v-if="modelBusy(field.key)" class="spinner"></span>
-                    <Icon v-else name="refresh" :size="19" />
-                  </button>
+                  <div class="field-wrap boxed">
+                    <DropdownSelect :id="`setting-${field.key}`" :model-value="field.value" :options="field.options || []" @change="save(field.key, $event)" />
+                    <button v-if="field.reloadable" class="field-icon" :disabled="modelBusy(field.key)" :title="t('settings.model.reload')" @click="reloadModels(field.key)">
+                      <span v-if="modelBusy(field.key)" class="spinner"></span>
+                      <Icon v-else name="refresh" :size="18" />
+                    </button>
+                  </div>
                 </div>
                 <div v-else class="setting-row">
-                  <input :id="`setting-${field.key}`" :type="field.kind === 'password' && !secrets[field.key] ? 'password' : 'text'" :value="field.value || ''" :placeholder="field.placeholder || ''" :disabled="field.disabled" @change="save(field.key, $event.target.value)">
-                  <button v-if="field.kind === 'password'" class="icon-btn" :title="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')" @click="toggleSecret(field.key)"><Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="19" /></button>
+                  <div class="field-wrap">
+                    <input :id="`setting-${field.key}`" :type="field.kind === 'password' && !secrets[field.key] ? 'password' : 'text'" :value="field.value || ''" :placeholder="field.placeholder || ''" :disabled="field.disabled" @change="save(field.key, $event.target.value)">
+                    <button v-if="field.kind === 'password'" class="field-icon" :title="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')" @click="toggleSecret(field.key)"><Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="18" /></button>
+                  </div>
                 </div>
               </div>
             </div>

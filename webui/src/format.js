@@ -1,13 +1,10 @@
 import { store, t } from './store'
 import { api } from './api'
+import { escapeHtml, renderInline, renderMarkdown } from './markdown'
 
 export const locale = () => store.language === 'de' ? 'de-DE' : 'en-GB'
 
-export function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[ch]))
-}
+export { escapeHtml }
 
 // Turns links into real anchors: "[label](https://…)" and bare "https://…".
 // The text is escaped before, so the href only contains safe characters.
@@ -28,18 +25,10 @@ export function richText(value) {
   return linkify(escapeHtml(value))
 }
 
-// The inline markdown of a text: bold, code and links. Code spans are taken
-// out first (no links inside code), the bold markers stay so a link inside
-// **bold** is still recognised.
+// The inline markdown of a text: emphasis, code, highlights and links.
+// The full renderer in markdown.js knows all of them.
 export function inlineMarkdown(value) {
-  const codes = []
-  let text = escapeHtml(value).replace(/`([^`]+)`/g, (match, code) => {
-    codes.push(code)
-    return `\u0000${codes.length - 1}\u0000`
-  })
-  text = linkify(text)
-  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-  return text.replace(/\u0000(\d+)\u0000/g, (match, index) => `<code>${codes[Number(index)]}</code>`)
+  return renderInline(value)
 }
 
 // True when the user has marked text with the mouse — clicks on rows must
@@ -151,7 +140,7 @@ export function itemFacts(item) {
   const facts = []
   if (item.created_at) {
     const stamp = dateTime(item.created_at)
-    facts.push({ icon: 'save', title: t('item.created', { date: stamp }), text: stamp })
+    facts.push({ icon: 'capture', title: t('item.created', { date: stamp }), text: stamp })
   }
   if (item.done && item.done_at) {
     const stamp = dateTime(item.done_at)
@@ -218,44 +207,13 @@ export function plainTextMarkdown(text) {
   }).filter(Boolean).join('\n')
 }
 
+// A text as markdown — headings, lists, tables, code, info boxes and all.
 export function markdown(text) {
-  if (!text) return ''
-  const lines = String(text).replace(/\r/g, '').split('\n')
-  const out = []
-  let list = false
-  const closeList = () => { if (list) { out.push('</ul>'); list = false } }
-  const inline = (value) => inlineMarkdown(value)
-  for (const raw of lines) {
-    const line = raw.trimEnd()
-    if (!line.trim()) { closeList(); continue }
-    if (line.startsWith('### ')) { closeList(); out.push(`<h3>${inline(line.slice(4))}</h3>`); continue }
-    if (line.startsWith('## ')) { closeList(); out.push(`<h2>${inline(line.slice(3))}</h2>`); continue }
-    if (line.startsWith('# ')) { closeList(); out.push(`<h1>${inline(line.slice(2))}</h1>`); continue }
-    if (/^[-*] /.test(line)) {
-      if (!list) { out.push('<ul>'); list = true }
-      out.push(`<li>${inline(line.slice(2))}</li>`)
-      continue
-    }
-    closeList()
-    out.push(`<p>${inline(line)}</p>`)
-  }
-  closeList()
-  return `<div class="markdown">${out.join('')}</div>`
+  return renderMarkdown(text)
 }
 
 export function prose(text) {
-  const blocks = []
-  const inline = (value) => inlineMarkdown(value)
-  for (const paragraph of String(text || '').split('\n\n')) {
-    const lines = paragraph.split('\n').map((line) => line.trim()).filter(Boolean)
-    if (!lines.length) continue
-    if (lines.every((line) => line.startsWith('- '))) {
-      blocks.push(`<ul>${lines.map((line) => `<li>${inline(line.slice(2))}</li>`).join('')}</ul>`)
-    } else {
-      blocks.push(`<p>${inline(lines.join(' '))}</p>`)
-    }
-  }
-  return `<div class="markdown">${blocks.join('')}</div>`
+  return renderMarkdown(text)
 }
 
 export function formatSize(value) {

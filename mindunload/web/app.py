@@ -8,6 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import shutil
+import subprocess
+import sys
 import uuid
 import webbrowser
 from contextlib import asynccontextmanager
@@ -120,6 +124,14 @@ class OpenUrlIn(BaseModel):
     url: str = ""
 
 
+class OpenFolderIn(BaseModel):
+    path: str = ""
+
+
+class PickFolderIn(BaseModel):
+    title: str = ""
+
+
 def _open_external(url: str) -> bool:
     """Open a link in the system browser.
 
@@ -132,6 +144,66 @@ def _open_external(url: str) -> bool:
         raise HTTPException(400, "only http and https links can be opened")
     webbrowser.open(text, new=2)
     return True
+
+
+def _open_folder(path: str) -> bool:
+    """Show a folder in the file manager of the system.
+
+    The backup folder of the settings is a path on this machine — a click on
+    it should open the file manager there. Only existing folders are opened,
+    and the path is handed to the system as an argument, never as a command.
+    """
+    target = Path(str(path or "").strip()).expanduser()
+    if not target.is_dir():
+        raise HTTPException(400, "folder does not exist")
+    if sys.platform == "win32":
+        os.startfile(str(target))  # type: ignore[attr-defined]  # noqa: S606
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(target)])
+    else:
+        subprocess.Popen(["xdg-open", str(target)])
+    return True
+
+
+def _pick_folder(title: str) -> str:
+    """Let the user pick a folder with the dialog of the system.
+
+    The dialog of the desktop is the file manager the user already knows.
+    The chosen folder comes back as a path; an empty answer means the user
+    cancelled.
+    """
+    heading = str(title or "")[:120].replace('"', "'")
+    if sys.platform == "win32":
+        script = (
+            "Add-Type -AssemblyName System.Windows.Forms;"
+            "$d = New-Object System.Windows.Forms.FolderBrowserDialog;"
+            f"$d.Description = '{heading}';"
+            "if ($d.ShowDialog() -eq 'OK') { $d.SelectedPath }"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script],
+            capture_output=True, text=True, timeout=600,
+        )
+        return result.stdout.strip()
+    if sys.platform == "darwin":
+        script = f'POSIX path of (choose folder with prompt "{heading}")'
+        result = subprocess.run(
+            ["osascript", "-e", script], capture_output=True, text=True, timeout=600,
+        )
+        return result.stdout.strip()
+    for command in (
+        ["zenity", "--file-selection", "--directory", f"--title={heading}"],
+        ["kdialog", "--getexistingdirectory", ".", heading],
+    ):
+        if shutil.which(command[0]) is None:
+            continue
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode == 0:
+            return result.stdout.strip()
+    raise HTTPException(501, "this system has no folder dialog")
 
 
 def _item_type(value: str) -> ItemType:
@@ -313,6 +385,14 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     @app.post("/api/open-url")
     def open_url(payload: OpenUrlIn):
         return {"opened": _open_external(payload.url)}
+
+    @app.post("/api/open-folder")
+    def open_folder(payload: OpenFolderIn):
+        return {"opened": _open_folder(payload.path)}
+
+    @app.post("/api/pick-folder")
+    def pick_folder(payload: PickFolderIn):
+        return {"path": _pick_folder(payload.title)}
 
     @app.get("/api/events")
     def events(since: int = 0):

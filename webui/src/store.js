@@ -12,7 +12,7 @@ export const store = reactive({
   currentKey: 'nav.today',
   search: '',
   searchHandler: null,
-  page: { title: '', subtitle: '', searchable: false, action: null, searchAction: null },
+  page: { title: '', subtitle: '', searchable: false, action: null, searchAction: null, count: null },
   filters: { TASK: 'open', IDEA: 'open', GOAL: 'open', NOTE: 'open', SHOPPING_ITEM: 'open' },
   expanded: new Set(),
   shoppingCollapsed: new Set(),
@@ -20,6 +20,9 @@ export const store = reactive({
   chatWidth: 0,
   searchOpen: false,
   focusItemId: null,
+  // The read-only detail shown in the right panel of the list views.
+  // Distinct from `dialog`: the detail is a peek, the dialog is the editor.
+  detail: null,
   briefingOpen: false,
   planOpen: false,
   historyOpen: false,
@@ -69,8 +72,27 @@ export function navigate(key, keepSearch = false) {
   store.focusItemId = null
   store.searchHandler = null
   store.dialog = null
+  // The detail panel belongs to one view — leaving the view closes it.
+  store.detail = null
   store.viewTick += 1
   updateCounts()
+}
+
+// Open the read-only detail of an entry. The list views call this when an
+// entry is clicked; the editor is reached via the "Edit" button on the
+// detail panel. A fresh copy is fetched so notes, tags and times match the
+// backend, not whatever the list had cached.
+export async function showDetail(item) {
+  if (!item) { store.detail = null; return }
+  try {
+    store.detail = await api(`/api/items/${item.id}`)
+  } catch (_) {
+    store.detail = item
+  }
+}
+
+export function closeDetail() {
+  store.detail = null
 }
 
 // Where an entry of this type lives. A changed type moves the entry there.
@@ -92,7 +114,7 @@ export function showItemIn(type, id) {
 }
 
 export function setPage(page) {
-  store.page = { title: '', subtitle: '', searchable: false, action: null, searchAction: null, ...page }
+  store.page = { title: '', subtitle: '', searchable: false, action: null, searchAction: null, count: null, ...page }
 }
 
 export function refreshCurrent() {
@@ -107,16 +129,22 @@ export function refreshData() {
   updateCounts()
 }
 
+// Every notice disappears on its own after thirty seconds — a reminder from
+// the backend, a confirmation, an error. Nothing stays on the screen longer
+// than a glance needs.
+const NOTICE_LIFETIME = 30000
+
 export function notify(message, kind = 'info', actionLabel = '', action = null) {
   if (!message) return
-  const entry = { id: ++noticeId, message, kind, actionLabel, action }
+  pushNotice({ id: ++noticeId, message, kind, actionLabel, action })
+}
+
+// A notice from the backend (a reminder, "mailbox synced") goes the same way
+// as one the app itself raises.
+export function pushNotice(entry) {
   store.notices.push(entry)
   store.notices = store.notices.slice(-3)
-  if (kind !== 'error') {
-    setTimeout(() => {
-      store.notices = store.notices.filter((item) => item.id !== entry.id)
-    }, 6000)
-  }
+  setTimeout(() => dismissNotice(entry.id), NOTICE_LIFETIME)
 }
 
 export function dismissNotice(id) {

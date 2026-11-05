@@ -1,11 +1,17 @@
 """Encrypted chat sync between instances through one shared mail mailbox.
 
-The desktop counterpart of the Android feature: every finished chat entry is
-sent as its own encrypted mail, and the same mailbox is scanned over IMAP for
-entries from the other instances. Both sides use the same wire format
+The desktop counterpart of the Android feature: the finished chat entries and
+the entries that changed are collected and travel together in one encrypted
+mail, and the same mailbox is scanned over IMAP for entries from the other
+instances. Both sides use the same wire format
 (`MU1.<salt>.<iv>.<ciphertext+tag>`), so a phone and a desktop can share a
 mailbox — the payload is AES-256-GCM with a key derived from a shared secret
 via PBKDF2-HMAC-SHA256, exactly what `sync/SyncCrypto.kt` does on Android.
+
+Nothing leaves the machine right away: the entries gather in the outbox and
+are sent in one mail once the threshold is reached. The sync routine may send
+fewer entries than the threshold asks for — a collected mail must not wait
+forever.
 
 Deduplication is by `Capture.sync_id`, not by mail id: a provider can deliver a
 mail twice, a sender can retry after a timeout, and a sent copy may land in the
@@ -63,6 +69,9 @@ SCAN_OVERLAP = timedelta(days=1)
 # WorkManager's minimum interval on Android; keeping the same rhythm on both
 # sides means "sync" means the same thing whichever device is open.
 SYNC_INTERVAL = timedelta(minutes=15)
+# How many entries gather before they travel in one mail. The sync routine
+# may send fewer — the mail waits for the threshold, not forever.
+DEFAULT_BATCH_SIZE = 10
 WIRE_VERSION = 1
 TIME_LIMIT = 20  # seconds for every SMTP/IMAP operation
 
@@ -269,6 +278,12 @@ def payload(
 
 
 def _canonical(source: dict) -> dict:
+    """Every field that travels — and every field whose change must be noticed.
+
+    A field that is missing here does not change the fingerprint, so a change
+    of it would never reach the other instance: the end of an appointment and
+    the all-day flag belong here just as much as the title.
+    """
     tags = source.get("tags")
     return {
         "type": str(source.get("type") or ""),
@@ -277,6 +292,8 @@ def _canonical(source: dict) -> dict:
         "category": source.get("category"),
         "priority": str(source.get("priority") or "NONE"),
         "dueAt": source.get("dueAt"),
+        "endAt": source.get("endAt"),
+        "allDay": bool(source.get("allDay")),
         "listName": source.get("listName"),
         "quantity": source.get("quantity"),
         "tags": sorted(str(tag) for tag in tags) if isinstance(tags, list) else [],
@@ -307,10 +324,21 @@ def decode_payload(raw: str) -> dict | None:
         return None
     if not str(entry.get("instance") or "").strip():
         return None
-    if str(entry.get("kind") or "chat") == "items":
+    kind = str(entry.get("kind") or "chat")
+    if kind == "items":
         if not str(entry.get("eventId") or "").strip():
             return None
         if not isinstance(entry.get("items"), list) or not entry["items"]:
+            return None
+        return entry
+    if kind == "bundle":
+        # The collected mail: several finished turns and the changed entries
+        # travel together in one envelope.
+        if not str(entry.get("eventId") or "").strip():
+            return None
+        captures = entry.get("captures")
+        items = entry.get("items")
+        if not isinstance(captures, list) and not isinstance(items, list):
             return None
         return entry
     if not str(entry.get("syncId") or "").strip():
@@ -565,11 +593,43 @@ def summary_for_desktop(raw: str) -> dict:
 # --- outbox -----------------------------------------------------------------
 
 
-def push_pending(limit: int = 5) -> int:
-    """Send every finished entry that is still in the outbox. Returns the count."""
+@dataclass(frozen=True)
+class Outgoing:
+    """What waits to leave the machine, collected for a single mail."""
+
+    captures: list[dict]
+    capture_ids: list[int]
+    items: list[dict]
+    item_ids: list[int]
+    item_hashes: list[str]
+
+    @property
+    def count(self) -> int:
+        return len(self.captures) + len(self.items)
+
+
+def batch_size() -> int:
+    """How many entries have to gather before they leave in one mail."""
+    raw = str(settings.get("mail_sync_batch_size") or "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        value = DEFAULT_BATCH_SIZE
+    return max(1, value)
+
+
+def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoing:
+    """Gather the finished turns and the changed entries for the next mail.
+
+    Nothing is sent here — the collection is the outbox. The turns and the
+    entries that changed travel in one mail; the entries that already
+    travelled with a turn are left out, their mail would only repeat what the
+    turn carries.
+    """
     config_ = config()
+    empty = Outgoing([], [], [], [], [])
     if not config_.is_complete:
-        return 0
+        return empty
 
     with session() as s:
         rows = list(
@@ -581,10 +641,12 @@ def push_pending(limit: int = 5) -> int:
                     Capture.status == CaptureStatus.DONE,
                 )
                 .order_by(Capture.id)
-                .limit(limit)
+                .limit(limit_captures)
             ).all()
         )
-        outgoing = []
+        captures: list[dict] = []
+        capture_ids: list[int] = []
+        carried: set[int] = set()
         for capture, message in rows:
             if not capture.sync_id:
                 continue
@@ -595,93 +657,92 @@ def push_pending(limit: int = 5) -> int:
                     .order_by(Item.id)
                 ).all()
             )
-            outgoing.append(
-                (
-                    capture.id,
-                    capture.mode.value,
-                    [item.id for item in items],
-                    payload(capture, message, config_.instance_id, items),
-                )
-            )
+            captures.append(payload(capture, message, config_.instance_id, items))
+            capture_ids.append(capture.id)
+            carried.update(item.id for item in items)
 
-    sent = 0
-    for capture_id, mode, item_ids, entry in outgoing:
-        body = encrypt(
-            config_.secret,
-            json.dumps(entry, ensure_ascii=False),
-        )
-        smtp_send(config_, f"{SUBJECT_MARKER} {mode}", body)
-        with session() as s:
-            row = s.get(Capture, capture_id)
-            if row is not None:
-                row.synced_at = datetime.now()
-            # The entries travelled with the chat mail; a separate event would
-            # only repeat what the bubble already carried.
-            for item_id in item_ids:
-                item = s.get(Item, item_id)
-                if item is not None:
-                    item.sync_hash = _item_hash(item)
-        sent += 1
-    if sent:
-        settings.set("mail_sync_last_activity", datetime.now().isoformat())
-    return sent
+        all_items = list(s.scalars(select(Item).order_by(Item.id)).all())
+        changed: list[tuple[int, str, dict]] = []
+        if settings.get("mail_sync_items_initialized") != "1":
+            # First run: remember the state of the existing backlog instead of
+            # sending every entry that was created before the sync existed.
+            for item in all_items:
+                item.sync_hash = _item_hash(item)
+            settings.set("mail_sync_items_initialized", "1")
+        else:
+            for item in all_items:
+                if not item.sync_id or item.id in carried:
+                    continue
+                if item.category == CALENDAR_CATEGORY or item.external_source in CALENDAR_SOURCES:
+                    continue
+                hash_ = _item_hash(item)
+                if item.sync_hash == hash_:
+                    continue
+                changed.append((item.id, hash_, _wire_item(item)))
+                if len(changed) >= limit_items:
+                    break
+
+    return Outgoing(
+        captures=captures,
+        capture_ids=capture_ids,
+        items=[snapshot for _id, _hash, snapshot in changed],
+        item_ids=[item_id for item_id, _hash, _snapshot in changed],
+        item_hashes=[hash_ for _id, hash_, _snapshot in changed],
+    )
 
 
-# --- item events -------------------------------------------------------------
+def push_pending(limit: int = 50, force: bool = False) -> int:
+    """Send what was collected — in one mail.
 
-
-def push_item_events(limit: int = 40) -> int:
-    """One mail for the entries whose state changed since it was last sent."""
+    The entries gather first: nothing leaves the machine before the threshold
+    is reached. The sync routine may force the mail and send fewer entries
+    than the threshold asks for. Returns how many entries travelled.
+    """
     config_ = config()
     if not config_.is_complete:
         return 0
 
-    with session() as s:
-        items = list(s.scalars(select(Item).order_by(Item.id)).all())
-        if settings.get("mail_sync_items_initialized") != "1":
-            # First run: remember the state of the existing backlog instead of
-            # sending every entry that was created before the sync existed.
-            for item in items:
-                item.sync_hash = _item_hash(item)
-            settings.set("mail_sync_items_initialized", "1")
-            return 0
-        changed = []
-        for item in items:
-            if not item.sync_id:
-                continue
-            if item.category == CALENDAR_CATEGORY or item.external_source in CALENDAR_SOURCES:
-                continue
-            hash_ = _item_hash(item)
-            if item.sync_hash == hash_:
-                continue
-            changed.append((item.id, hash_, _wire_item(item)))
-            if len(changed) >= limit:
-                break
-
-    if not changed:
+    outgoing = collect_outgoing(limit_captures=limit)
+    if outgoing.count == 0:
         return 0
-    # One mail for the batch: a provider rate-limits a burst of dozens of messages,
-    # and every one of them costs an SMTP connection.
+    if not force and outgoing.count < batch_size():
+        # Not enough yet — the entries wait for the next turn or for the sync.
+        return 0
+
+    # One mail for the batch: a provider rate-limits a burst of dozens of
+    # messages, and every one of them costs an SMTP connection.
     event = {
         "v": WIRE_VERSION,
-        "kind": "items",
+        "kind": "bundle",
         "eventId": uuid.uuid4().hex,
         "instance": config_.instance_id,
         "createdAt": _millis(datetime.now()),
-        "items": [snapshot for _id, _hash, snapshot in changed],
+        "captures": outgoing.captures,
+        "items": outgoing.items,
     }
     smtp_send(
         config_,
-        f"{SUBJECT_MARKER} ITEMS",
+        f"{SUBJECT_MARKER} BUNDLE",
         encrypt(config_.secret, json.dumps(event, ensure_ascii=False)),
     )
     with session() as s:
-        for item_id, hash_, _snapshot in changed:
+        sent_at = datetime.now()
+        for capture_id in outgoing.capture_ids:
+            row = s.get(Capture, capture_id)
+            if row is not None:
+                row.synced_at = sent_at
+        for item_id, hash_ in zip(outgoing.item_ids, outgoing.item_hashes):
             item = s.get(Item, item_id)
             if item is not None:
                 item.sync_hash = hash_
+        # The entries that travelled with a turn need no separate event.
+        for capture_id in outgoing.capture_ids:
+            for item in s.scalars(
+                select(Item).where(Item.source_capture_id == capture_id)
+            ).all():
+                item.sync_hash = _item_hash(item)
     settings.set("mail_sync_last_activity", datetime.now().isoformat())
-    return 1
+    return outgoing.count
 
 
 # --- inbox ------------------------------------------------------------------
@@ -725,6 +786,12 @@ def pull_new(limit: int = 300) -> int:
             if handled and uid:
                 imported_uids.append(uid)
             continue
+        if str(entry.get("kind") or "chat") == "bundle":
+            imported, handled = _import_bundle(entry, scan_started)
+            received += imported
+            if handled and uid:
+                imported_uids.append(uid)
+            continue
         if _import_entry(entry, scan_started):
             received += 1
         # True means new, False means this sync id already existed. Either way
@@ -751,6 +818,36 @@ def pull_new(limit: int = 300) -> int:
     if received:
         settings.set("mail_sync_last_activity", datetime.now().isoformat())
     return received
+
+
+def _import_bundle(entry: dict, imported_at: datetime) -> tuple[int, bool]:
+    """Store a bundle: its turns like single mails, its entries like an event.
+
+    The turns carry their own entries; the separate list holds the entries
+    that changed without a new turn. Returns ``(imported, handled)`` —
+    ``handled`` means the mail has done its job and may be deleted.
+    """
+    imported = 0
+    handled = False
+    for capture in entry.get("captures") or []:
+        if isinstance(capture, dict) and capture.get("syncId"):
+            handled = True
+            if _import_entry(capture, imported_at):
+                imported += 1
+    items = [raw for raw in (entry.get("items") or []) if isinstance(raw, dict)]
+    if items:
+        handled = True
+        changed, _handled = _apply_item_event(
+            {
+                "eventId": str(entry.get("eventId") or ""),
+                "createdAt": entry.get("createdAt"),
+                "items": items,
+            },
+            imported_at,
+        )
+        if changed:
+            imported += 1
+    return imported, handled
 
 
 def _import_entry(entry: dict, imported_at: datetime) -> bool:
@@ -1031,14 +1128,11 @@ def run() -> SyncReport:
     # Both directions are attempted independently: a provider that refuses SMTP
     # must not also block the import of entries from the other instances.
     try:
-        sent = push_pending()
+        # The sync routine forces the mail: what has gathered travels now,
+        # even when the threshold is not reached yet.
+        sent = push_pending(force=True)
     except Exception as error:  # noqa: BLE001 — the report carries every failure
         log.warning("mail sync send failed", exc_info=True)
-        errors.append(str(error) or type(error).__name__)
-    try:
-        sent += push_item_events()
-    except Exception as error:  # noqa: BLE001
-        log.warning("item sync send failed", exc_info=True)
         errors.append(str(error) or type(error).__name__)
     try:
         received = pull_new()

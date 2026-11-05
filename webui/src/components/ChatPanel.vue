@@ -16,7 +16,8 @@ const MAX_WIDTH = 1200
 const STORAGE_KEY = 'mindunload.chatWidth'
 
 const width = computed(() => store.chatWidth)
-const panelStyle = computed(() => (width.value ? { flexBasis: `${width.value}px` } : null))
+// The workspace is a grid: the panel fills its own column. The dragged
+// width goes into the store and becomes the width of that column.
 
 function remember(value) {
   store.chatWidth = value
@@ -76,7 +77,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="chatPanel" class="chat-panel" :style="panelStyle">
+  <section ref="chatPanel" class="chat-panel">
     <div class="chat-resizer" :title="t('chat.panel.resize')" @mousedown="onPointerDown"></div>
     <div class="chat-panel-head">
       <span class="page-title-icon"><Icon name="chat" :size="22" /></span>

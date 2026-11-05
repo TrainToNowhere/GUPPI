@@ -99,6 +99,9 @@ DEFAULTS: dict[str, str] = {
     "mail_sync_imap_port": "993",
     "mail_sync_imap_security": "SSL",
     "mail_sync_secret": "",
+    # How many entries gather before they travel in one mail. The sync
+    # routine may send fewer — the mail waits for the threshold, not forever.
+    "mail_sync_batch_size": "10",
     # A random seed, mixed with this machine's identity — see mail_sync.instance_id.
     "mail_sync_instance_seed": "",
     # ISO timestamps of the last scan / attempt, and the last error shown in

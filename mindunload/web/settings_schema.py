@@ -353,6 +353,14 @@ def build() -> dict:
             section=t("settings.section.mail_account"),
         ),
         _field(
+            "mail_sync_batch_size",
+            "text",
+            t("settings.mail.batch_size"),
+            values.get("mail_sync_batch_size") or str(mail_sync.DEFAULT_BATCH_SIZE),
+            t("settings.mail.batch_size.hint"),
+            section=t("settings.section.mail_account"),
+        ),
+        _field(
             "mail_sync_address",
             "text",
             t("settings.mail.address"),

@@ -1,10 +1,11 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { store, t, setPage, openItemDialog, updateCounts } from '../store'
+import { store, t, setPage, openItemDialog, showDetail, closeDetail, updateCounts } from '../store'
 import { api } from '../api'
 import { dateTime, hasTextSelection, isLinkClick } from '../format'
 import Icon from '../components/Icon.vue'
 import ItemEditor from '../components/ItemEditor.vue'
+import ItemDetail from '../components/ItemDetail.vue'
 
 const items = ref([])
 const inlineEditor = computed(() => Boolean(store.dialog?.inline))
@@ -15,6 +16,8 @@ const counts = computed(() => ({
   done: items.value.filter(i => i.done).length,
   all: items.value.length,
 }))
+// The header badge counts the open purchases — what's left to buy.
+const openCount = computed(() => counts.value.open)
 const groups = computed(() => {
   const visible = items.value.filter(item => filter.value === 'all' || (filter.value === 'open' ? !item.done : item.done))
   const map = new Map()
@@ -33,7 +36,8 @@ async function load() {
     subtitle: t('shopping.subtitle', { lists: groups.value.length, open: counts.value.open }),
     searchable: true,
     onSearch: () => load(),
-    action: { label: t('shopping.new'), icon: 'plus', onClick: () => openItemDialog(null, 'SHOPPING_ITEM', { inline: true }) },
+    count: openCount.value,
+    action: { label: t('shopping.new'), icon: 'plus', onClick: () => openNew() },
   })
   store.searchHandler = () => load()
   if (store.focusItemId) {
@@ -46,11 +50,16 @@ function toggleGroup(name) {
   if (store.shoppingCollapsed.has(name)) store.shoppingCollapsed.delete(name)
   else store.shoppingCollapsed.add(name)
 }
-async function openShoppingItem(item, event) {
+async function open(item, event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
-  // The list can be older than the backend — the editor opens with fresh data.
-  const fresh = await api(`/api/items/${item.id}`).catch(() => item)
-  openItemDialog(fresh, 'SHOPPING_ITEM', { inline: true })
+  // Clicking the open row again closes the detail — there is no X button,
+  // the toggle is the way out.
+  if (store.detail?.id === item.id) { closeDetail(); return }
+  await showDetail(item)
+}
+function openNew() {
+  store.detail = null
+  openItemDialog(null, 'SHOPPING_ITEM', { inline: true })
 }
 async function toggleDone(item, done) {
   await api(`/api/items/${item.id}/done`, { method: 'POST', body: JSON.stringify({ done }) })
@@ -63,7 +72,7 @@ watch(() => store.dataTick, load)
 
 <template>
   <div class="page-fill">
-    <div class="split-page" :class="{ 'with-editor': inlineEditor }">
+    <div class="split-page">
       <section class="split-list">
         <div class="filters">
           <button v-for="key in ['open','done','all']" :key="key" class="chip" :class="{ active: filter === key }" @click="setFilter(key)">{{ t(`shopping.filter.${key}`, { n: counts[key] }) }}</button>
@@ -76,24 +85,28 @@ watch(() => store.dataTick, load)
               <span class="chevron" :style="{ transform: store.shoppingCollapsed.has(name) ? '' : 'rotate(180deg)' }"><Icon name="chevron" :size="18" /></span>
             </div>
             <template v-if="!store.shoppingCollapsed.has(name)">
-              <div class="hairline" style="margin:0"></div>
-              <template v-for="(item, index) in list" :key="item.id">
-                <div class="shopping-row" :class="{ focused: store.focusItemId === item.id, selected: inlineEditor && store.dialog?.item?.id === item.id }" :data-item-id="item.id" @click="openShoppingItem(item, $event)">
-                  <input class="checkbox" type="checkbox" :checked="item.done" @click.stop @change="toggleDone(item, $event.target.checked)">
-                  <div style="flex:1;min-width:0">
-                    <div class="item-title" :class="{ done: item.done }">{{ item.title }}</div>
-                    <div v-if="!inlineEditor && (item.notes || item.due_at)" class="item-meta">{{ [item.due_at ? dateTime(item.due_at) : '', item.notes || ''].filter(Boolean).join(' · ') }}</div>
+              <div class="shopping-items">
+                <div v-for="item in list" :key="item.id" class="shopping-row" :class="{ focused: store.focusItemId === item.id, selected: store.detail?.id === item.id }" :data-item-id="item.id" @click="open(item, $event)">
+                  <input class="checkbox" type="checkbox" :checked="item.done" :aria-label="t('item.done')" @click.stop @change="toggleDone(item, $event.target.checked)">
+                  <div class="shopping-row-body">
+                    <div class="shopping-row-title">
+                      <span class="item-title" :class="{ done: item.done }">{{ item.title }}</span>
+                      <span v-if="item.priority" class="priority" :class="item.priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
+                    </div>
+                    <div v-if="item.due_at" class="item-meta">
+                      <span v-if="item.due_at" class="shopping-row-meta-item"><Icon name="calendar" :size="13" />{{ dateTime(item.due_at) }}</span>
+                    </div>
                   </div>
-                  <span v-if="item.priority" class="priority" :class="item.priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
                 </div>
-                <div v-if="index < list.length - 1" class="hairline" style="margin:0"></div>
-              </template>
+              </div>
             </template>
           </div>
         </div>
       </section>
-      <section v-if="inlineEditor" class="split-editor">
-        <ItemEditor inline :key="editorKey" />
+      <section class="split-editor">
+        <ItemEditor v-if="inlineEditor" inline :key="editorKey" />
+        <ItemDetail v-else-if="store.detail" :item="store.detail" />
+        <div v-else class="item-detail-placeholder">{{ t('list.detail.placeholder') }}</div>
       </section>
     </div>
   </div>

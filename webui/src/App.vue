@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted } from 'vue'
-import { store, loadBootstrap, updateCounts, navigate, refreshData } from './store'
+import { store, loadBootstrap, updateCounts, navigate, refreshData, pushNotice } from './store'
 import { api } from './api'
 import { openLink } from './format'
 import TitleBar from './components/TitleBar.vue'
@@ -30,6 +30,16 @@ const viewByName = {
   'nav.settings': { component: SettingsView, props: {} },
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
+// The list views use a split-page layout (list left, detail/editor right).
+// The content area has to stay a non-scrolling flex container so the list
+// and the side panel can each manage their own scroll.
+const splitViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
+const isSplitView = computed(() => splitViews.has(store.currentKey))
+// The chat panel is a tile of the workspace grid: it takes 40 % of the
+// width. Dragging it changes the track, not the element.
+const workspaceStyle = computed(() => (
+  store.chatOpen && store.chatWidth ? { '--chat-track': `${store.chatWidth}px` } : null
+))
 let poll = null
 
 // Links inside entries and chats belong to the web: they open in the system
@@ -51,8 +61,8 @@ async function pollEvents() {
       store.lastEvent = Math.max(store.lastEvent, event.id)
       changed = true
       if (event.message && event.message !== 'capture done') {
-        store.notices.push({ id: Date.now() + Math.random(), message: event.message, kind: event.kind, actionLabel: '', action: null })
-        store.notices = store.notices.slice(-3)
+        // A reminder from the backend disappears on its own too.
+        pushNotice({ id: Date.now() + Math.random(), message: event.message, kind: event.kind, actionLabel: '', action: null })
       }
     }
     // The backend worked on something — the lists have to follow.
@@ -80,11 +90,11 @@ onUnmounted(() => {
 <template>
   <div v-if="store.bootstrap" class="app-shell">
     <TitleBar />
-    <div class="workspace">
+    <div class="workspace" :class="{ 'with-chat': store.chatOpen, 'with-search': store.searchOpen }" :style="workspaceStyle">
       <Sidebar />
       <main class="main">
         <PageHeader />
-        <div class="content-scroll" :class="{ 'split-scroll': store.dialog?.inline }">
+        <div class="content-scroll" :class="{ 'split-scroll': isSplitView }">
           <component :is="current.component" v-bind="current.props" :key="store.currentKey + ':' + store.viewTick" />
         </div>
         <PageAction />

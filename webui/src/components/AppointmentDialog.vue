@@ -121,8 +121,85 @@ async function undoMeetingSave() {
 </script>
 
 <template>
-  <div :class="inline ? 'item-editor' : 'modal-backdrop'" @click.self="inline ? null : closeDialog()">
-    <div class="modal" :class="{ 'item-editor-panel': inline }">
+  <!-- Der Editor in der rechten Spalte — gleicher Stil wie die Textanzeige:
+       Titel oben, Meta-Zeile darunter, Text unten. -->
+  <div v-if="inline" class="item-editor">
+    <div class="modal item-editor-panel editor-panel">
+      <div v-if="undoMessageId" class="meeting-save-banner">
+        <span>{{ t('meeting.auto_saved') }}</span>
+        <button class="btn ghost small" :disabled="undoing || saving || archiving" @click="undoMeetingSave">
+          <span v-if="undoing" class="spinner"></span>
+          {{ t('action.undo') }}
+        </button>
+      </div>
+      <div v-if="isOccurrence" class="muted editor-hint">{{ t('recurrence.edit.single') }}</div>
+      <div class="editor-title-row">
+        <input class="editor-title" v-model="form.title" :placeholder="t('item.title')" autofocus>
+        <button class="icon-pill-btn" :title="t('action.close')" :aria-label="t('action.close')" @click="closeDialog">
+          <Icon name="x" :size="16" />
+        </button>
+      </div>
+      <div class="editor-meta">
+        <div class="editor-meta-field">
+          <span class="editor-meta-label">{{ t('item.type') }}</span>
+          <DropdownSelect v-model="form.type" :options="typeOptions" />
+        </div>
+        <div class="editor-meta-field">
+          <span class="editor-meta-label">{{ t('item.priority') }}</span>
+          <DropdownSelect v-model="form.priority" :options="priorityOptions" />
+        </div>
+        <div class="editor-meta-field">
+          <span class="editor-meta-label">{{ t('item.due') }}</span>
+          <span class="datetime-pair">
+            <input v-model="form.due_date" type="date" :aria-label="t('item.date')">
+            <input v-model="form.due_time" type="time" :aria-label="t('item.time')">
+          </span>
+        </div>
+        <div class="editor-meta-field">
+          <span class="editor-meta-label">{{ t('item.end') }}</span>
+          <span class="datetime-pair">
+            <input v-model="form.end_date" type="date" :aria-label="t('item.date')">
+            <input v-model="form.end_time" type="time" :aria-label="t('item.time')">
+          </span>
+        </div>
+        <div v-if="!isOccurrence" class="editor-meta-field">
+          <span class="editor-meta-label">{{ t('item.recurrence') }}</span>
+          <DropdownSelect v-model="form.recurrence" :options="recurrenceOptionsList" />
+        </div>
+        <div class="editor-meta-field">
+          <span class="editor-meta-label">{{ t('item.category') }}</span>
+          <input v-model="form.category" :aria-label="t('item.category')">
+        </div>
+        <div class="editor-meta-field">
+          <span class="editor-meta-label">{{ t('item.tags.short') }}</span>
+          <input v-model="form.tags" :placeholder="t('item.tags.hint')" :aria-label="t('item.tags')">
+        </div>
+        <label v-if="editing && originalDuration > 0" class="editor-meta-field editor-meta-check">
+          <input v-model="keepDuration" type="checkbox">
+          <span class="editor-meta-label">{{ t('item.duration.keep') }}</span>
+        </label>
+      </div>
+      <div class="editor-notes">
+        <div class="editor-label">{{ t('item.notes') }}</div>
+        <textarea v-model="form.notes" spellcheck="false"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button v-if="editing && !isOccurrence" class="btn ghost" :disabled="archiving || saving || undoing" @click="archive">
+          <span v-if="archiving" class="spinner"></span>
+          {{ t('item.archive') }}
+        </button>
+        <button class="btn secondary" :disabled="saving || archiving || undoing" @click="closeDialog">{{ t('action.cancel') }}</button>
+        <button class="btn primary" :disabled="saving || archiving || undoing" @click="save">
+          <span v-if="saving" class="spinner"></span>
+          {{ t('action.save') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Der Editor als eigenes Fenster — der Kalender nutzt ihn so. -->
+  <div v-else class="modal-backdrop" @click.self="closeDialog()">
+    <div class="modal">
       <button class="icon-btn modal-close" :title="t('action.close')" @click="closeDialog"><Icon name="x" :size="20" /></button>
       <h2>{{ editing ? t('item.edit') : t('item.new') }}</h2>
       <div v-if="undoMessageId" class="meeting-save-banner">

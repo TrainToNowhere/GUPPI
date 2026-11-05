@@ -26,7 +26,7 @@ const open = ref(false)
 const triggerEl = ref(null)
 const menuEl = ref(null)
 const highlight = ref(-1)
-const position = ref({ top: 0, left: 0, width: 0, minWidth: 0 })
+const position = ref({ top: 0, left: 0, minWidth: 0 })
 
 const same = (a, b) => String(a ?? '') === String(b ?? '')
 const current = computed(() => props.options.find((item) => same(item.value, props.modelValue)) || null)
@@ -57,17 +57,17 @@ async function place() {
   const menu = menuEl.value
   if (!trigger || !menu) return
   const rect = trigger.getBoundingClientRect()
-  const width = Math.max(rect.width, props.minWidth)
-  // The width first: a too narrow menu wraps its labels and grows taller,
-  // which would decide the wrong side to open on.
-  position.value = { top: 0, left: Math.max(8, rect.left), width, minWidth: props.minWidth }
+  // The menu is as wide as its longest entry — a label must never be cut —
+  // but at least as wide as the button it belongs to.
+  position.value = { top: 0, left: Math.max(8, rect.left), minWidth: Math.max(rect.width, props.minWidth) }
   await nextTick()
+  const width = menu.offsetWidth
   const height = menu.offsetHeight
   const spaceBelow = window.innerHeight - rect.bottom
   const openAbove = spaceBelow < height + 16 && rect.top > spaceBelow
   const top = openAbove ? rect.top - height - 8 : rect.bottom + 8
   const left = Math.min(rect.left, window.innerWidth - width - 12)
-  position.value = { top: Math.max(8, top), left: Math.max(8, left), width, minWidth: props.minWidth }
+  position.value = { top: Math.max(8, top), left: Math.max(8, left), minWidth: Math.max(rect.width, props.minWidth) }
 }
 
 function select(value) {
@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
 
     <Teleport to="body">
       <div v-if="open" ref="menuEl" class="dropdown-menu" role="listbox"
-           :style="{ top: `${position.top}px`, left: `${position.left}px`, width: `${position.width}px`, minWidth: `${position.minWidth}px` }">
+           :style="{ top: `${position.top}px`, left: `${position.left}px`, minWidth: `${position.minWidth}px` }">
         <template v-for="group in groups" :key="group.key">
           <div v-if="group.group" class="dropdown-group">{{ group.group }}</div>
           <button v-for="option in group.options" :key="option.value" type="button" class="dropdown-item"
