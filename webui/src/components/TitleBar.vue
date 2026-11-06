@@ -1,5 +1,5 @@
 <script setup>
-import { store } from '../store'
+import {store} from '../store'
 import Icon from './Icon.vue'
 
 function drag(event) {
@@ -7,15 +7,27 @@ function drag(event) {
   event.preventDefault()
   window.pywebview?.api?.start_drag(event.screenX, event.screenY)
 }
-function maximize() { window.pywebview?.api?.toggle_maximize() }
-function minimize() { window.pywebview?.api?.minimize() }
-function close() { window.pywebview?.api?.close() }
+
+function maximize() {
+  window.pywebview?.api?.toggle_maximize()
+}
+
+function minimize() {
+  window.pywebview?.api?.minimize()
+}
+
+function close() {
+  window.pywebview?.api?.close()
+}
 </script>
 
 <template>
   <div class="titlebar">
-    <div class="titlebar-drag" @mousedown="drag" @dblclick="maximize">
-      <div class="brand" :aria-label="store.bootstrap?.brand || 'MindUnload Desktop'" :title="store.bootstrap?.brand || 'MindUnload Desktop'"><span class="brand-mark"><Icon name="wheelbarrow" :size="26" /></span></div>
+    <div class="titlebar-drag" @dblclick="maximize" @mousedown="drag">
+      <div :aria-label="store.bootstrap?.brand || 'MindUnload Desktop'" :title="store.bootstrap?.brand || 'MindUnload Desktop'"
+           class="brand"><span class="brand-mark"><Icon :size="26"
+                                                                                                  name="wheelbarrow"/></span>
+      </div>
     </div>
     <div class="titlebar-right">
       <div class="window-buttons">

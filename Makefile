@@ -4,6 +4,7 @@
 #   make            # set everything up (venv, dependencies, Ollama models) and start the app
 #   make setup      # only set up, without starting
 #   make run        # start the app (assumes a completed setup)
+#   make run-browser # start the app in the system browser
 #   make help       # every target with one line about it
 
 # --- Configuration -----------------------------------------------------------
@@ -93,6 +94,11 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 run: $(STAMP)   ## Build the Vue frontend and start the app
 	cd webui && npm install --silent && npm run build
 	$(PY) -m mindunload.web.main
+
+.PHONY: run-browser
+run-browser: $(STAMP)   ## Build the Vue frontend and start the app in the system browser
+	cd webui && npm install --silent && npm run build
+	$(PY) -m mindunload.web.main --browser
 
 .PHONY: migrate
 migrate: $(STAMP)   ## Apply database migrations to 'head'

@@ -1,13 +1,19 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
-import { store, t } from '../store'
+import {computed, onBeforeUnmount, ref} from 'vue'
+import {store, t} from '../store'
 import Icon from './Icon.vue'
 import ChatView from '../views/ChatView.vue'
 
 const chatView = ref(null)
 const chatPanel = ref(null)
-function close() { store.chatOpen = false }
-function clear() { chatView.value?.clearChat() }
+
+function close() {
+  store.chatOpen = false
+}
+
+function clear() {
+  chatView.value?.clearChat()
+}
 
 // The panel can be dragged wider or narrower with the mouse. The width is
 // kept in the store and in the local storage so it survives a restart.
@@ -16,12 +22,15 @@ const MAX_WIDTH = 1200
 const STORAGE_KEY = 'mindunload.chatWidth'
 
 const width = computed(() => store.chatWidth)
-// The workspace is a grid: the panel fills its own column. The dragged
+// The list is a grid: the panel fills its own column. The dragged
 // width goes into the store and becomes the width of that column.
 
 function remember(value) {
   store.chatWidth = value
-  try { window.localStorage.setItem(STORAGE_KEY, String(value)) } catch (_) { /* no storage */ }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, String(value))
+  } catch (_) { /* no storage */
+  }
 }
 
 let dragging = false
@@ -65,7 +74,8 @@ function onWindowResize() {
 try {
   const stored = Number(window.localStorage.getItem(STORAGE_KEY))
   if (stored >= MIN_WIDTH && stored <= MAX_WIDTH) store.chatWidth = stored
-} catch (_) { /* no storage */ }
+} catch (_) { /* no storage */
+}
 
 window.addEventListener('resize', onWindowResize)
 
@@ -77,20 +87,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="chatPanel" class="chat-panel">
-    <div class="chat-resizer" :title="t('chat.panel.resize')" @mousedown="onPointerDown"></div>
-    <div class="chat-panel-head">
-      <span class="page-title-icon"><Icon name="chat" :size="22" /></span>
-      <h2 class="chat-panel-title">{{ t('nav.chat') }}</h2>
-      <button class="icon-btn" :title="t('chat.clear')" @click="clear">
-        <Icon name="trash" :size="19" />
-      </button>
-      <button class="icon-btn" :title="t('chat.panel.close')" @click="close">
-        <Icon name="x" :size="19" />
+  <section ref="chatPanel" class="tile tile--shell chat-panel">
+    <div :title="t('chat.panel.resize')" class="chat-resizer" @mousedown="onPointerDown"></div>
+    <div class="tile-head chat-panel-head">
+      <span class="page-title-icon"><Icon :size="22" name="chat"/></span>
+      <h2 class="tile-title tile-title--flex chat-panel-title">{{ t('nav.chat') }}</h2>
+      <button :title="t('chat.clear')" class="icon-btn" @click="clear">
+        <Icon :size="19" name="trash"/>
       </button>
     </div>
     <div class="chat-panel-body">
-      <ChatView ref="chatView" embedded />
+      <ChatView ref="chatView" embedded/>
     </div>
   </section>
 </template>

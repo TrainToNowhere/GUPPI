@@ -1,21 +1,31 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { store, t, closeDetail, notify, updateCounts, refreshCurrent, showItemIn } from '../store'
-import { api } from '../api'
-import { dateTime, dateTimeShort, hasTextSelection, isLinkClick, itemTime, markdown } from '../format'
+import {computed, nextTick, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
+import {closeEditor, notify, refreshCurrent, showItemIn, store, t, updateCounts} from '../store'
+import {api} from '../api'
+import {dateTime, hasTextSelection, isLinkClick} from '../format'
 import Icon from './Icon.vue'
 import DropdownSelect from './DropdownSelect.vue'
+import DateSelect from './DateSelect.vue'
+import TimeSelect from './TimeSelect.vue'
+import MarkdownContent from './MarkdownContent.vue'
 
 // One tile for both: the entry shows itself, and a click into a field turns
 // the very same tile into the editor — the way Jira handles an issue.
 // The inputs carry no frame; only on hover does it show that the entry can
 // be edited.
-const props = defineProps({ item: { type: Object, required: true } })
+const props = defineProps({item: {type: Object, required: true}})
 
 const types = ['TASK', 'IDEA', 'GOAL', 'SHOPPING_ITEM', 'NOTE', 'APPOINTMENT']
 const priorities = ['', 'LOW', 'MEDIUM', 'HIGH']
-const typeIcons = { TASK: 'tasks', IDEA: 'ideas', GOAL: 'goals', SHOPPING_ITEM: 'shopping', NOTE: 'wiki', APPOINTMENT: 'appointments' }
-const priorityIcons = { '': 'priorityNone', LOW: 'priorityLow', MEDIUM: 'priorityMedium', HIGH: 'priorityHigh' }
+const typeIcons = {
+  TASK: 'tasks',
+  IDEA: 'ideas',
+  GOAL: 'goals',
+  SHOPPING_ITEM: 'shopping',
+  NOTE: 'wiki',
+  APPOINTMENT: 'appointments'
+}
+const priorityIcons = {'': 'priorityNone', LOW: 'priorityLow', MEDIUM: 'priorityMedium', HIGH: 'priorityHigh'}
 const recurrenceIcons = {
   '': 'x', daily: 'refresh', weekly: 'today', weekly2: 'today', weekly4: 'today',
   monthly_date: 'appointments', monthly_weekday: 'appointments',
@@ -26,19 +36,29 @@ const recurrenceOptions = [
   ['monthly_date', 'item.recurrence.monthly_date'], ['monthly_weekday', 'item.recurrence.monthly_weekday'],
 ]
 
-const typeOptions = computed(() => types.map((value) => ({ value, icon: typeIcons[value], label: t(`item.type.${value}`) })))
+const typeOptions = computed(() => types.map((value) => ({
+  value,
+  icon: typeIcons[value],
+  label: t(`item.type.${value}`)
+})))
 const priorityOptions = computed(() => priorities.map((value) => ({
   value,
   icon: priorityIcons[value],
   label: value ? t(`item.priority.${value}`) : t('item.priority.none'),
 })))
-const recurrenceOptionsList = computed(() => recurrenceOptions.map(([value, key]) => ({ value, icon: recurrenceIcons[value] || 'refresh', label: t(key) })))
+const recurrenceOptionsList = computed(() => recurrenceOptions.map(([value, key]) => ({
+  value,
+  icon: recurrenceIcons[value] || 'refresh',
+  label: t(key)
+})))
 
 const editing = ref(false)
+const notesEditing = ref(false)
 const saving = ref(false)
 const archiving = ref(false)
 const keepDuration = ref(false)
 const titleField = ref(null)
+const notesField = ref(null)
 
 const form = reactive({
   type: 'TASK',
@@ -55,7 +75,6 @@ const form = reactive({
 })
 
 // The item as it is on the server and the item as it is being edited.
-const itemIsAppointment = computed(() => props.item?.type === 'APPOINTMENT')
 const formIsAppointment = computed(() => form.type === 'APPOINTMENT')
 const isIdea = computed(() => props.item?.type === 'IDEA')
 
@@ -90,8 +109,10 @@ async function refresh() {
   if (!props.item?.id) return
   try {
     const fresh = await api(`/api/items/${props.item.id}`)
-    store.detail = fresh
-  } catch (_) { /* detail just shows whatever it has */ }
+    // The editor holds the entry — the fresh copy replaces the old one.
+    if (store.editor?.open) store.editor.item = fresh
+  } catch (_) { /* detail just shows whatever it has */
+  }
 }
 
 onMounted(async () => {
@@ -101,12 +122,15 @@ onMounted(async () => {
 watch(() => store.dataTick, refresh)
 watch(() => props.item?.id, async () => {
   editing.value = false
+  notesEditing.value = false
   fillForm(props.item)
   refresh()
 })
 // A new copy of the item (after saving) fills the fields — but never while
 // the user is typing.
-watch(() => props.item, (item) => { if (!editing.value) fillForm(item) }, { deep: true })
+watch(() => props.item, (item) => {
+  if (!editing.value) fillForm(item)
+}, {deep: true})
 
 // Moving the start of an appointment carries the end along.
 watch(() => [form.due_date, form.due_time], () => {
@@ -121,11 +145,12 @@ watch(() => [form.due_date, form.due_time], () => {
 // A click into a field starts the edit mode. Escape steps back out of it —
 // and out of the tile altogether when nothing is being edited.
 function onKeydown(event) {
-  if (event.key !== 'Escape' || !store.detail) return
+  if (event.key !== 'Escape' || !store.editor?.open) return
   event.preventDefault()
   if (editing.value) cancel()
-  else closeDetail()
+  else closeEditor()
 }
+
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
@@ -133,17 +158,28 @@ function startEdit() {
   if (editing.value) return
   fillForm(props.item)
   editing.value = true
-  nextTick(() => titleField.value?.focus())
+}
+
+function startEditFromText(event) {
+  if (hasTextSelection(event) || isLinkClick(event)) return
+  if (!editing.value) fillForm(props.item)
+  editing.value = true
+  notesEditing.value = true
+  nextTick(() => notesField.value?.focus())
 }
 
 function cancel() {
   editing.value = false
+  notesEditing.value = false
   fillForm(props.item)
 }
 
 async function save() {
   if (saving.value) return
-  if (!form.title.trim()) { notify(t('item.title.required'), 'error'); return }
+  if (!form.title.trim()) {
+    notify(t('item.title.required'), 'error');
+    return
+  }
   const payload = {
     type: form.type,
     title: form.title.trim(),
@@ -157,134 +193,121 @@ async function save() {
   }
   saving.value = true
   try {
-    const saved = await api(`/api/items/${props.item.id}`, { method: 'PATCH', body: JSON.stringify(payload) })
+    const saved = await api(`/api/items/${props.item.id}`, {method: 'PATCH', body: JSON.stringify(payload)})
     editing.value = false
+    notesEditing.value = false
     notify(t('item.saved'), 'ok')
     await updateCounts()
     // A changed type moves the entry: it now belongs to another list.
     if (payload.type !== props.item.type) showItemIn(payload.type, saved?.id ?? props.item.id)
-    else { await refresh(); refreshCurrent() }
-  } catch (error) { notify(error.message, 'error') }
-  finally { saving.value = false }
+    else {
+      await refresh();
+      refreshCurrent()
+    }
+  } catch (error) {
+    notify(error.message, 'error')
+  } finally {
+    saving.value = false
+  }
 }
 
 async function archive() {
   if (archiving.value) return
   archiving.value = true
   try {
-    await api(`/api/items/${props.item.id}/archive`, { method: 'POST' })
-    store.detail = null
+    await api(`/api/items/${props.item.id}/archive`, {method: 'POST'})
+    closeEditor()
     notify(t('item.archived'), 'ok')
     await updateCounts()
     refreshCurrent()
-  } catch (error) { notify(error.message, 'error') }
-  finally { archiving.value = false }
+  } catch (error) {
+    notify(error.message, 'error')
+  } finally {
+    archiving.value = false
+  }
 }
 
 async function convert() {
-  await api(`/api/items/${props.item.id}/convert`, { method: 'POST' })
-  store.detail = null
+  await api(`/api/items/${props.item.id}/convert`, {method: 'POST'})
+  closeEditor()
   updateCounts()
 }
 
-function appointmentSpan(item) {
-  if (!item.due_at) return '—'
-  if (item.all_day) return `${dateTimeShort(item.due_at)} · ${t('appointments.all_day')}`
-  const start = dateTimeShort(item.due_at)
-  if (!item.end_at) return start
-  return `${start} – ${dateTimeShort(item.end_at)}`
-}
-
-// Clicking a link inside the text opens the link, not the editor.
-function startEditFromText(event) {
-  if (hasTextSelection(event) || isLinkClick(event)) return
-  startEdit()
-}
 </script>
 
 <template>
-  <div class="item-detail" :class="{ 'item-detail-editing': editing }">
-    <!-- Title: an input without a frame. Clicking into it starts the edit. -->
+  <div class="item-detail">
+    <button :aria-label="t('item.archive')" :data-tip="t('item.archive')" :disabled="archiving || saving"
+            class="tip tip--right icon-pill-btn item-detail-archive" type="button" @click="archive">
+      <span v-if="archiving" class="spinner"></span>
+      <Icon v-else :size="18" name="archive"/>
+    </button>
+
     <div class="item-detail-title-row">
       <input
-        ref="titleField"
-        class="item-detail-title-input"
-        :class="{ done: item.done }"
-        v-model="form.title"
-        :placeholder="t('item.title')"
-        @focus="startEdit"
-        @click="startEdit">
-      <span v-if="!editing && item.priority" class="priority" :class="item.priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
+          ref="titleField"
+          v-model="form.title"
+          :class="{ done: item.done }"
+          :placeholder="t('item.title')"
+          class="item-detail-title-input"
+          @click="startEdit"
+          @focus="startEdit">
     </div>
 
-    <!-- Meta line: values to read, fields to edit. -->
-    <div v-if="!editing" class="item-detail-meta item-detail-meta-view" @click="startEdit">
-      <span v-if="!itemIsAppointment && itemTime(item)" class="item-detail-meta-item"><Icon name="calendar" :size="13" />{{ itemTime(item) }}</span>
-      <span v-if="itemIsAppointment" class="item-detail-meta-item"><Icon name="calendar" :size="13" />{{ appointmentSpan(item) }}</span>
-      <span v-if="item.created_at" class="item-detail-meta-item" :title="t('item.created', { date: dateTime(item.created_at) })"><Icon name="capture" :size="13" />{{ dateTime(item.created_at) }}</span>
-      <span v-if="item.done && item.done_at" class="item-detail-meta-item"><Icon name="check" :size="13" />{{ t('item.done_at', { date: dateTime(item.done_at) }) }}</span>
-      <span v-if="item.category" class="item-detail-meta-item category">{{ item.category }}</span>
-      <span v-if="item.tags?.length" class="item-detail-meta-item tags">{{ item.tags.map(tag => `#${tag}`).join(' ') }}</span>
-      <span v-if="item.external_source" class="item-detail-meta-item"><Icon name="refresh" :size="13" />{{ t('sync.imported') }}</span>
-    </div>
-    <div v-else class="editor-meta item-detail-meta-edit">
-      <div class="editor-meta-field">
-        <span class="editor-meta-label">{{ t('item.type') }}</span>
-        <DropdownSelect v-model="form.type" :options="typeOptions" />
+    <!-- One row in both states: the controls are always there; focusing any
+         of them starts the edit. Labels live in the tooltips only. -->
+    <div class="editor-meta item-detail-meta" @focusin="startEdit">
+      <span v-if="item.created_at" :data-tip="t('item.created', {date: dateTime(item.created_at)})"
+            class="tip item-detail-meta-item item-detail-meta-created">
+        <Icon :size="13" name="capture"/>{{ dateTime(item.created_at) }}
+      </span>
+      <div :data-tip="t('item.type')" class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-type">
+        <DropdownSelect v-model="form.type" :aria-label="t('item.type')" :options="typeOptions"/>
       </div>
-      <div class="editor-meta-field">
-        <span class="editor-meta-label">{{ t('item.priority') }}</span>
-        <DropdownSelect v-model="form.priority" :options="priorityOptions" />
+      <div :data-tip="t('item.priority')" class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-priority">
+        <DropdownSelect v-model="form.priority" :aria-label="t('item.priority')" :options="priorityOptions"/>
       </div>
-      <div class="editor-meta-field">
-        <span class="editor-meta-label">{{ t('item.due') }}</span>
+      <div :data-tip="t('item.due')" class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-due">
         <span class="datetime-pair">
-          <input v-model="form.due_date" type="date" :aria-label="t('item.date')">
-          <input v-model="form.due_time" type="time" :aria-label="t('item.time')">
+          <DateSelect v-model="form.due_date" :aria-label="t('item.date')" placeholder="—"/>
+          <TimeSelect v-model="form.due_time" :aria-label="t('item.time')"/>
         </span>
       </div>
-      <div v-if="formIsAppointment" class="editor-meta-field">
-        <span class="editor-meta-label">{{ t('item.end') }}</span>
+      <div v-if="formIsAppointment" :data-tip="t('item.end')"
+           class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-end">
         <span class="datetime-pair">
-          <input v-model="form.end_date" type="date" :aria-label="t('item.date')">
-          <input v-model="form.end_time" type="time" :aria-label="t('item.time')">
+          <DateSelect v-model="form.end_date" :aria-label="t('item.date')" placeholder="—"/>
+          <TimeSelect v-model="form.end_time" :aria-label="t('item.time')"/>
         </span>
       </div>
-      <div v-if="formIsAppointment" class="editor-meta-field">
-        <span class="editor-meta-label">{{ t('item.recurrence') }}</span>
-        <DropdownSelect v-model="form.recurrence" :options="recurrenceOptionsList" />
+      <div v-if="formIsAppointment" :data-tip="t('item.recurrence')"
+           class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-recurrence">
+        <DropdownSelect v-model="form.recurrence" :aria-label="t('item.recurrence')"
+                        :options="recurrenceOptionsList"/>
       </div>
-      <div class="editor-meta-field">
-        <span class="editor-meta-label">{{ t('item.category') }}</span>
+      <div :data-tip="t('item.category')"
+           class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-category">
         <input v-model="form.category" :aria-label="t('item.category')">
       </div>
-      <div class="editor-meta-field">
-        <span class="editor-meta-label">{{ t('item.tags.short') }}</span>
-        <input v-model="form.tags" :placeholder="t('item.tags.hint')" :aria-label="t('item.tags')">
+      <div :data-tip="t('item.tags.short')" class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-tags">
+        <input v-model="form.tags" :aria-label="t('item.tags')">
       </div>
-      <label v-if="originalDuration > 0" class="editor-meta-field editor-meta-check">
-        <input v-model="keepDuration" type="checkbox">
-        <span class="editor-meta-label">{{ t('item.duration.keep') }}</span>
-      </label>
     </div>
 
-    <!-- Text: rendered to read, a plain field to write. -->
-    <div v-if="!editing && item.notes" class="item-detail-notes item-detail-editable" @click="startEditFromText" v-html="markdown(item.notes)"></div>
-    <div v-else-if="!editing" class="item-detail-notes item-detail-editable item-detail-empty" @click="startEditFromText">
-      {{ item.type === 'NOTE' ? t('wiki.empty_note') : t('item.no_notes') }}
+    <div v-if="notesEditing" class="editor-notes item-detail-notes" @focusin="startEdit">
+      <textarea ref="notesField" v-model="form.notes" spellcheck="false" @keydown.esc="cancel"></textarea>
     </div>
-    <div v-else class="editor-notes item-detail-notes-edit">
-      <textarea v-model="form.notes" spellcheck="false" @keydown.esc="cancel"></textarea>
+    <div v-else class="editor-notes item-detail-notes item-detail-notes-view item-detail-editable"
+         @click="startEditFromText">
+      <MarkdownContent v-if="item.notes" :source="item.notes"/>
+      <div v-else class="item-detail-empty-text">
+        {{ item.type === 'NOTE' ? t('wiki.empty_note') : t('item.no_notes') }}
+      </div>
     </div>
 
-    <!-- Actions: while editing they offer save, cancel and archive. -->
     <div v-if="editing" class="modal-actions item-detail-actions-row">
-      <button class="btn ghost" :disabled="archiving || saving" @click="archive">
-        <span v-if="archiving" class="spinner"></span>
-        {{ t('item.archive') }}
-      </button>
-      <button class="btn secondary" :disabled="saving || archiving" @click="cancel">{{ t('action.cancel') }}</button>
-      <button class="btn primary" :disabled="saving || archiving" @click="save">
+      <button :disabled="saving || archiving" class="btn secondary" @click="cancel">{{ t('action.cancel') }}</button>
+      <button :disabled="saving || archiving" class="btn primary" @click="save">
         <span v-if="saving" class="spinner"></span>
         {{ t('action.save') }}
       </button>

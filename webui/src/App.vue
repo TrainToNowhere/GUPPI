@@ -1,16 +1,16 @@
 <script setup>
-import { computed, onMounted, onUnmounted } from 'vue'
-import { store, loadBootstrap, updateCounts, navigate, refreshData, pushNotice } from './store'
-import { api } from './api'
-import { openLink } from './format'
+import {computed, onMounted, onUnmounted} from 'vue'
+import {loadBootstrap, navigate, pushNotice, refreshData, store, updateCounts} from './store'
+import {api} from './api'
+import {openLink} from './format'
 import TitleBar from './components/TitleBar.vue'
 import Sidebar from './components/Sidebar.vue'
 import RightSidebar from './components/RightSidebar.vue'
 import ChatPanel from './components/ChatPanel.vue'
 import SearchPanel from './components/SearchPanel.vue'
+import EditorPanel from './components/EditorPanel.vue'
 import ToastStack from './components/ToastStack.vue'
 import PageHeader from './components/PageHeader.vue'
-import PageAction from './components/PageAction.vue'
 import ItemEditor from './components/ItemEditor.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import OverviewView from './views/OverviewView.vue'
@@ -20,25 +20,35 @@ import SettingsView from './views/SettingsView.vue'
 import StatsView from './views/StatsView.vue'
 
 const viewByName = {
-  'nav.today': { component: OverviewView, props: {} },
-  'nav.tasks': { component: ItemsView, props: { kind: 'TASK' } },
-  'nav.ideas': { component: ItemsView, props: { kind: 'IDEA' } },
-  'nav.goals': { component: ItemsView, props: { kind: 'GOAL' } },
-  'nav.wiki': { component: ItemsView, props: { kind: 'NOTE' } },
-  'nav.shopping': { component: ShoppingView, props: {} },
-  'nav.inference': { component: StatsView, props: {} },
-  'nav.settings': { component: SettingsView, props: {} },
+  'nav.today': {component: OverviewView, props: {}},
+  'nav.tasks': {component: ItemsView, props: {kind: 'TASK'}},
+  'nav.ideas': {component: ItemsView, props: {kind: 'IDEA'}},
+  'nav.goals': {component: ItemsView, props: {kind: 'GOAL'}},
+  'nav.wiki': {component: ItemsView, props: {kind: 'NOTE'}},
+  'nav.shopping': {component: ShoppingView, props: {}},
+  'nav.inference': {component: StatsView, props: {}},
+  'nav.settings': {component: SettingsView, props: {}},
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
-// The list views use a split-page layout (list left, detail/editor right).
-// The content area has to stay a non-scrolling flex container so the list
-// and the side panel can each manage their own scroll.
-const splitViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
-const isSplitView = computed(() => splitViews.has(store.currentKey))
-// The chat panel is a tile of the workspace grid: it takes 40 % of the
-// width. Dragging it changes the track, not the element.
+// Die Listenansichten: die Liste füllt den Hauptbereich und scrollt für
+// sich. Der Editor ist eine Spalte daneben — mit der Liste kommt der
+// Editor, die beiden gehören zusammen.
+const listViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
+const isListView = computed(() => listViews.has(store.currentKey))
+// Der Arbeitsbereich zwischen den Seitenleisten: die Liste, der Editor und
+// entweder der Chat oder die Suche. Mit der Liste steht der Editor — ohne
+// Liste (Übersicht, Einstellungen) nur, wenn ein Eintrag geöffnet ist.
+const editorOpen = computed(() => store.editor.open || isListView.value)
+const workspaceClasses = computed(() => ({
+  'with-list': isListView.value,
+  'with-editor': editorOpen.value,
+  'with-chat': store.chatOpen,
+  'with-search': store.searchOpen,
+}))
+// Das Chatpanel ist eine Kachel des Arbeitsbereichs: es nimmt 30 % der
+// Breite. Ziehen ändert die Spur, nicht das Element.
 const workspaceStyle = computed(() => (
-  store.chatOpen && store.chatWidth ? { '--chat-track': `${store.chatWidth}px` } : null
+    store.chatOpen && store.chatWidth ? {'--chat-track': `${store.chatWidth}px`} : null
 ))
 let poll = null
 
@@ -62,13 +72,20 @@ async function pollEvents() {
       changed = true
       if (event.message && event.message !== 'capture done') {
         // A reminder from the backend disappears on its own too.
-        pushNotice({ id: Date.now() + Math.random(), message: event.message, kind: event.kind, actionLabel: '', action: null })
+        pushNotice({
+          id: Date.now() + Math.random(),
+          message: event.message,
+          kind: event.kind,
+          actionLabel: '',
+          action: null
+        })
       }
     }
     // The backend worked on something — the lists have to follow.
     if (changed) refreshData()
     await updateCounts()
-  } catch (_) { /* background tick is optional */ }
+  } catch (_) { /* background tick is optional */
+  }
 }
 
 onMounted(async () => {
@@ -89,23 +106,29 @@ onUnmounted(() => {
 
 <template>
   <div v-if="store.bootstrap" class="app-shell">
-    <TitleBar />
-    <div class="workspace" :class="{ 'with-chat': store.chatOpen, 'with-search': store.searchOpen }" :style="workspaceStyle">
-      <Sidebar />
-      <main class="main">
-        <PageHeader />
-        <div class="content-scroll" :class="{ 'split-scroll': isSplitView }">
-          <component :is="current.component" v-bind="current.props" :key="store.currentKey + ':' + store.viewTick" />
-        </div>
-        <PageAction />
-      </main>
-      <ChatPanel v-if="store.chatOpen" />
-      <SearchPanel v-if="store.searchOpen" />
-      <RightSidebar />
+    <TitleBar/>
+    <div class="app-body">
+      <Sidebar/>
+      <!-- Der Arbeitsbereich zwischen den Seitenleisten: Liste, Editor und
+           entweder Chat oder Suche. -->
+      <div :class="workspaceClasses"
+           :style="workspaceStyle"
+           class="workspace">
+        <main class="tile tile--shell main">
+          <PageHeader/>
+          <div :class="{ 'list-scroll': isListView }" class="content-scroll">
+            <component :is="current.component" :key="store.currentKey + ':' + store.viewTick" v-bind="current.props"/>
+          </div>
+        </main>
+        <EditorPanel v-if="editorOpen"/>
+        <ChatPanel v-if="store.chatOpen"/>
+        <SearchPanel v-if="store.searchOpen"/>
+      </div>
+      <RightSidebar/>
     </div>
-    <ToastStack />
-    <ContextMenu />
-    <ItemEditor v-if="store.dialog && !store.dialog.inline" />
+    <ToastStack/>
+    <ContextMenu/>
+    <ItemEditor v-if="store.dialog && !store.dialog.inline"/>
   </div>
   <div v-else class="loading">MindUnload…</div>
 </template>

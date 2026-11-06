@@ -90,6 +90,22 @@ class ResearchQuery(BaseModel):
     query: str = Field(description="A concise web-search query (keywords, no full sentence)")
 
 
+class ResearchNeed(BaseModel):
+    """Does this message need a web research before it becomes an entry?
+
+    Asked once per capture that produced an entry. The answer decides whether
+    the app goes to the web on its own — and what it searches for.
+    """
+
+    needed: bool = Field(
+        description="True only when answering needs facts the organizer cannot know"
+    )
+    query: str = Field(
+        default="",
+        description="The web-search query that would answer it, empty when no research is needed",
+    )
+
+
 class MeetingMeta(BaseModel):
     """Where a condensed meeting page belongs and what it covers.
 

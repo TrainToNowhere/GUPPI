@@ -28,12 +28,14 @@ from mindunload.llm.schemas import (
     ParsedCommands,
     ParsedItem,
     ParsedItems,
+    ResearchNeed,
     ResearchQuery,
     RouterResult,
     Selection,
 )
 from mindunload.services import agenda
 from mindunload.services import items as items_service
+from mindunload.services import query as entry_query
 from mindunload.services import research
 from mindunload.services import taxonomy
 from mindunload.services import settings
@@ -60,6 +62,10 @@ DEFAULT_ASK_RECENT = timedelta(days=7)
 # due in August" must not become "in August you added twenty entries".
 ASK_WHAT_HAPPENED_SPAN = timedelta(days=2)
 DEFAULT_REVIEW_SPAN = timedelta(days=7)
+# How many entries the request behind a question may add to the data block.
+# The answer has to fit into the model's window; a request that matches
+# everything must not push the day out of it.
+EXTRA_MATCHES = 30
 
 # Outcomes of a single command, see Pipeline._apply_command.
 APPLIED = "applied"
@@ -454,6 +460,7 @@ class Pipeline:
             # capturing too much beats silently dropping input.
             parsed = self._parse_items(raw_text, now)
             self._apply_items(parsed, capture_id, summary)
+            self._maybe_research(raw_text, summary, now)
         if route.commands:
             parsed_commands = self.client.structured(
                 "parse_commands", prompts.load("parse_commands"),
@@ -599,6 +606,12 @@ class Pipeline:
         if typed:
             query = query.model_copy(update={"tags": _merge_tags(query.tags, typed)})
         items = self._ask_data(query, start, end, now)
+        # The request behind the question, written down and run against the
+        # database — not against a model. What it returns joins the data the
+        # answer is written from, so the request and the answer describe the
+        # same entries.
+        request, matched = self._entry_request(raw_text, query, start, end)
+        items = self._sorted(items + self._extra(matched, items), query)
         period_line = ""
         if start is not None or end is not None:
             period_line = (
@@ -619,7 +632,56 @@ class Pipeline:
             on_token=self.on_token,
             num_ctx=ask_num_ctx(user),
         )
-        return {"answer": answer}
+        summary = {"answer": answer}
+        if request.clause():
+            summary["query"] = request.clause()
+            summary["query_count"] = len(matched)
+        return summary
+
+    def _entry_request(
+        self,
+        raw_text: str,
+        query,
+        start: datetime | None,
+        end: datetime | None,
+    ) -> tuple[entry_query.Query, list[Item]]:
+        """The backend request the question asks for, and what it returns.
+
+        Built from the resolved question (keywords, categories, tags, the
+        period) and from the wording of the question itself (the type, the
+        state, the subject). It is run against the database, so the result is
+        exact — and it is the request the chat shows, not a description of one.
+        """
+        # A keyword that turned out to be a tag is a tag: asking for it twice
+        # would narrow the request to entries that carry the word in the title
+        # *and* the tag.
+        used_as_tag = {tag.casefold() for tag in query.tags}
+        keywords = [
+            keyword
+            for keyword in query.keywords
+            if keyword.lstrip("#").casefold() not in used_as_tag
+        ]
+        request = entry_query.build(
+            raw_text,
+            keywords=keywords,
+            categories=query.categories,
+            tags=query.tags,
+            period_start=start.strftime("%Y-%m-%d") if start else None,
+            period_end=end.strftime("%Y-%m-%d") if end else None,
+            about=query.about,
+        )
+        return entry_query.resolve(raw_text, request)
+
+    @staticmethod
+    def _extra(matched: list[Item], known: list[Item]) -> list[Item]:
+        """The entries the request found that the period did not.
+
+        Bounded on purpose: the answer has to fit into the model's window, and
+        a request that matches everything must not push the day out of it.
+        """
+        seen = {item.id for item in known}
+        extra = [item for item in matched if item.id not in seen]
+        return extra[:EXTRA_MATCHES]
 
     def process_review(self, raw_text: str, now: datetime | None = None) -> dict:
         """Review mode: markdown report over a period, from real period data."""
@@ -775,6 +837,73 @@ class Pipeline:
             return MeetingMeta(category="", tags=[])
 
     # --- research (web) --------------------------------------------------
+
+    def _maybe_research(self, raw_text: str, summary: dict, now: datetime) -> None:
+        """Research on its own, when the message asks for facts the app lacks.
+
+        The chat message is looked at: a question, or a word that points at
+        prices, versions, laws or comparisons. The model then decides whether
+        a research is really necessary — and what to search for. If it is, the
+        result is written into the notes of the entry the capture produced, and
+        the chat says so.
+
+        Everything about this is optional: no model, no network or no search
+        result means the capture stays exactly as it was. A capture must never
+        be lost because the web was not reachable.
+        """
+        created = summary.get("created") or []
+        if not created:
+            return
+        if (settings.get("auto_research") or "1") == "0":
+            return
+        if not research.may_need_research(raw_text):
+            return
+        try:
+            need = self.client.structured(
+                "research_need", prompts.load("research_need", with_language_rule=False),
+                _user_message(raw_text, now), ResearchNeed, _model(),
+            )
+        except Exception:  # noqa: BLE001 — a capture must not fail over a check
+            logging.getLogger(__name__).warning("research check failed", exc_info=True)
+            return
+        if not need.needed:
+            return
+        search_query = (need.query or "").strip() or raw_text.strip()
+        try:
+            results = research.search(search_query)
+        except Exception:  # noqa: BLE001 — no web, no research, no problem
+            logging.getLogger(__name__).warning("research search failed", exc_info=True)
+            return
+        if not results:
+            return
+        client = self._research_client() or self.client
+        user = (
+            f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n"
+            f"Search query used: {search_query}\n\n"
+            f"Search results:\n{research.format_results(results)}"
+        )
+        try:
+            answer = client.generate(
+                "research", prompts.load("research_answer"), user, _model()
+            )
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("research answer failed", exc_info=True)
+            return
+        # The result belongs to the entry the capture produced — as a note,
+        # not as a new entry of its own.
+        item = items_service.get(created[0]["id"])
+        if item is None:
+            return
+        note = research.as_note(answer, results)
+        notes = "\n\n".join(part for part in (item.notes or "", note) if part.strip())
+        items_service.update(item.id, notes=notes)
+        summary["research"] = {
+            "item_id": item.id,
+            "title": item.title,
+            "query": search_query,
+            "answer": answer,
+            "sources": [{"title": source.title, "url": source.url} for source in results],
+        }
 
     def _research_client(self):
         """The explicitly chosen research model, or the normal local client.

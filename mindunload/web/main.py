@@ -266,8 +266,7 @@ def run(
     window = webview.create_window(
         "MindUnload Desktop",
         url,
-        width=1440,
-        height=900,
+        maximized=True,
         min_size=(1100, 680),
         background_color="#131318",
         transparent=True,

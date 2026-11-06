@@ -1,10 +1,10 @@
 <script setup>
-import { computed } from 'vue'
-import { store } from '../store'
+import {computed} from 'vue'
+import {store} from '../store'
 import ItemDialog from './ItemDialog.vue'
 import AppointmentDialog from './AppointmentDialog.vue'
 
-defineProps({ inline: Boolean })
+defineProps({inline: Boolean})
 
 // Appointments have their own editor (start/end, duration, recurrence),
 // everything else uses the generic item editor.
@@ -16,6 +16,6 @@ const isAppointment = computed(() => {
 </script>
 
 <template>
-  <AppointmentDialog v-if="isAppointment" :inline="inline" />
-  <ItemDialog v-else :inline="inline" />
+  <AppointmentDialog v-if="isAppointment" :inline="inline"/>
+  <ItemDialog v-else :inline="inline"/>
 </template>

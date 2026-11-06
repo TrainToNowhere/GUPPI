@@ -86,6 +86,11 @@ DEFAULTS: dict[str, str] = {
     # model; a provider id sends only the query/answer generation to OpenRouter.
     # The web search itself still runs locally.
     "research_model": "",
+    # Whether the app researches on its own: a capture that asks for facts the
+    # organizer cannot know (prices, versions, laws) gets the answer written
+    # into its notes. On by default — the check is cheap, and the model only
+    # goes to the web when the message really needs it.
+    "auto_research": "1",
     # Encrypted chat sync through one shared mailbox (services/mail_sync.py).
     # Off by default and inert until address, password, both servers and the
     # shared secret are filled in.

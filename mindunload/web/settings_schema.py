@@ -305,6 +305,12 @@ def build() -> dict:
                 empty_label=t("settings.research.local"),
             ),
         ),
+        _switch(
+            "auto_research",
+            t("settings.auto_research"),
+            (values.get("auto_research") or "1") != "0",
+            t("settings.auto_research.hint"),
+        ),
     ]
 
     data = [

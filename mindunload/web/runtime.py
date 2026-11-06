@@ -15,7 +15,7 @@ from datetime import date, datetime
 from mindunload import worker
 from mindunload.i18n import t
 from mindunload.llm.client import LlmClient
-from mindunload.services import assist, housekeeping, ics_sync, mail_sync, recurrence, reminders, transfer
+from mindunload.services import assist, housekeeping, ics_sync, mail_sync, recurrence, reminders, research, transfer
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +45,7 @@ class Runtime:
         self.events = EventBus()
         self._tasks: list[asyncio.Task] = []
         self._briefing_attempts: tuple[date, int] | None = None
+        self._last_research_message: int | None = None
 
     def start(self) -> None:
         if self._tasks:
@@ -75,7 +76,24 @@ class Runtime:
 
     async def _on_capture_processed(self) -> None:
         self.events.push("capture done", "ok")
+        await self._announce_research()
         asyncio.create_task(self._push_mail())
+
+    async def _announce_research(self) -> None:
+        """A research that ran on its own says so — even from another page.
+
+        The answer is in the notes of the entry it belongs to. The user has to
+        be told about it, or they never learn that the app went to the web.
+        """
+        try:
+            found = await asyncio.to_thread(research.latest_summary)
+        except Exception:  # noqa: BLE001 — a notice must never crash the app
+            log.warning("reading the research summary failed", exc_info=True)
+            return
+        if not found or found["message_id"] == self._last_research_message:
+            return
+        self._last_research_message = found["message_id"]
+        self.events.push(t("chat.research.note", title=found["title"]), "ok")
 
     async def _push_mail(self) -> None:
         try:

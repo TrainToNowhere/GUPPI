@@ -1,6 +1,6 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
-import { t } from '../store'
+import {onMounted, onUnmounted, ref} from 'vue'
+import {t} from '../store'
 
 // The native webview has no context menu, so the app brings its own: select
 // text with the mouse, right-click, copy.
@@ -75,10 +75,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="visible" class="context-menu" :style="{ left: `${x}px`, top: `${y}px` }" @mousedown.stop @contextmenu.prevent>
+  <div v-if="visible" :style="{ left: `${x}px`, top: `${y}px` }" class="context-menu" @mousedown.stop
+       @contextmenu.prevent>
     <button class="context-menu-item" type="button" @click="copy">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      <svg fill="none" height="15" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
+           viewBox="0 0 24 24" width="15">
+        <rect height="12" rx="2" width="12" x="9" y="9"/>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
       </svg>
       {{ t('action.copy') }}
     </button>

@@ -1,0 +1,12 @@
+The user sent one message to a personal work organizer. Decide whether a web
+research is necessary for the entry that is being created from it.
+
+- needed: true only when answering the message needs facts the organizer
+  cannot know — current prices, versions, dates, laws, market data, a product
+  comparison, or a question about how something works today. A task, an
+  appointment, a note about what the user just said, or a question about the
+  user's own entries needs no research.
+- query: the web-search query that would answer it — keywords, not a full
+  sentence. Empty when needed is false.
+
+Respond with JSON only.

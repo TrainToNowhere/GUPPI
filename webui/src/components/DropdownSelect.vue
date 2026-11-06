@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import Icon from './Icon.vue'
 
 // A dropdown that replaces the native <select>. The native one looked broken
@@ -9,16 +9,16 @@ import Icon from './Icon.vue'
 //
 // options: [{ value, label, group?, icon? }]
 const props = defineProps({
-  options: { type: Array, required: true },
-  modelValue: { type: [String, Number], default: '' },
-  counts: { type: Object, default: () => ({}) },
-  disabled: { type: Boolean, default: false },
+  options: {type: Array, required: true},
+  modelValue: {type: [String, Number], default: ''},
+  counts: {type: Object, default: () => ({})},
+  disabled: {type: Boolean, default: false},
   // 'field' looks like a form field, 'compact' like the button in the chat.
-  variant: { type: String, default: 'field' },
-  id: { type: String, default: '' },
-  ariaLabel: { type: String, default: '' },
-  title: { type: String, default: '' },
-  minWidth: { type: Number, default: 0 },
+  variant: {type: String, default: 'field'},
+  id: {type: String, default: ''},
+  ariaLabel: {type: String, default: ''},
+  title: {type: String, default: ''},
+  minWidth: {type: Number, default: 0},
 })
 const emit = defineEmits(['update:modelValue', 'change'])
 
@@ -26,7 +26,7 @@ const open = ref(false)
 const triggerEl = ref(null)
 const menuEl = ref(null)
 const highlight = ref(-1)
-const position = ref({ top: 0, left: 0, minWidth: 0 })
+const position = ref({top: 0, left: 0, minWidth: 0})
 
 const same = (a, b) => String(a ?? '') === String(b ?? '')
 const current = computed(() => props.options.find((item) => same(item.value, props.modelValue)) || null)
@@ -38,7 +38,7 @@ const groups = computed(() => {
     const key = option.group || ''
     let last = result[result.length - 1]
     if (!last || last.key !== key) {
-      last = { key, group: option.group || '', options: [] }
+      last = {key, group: option.group || '', options: []}
       result.push(last)
     }
     last.options.push(option)
@@ -59,7 +59,7 @@ async function place() {
   const rect = trigger.getBoundingClientRect()
   // The menu is as wide as its longest entry — a label must never be cut —
   // but at least as wide as the button it belongs to.
-  position.value = { top: 0, left: Math.max(8, rect.left), minWidth: Math.max(rect.width, props.minWidth) }
+  position.value = {top: 0, left: Math.max(8, rect.left), minWidth: Math.max(rect.width, props.minWidth)}
   await nextTick()
   const width = menu.offsetWidth
   const height = menu.offsetHeight
@@ -67,7 +67,7 @@ async function place() {
   const openAbove = spaceBelow < height + 16 && rect.top > spaceBelow
   const top = openAbove ? rect.top - height - 8 : rect.bottom + 8
   const left = Math.min(rect.left, window.innerWidth - width - 12)
-  position.value = { top: Math.max(8, top), left: Math.max(8, left), minWidth: Math.max(rect.width, props.minWidth) }
+  position.value = {top: Math.max(8, top), left: Math.max(8, left), minWidth: Math.max(rect.width, props.minWidth)}
 }
 
 function select(value) {
@@ -86,11 +86,17 @@ function onDocumentPointerDown(event) {
 function onKeydown(event) {
   if (!open.value) {
     if (event.key === 'Enter' || event.key === ' ') {
-      if (document.activeElement === triggerEl.value) { event.preventDefault(); open.value = true }
+      if (document.activeElement === triggerEl.value) {
+        event.preventDefault();
+        open.value = true
+      }
     }
     return
   }
-  if (event.key === 'Escape') { open.value = false; return }
+  if (event.key === 'Escape') {
+    open.value = false;
+    return
+  }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     const step = event.key === 'ArrowDown' ? 1 : -1
@@ -134,29 +140,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="dropdown" :class="[`dropdown-${variant}`, { open }]">
-    <button ref="triggerEl" :id="id" class="dropdown-trigger" type="button"
+  <div :class="[`dropdown-${variant}`, { open }]" class="dropdown">
+    <button :id="id" ref="triggerEl" :aria-expanded="open" :aria-label="ariaLabel || undefined"
             :disabled="disabled" :title="title || ariaLabel"
-            :aria-label="ariaLabel || undefined" :aria-expanded="open" aria-haspopup="listbox"
+            aria-haspopup="listbox" class="dropdown-trigger" type="button"
             @click="toggle">
-      <Icon v-if="current?.icon" :name="current.icon" :size="15" />
+      <Icon v-if="current?.icon" :name="current.icon" :size="15"/>
       <span class="dropdown-label">{{ currentLabel }}</span>
       <span v-if="counts[modelValue]" class="dropdown-badge">{{ counts[modelValue] }}</span>
-      <span class="dropdown-caret"><Icon name="chevron" :size="14" /></span>
+      <span class="dropdown-caret"><Icon :size="14" name="chevron"/></span>
     </button>
 
     <Teleport to="body">
-      <div v-if="open" ref="menuEl" class="dropdown-menu" role="listbox"
-           :style="{ top: `${position.top}px`, left: `${position.left}px`, minWidth: `${position.minWidth}px` }">
+      <div v-if="open" ref="menuEl" :style="{ top: `${position.top}px`, left: `${position.left}px`, minWidth: `${position.minWidth}px` }" class="dropdown-menu"
+           role="listbox">
         <template v-for="group in groups" :key="group.key">
           <div v-if="group.group" class="dropdown-group">{{ group.group }}</div>
-          <button v-for="option in group.options" :key="option.value" type="button" class="dropdown-item"
-                  :class="{ active: same(option.value, modelValue), highlight: option.value === props.options[highlight]?.value }"
-                  role="option" :aria-selected="same(option.value, modelValue)"
-                  @mouseenter="highlight = props.options.indexOf(option)" @click="select(option.value)">
-            <Icon v-if="option.icon" :name="option.icon" :size="16" />
+          <button v-for="option in group.options" :key="option.value" :aria-selected="same(option.value, modelValue)" :class="{ active: same(option.value, modelValue), highlight: option.value === props.options[highlight]?.value }"
+                  class="dropdown-item"
+                  role="option" type="button"
+                  @click="select(option.value)" @mouseenter="highlight = props.options.indexOf(option)">
+            <Icon v-if="option.icon" :name="option.icon" :size="16"/>
             <span class="dropdown-item-label">{{ option.label }}</span>
-            <Icon v-if="same(option.value, modelValue)" name="check" :size="14" />
+            <Icon v-if="same(option.value, modelValue)" :size="14" name="check"/>
             <span v-if="counts[option.value]" class="dropdown-badge">{{ counts[option.value] }}</span>
           </button>
         </template>

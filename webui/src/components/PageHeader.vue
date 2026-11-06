@@ -1,8 +1,8 @@
 <script setup>
-import { computed } from 'vue'
-import { store } from '../store'
+import {computed} from 'vue'
+import {store} from '../store'
 import Icon from './Icon.vue'
-import { navIcon } from '../nav'
+import {navIcon} from '../nav'
 
 const pageIcon = computed(() => navIcon(store.currentKey, store.nav.find(entry => entry.key === store.currentKey)?.icon || 'today'))
 // A count in the header makes the views distinguishable at a glance — the
@@ -13,9 +13,9 @@ const count = computed(() => store.page.count)
 <template>
   <div class="page-header">
     <div class="page-title-row">
-      <span class="page-title-icon"><Icon :name="pageIcon" :size="24" /></span>
+      <span class="page-title-icon"><Icon :name="pageIcon" :size="24"/></span>
       <h1 id="page-title" class="page-title">{{ store.page.title }}</h1>
-      <span v-if="count != null" class="count-badge page-count-badge" :title="String(count)">{{ count }}</span>
+      <span v-if="count != null" :title="String(count)" class="count-badge page-count-badge">{{ count }}</span>
     </div>
     <div id="page-subtitle" class="page-subtitle">{{ store.page.subtitle }}</div>
   </div>

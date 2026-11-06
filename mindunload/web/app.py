@@ -29,9 +29,9 @@ from mindunload.db.models import CaptureMode, ItemType, Priority
 from mindunload.i18n import get_language, t
 from mindunload.llm import openrouter
 from mindunload.llm.client import LlmClient, default_client
-from mindunload.services import agenda, assist, capture as capture_service, ics_sync, items as items_service
+from mindunload.services import agenda, assist, autostart, capture as capture_service, ics_sync, items as items_service
 from mindunload.services import mail_sync, meeting as meeting_service, ollama_check, recurrence
-from mindunload.services import resurface, settings as settings_service, stats as stats_service
+from mindunload.services import resurface, selection, settings as settings_service, stats as stats_service
 from mindunload.services import stream, tasklist, transfer, voice
 from mindunload.web import serializers, settings_schema
 from mindunload.web.runtime import Runtime
@@ -53,7 +53,20 @@ COUNTED = {
     "nav.goals": ItemType.GOAL,
     "nav.wiki": ItemType.NOTE,
 }
-GUIDE_SECTIONS = ("capture", "ask", "meeting", "calendar", "mail", "models", "sound", "data")
+GUIDE_SECTIONS = (
+    "capture",
+    "ask",
+    "request",
+    "search",
+    "research",
+    "editor",
+    "meeting",
+    "calendar",
+    "mail",
+    "models",
+    "sound",
+    "data",
+)
 
 
 class ChatIn(BaseModel):
@@ -130,6 +143,10 @@ class OpenFolderIn(BaseModel):
 
 class PickFolderIn(BaseModel):
     title: str = ""
+
+
+class AutostartIn(BaseModel):
+    enabled: bool = True
 
 
 def _open_external(url: str) -> bool:
@@ -402,7 +419,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     # --- items ------------------------------------------------------------
 
     @app.get("/api/items")
-    def list_items(type: str, filter: str = "open", query: str = ""):
+    def list_items(type: str, filter: str = "open", query: str = "", category: str = "", tag: str = ""):
         kind = _item_type(type)
         rows = _sorted(items_service.list_active(kind, keep_done=True))
         # The chips describe the whole list, not the current query: searching
@@ -411,12 +428,34 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             key: len(_filter(rows, key))
             for key in ("open", "today", "done", "all")
         }
+        # The facet menu offers every category and tag that exists in this
+        # list, independent of the active chip or the selected facet.
+        facets = {
+            "categories": sorted(
+                {(item.category or "").strip() for item in rows if (item.category or "").strip()},
+                key=str.casefold,
+            ),
+            "tags": sorted(
+                {
+                    entry_tag.strip()
+                    for item in rows
+                    for entry_tag in (item.tags or [])
+                    if entry_tag and entry_tag.strip()
+                },
+                key=str.casefold,
+            ),
+        }
         rows = _filter(rows, filter)
+        if category:
+            rows = [item for item in rows if (item.category or "") == category]
+        if tag:
+            rows = [item for item in rows if tag in (item.tags or [])]
         if query:
             rows = [item for item in rows if items_service.matches(item, query)]
         return {
             "items": [serializers.item(item) for item in rows],
             "counts": counts,
+            "facets": facets,
             "subtitle": t(
                 {
                     ItemType.TASK: "tasks.subtitle",
@@ -634,11 +673,48 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         handler(item_id)
         return {"ok": True}
 
+    # --- the selection on the overview -------------------------------------
+
+    @app.get("/api/selection")
+    def current_selection():
+        """The entries the overview offers: open tasks, ideas and goals.
+
+        The set turns every few minutes, so the overview shows something new
+        now and then without anyone asking for it.
+        """
+        rows = selection.current()
+        return {
+            "items": [serializers.item(item) for item in rows],
+            "rotates_in": selection.ROTATION_MINUTES,
+        }
+
+    @app.post("/api/selection/{item_id}/{action}")
+    def selection_action(item_id: int, action: str):
+        """The three answers of the selection: done, later, archived."""
+        handlers = {
+            "done": selection.done,
+            "later": selection.later,
+            "archive": selection.archive,
+        }
+        handler = handlers.get(action)
+        if handler is None:
+            raise HTTPException(400, "unknown action")
+        if items_service.get(item_id) is None:
+            raise HTTPException(404, "item not found")
+        handler(item_id)
+        return {"ok": True}
+
     # --- appointments -----------------------------------------------------
 
     @app.get("/api/search")
-    def search_all_items(query: str = ""):
-        rows = items_service.search_everywhere(query)
+    def search_all_items(query: str = "", filter: str = "open"):
+        """The search over every entry, in one of the three states.
+
+        The filter is the three chips of the search panel: open, closed and
+        archived. The archive is hidden everywhere else, so it has to be
+        reachable here.
+        """
+        rows = items_service.search_filtered(query, filter)
         return {"items": [serializers.item(item) for item in rows]}
 
     @app.get("/api/appointments/search")
@@ -859,7 +935,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         from mindunload.services import screens
 
         try:
-            shot = screens.take()
+            shot = screens.take_with_fallback()
         except Exception as error:  # noqa: BLE001
             raise HTTPException(503, str(error) or type(error).__name__) from error
         return {"text": shot.text}
@@ -869,6 +945,34 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     @app.get("/api/settings")
     def get_settings():
         return settings_schema.build()
+
+    @app.post("/api/autostart")
+    def set_autostart(payload: AutostartIn):
+        """Write (or remove) the login entry of the desktop session.
+
+        The switch in the settings and this button are the same setting — the
+        button just says what it did and where the file is, so nobody has to
+        guess whether the app will start tomorrow morning.
+        """
+        if not autostart.is_supported():
+            raise HTTPException(501, "automatic start is available on Linux desktops only")
+        settings_service.set(autostart.SETTING_KEY, "1" if payload.enabled else "0")
+        if payload.enabled:
+            path = autostart.enable()
+            if path is None:
+                raise HTTPException(500, "the login entry could not be written")
+            return {"ok": True, "enabled": True, "path": str(path)}
+        autostart.disable()
+        return {"ok": True, "enabled": False, "path": str(autostart.desktop_path())}
+
+    @app.get("/api/autostart")
+    def get_autostart():
+        """What the login entry looks like right now."""
+        return {
+            "supported": autostart.is_supported(),
+            "enabled": autostart.is_enabled(),
+            "path": str(autostart.desktop_path()),
+        }
 
     @app.patch("/api/settings")
     def save_setting(payload: SettingIn):

@@ -92,6 +92,41 @@ def search_everywhere(query: str) -> list[Item]:
     return [item for item in rows if matches(item, needle) and not recurrence.is_exception(item)]
 
 
+def search_filtered(query: str, status: str = "open") -> list[Item]:
+    """Search in one of the three states: open, closed or archived.
+
+    The archive is hidden from every other list — so a search that cannot find
+    an archived entry is a search with a hole in it. Here the three states are
+    filters of their own.
+    """
+    needle = query.strip()
+    if not needle:
+        return []
+    with session() as s:
+        rows = list(
+            s.scalars(
+                select(Item).order_by(
+                    Item.archived_at.is_not(None),
+                    Item.done,
+                    Item.type,
+                    Item.due_at.is_(None),
+                    Item.due_at,
+                    Item.created_at.desc(),
+                )
+            ).all()
+        )
+    hits = [
+        item
+        for item in rows
+        if matches(item, needle) and not recurrence.is_exception(item)
+    ]
+    if status == "archived":
+        return [item for item in hits if item.archived_at is not None]
+    if status == "done":
+        return [item for item in hits if item.done and item.archived_at is None]
+    return [item for item in hits if not item.done and item.archived_at is None]
+
+
 def list_today(now: datetime | None = None) -> dict[str, list[Item]]:
     """Dashboard data: today's appointments and due/overdue tasks."""
     now = now or datetime.now()

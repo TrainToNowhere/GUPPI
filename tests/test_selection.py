@@ -1,0 +1,162 @@
+"""The selection on the overview — a few open entries and three answers.
+
+The overview used to show the day's tasks and nothing else. It now also shows
+a selection: up to ten open tasks, ideas and goals that turn once a day, with
+three answers — done, later, archived.
+
+The tests below pin down what belongs in the selection, how it turns, and what
+the three answers do to the entry.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from fastapi.testclient import TestClient
+
+from mindunload.db.models import ItemType
+from mindunload.services import items as items_service
+from mindunload.services import selection
+from mindunload.web.app import create_app
+
+
+def _make(title, type=ItemType.TASK, due_at=None, tags=None):
+    return items_service.create(type=type, title=title, due_at=due_at, tags=tags or [])
+
+
+# --- what belongs in the selection -----------------------------------------
+
+def test_the_selection_shows_open_tasks_ideas_and_goals():
+    _make("Aufgabe", ItemType.TASK)
+    _make("Idee", ItemType.IDEA)
+    _make("Ziel", ItemType.GOAL)
+
+    titles = [item.title for item in selection.current()]
+
+    assert sorted(titles) == ["Aufgabe", "Idee", "Ziel"]
+
+
+def test_notes_and_appointments_belong_to_somewhere_else():
+    _make("Notiz", ItemType.NOTE)
+    _make("Termin", ItemType.APPOINTMENT)
+    _make("Einkauf", ItemType.SHOPPING_ITEM)
+
+    assert selection.current() == []
+
+
+def test_a_done_entry_leaves_the_selection():
+    item = _make("Aufgabe")
+    items_service.set_done(item.id, True)
+
+    assert selection.current() == []
+
+
+def test_an_archived_entry_leaves_the_selection():
+    item = _make("Aufgabe")
+    items_service.archive(item.id)
+
+    assert selection.current() == []
+
+
+def test_the_selection_is_short():
+    for index in range(selection.DEFAULT_LIMIT + 5):
+        _make(f"Aufgabe {index}")
+
+    assert len(selection.current()) == selection.DEFAULT_LIMIT
+
+
+def test_acting_on_one_entry_keeps_the_other_entries():
+    for index in range(selection.DEFAULT_LIMIT + 5):
+        _make(f"Aufgabe {index}")
+
+    before = selection.current()
+    removed = before[0]
+    selection.done(removed.id)
+    after = selection.current()
+
+    before_ids = [item.id for item in before]
+    after_ids = [item.id for item in after]
+    assert removed.id not in after_ids
+    assert set(before_ids[1:]) <= set(after_ids)
+    assert len(after) == selection.DEFAULT_LIMIT
+
+
+# --- the turn --------------------------------------------------------------
+
+def test_the_selection_turns_with_the_clock():
+    for index in range(selection.DEFAULT_LIMIT + 6):
+        _make(f"Aufgabe {index}")
+
+    first = datetime(2026, 3, 2, 10, 0)
+    later = first + timedelta(minutes=selection.ROTATION_MINUTES)
+
+    before = [item.id for item in selection.current(first)]
+    after = [item.id for item in selection.current(later)]
+
+    assert before != after
+
+
+def test_the_selection_is_the_same_inside_one_window():
+    for index in range(selection.DEFAULT_LIMIT + 6):
+        _make(f"Aufgabe {index}")
+
+    first = datetime(2026, 3, 2, 10, 0)
+    later = first + timedelta(hours=1)
+
+    assert [item.id for item in selection.current(first)] == [
+        item.id for item in selection.current(later)
+    ]
+
+
+# --- the three answers -----------------------------------------------------
+
+def test_done_ticks_the_entry_off():
+    item = _make("Aufgabe")
+
+    selection.done(item.id)
+
+    assert items_service.get(item.id).done is True
+    assert selection.current() == []
+
+
+def test_later_pushes_the_entry_out_of_the_selection():
+    item = _make("Aufgabe")
+
+    selection.later(item.id)
+
+    assert selection.current() == []
+    # It is not lost: it is still there, just not today.
+    assert items_service.get(item.id) is not None
+    assert items_service.get(item.id).snoozed_until is not None
+
+
+def test_archive_removes_the_entry_from_every_list():
+    item = _make("Aufgabe")
+
+    selection.archive(item.id)
+
+    assert items_service.get(item.id).archived_at is not None
+    assert selection.current() == []
+
+
+# --- the API ---------------------------------------------------------------
+
+def test_the_api_answers_with_the_selection():
+    _make("Aufgabe")
+
+    with TestClient(create_app()) as client:
+        data = client.get("/api/selection").json()
+
+    assert [item["title"] for item in data["items"]] == ["Aufgabe"]
+    assert data["rotates_in"] == selection.ROTATION_MINUTES
+
+
+def test_the_api_takes_the_three_answers():
+    item = _make("Aufgabe")
+
+    with TestClient(create_app()) as client:
+        assert client.post(f"/api/selection/{item.id}/done").status_code == 200
+        assert client.post(f"/api/selection/{item.id}/later").status_code == 200
+        assert client.post(f"/api/selection/{item.id}/archive").status_code == 200
+        assert client.post(f"/api/selection/{item.id}/explode").status_code == 400
+        assert client.post("/api/selection/9999/done").status_code == 404

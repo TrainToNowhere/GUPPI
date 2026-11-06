@@ -25,11 +25,18 @@ from mindunload.llm.client import LlmClient, default_num_ctx
 from mindunload.services import agenda, settings
 
 
-def _today_data(now: datetime) -> str:
+def _today_data(now: datetime, focus: bool = False) -> str:
     """Everything the briefing/day plan may talk about, each entry listed once.
 
     Sections are disjoint: an entry due today shows up under "due/overdue",
     never again under open tasks, goals or ideas.
+
+    `focus` is the briefing's narrower view: the day's appointments, what is
+    due, and the goals the day could pay into. The rest — the open tasks
+    without a date, the ideas, the backlog — is what made the briefing
+    unreadable: most of it does not belong to today, and a list nobody reads
+    is a list that is written every morning and thrown away. The day plan
+    keeps the full view; it is the tool for the whole day.
     """
     start = datetime.combine(now.date(), time(0, 0))
     end = datetime.combine(now.date(), time(23, 59))
@@ -38,6 +45,15 @@ def _today_data(now: datetime) -> str:
     tasks = agenda.open_items([ItemType.TASK], now, limit=None)
     due = [i for i in tasks if i.due_at is not None and i.due_at <= end]
     seen = {i.id for i in due}
+
+    if focus:
+        goals = agenda.open_items([ItemType.GOAL], now, limit=None)[:FOCUS_GOALS]
+        return (
+            f"{prompts.current_date_line(now)}\n\n"
+            f"Today's appointments:\n{agenda.format_items(appointments)}\n\n"
+            f"Due/overdue tasks:\n{agenda.format_items(due)}\n\n"
+            f"Open goals:\n{agenda.format_items(goals)}"
+        )
 
     backlog = [i for i in agenda.backlog(now, limit=None) if i.id not in seen]
     seen.update(i.id for i in backlog)
@@ -68,6 +84,10 @@ def _today_data(now: datetime) -> str:
 CHARS_PER_TOKEN = 3
 BRIEFING_ANSWER_TOKENS = 8192
 MAX_BRIEFING_NUM_CTX = 32768
+
+# How many goals the briefing may look at when it names the one the day pays
+# into. Ten open goals are a list of wishes; two or three are a direction.
+FOCUS_GOALS = 3
 
 
 def briefing_num_ctx(data: str) -> int:
@@ -145,7 +165,7 @@ def _review_data(now: datetime) -> str:
 
 def _briefing_data(now: datetime) -> str:
     """The look-back and the look-ahead in one prompt: yesterday's work, then today's."""
-    return f"{_review_data(now)}\n\n{_today_data(now)}"
+    return f"{_review_data(now)}\n\n{_today_data(now, focus=True)}"
 
 
 def briefing_text(client: LlmClient, now: datetime | None = None) -> str:

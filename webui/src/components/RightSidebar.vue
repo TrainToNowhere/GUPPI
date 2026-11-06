@@ -1,7 +1,7 @@
 <script setup>
-import { store, t, navigate } from '../store'
+import {navigate, store, t} from '../store'
 import Icon from './Icon.vue'
-import { navIcon } from '../nav'
+import {navIcon} from '../nav'
 
 function toggleChat() {
   if (store.chatOpen) {
@@ -22,8 +22,8 @@ function toggleSearch() {
 }
 
 function openView(key) {
-  store.chatOpen = false
-  store.searchOpen = false
+  // Chat and search belong to the workspace, not to one view: choosing
+  // another view must not close the panel the user is working in.
   navigate(key)
 }
 </script>
@@ -31,17 +31,21 @@ function openView(key) {
 <template>
   <aside class="sidebar sidebar-right collapsed">
     <div class="sidebar-nav">
-      <div class="nav-item" :class="{ active: store.chatOpen }" :data-tip="t('nav.chat')" :aria-label="t('nav.chat')" @click="toggleChat">
-        <span class="nav-icon"><Icon name="chat" :size="24" /></span>
+      <div :aria-label="t('nav.chat')" :class="{ active: store.chatOpen }" :data-tip="t('nav.chat')" class="nav-item"
+           @click="toggleChat">
+        <span class="nav-icon"><Icon :size="24" name="chat"/></span>
       </div>
-      <div class="nav-item" :class="{ active: store.searchOpen }" :data-tip="t('search.title')" :aria-label="t('search.title')" @click="toggleSearch">
-        <span class="nav-icon"><Icon name="search" :size="24" /></span>
+      <div :aria-label="t('search.title')" :class="{ active: store.searchOpen }" :data-tip="t('search.title')"
+           class="nav-item" @click="toggleSearch">
+        <span class="nav-icon"><Icon :size="24" name="search"/></span>
       </div>
-      <div class="nav-item rail-break" :class="{ active: store.currentKey === 'nav.inference' }" :data-tip="t('nav.inference')" :aria-label="t('nav.inference')" @click="openView('nav.inference')">
-        <span class="nav-icon"><Icon :name="navIcon('nav.inference')" :size="24" /></span>
+      <div :aria-label="t('nav.inference')" :class="{ active: store.currentKey === 'nav.inference' }"
+           :data-tip="t('nav.inference')" class="nav-item rail-break" @click="openView('nav.inference')">
+        <span class="nav-icon"><Icon :name="navIcon('nav.inference')" :size="24"/></span>
       </div>
-      <div class="nav-item" :class="{ active: store.currentKey === 'nav.settings' }" :data-tip="t('nav.settings')" :aria-label="t('nav.settings')" @click="openView('nav.settings')">
-        <span class="nav-icon"><Icon :name="navIcon('nav.settings')" :size="24" /></span>
+      <div :aria-label="t('nav.settings')" :class="{ active: store.currentKey === 'nav.settings' }" :data-tip="t('nav.settings')"
+           class="nav-item" @click="openView('nav.settings')">
+        <span class="nav-icon"><Icon :name="navIcon('nav.settings')" :size="24"/></span>
       </div>
     </div>
   </aside>

@@ -181,6 +181,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "search.loading": "Searching ...",
         "search.results": "{n} found",
         "search.clear": "Clear search",
+        "search.filter.label": "Show",
+        "search.filter.open": "Open",
+        "search.filter.done": "Closed",
+        "search.filter.archived": "Archived",
+        "search.archived.hint": "Archived entries are only found here — they are hidden from every other list.",
+        "query.label": "Request",
+        "query.hint": "The request that was sent to the database for this question.",
+        "query.copied": "Request copied.",
         "shell.sidebar.collapse": "Collapse sidebar",
         "shell.sidebar.expand": "Expand sidebar",
         "shell.sidebar.right.collapse": "Collapse chat rail",
@@ -234,6 +242,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.section.research": "Research",
         "settings.research_model": "Cloud model for research",
         "settings.research_model.hint": "Empty keeps the local standard model. Web search always runs locally; the selected cloud model only writes the search query and the answer.",
+        "settings.auto_research": "Research on its own",
+        "settings.auto_research.hint": "When a message asks for facts the organizer cannot know — prices, versions, laws — the app researches it by itself and writes the result into the notes of the entry.",
         "settings.research.local": "Local standard model",
         "settings.section.backup": "Local backup",
         "settings.section.calendar": "Calendar integration",
@@ -283,8 +293,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "resurface.done": "Done",
         "resurface.later": "Later",
         "resurface.discard": "Discard",
+        "selection.title": "Reminder",
+        "selection.empty": "Nothing to remember.",
+        "selection.done": "Done",
+        "selection.later": "Later",
+        "selection.archive": "Archive",
         "today.appointments": "Today's appointments",
-        "today.tasks": "Due tasks",
+        "today.tasks": "Tasks",
         "today.empty": "Nothing scheduled for today.",
         "today.history": "History",
         "today.history.added": "added",
@@ -309,6 +324,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "appointments.search": "{n} appointments found",
         "settings.subtitle": "Four areas — everything stays local; the long explanations live in the guide",
         "list.empty": "No entries yet.",
+        "list.empty.filter": "Nothing matches this filter.",
+        "list.filter.label": "Filter",
+        "list.filter.categories": "Categories",
+        "list.filter.tags": "Tags",
         "list.empty.search": "Nothing found for “{query}”.",
         "list.detail.placeholder": "Select an entry to see its details.",
         "item.new": "New entry",
@@ -328,7 +347,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "item.tags.hint": "tag1, tag2",
         "item.due": "Due",
         "item.date": "Date",
+        "item.date.today": "Today",
+        "item.date.previous": "Previous month",
+        "item.date.next": "Next month",
         "item.time": "Time",
+        "item.time.hour": "Hour",
+        "item.time.minute": "Minute",
+        "item.time.now": "Now",
+        "item.time.clear": "Clear time",
         "item.due.none": "No due date",
         "item.due.clear": "Clear date",
         "item.priority": "Priority",
@@ -381,7 +407,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.retry": "Retry",
         "chat.created": "Created:",
         "chat.applied": "Changed:",
+        "chat.research": "Research",
+        "chat.research.query": "Searched for: {query}",
+        "chat.research.note": "The answer was written into the notes of “{title}”.",
+        "chat.research.sources": "Sources",
         "chat.unresolved": "{n} command(s) could not be matched",
+        "chat.request": "The request behind the question",
+        "chat.request.count": "{n} entries match — the request runs against the database, not against a model.",
         "chat.noop": "Nothing applied.",
         "chat.copy": "Copy message",
         "chat.copied": "Copied to the clipboard.",
@@ -458,6 +490,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.autostart": "Start with the system",
         "settings.autostart.hint": "Opens the app automatically when you log in, so reminders and the briefing are on time.",
         "settings.autostart.unsupported": "Automatic start is available on Linux desktops.",
+        "settings.autostart.action": "Write the login entry",
+        "settings.autostart.enable": "Start with the session",
+        "settings.autostart.disable": "Do not start with the session",
+        "settings.autostart.off": "Turned off — the app only starts when you open it.",
+        "settings.autostart.on": "Turned on — the app starts with your session.",
+        "settings.autostart.path": "Login entry: {path}",
+        "settings.autostart.failed": "The login entry could not be written: {error}",
         "settings.ollama_base_url": "Ollama URL",
         "settings.model_router": "Router model (classification)",
         "settings.model_router.empty": "— use standard model —",
@@ -626,6 +665,48 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "- Answers are written in the language the question was asked in.\n"
             "- Nothing is created in this mode; it only reads."
         ),
+        "guide.request.title": "The request behind a question",
+        "guide.request.body": (
+            "A question about the entries does not only produce an answer — it produces the request the app "
+            "ran. The request is written in a small, readable language: `where title contains MindUnloadDesktop "
+            "and type = TASK and status = open`. It runs against the database and not against a model, so what "
+            "it returns is exact. What it finds joins the data the answer is written from — the request and the "
+            "answer describe the same entries.\n\n"
+            "The fields are title, notes, category, tags, type, status, priority, due, created and done; the "
+            "operators are contains, =, !=, <, <=, > and >=. A request that cannot be read returns nothing "
+            "instead of everything: a broken filter must never look like an answer."
+        ),
+        "guide.search.title": "Finding things",
+        "guide.search.body": (
+            "Every list has a search field in its header, and it filters what is on the screen: the tasks, "
+            "ideas, goals, notes and purchases that are shown are the ones that match.\n\n"
+            "The separate search panel — the magnifier in the right rail — looks into the whole database, and "
+            "it knows the three states an entry can be in: open, closed and archived. The archive is hidden from "
+            "every list, so a search that could not find an archived entry would have a hole in it. That is why "
+            "the archived entries are one of the three chips.\n\n"
+            "A hit looks like the entry it comes from — the same row, the same spacing. Clicking it opens the "
+            "entry in the editor window next to the list and shows its text; nothing has to be looked up twice."
+        ),
+        "guide.research.title": "Research on its own",
+        "guide.research.body": (
+            "Sometimes a capture asks for something the app cannot know: the current price, the latest version, "
+            "a comparison. The app notices the wording, asks the model whether facts are really needed, goes to "
+            "the web and writes the answer into the notes of the entry the capture produced — with the sources "
+            "it used. The chat says so, and the entry carries the result.\n\n"
+            "Nothing is lost when the web is not reachable: the entry is created exactly as it would have been, "
+            "and the research simply does not happen. The switch in the settings turns the whole thing off."
+        ),
+        "guide.editor.title": "Lists and the editor",
+        "guide.editor.body": (
+            "The lists stay lists. A click on an entry opens it in the editor window next to the list — like the "
+            "chat and the search, a column of its own. The editor has no X button: clicking the same entry "
+            "again or pressing Escape closes it. Its header spreads its fields evenly, so type, priority, "
+            "date, category and tags always have the same width.\n\n"
+            "The plus button belongs to the overview alone. There it opens a new entry in the same window.\n\n"
+            "Below the day's tasks the overview shows a selection: a rotating choice of open tasks, ideas and "
+            "goals with three answers — done, later (a week) and archived. The selection turns every fifteen "
+            "minutes, so the overview shows something new now and then without anyone asking for it."
+        ),
         "guide.meeting.title": "Meetings",
         "guide.meeting.body": (
             "A meeting longer than one context window holds — an hour of talking plus a screenshot a "
@@ -714,6 +795,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.screen.inserted": "Screen text put into the input — it goes out with your sentence.",
         "chat.screen.failed": "Screen capture failed: {error}",
         "chat.screen.only_while_recording": "A screen capture belongs to a recording — start one first.",
+        "chat.screen.shared": "Screen shared — snapshots every {seconds} s.",
+        "chat.screen.unavailable": "Screen sharing is not available in this window.",
         "screen.no_ocr": "Text recognition is not installed (pip install rapidocr-onnxruntime).",
         "screen.denied": "Screen sharing was not allowed.",
         "screen.timeout": "The screen-sharing dialog did not answer.",
@@ -906,6 +989,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "search.loading": "Suche ...",
         "search.results": "{n} Treffer",
         "search.clear": "Suche leeren",
+        "search.filter.label": "Zeige",
+        "search.filter.open": "Offen",
+        "search.filter.done": "Erledigt",
+        "search.filter.archived": "Archiviert",
+        "search.archived.hint": "Archivierte Einträge findet man nur hier — sie sind aus allen anderen Listen ausgeblendet.",
+        "query.label": "Anfrage",
+        "query.hint": "Die Anfrage, die für diese Frage an die Datenbank ging.",
+        "query.copied": "Anfrage kopiert.",
         "shell.sidebar.collapse": "Seitenleiste einklappen",
         "shell.sidebar.expand": "Seitenleiste ausklappen",
         "shell.sidebar.right.collapse": "Chat-Leiste einklappen",
@@ -959,6 +1050,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.section.research": "Recherche",
         "settings.research_model": "Cloud-Modell für Recherche",
         "settings.research_model.hint": "Leer = lokales Standardmodell. Die Websuche läuft immer lokal; das gewählte Cloud-Modell formuliert nur Suchanfrage und Antwort.",
+        "settings.auto_research": "Automatische Recherche",
+        "settings.auto_research.hint": "Wenn eine Nachricht Fakten will, die der Organizer nicht kennen kann — Preise, Versionen, Gesetze —, recherchiert die App selbst und schreibt das Ergebnis in die Notizen des Eintrags.",
         "settings.research.local": "Lokales Standardmodell",
         "settings.section.backup": "Lokale Sicherung",
         "settings.section.calendar": "Kalender-Integration",
@@ -1008,8 +1101,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "resurface.done": "Erledigt",
         "resurface.later": "Später",
         "resurface.discard": "Verwerfen",
+        "selection.title": "Erinnerung",
+        "selection.empty": "Keine Erinnerungen.",
+        "selection.done": "Erledigt",
+        "selection.later": "Später",
+        "selection.archive": "Archivieren",
         "today.appointments": "Heutige Termine",
-        "today.tasks": "Fällige Aufgaben",
+        "today.tasks": "Aufgaben",
         "today.empty": "Für heute steht nichts an.",
         "today.history": "Verlauf",
         "today.history.added": "dazu",
@@ -1034,6 +1132,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "appointments.search": "{n} Termine gefunden",
         "settings.subtitle": "Vier Bereiche — alles bleibt lokal, die langen Erklärungen stehen in der Anleitung",
         "list.empty": "Noch keine Einträge.",
+        "list.empty.filter": "Keine Einträge für diesen Filter.",
+        "list.filter.label": "Filter",
+        "list.filter.categories": "Kategorien",
+        "list.filter.tags": "Tags",
         "list.empty.search": "Nichts gefunden für „{query}“.",
         "list.detail.placeholder": "Wähle einen Eintrag aus, um die Details zu sehen.",
         "item.new": "Neuer Eintrag",
@@ -1053,7 +1155,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "item.tags.hint": "tag1, tag2",
         "item.due": "Fällig",
         "item.date": "Datum",
+        "item.date.today": "Heute",
+        "item.date.previous": "Vorheriger Monat",
+        "item.date.next": "Nächster Monat",
         "item.time": "Uhrzeit",
+        "item.time.hour": "Stunde",
+        "item.time.minute": "Minute",
+        "item.time.now": "Jetzt",
+        "item.time.clear": "Zeit entfernen",
         "item.due.none": "Kein Datum",
         "item.due.clear": "Datum entfernen",
         "item.priority": "Priorität",
@@ -1106,7 +1215,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.retry": "Erneut versuchen",
         "chat.created": "Angelegt:",
         "chat.applied": "Geändert:",
+        "chat.research": "Recherche",
+        "chat.research.query": "Gesucht nach: {query}",
+        "chat.research.note": "Die Antwort steht in den Notizen von „{title}“.",
+        "chat.research.sources": "Quellen",
         "chat.unresolved": "{n} Befehl(e) nicht zuordenbar",
+        "chat.request": "Die Anfrage hinter der Frage",
+        "chat.request.count": "{n} Einträge passen — die Anfrage läuft gegen die Datenbank, nicht gegen ein Modell.",
         "chat.noop": "Nichts angewandt.",
         "chat.copy": "Nachricht kopieren",
         "chat.copied": "In die Zwischenablage kopiert.",
@@ -1183,6 +1298,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.autostart": "Mit dem System starten",
         "settings.autostart.hint": "Öffnet die App automatisch beim Anmelden, damit Erinnerungen und das Briefing pünktlich sind.",
         "settings.autostart.unsupported": "Der automatische Start ist auf Linux-Desktops verfügbar.",
+        "settings.autostart.action": "Start-Eintrag schreiben",
+        "settings.autostart.enable": "Mit der Sitzung starten",
+        "settings.autostart.disable": "Nicht mit der Sitzung starten",
+        "settings.autostart.off": "Ausgeschaltet — die App startet nur, wenn du sie öffnest.",
+        "settings.autostart.on": "Eingeschaltet — die App startet mit deiner Sitzung.",
+        "settings.autostart.path": "Start-Eintrag: {path}",
+        "settings.autostart.failed": "Der Start-Eintrag konnte nicht geschrieben werden: {error}",
         "settings.ollama_base_url": "Ollama-URL",
         "settings.model_router": "Router-Modell (Klassifikation)",
         "settings.model_router.empty": "— Standardmodell verwenden —",
@@ -1354,6 +1476,52 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "- Geantwortet wird in der Sprache, in der gefragt wurde.\n"
             "- In diesem Modus entsteht nichts Neues; er liest nur."
         ),
+        "guide.request.title": "Die Anfrage hinter einer Frage",
+        "guide.request.body": (
+            "Eine Frage zu den Einträgen liefert nicht nur eine Antwort — sie liefert die Anfrage, die die App "
+            "ausgeführt hat. Die Anfrage ist in einer kleinen, lesbaren Sprache geschrieben: `where title "
+            "contains MindUnloadDesktop and type = TASK and status = open`. Sie läuft gegen die Datenbank und "
+            "nicht gegen ein Modell, deshalb ist das Ergebnis genau. Was sie findet, kommt zu den Daten, aus "
+            "denen die Antwort geschrieben wird — Anfrage und Antwort beschreiben dieselben Einträge.\n\n"
+            "Die Felder sind title, notes, category, tags, type, status, priority, due, created und done; die "
+            "Operatoren sind contains, =, !=, <, <=, > und >=. Eine Anfrage, die nicht lesbar ist, liefert "
+            "nichts statt allem: ein kaputter Filter darf nie wie eine Antwort aussehen."
+        ),
+        "guide.search.title": "Dinge finden",
+        "guide.search.body": (
+            "Jede Liste hat ein Suchfeld im Kopf, und es filtert, was auf dem Bildschirm steht: Die Aufgaben, "
+            "Ideen, Ziele, Notizen und Einkäufe, die zu sehen sind, sind die passenden.\n\n"
+            "Das eigene Suchpanel — die Lupe in der rechten Schiene — sucht in der ganzen Datenbank und kennt "
+            "die drei Zustände, in denen ein Eintrag sein kann: offen, geschlossen und archiviert. Das Archiv "
+            "ist in jeder Liste ausgeblendet; eine Suche, die archivierte Einträge nicht fände, hätte ein Loch. "
+            "Deshalb sind die archivierten Einträge einer der drei Schalter.\n\n"
+            "Ein Treffer sieht aus wie der Eintrag, aus dem er stammt — dieselbe Zeile, derselbe Abstand. Ein "
+            "Klick öffnet ihn im Editorfenster neben der Liste und zeigt seinen Text; nichts muss zweimal "
+            "nachgeschlagen werden."
+        ),
+        "guide.research.title": "Recherche von selbst",
+        "guide.research.body": (
+            "Manchmal fragt eine Erfassung nach etwas, das die App nicht wissen kann: den aktuellen Preis, die "
+            "neueste Version, einen Vergleich. Die App merkt sich die Formulierung, fragt das Modell, ob "
+            "Tatsachen wirklich nötig sind, geht ins Netz und schreibt die Antwort in die Notizen des "
+            "Eintrags, den die Erfassung erzeugt hat — mit den Quellen, die sie benutzt hat. Der Chat sagt es, "
+            "und der Eintrag trägt das Ergebnis.\n\n"
+            "Es geht nichts verloren, wenn das Netz nicht erreichbar ist: Der Eintrag entsteht genau so, wie er "
+            "sonst entstünde, und die Recherche findet schlicht nicht statt. Der Schalter in den Einstellungen "
+            "schaltet das Ganze ab."
+        ),
+        "guide.editor.title": "Listen und Editor",
+        "guide.editor.body": (
+            "Die Listen bleiben Listen. Ein Klick auf einen Eintrag öffnet ihn im Editorfenster neben der "
+            "Liste — wie Chat und Suche eine eigene Spalte. Der Editor hat keinen X-Knopf: Ein erneuter Klick "
+            "auf denselben Eintrag oder Escape schließt ihn. Sein Kopf verteilt die Felder gleichmäßig, damit "
+            "Typ, Priorität, Datum, Kategorie und Tags immer dieselbe Breite haben.\n\n"
+            "Der Plus-Knopf gehört allein der Übersicht. Dort öffnet er einen neuen Eintrag im selben Fenster.\n\n"
+            "Unter den Aufgaben des Tages zeigt die Übersicht eine Auswahl: eine wechselnde Auswahl offener "
+            "Aufgaben, Ideen und Ziele mit drei Antworten — erledigt, später (eine Woche) und archivieren. Die "
+            "Auswahl dreht sich alle fünfzehn Minuten, so dass die Übersicht von Zeit zu Zeit etwas Neues zeigt, "
+            "ohne dass jemand danach fragen muss."
+        ),
         "guide.meeting.title": "Meetings",
         "guide.meeting.body": (
             "Ist ein Meeting länger, als ein Kontextfenster fasst — eine Stunde Gespräch plus ein "
@@ -1446,6 +1614,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.screen.inserted": "Bildschirmtext in die Eingabe übernommen — er geht mit deinem Satz raus.",
         "chat.screen.failed": "Bildschirmaufnahme fehlgeschlagen: {error}",
         "chat.screen.only_while_recording": "Ein Bildschirmfoto gehört zu einer Aufnahme — starte zuerst eine.",
+        "chat.screen.shared": "Bildschirm geteilt — Aufnahmen alle {seconds} s.",
+        "chat.screen.unavailable": "Bildschirmfreigabe ist in diesem Fenster nicht verfügbar.",
         "screen.no_ocr": "Texterkennung ist nicht installiert (pip install rapidocr-onnxruntime).",
         "screen.denied": "Die Bildschirmfreigabe wurde nicht erlaubt.",
         "screen.timeout": "Der Dialog zur Bildschirmfreigabe hat nicht geantwortet.",

@@ -61,6 +61,7 @@ import requests
 
 from mindunload import paths
 from mindunload.i18n import t
+from mindunload.services import ocr_layout
 
 log = logging.getLogger(__name__)
 
@@ -108,9 +109,13 @@ class Snapshot(NamedTuple):
 # --- the frame ------------------------------------------------------------
 
 
-def capture() -> bytes:
-    """One picture of the whole screen, as PNG bytes."""
-    return _await(_capture())
+def capture(interactive: bool = False) -> bytes:
+    """One picture of the whole screen, as PNG bytes.
+
+    ``interactive`` is for a capture the user asked for: the portal may show
+    its permission/selection dialog. Automatic snapshots stay non-interactive.
+    """
+    return _await(_capture(interactive))
 
 
 def _await(coroutine):
@@ -143,13 +148,13 @@ def _await(coroutine):
     return outcome["value"]
 
 
-async def _capture() -> bytes:
+async def _capture(interactive: bool = False) -> bytes:
     from dbus_fast.aio import MessageBus
 
     bus = await MessageBus().connect()
     try:
         portal = await _proxy(bus, PORTAL, PORTAL_PATH, SCREENSHOT)
-        handle = await portal.call_screenshot("", {"interactive": _variant_bool(False)})
+        handle = await portal.call_screenshot("", {"interactive": _variant_bool(interactive)})
         request = await _proxy(bus, PORTAL, handle, REQUEST)
         loop = asyncio.get_running_loop()
         answered: asyncio.Future = loop.create_future()
@@ -450,14 +455,28 @@ def _gsettings(*args: str) -> str | None:
 def ocr(png: bytes) -> tuple[str, bool]:
     """The text on the picture, and whether it was read with the weaker model.
 
-    Lines keep their order (top to bottom) and their own breaks: a table is a
-    table in the transcript too, and the model that condenses the meeting reads
-    it as one.
+    The lines keep their order (top to bottom) and their own breaks: a table is
+    a table in the transcript too, and the model that condenses the meeting
+    reads it as one. What the recognizer does not know — that a line is a
+    heading, that three lines side by side are a table — is taken from the
+    geometry of the boxes (services/ocr_layout.py).
     """
     engine, degraded = _recognizer()
     result, _ = engine(png)
-    lines = [text.strip() for _, text, score in (result or []) if text.strip()]
-    return "\n".join(lines), degraded
+    return structured_text(result), degraded
+
+
+def structured_text(result) -> str:
+    """The recognised page as structured text: headings, paragraphs, tables.
+
+    A recognizer that returns lines without boxes still returns text — the
+    structure is then simply left out.
+    """
+    text = ocr_layout.from_result(result)
+    if not text:
+        lines = [str(entry[1]).strip() for entry in (result or []) if len(entry) > 1]
+        text = "\n".join(line for line in lines if line)
+    return text
 
 
 def _recognizer():
@@ -506,7 +525,7 @@ def _download(url: str, target: Path) -> None:
     part.replace(target)
 
 
-def frame() -> tuple[bytes, bytes]:
+def frame(interactive: bool = False) -> tuple[bytes, bytes]:
     """A picture of the chosen screen, and its fingerprint.
 
     The fingerprint is what the automatic mode compares: cheap, and deaf to a
@@ -519,7 +538,7 @@ def frame() -> tuple[bytes, bytes]:
     # the two calls would otherwise cut the wrong rectangle out of it.
     layout = monitors(refresh=True) if chosen else []
     with _no_feedback():
-        png = capture()
+        png = capture(interactive)
     # One decode for everything: a 6240x2160 PNG costs about a second to unpack,
     # and the automatic mode does this every interval — decoding it once for the
     # cut, once for the text and once for the comparison was most of the cost.
@@ -537,15 +556,54 @@ def snapshot_of(png: bytes) -> Snapshot:
     """The text on a picture, with the time it was read."""
     started = time.monotonic()
     text, degraded = ocr(png)
+    if not text.strip():
+        # Dark editors and dark slides are light text on a dark ground; the
+        # recognizer is happier with the inverted picture. Only tried when the
+        # first pass found nothing, so a normal screen pays nothing.
+        try:
+            inverted_text, inverted_degraded = ocr(_inverted_png(png))
+        except Exception:  # noqa: BLE001 — an unreadable picture keeps the first result
+            log.debug("could not invert the screen picture", exc_info=True)
+        else:
+            if inverted_text.strip():
+                text, degraded = inverted_text, inverted_degraded
     log.info("screen snapshot: %d bytes, %d characters in %.1fs", len(png), len(text),
              time.monotonic() - started)
     return Snapshot(at=datetime.now(), text=text, png=png, degraded=degraded)
 
 
-def take() -> Snapshot:
+def _inverted_png(png: bytes) -> bytes:
+    from PIL import Image, ImageOps
+
+    with Image.open(_buffer(png)) as image:
+        return _encoded(ImageOps.invert(image.convert("RGB")))
+
+
+def take(interactive: bool = False) -> Snapshot:
     """A picture of the chosen screen, with its text. Raises ScreenUnavailable."""
-    png, _ = frame()
+    png, _ = frame(interactive)
     return snapshot_of(png)
+
+
+def take_with_fallback(interactive: bool = False) -> Snapshot:
+    """A text capture that survives a wrong or stale monitor rectangle.
+
+    The configured screen is tried first. If that crop contains no text at all,
+    the whole desktop is read before the app claims there is nothing on the
+    screen — a monitor that is unplugged, renamed or scaled differently would
+    otherwise turn every manual capture into "no text found".
+    """
+    shot = take(interactive)
+    if shot.text.strip():
+        return shot
+    from mindunload.services import settings as settings_service
+
+    if not (settings_service.get("screen_monitor") or ""):
+        return shot
+    with _no_feedback():
+        png = capture(interactive)
+    fallback = snapshot_of(png)
+    return fallback if fallback.text.strip() else shot
 
 
 # --- did the screen change? -----------------------------------------------

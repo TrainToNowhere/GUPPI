@@ -92,6 +92,29 @@ def test_item_crud_uses_the_normal_service(client):
     assert [row["title"] for row in listing["items"]] == ["Milch"]
 
 
+def test_item_list_offers_and_filters_categories_and_tags(client):
+    client.post(
+        "/api/items",
+        json={"type": "TASK", "title": "Angebot", "category": "Arbeit", "tags": ["kunde", "offerte"]},
+    )
+    client.post(
+        "/api/items",
+        json={"type": "TASK", "title": "Urlaub", "category": "Privat", "tags": ["idee"]},
+    )
+
+    listing = client.get("/api/items?type=TASK&filter=all").json()
+    assert listing["facets"] == {
+        "categories": ["Arbeit", "Privat"],
+        "tags": ["idee", "kunde", "offerte"],
+    }
+
+    by_category = client.get("/api/items?type=TASK&filter=all&category=Arbeit").json()
+    assert [row["title"] for row in by_category["items"]] == ["Angebot"]
+
+    by_tag = client.get("/api/items?type=TASK&filter=all&tag=idee").json()
+    assert [row["title"] for row in by_tag["items"]] == ["Urlaub"]
+
+
 def test_search_crosses_categories_and_skips_archived_items(client):
     payloads = [
         {"type": "TASK", "title": "Nordlicht Angebot"},
