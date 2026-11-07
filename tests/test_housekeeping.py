@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from mindunload import paths
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureMode, CaptureStatus
-from mindunload.services import capture as capture_service
-from mindunload.services import housekeeping, screens, settings
+from guppi import paths
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, CaptureStatus
+from guppi.services import capture as capture_service
+from guppi.services import housekeeping, screens, settings
 
 NOW = datetime(2026, 7, 29, 8, 30)
 

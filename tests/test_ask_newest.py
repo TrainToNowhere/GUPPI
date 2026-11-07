@@ -13,10 +13,10 @@ from datetime import datetime, timedelta
 
 from conftest import FakeLlmClient
 
-from mindunload.db.models import ItemType
-from mindunload.llm.schemas import AskQuery
-from mindunload.pipeline import Pipeline
-from mindunload.services import items as items_service
+from guppi.db.models import ItemType
+from guppi.llm.schemas import AskQuery
+from guppi.pipeline import Pipeline
+from guppi.services import items as items_service
 
 
 def _ask(question: str, query: AskQuery, now: datetime) -> str:
@@ -167,8 +167,8 @@ def test_a_topic_question_is_unchanged():
 
 # --- the content of an entry, not just its title ---------------------------
 
-from mindunload.services import agenda  # noqa: E402
-from mindunload.services import settings  # noqa: E402
+from guppi.services import agenda  # noqa: E402
+from guppi.services import settings  # noqa: E402
 
 
 def _note(title: str, notes: str):
@@ -259,7 +259,7 @@ def test_the_question_pipeline_asks_for_the_notes():
 def test_the_answer_gets_room_for_the_data_it_was_given():
     """A window set small for the GPU must not cut off the entries the model
     was supposed to answer from — Ollama drops the overflow silently."""
-    from mindunload.llm import client as llm_client
+    from guppi.llm import client as llm_client
 
     settings.set("num_ctx", "2048")
     now = datetime.now()
@@ -273,7 +273,7 @@ def test_the_answer_gets_room_for_the_data_it_was_given():
 
 
 def test_the_answer_window_never_shrinks_below_the_configured_one():
-    from mindunload.llm import client as llm_client
+    from guppi.llm import client as llm_client
 
     now = datetime.now()
     client = FakeLlmClient({"ask_query": [AskQuery(keywords=["nichts"])], "ask_answer": ["Antwort"]})
@@ -285,7 +285,7 @@ def test_the_answer_window_never_shrinks_below_the_configured_one():
 
 # --- asking by category or tag --------------------------------------------
 
-from mindunload.db.models import Priority  # noqa: E402
+from guppi.db.models import Priority  # noqa: E402
 
 
 def _entry(title: str, category: str, tags: list[str], days: int = 2):
@@ -375,7 +375,7 @@ def test_the_data_block_shows_the_tags():
 
 # --- a "#tag" the user typed ----------------------------------------------
 
-from mindunload.pipeline import _hashtags  # noqa: E402
+from guppi.pipeline import _hashtags  # noqa: E402
 
 
 def test_a_written_hashtag_is_read_without_a_model():

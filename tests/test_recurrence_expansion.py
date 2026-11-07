@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from mindunload.db.models import ItemType
-from mindunload.services import items as items_service
-from mindunload.services import recurrence
+from guppi.db.models import ItemType
+from guppi.services import items as items_service
+from guppi.services import recurrence
 
 NOW = datetime(2026, 11, 2, 13, 0)  # a Monday, after 06:00
 

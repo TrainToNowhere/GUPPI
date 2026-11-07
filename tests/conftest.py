@@ -1,7 +1,7 @@
 import pytest
 
-from mindunload.db import engine as db_engine
-from mindunload.services import stream
+from guppi.db import engine as db_engine
+from guppi.services import stream
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +20,7 @@ def no_desktop_queries(monkeypatch):
     slow, machine-dependent, and none of a test's business. A test that wants a
     layout sets one up itself.
     """
-    from mindunload.services import screens
+    from guppi.services import screens
 
     monkeypatch.setattr(screens, "monitors", lambda refresh=False: [])
 
@@ -42,7 +42,7 @@ def no_provider_catalogue(monkeypatch):
     opens the dashboard — slow and dependent on whether the machine happens to
     be online. The catalogue is empty instead, so the cost column says
     "price unknown" rather than inventing a number."""
-    from mindunload.llm import openrouter
+    from guppi.llm import openrouter
 
     monkeypatch.setattr(openrouter, "refresh_models", lambda *a, **k: [])
 

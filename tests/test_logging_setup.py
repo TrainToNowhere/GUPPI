@@ -7,7 +7,7 @@ nobody.
 
 import logging
 
-from mindunload.logging_setup import setup_logging
+from guppi.logging_setup import setup_logging
 
 
 def test_exceptions_land_in_the_file_with_their_traceback(tmp_path):
@@ -16,7 +16,7 @@ def test_exceptions_land_in_the_file_with_their_traceback(tmp_path):
     try:
         raise ValueError("bad value(s) in fds_to_keep")
     except ValueError:
-        logging.getLogger("mindunload.services.voice").exception("voice capture failed")
+        logging.getLogger("guppi.services.voice").exception("voice capture failed")
 
     content = path.read_text()
     assert "voice capture failed" in content
@@ -43,7 +43,7 @@ def test_third_party_debug_noise_is_suppressed(tmp_path):
     path = setup_logging(logging.DEBUG, tmp_path / "app.log")
 
     logging.getLogger("httpx").debug("forty lines of HTTP chatter per transcription")
-    logging.getLogger("mindunload.services.voice").debug("ours")
+    logging.getLogger("guppi.services.voice").debug("ours")
 
     content = path.read_text()
     assert "chatter" not in content
@@ -52,7 +52,7 @@ def test_third_party_debug_noise_is_suppressed(tmp_path):
 
 def test_init_app_sets_up_logging_database_and_language(monkeypatch, tmp_path):
     """Wiring guard: logging first, so a broken migration ends up in the file."""
-    from mindunload import bootstrap
+    from guppi import bootstrap
 
     calls: list[str] = []
     monkeypatch.setattr(bootstrap, "setup_logging", lambda level: calls.append("logging") or tmp_path / "app.log")

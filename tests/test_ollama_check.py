@@ -5,7 +5,7 @@ import urllib.error
 
 import pytest
 
-from mindunload.services import ollama_check
+from guppi.services import ollama_check
 
 TAGS = {
     "models": [

@@ -1,13 +1,17 @@
 <script setup>
-import {computed, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, ref, watch} from 'vue'
 import {setPage, store, t} from '../store'
 import {api} from '../api'
 import {dateTimeShort, formatSize, inferenceSeconds, numberShort} from '../format'
+import GridBoard from '../components/GridBoard.vue'
+import GridGrip from '../components/GridGrip.vue'
+import DonutChart from '../components/DonutChart.vue'
 
 const data = ref(null)
 const tab = ref('content')
 const creditsBusy = ref(false)
 const creditsCheckedAt = ref(null)
+const board = ref(null)
 
 // The data palette. Every series gets its own colour — and the same colour
 // everywhere, so a type is recognisable in the list and in the chart.
@@ -32,6 +36,38 @@ const TYPE_ICONS = {
   SHOPPING_ITEM: 'shopping',
 }
 
+// --- the grid ------------------------------------------------------------
+// The two dashboards live in a grid of twenty columns — the same measure the
+// rest of the app uses. Every tile is a block the user can move and resize;
+// this is the arrangement the grid falls back to when nothing was saved yet.
+// Only the widths are given: the grid puts the tiles in rows by itself and
+// gives every tile the height its content needs.
+const CONTENT_LAYOUT = [
+  {id: 'kpi-entries', w: 4, minW: 2},
+  {id: 'kpi-today', w: 4, minW: 2},
+  {id: 'kpi-week', w: 4, minW: 2},
+  {id: 'kpi-month', w: 4, minW: 2},
+  {id: 'kpi-captures', w: 4, minW: 2},
+  {id: 'by-type', w: 12, h: 18, minW: 6},
+  {id: 'by-category', w: 8, minW: 6},
+]
+const INFRA_LAYOUT = [
+  {id: 'credits', w: 10, minW: 6},
+  {id: 'budget', w: 10, minW: 6},
+  {id: 'kpi-calls', w: 4, minW: 2},
+  {id: 'kpi-latency', w: 4, minW: 2},
+  {id: 'kpi-throughput', w: 4, minW: 2},
+  {id: 'kpi-retries', w: 4, minW: 2},
+  {id: 'kpi-models', w: 4, minW: 2},
+  // The charts and the tables keep the height of the grid: they are the
+  // tiles the user wants to make bigger or smaller.
+  {id: 'tokens-chart', w: 12, h: 15, minW: 6},
+  {id: 'calls-chart', w: 8, h: 15, minW: 6},
+  {id: 'model-matrix', w: 20, minW: 10},
+  {id: 'recent', w: 12, minW: 6},
+  {id: 'memory', w: 8, minW: 5},
+]
+
 // --- content: entries ----------------------------------------------------
 const usage = computed(() => data.value?.usage || {
   by_type: {},
@@ -44,7 +80,18 @@ const totalEntries = computed(() => Object.values(usage.value.by_type || {}).red
 const typeRows = computed(() => Object.entries(usage.value.by_type || {})
     .filter(([, count]) => Number(count || 0) > 0)
     .sort((a, b) => b[1] - a[1]))
-const maxTypeCount = computed(() => Math.max(1, ...typeRows.value.map(row => row[1])))
+// The pie chart: the whole circle is the total of all entries, every type
+// takes the share it has of that total.
+const pieSlices = computed(() => {
+    const total = totalEntries.value
+    if (!total) return []
+    return typeRows.value.map(([kind, count]) => ({
+        kind,
+        label: typeLabel(kind),
+        value: Number(count || 0),
+        color: typeColor(kind),
+    }))
+})
 const maxCategoryCount = computed(() => Math.max(1, ...usage.value.top_categories.map(row => row.count)))
 const totalToday = computed(() => Object.values(usage.value.today || {}).reduce((sum, n) => sum + Number(n || 0), 0))
 const totalWeek = computed(() => Object.values(usage.value.this_week || {}).reduce((sum, n) => sum + Number(n || 0), 0))
@@ -58,8 +105,12 @@ function typeColor(kind) {
   return `var(${TYPE_COLORS[kind] || PALETTE[0]})`
 }
 
-function typeSoft(kind) {
-  return `var(${TYPE_COLORS[kind] || PALETTE[0]}-soft)`
+// The canvas does not know the CSS variables of the app: they have to be
+// read out for it.
+function colorValue(color) {
+  const match = /^var\((--[^)]+)\)$/.exec(String(color || '').trim())
+  if (!match) return color
+  return getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim() || color
 }
 
 function categoryColor(index) {
@@ -68,6 +119,14 @@ function categoryColor(index) {
 
 function percent(count, max) {
   return max ? Math.round((count / max) * 100) : 0
+}
+
+// A share that rounds to zero is not zero: "unter 1 %" tells more than "0 %".
+function shareLabel(count, total) {
+  if (!total || !count) return '0 %'
+  const share = (count / total) * 100
+  if (share < 0.5) return '<1 %'
+  return Math.round(share) + ' %'
 }
 
 // --- infrastructure: money and models ------------------------------------
@@ -205,10 +264,19 @@ function recentStatus(row) {
   return row.validation_retries ? t('inference.status.retry') : t('inference.status.ok')
 }
 
+// The grid keeps the arrangement the user has made. This puts the tiles
+// back into their starting positions.
+function resetLayout() {
+  board.value?.reset()
+}
+
 async function load() {
   data.value = await api('/api/stats')
   creditsCheckedAt.value = new Date()
   setPage({title: t('stats.title'), subtitle: data.value.subtitle})
+  // New numbers, new heights: the tiles have to measure themselves again.
+  await nextTick()
+  board.value?.refresh()
 }
 
 onMounted(load)
@@ -217,7 +285,7 @@ watch(() => store.dataTick, load)
 </script>
 
 <template>
-  <div v-if="data" class="tile-grid inference-page stats-page">
+  <div v-if="data" class="stats-page">
     <!-- Die zwei Dashboards: Inhalt und Infrastruktur. Getrennt, weil sie
          verschiedene Fragen beantworten und verschiedene Leute lesen. -->
     <div class="stats-tabs">
@@ -229,470 +297,567 @@ watch(() => store.dataTick, load)
         <span class="tab-dot" style="background: var(--data-1)"></span>
         {{ t('stats.tab.infrastructure') }}
       </button>
+      <span class="stats-layout-hint">{{ t('stats.layout.hint') }}</span>
+      <button class="btn btn-ghost stats-layout-reset" @click="resetLayout">
+        {{ t('stats.layout.reset') }}
+      </button>
     </div>
 
     <!-- ============================================================ -->
     <!-- Dashboard 1: Wissensbasis & Produktivität                   -->
     <!-- ============================================================ -->
-    <template v-if="tab === 'content'">
-      <div class="tile-grid stats inference-stats stats-kpis">
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-1)">
-          <div class="lbl">{{ t('stats.usage.tile.entries') }}</div>
-          <div class="num">{{ totalEntries }}</div>
-          <div class="stat-note">{{ t('stats.usage.tile.entries.note') }}</div>
+    <GridBoard v-if="tab === 'content'"
+               ref="board"
+               class="stats-kpis"
+               storage-key="guppi.stats.content"
+               :defaults="CONTENT_LAYOUT">
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-entries" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-1)">
+            <div class="lbl">{{ t('stats.usage.tile.entries') }}</div>
+            <div class="num">{{ totalEntries }}</div>
+            <div class="stat-note" :title="t('stats.usage.tile.entries.note')">{{ t('stats.usage.tile.entries.note') }}</div>
+            <GridGrip/>
+          </div>
         </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-2)">
-          <div class="lbl">{{ t('stats.usage.tile.today') }}</div>
-          <div class="num">{{ totalToday }}</div>
-          <div class="stat-note">{{ t('stats.usage.tile.today.note') }}</div>
+      </div>
+
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-today" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-2)">
+            <div class="lbl">{{ t('stats.usage.tile.today') }}</div>
+            <div class="num">{{ totalToday }}</div>
+            <div class="stat-note" :title="t('stats.usage.tile.today.note')">{{ t('stats.usage.tile.today.note') }}</div>
+            <GridGrip/>
+          </div>
         </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-3)">
-          <div class="lbl">{{ t('stats.usage.tile.week') }}</div>
-          <div class="num">{{ totalWeek }}</div>
-          <div class="stat-note">{{ t('stats.usage.tile.week.note') }}</div>
+      </div>
+
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-week" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-3)">
+            <div class="lbl">{{ t('stats.usage.tile.week') }}</div>
+            <div class="num">{{ totalWeek }}</div>
+            <div class="stat-note" :title="t('stats.usage.tile.week.note')">{{ t('stats.usage.tile.week.note') }}</div>
+            <GridGrip/>
+          </div>
         </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-4)">
-          <div class="lbl">{{ t('stats.usage.tile.month') }}</div>
-          <div class="num">{{ totalMonth }}</div>
-          <div class="stat-note">{{ t('stats.usage.tile.month.note') }}</div>
+      </div>
+
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-month" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-4)">
+            <div class="lbl">{{ t('stats.usage.tile.month') }}</div>
+            <div class="num">{{ totalMonth }}</div>
+            <div class="stat-note" :title="t('stats.usage.tile.month.note')">{{ t('stats.usage.tile.month.note') }}</div>
+            <GridGrip/>
+          </div>
         </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-6)">
-          <div class="lbl">{{ t('stats.usage.captures') }}</div>
-          <div class="num">{{ data.captures?.today || 0 }}</div>
-          <div class="stat-note">{{
-              t('stats.usage.captures.note', {
+      </div>
+
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-captures" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-6)">
+            <div class="lbl">{{ t('stats.usage.captures') }}</div>
+            <div class="num">{{ data.captures?.today || 0 }}</div>
+            <div class="stat-note" :title="t('stats.usage.captures.note', {
                 done: data.captures?.today_done || 0,
                 failed: data.captures?.today_failed || 0
-              })
-            }}
+              })">{{
+                t('stats.usage.captures.note', {
+                  done: data.captures?.today_done || 0,
+                  failed: data.captures?.today_failed || 0
+                })
+              }}
+            </div>
+            <GridGrip/>
           </div>
         </div>
       </div>
 
-      <div class="tile-grid inference-split stats-split">
-        <!-- Links: granulare Aufteilung nach Typ -->
-        <div class="tile tile--flush inference-card">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="inference-head-text">
-              <div class="chart-title">{{ t('stats.usage.by_type') }}</div>
-              <div class="inference-sub">{{ t('stats.usage.by_type.subtitle') }}</div>
+      <!-- Links: granulare Aufteilung nach Typ -->
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="by-type" gs-w="12" gs-h="18" gs-min-w="6"
+           gs-size-to-content="false">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card gs-chart gs-fixed">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('stats.usage.by_type') }}</div>
+                <div class="inference-sub">{{ t('stats.usage.by_type.subtitle') }}</div>
+              </div>
             </div>
+            <div class="tile-body inference-card-body">
+              <template v-if="typeRows.length">
+                <div class="pie-body">
+                  <DonutChart class="pie-chart" :slices="pieSlices.map(slice => ({...slice, color: colorValue(slice.color)}))"
+                              :center-value="String(totalEntries)" :center-label="t('stats.usage.pie.total')"/>
+                  <div class="pie-legend">
+                    <div v-for="slice in pieSlices" :key="slice.kind" class="pie-legend-row">
+                      <span class="legend-swatch" :style="{ background: slice.color }"></span>
+                      <span class="name">{{ slice.label }}</span>
+                      <span class="share">{{ slice.value }} <span class="pct">· {{ shareLabel(slice.value, totalEntries) }}</span></span>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="inference-sub">{{ t('stats.usage.by_type.none') }}</div>
+            </div>
+            <GridGrip/>
           </div>
-          <div class="tile-body inference-card-body">
-            <template v-if="typeRows.length">
-              <div v-for="row in typeRows" :key="row[0]" class="type-bar-row">
+        </div>
+      </div>
+
+      <!-- Rechts: Gewichtung nach Top-Kategorien -->
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="by-category" gs-w="8" gs-h="8" gs-min-w="6">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('stats.usage.by_category') }}</div>
+                <div class="inference-sub">{{ t('stats.usage.by_category.subtitle') }}</div>
+              </div>
+            </div>
+            <div class="tile-body inference-card-body">
+              <template v-if="usage.top_categories.length">
+                <div class="category-list">
+                  <div v-for="(row, index) in usage.top_categories" :key="row.category + row.type" class="type-bar-row">
+                    <div class="type-bar-head">
+                      <span :title="row.category" class="name">{{ row.category }}</span>
+                      <span class="share">{{ row.count }} <span class="pct">· {{ typeLabel(row.type) }}</span></span>
+                    </div>
+                    <div class="type-bar">
+                      <span
+                          :style="{ width: Math.max(2, percent(row.count, maxCategoryCount)) + '%', background: categoryColor(index) }"></span>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="inference-sub">{{ t('stats.usage.by_category.none') }}</div>
+              <div v-if="usage.uncategorised" class="type-bar-row uncategorised">
                 <div class="type-bar-head">
-                  <span :style="{ background: typeSoft(row[0]), color: typeColor(row[0]) }" class="type-chip">{{
-                      typeLabel(row[0])
-                    }}</span>
-                  <span class="share">{{ row[1] }} <span class="pct">· {{
-                      percent(row[1], totalEntries)
-                    }} %</span></span>
+                  <span class="name">{{ t('stats.usage.uncategorised') }}</span>
+                  <span class="share">{{ usage.uncategorised }}</span>
                 </div>
-                <div class="type-bar">
-                  <span
-                      :style="{ width: Math.max(2, percent(row[1], maxTypeCount)) + '%', background: typeColor(row[0]) }"></span>
-                </div>
-              </div>
-            </template>
-            <div v-else class="inference-sub">{{ t('stats.usage.by_type.none') }}</div>
-          </div>
-        </div>
-
-        <!-- Rechts: Gewichtung nach Top-Kategorien -->
-        <div class="tile tile--flush inference-card">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="inference-head-text">
-              <div class="chart-title">{{ t('stats.usage.by_category') }}</div>
-              <div class="inference-sub">{{ t('stats.usage.by_category.subtitle') }}</div>
-            </div>
-          </div>
-          <div class="tile-body inference-card-body">
-            <template v-if="usage.top_categories.length">
-              <div class="category-list">
-                <div v-for="(row, index) in usage.top_categories" :key="row.category + row.type" class="type-bar-row">
-                  <div class="type-bar-head">
-                    <span :title="row.category" class="name">{{ row.category }}</span>
-                    <span class="share">{{ row.count }} <span class="pct">· {{ typeLabel(row.type) }}</span></span>
-                  </div>
-                  <div class="type-bar">
-                    <span
-                        :style="{ width: Math.max(2, percent(row.count, maxCategoryCount)) + '%', background: categoryColor(index) }"></span>
-                  </div>
-                </div>
-              </div>
-            </template>
-            <div v-else class="inference-sub">{{ t('stats.usage.by_category.none') }}</div>
-            <div v-if="usage.uncategorised" class="type-bar-row uncategorised">
-              <div class="type-bar-head">
-                <span class="name">{{ t('stats.usage.uncategorised') }}</span>
-                <span class="share">{{ usage.uncategorised }}</span>
               </div>
             </div>
+            <GridGrip/>
           </div>
         </div>
       </div>
-    </template>
+    </GridBoard>
 
     <!-- ============================================================ -->
     <!-- Dashboard 2: KI-Infrastruktur & Performance                 -->
     <!-- ============================================================ -->
-    <template v-else>
+    <GridBoard v-else
+               ref="board"
+               class="stats-kpis"
+               storage-key="guppi.stats.infrastructure"
+               :defaults="INFRA_LAYOUT">
       <!-- --- Finanz & Budget (oben) ------------------------------- -->
-      <div class="tile-grid infra-finance">
-        <div class="tile tile--flush inference-card credits-card">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="inference-head-text">
-              <div class="chart-title">{{ t('stats.credits.title') }}</div>
-              <div class="inference-sub">{{ creditsLabel }}<span v-if="creditsNote"> — {{ creditsNote }}</span></div>
-            </div>
-            <button :disabled="creditsBusy" class="btn btn-ghost credits-refresh" @click="refreshCredits">
-              {{ creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh') }}
-            </button>
-          </div>
-          <div class="tile-body inference-card-body">
-            <template v-if="credits.state === 'ok'">
-              <div class="credits-body">
-                <div class="credit-ring">
-                  <svg aria-hidden="true" viewBox="0 0 120 120">
-                    <circle class="ring-track" cx="60" cy="60" pathLength="100" r="52"/>
-                    <circle :class="{ low: creditsPercent !== null && creditsPercent < 10 }" :stroke-dasharray="ringDash" class="ring-value" cx="60" cy="60" pathLength="100"
-                            r="52"/>
-                  </svg>
-                  <div class="ring-center">
-                    <div :class="{ warn: creditsPercent !== null && creditsPercent < 10 }" class="ring-num">
-                      {{ creditsPercent !== null ? creditsPercent + ' %' : '–' }}
-                    </div>
-                    <div class="ring-label">{{ t('stats.credits.ring') }}</div>
-                  </div>
-                </div>
-                <div class="credits-figures">
-                  <div class="credits-figure">
-                    <div class="lbl">{{ t('stats.credits.remaining') }}</div>
-                    <div :class="{ warn: creditsPercent !== null && creditsPercent < 10 }" class="num">
-                      {{ money(credits.remaining) }}
-                    </div>
-                  </div>
-                  <div class="credits-figure">
-                    <div class="lbl">{{ t('stats.credits.used') }}</div>
-                    <div class="num">{{ money(credits.used) }}</div>
-                  </div>
-                  <div class="credits-figure">
-                    <div class="lbl">{{ t('stats.credits.total') }}</div>
-                    <div class="num">{{ money(credits.total) }}</div>
-                  </div>
-                </div>
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="credits" gs-w="10" gs-h="8" gs-min-w="6">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card credits-card">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('stats.credits.title') }}</div>
+                <div class="inference-sub">{{ creditsLabel }}<span v-if="creditsNote"> — {{ creditsNote }}</span></div>
               </div>
-            </template>
-            <div v-else class="inference-sub">{{ creditsNote || creditsLabel }}</div>
-            <div v-if="creditsCheckedAt" class="credits-updated">
-              {{ t('stats.credits.last', {when: dateTimeShort(creditsCheckedAt.toISOString())}) }}
+              <button :disabled="creditsBusy" class="btn btn-ghost credits-refresh" @click="refreshCredits">
+                {{ creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh') }}
+              </button>
             </div>
+            <div class="tile-body inference-card-body">
+              <template v-if="credits.state === 'ok'">
+                <div class="credits-body">
+                  <div class="credit-ring">
+                    <svg aria-hidden="true" viewBox="0 0 120 120">
+                      <circle class="ring-track" cx="60" cy="60" pathLength="100" r="52"/>
+                      <circle :class="{ low: creditsPercent !== null && creditsPercent < 10 }" :stroke-dasharray="ringDash" class="ring-value" cx="60" cy="60" pathLength="100"
+                              r="52"/>
+                    </svg>
+                    <div class="ring-center">
+                      <div :class="{ warn: creditsPercent !== null && creditsPercent < 10 }" class="ring-num">
+                        {{ creditsPercent !== null ? creditsPercent + ' %' : '–' }}
+                      </div>
+                      <div class="ring-label">{{ t('stats.credits.ring') }}</div>
+                    </div>
+                  </div>
+                  <div class="credits-figures">
+                    <div class="credits-figure">
+                      <div class="lbl">{{ t('stats.credits.remaining') }}</div>
+                      <div :class="{ warn: creditsPercent !== null && creditsPercent < 10 }" class="num">
+                        {{ money(credits.remaining) }}
+                      </div>
+                    </div>
+                    <div class="credits-figure">
+                      <div class="lbl">{{ t('stats.credits.used') }}</div>
+                      <div class="num">{{ money(credits.used) }}</div>
+                    </div>
+                    <div class="credits-figure">
+                      <div class="lbl">{{ t('stats.credits.total') }}</div>
+                      <div class="num">{{ money(credits.total) }}</div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="inference-sub">{{ creditsNote || creditsLabel }}</div>
+              <div v-if="creditsCheckedAt" class="credits-updated">
+                {{ t('stats.credits.last', {when: dateTimeShort(creditsCheckedAt.toISOString())}) }}
+              </div>
+            </div>
+            <GridGrip/>
           </div>
         </div>
+      </div>
 
-        <div class="tile tile--flush inference-card budget-card">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="inference-head-text">
-              <div class="chart-title">{{ t('stats.budget.title') }}</div>
-              <div class="inference-sub">{{ t('stats.budget.subtitle') }}</div>
-            </div>
-          </div>
-          <div class="tile-body inference-card-body">
-            <div class="budget-figures">
-              <div class="budget-figure" style="--tone: var(--data-3)">
-                <div class="lbl">{{ t('stats.budget.month') }}</div>
-                <div class="num">{{ money(budget.month_cost) }}</div>
-                <div class="stat-note">{{ t('stats.budget.month.note', {calls: budget.month_calls || 0}) }}</div>
-              </div>
-              <div class="budget-figure" style="--tone: var(--data-4)">
-                <div class="lbl">{{ t('stats.budget.total') }}</div>
-                <div class="num">{{ money(budget.total_cost) }}</div>
-                <div class="stat-note">{{ t('stats.budget.total.note', {calls: budget.total_calls || 0}) }}</div>
-              </div>
-              <div class="budget-figure" style="--tone: var(--data-1)">
-                <div class="lbl">{{ t('stats.budget.per_call') }}</div>
-                <div class="num">{{ money(budget.cost_per_call) }}</div>
-                <div class="stat-note">{{ t('stats.budget.per_call.note') }}</div>
-              </div>
-              <div class="budget-figure" style="--tone: var(--data-6)">
-                <div class="lbl">{{ t('stats.budget.tokens') }}</div>
-                <div class="num">{{ numberShort(budget.total_tokens || 0) }}</div>
-                <div class="stat-note">{{ t('stats.budget.tokens.note') }}</div>
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="budget" gs-w="10" gs-h="8" gs-min-w="6">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card budget-card">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('stats.budget.title') }}</div>
+                <div class="inference-sub">{{ t('stats.budget.subtitle') }}</div>
               </div>
             </div>
+            <div class="tile-body inference-card-body">
+              <div class="budget-figures">
+                <div class="budget-figure" style="--tone: var(--data-3)">
+                  <div class="lbl">{{ t('stats.budget.month') }}</div>
+                  <div class="num">{{ money(budget.month_cost) }}</div>
+                  <div class="stat-note">{{ t('stats.budget.month.note', {calls: budget.month_calls || 0}) }}</div>
+                </div>
+                <div class="budget-figure" style="--tone: var(--data-4)">
+                  <div class="lbl">{{ t('stats.budget.total') }}</div>
+                  <div class="num">{{ money(budget.total_cost) }}</div>
+                  <div class="stat-note">{{ t('stats.budget.total.note', {calls: budget.total_calls || 0}) }}</div>
+                </div>
+                <div class="budget-figure" style="--tone: var(--data-1)">
+                  <div class="lbl">{{ t('stats.budget.per_call') }}</div>
+                  <div class="num">{{ money(budget.cost_per_call) }}</div>
+                  <div class="stat-note">{{ t('stats.budget.per_call.note') }}</div>
+                </div>
+                <div class="budget-figure" style="--tone: var(--data-6)">
+                  <div class="lbl">{{ t('stats.budget.tokens') }}</div>
+                  <div class="num">{{ numberShort(budget.total_tokens || 0) }}</div>
+                  <div class="stat-note">{{ t('stats.budget.tokens.note') }}</div>
+                </div>
+              </div>
+            </div>
+            <GridGrip/>
           </div>
         </div>
       </div>
 
       <!-- --- Live-Performance (Mitte) ----------------------------- -->
-      <div class="tile-grid stats inference-stats stats-kpis">
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-1)">
-          <div class="lbl">{{ t('inference.tile.calls') }}</div>
-          <div class="num">{{ performance.today.calls }}</div>
-          <div class="stat-note">{{
-              t('inference.tile.calls.note', {delta: `${performance.today.calls_delta >= 0 ? '+' : ''}${performance.today.calls_delta}`})
-            }}
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-calls" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-1)">
+            <div class="lbl">{{ t('inference.tile.calls') }}</div>
+            <div class="num">{{ performance.today.calls }}</div>
+            <div class="stat-note" :title="t('inference.tile.calls.note', {delta: `${performance.today.calls_delta >= 0 ? '+' : ''}${performance.today.calls_delta}`})">{{
+                t('inference.tile.calls.note', {delta: `${performance.today.calls_delta >= 0 ? '+' : ''}${performance.today.calls_delta}`})
+              }}
+            </div>
+            <GridGrip/>
           </div>
-        </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-5)">
-          <div class="lbl">{{ t('inference.tile.latency') }}</div>
-          <div :class="{ warn: latencyWarn }" class="num">{{ inferenceSeconds(performance.today.avg_ms) }}</div>
-          <div class="stat-note">{{ t('inference.tile.latency.note') }}</div>
-        </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-2)">
-          <div class="lbl">{{ t('inference.tile.throughput') }}</div>
-          <div class="num">{{ avgTps }}</div>
-          <div class="stat-note">{{ t('inference.tile.throughput.note') }}</div>
-        </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-7)">
-          <div class="lbl">{{ t('inference.tile.retries') }}</div>
-          <div :class="{ warn: performance.today.retries > 0 }" class="num">{{ performance.today.retries }}</div>
-          <div class="stat-note">{{ t('inference.tile.retries.note') }}</div>
-        </div>
-        <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-8)">
-          <div class="lbl">{{ t('inference.tile.models') }}</div>
-          <div class="num">{{ performance.today.models }}</div>
-          <div class="stat-note">{{ t('inference.tile.models.note') }}</div>
         </div>
       </div>
 
-      <div class="tile-grid inference-split stats-split">
-        <!-- Verlauf: Token und Kosten je Tag -->
-        <div class="tile tile--flush inference-card">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="inference-head-text">
-              <div class="chart-title">{{ t('stats.tokens.chart.title') }}</div>
-              <div class="inference-sub">{{ t('stats.tokens.chart.window') }}</div>
-            </div>
-            <div class="chart-legend">
-              <span class="legend-swatch" style="background: var(--data-1)"></span><span>{{
-                t('stats.tokens.input')
-              }}</span>
-              <span class="legend-swatch" style="background: var(--data-2)"></span><span>{{
-                t('stats.tokens.output')
-              }}</span>
-              <span class="legend-line" style="background: var(--data-3)"></span><span>{{
-                t('stats.tokens.cost')
-              }}</span>
-            </div>
-          </div>
-          <div class="tile-body inference-card-body">
-            <div v-if="tokenHistory.length && maxDayTokens > 1" class="token-chart-plot">
-              <div class="chart-y token-chart-y">
-                <span>{{ numberShort(maxDayTokens) }}</span>
-                <span>{{ numberShort(Math.round(maxDayTokens / 2)) }}</span>
-                <span>0</span>
-              </div>
-              <div class="chart-plot">
-                <div aria-hidden="true" class="chart-grid"><span v-for="line in 4" :key="line"></span></div>
-                <div class="bars-wrap token-bars">
-                  <div v-for="row in tokenHistory" :key="row.day" :title="t('stats.tokens.chart.tooltip', { day: row.day, tokens: numberShort(row.prompt_tokens + row.output_tokens), cost: money(row.cost) })"
-                       class="token-bar">
-                    <span :style="{ height: outputHeight(row) + '%' }" class="out"></span>
-                    <span :style="{ height: inputHeight(row) + '%' }" class="in"></span>
-                  </div>
-                </div>
-                <svg aria-hidden="true" class="latency-line" preserveAspectRatio="none" viewBox="0 0 100 100">
-                  <polyline :points="costPoints()" vector-effect="non-scaling-stroke"/>
-                </svg>
-              </div>
-            </div>
-            <div v-else class="inference-sub">{{ t('stats.tokens.chart.empty') }}</div>
-            <div v-if="tokenHistory.length" class="chart-labels token-labels">
-              <span v-for="(row, index) in tokenHistory" :key="row.day">{{
-                  index % 7 === 0 || index === tokenHistory.length - 1 ? row.day.slice(5) : ''
-                }}</span>
-            </div>
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-latency" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-5)">
+            <div class="lbl">{{ t('inference.tile.latency') }}</div>
+            <div :class="{ warn: latencyWarn }" class="num">{{ inferenceSeconds(performance.today.avg_ms) }}</div>
+            <div class="stat-note" :title="t('inference.tile.latency.note')">{{ t('inference.tile.latency.note') }}</div>
+            <GridGrip/>
           </div>
         </div>
+      </div>
 
-        <!-- Anfragen der letzten 24 Stunden -->
-        <div class="tile tile--flush inference-card">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="inference-head-text">
-              <div class="chart-title">{{ t('inference.chart.title') }}</div>
-              <div class="inference-sub">{{ t('inference.chart.window') }}</div>
-            </div>
-            <div class="chart-legend">
-              <span class="legend-swatch"
-                    style="background: var(--data-1)"></span><span>{{ t('inference.chart.calls_legend') }}</span>
-              <span class="legend-line"
-                    style="background: var(--data-5)"></span><span>{{ t('inference.chart.latency_legend') }}</span>
-            </div>
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-throughput" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-2)">
+            <div class="lbl">{{ t('inference.tile.throughput') }}</div>
+            <div class="num">{{ avgTps }}</div>
+            <div class="stat-note" :title="t('inference.tile.throughput.note')">{{ t('inference.tile.throughput.note') }}</div>
+            <GridGrip/>
           </div>
-          <div class="tile-body inference-card-body">
-            <div class="chart-body calls-chart-body">
-              <div class="chart-y">
-                <span v-for="(tick, index) in callTicks" :key="index">{{ tick }}</span>
+        </div>
+      </div>
+
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-retries" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-7)">
+            <div class="lbl">{{ t('inference.tile.retries') }}</div>
+            <div :class="{ warn: performance.today.retries > 0 }" class="num">{{ performance.today.retries }}</div>
+            <div class="stat-note" :title="t('inference.tile.retries.note')">{{ t('inference.tile.retries.note') }}</div>
+            <GridGrip/>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-models" gs-w="4" gs-h="7" gs-min-w="2">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-8)">
+            <div class="lbl">{{ t('inference.tile.models') }}</div>
+            <div class="num">{{ performance.today.models }}</div>
+            <div class="stat-note" :title="t('inference.tile.models.note')">{{ t('inference.tile.models.note') }}</div>
+            <GridGrip/>
+          </div>
+        </div>
+      </div>
+
+      <!-- Verlauf: Token und Kosten je Tag -->
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="tokens-chart" gs-w="12" gs-h="15" gs-min-w="6"
+           gs-size-to-content="false">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card gs-chart gs-fixed">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('stats.tokens.chart.title') }}</div>
+                <div class="inference-sub">{{ t('stats.tokens.chart.window') }}</div>
               </div>
-              <div class="chart-plot">
-                <div aria-hidden="true" class="chart-grid"><span v-for="line in 4" :key="line"></span></div>
-                <div class="bars-wrap">
-                  <div v-for="(row, index) in performance.hourly" :key="row.hour" :class="{ now: index === performance.hourly.length - 1 }"
-                       :style="{ height: Math.max(1, row.calls / maxCalls * 100) + '%' }"
-                       :title="t('inference.chart.tooltip', { hour: row.hour, calls: row.calls, latency: inferenceSeconds(row.avg_ms) })"
-                       class="bar"></div>
-                </div>
-                <svg aria-hidden="true" class="latency-line" preserveAspectRatio="none" viewBox="0 0 100 100">
-                  <polyline :points="latencyPoints" vector-effect="non-scaling-stroke"/>
-                </svg>
-              </div>
-            </div>
-            <div class="chart-labels">
-              <span v-for="(row, index) in performance.hourly" :key="row.hour">{{
-                  index % 6 === 0 || index === performance.hourly.length - 1 ? row.hour.slice(11, 13) : ''
+              <div class="chart-legend">
+                <span class="legend-swatch" style="background: var(--data-1)"></span><span>{{
+                  t('stats.tokens.input')
                 }}</span>
+                <span class="legend-swatch" style="background: var(--data-2)"></span><span>{{
+                  t('stats.tokens.output')
+                }}</span>
+                <span class="legend-line" style="background: var(--data-3)"></span><span>{{
+                  t('stats.tokens.cost')
+                }}</span>
+              </div>
             </div>
+            <div class="tile-body inference-card-body">
+              <div v-if="tokenHistory.length && maxDayTokens > 1" class="token-chart-plot">
+                <div class="chart-y token-chart-y">
+                  <span>{{ numberShort(maxDayTokens) }}</span>
+                  <span>{{ numberShort(Math.round(maxDayTokens / 2)) }}</span>
+                  <span>0</span>
+                </div>
+                <div class="chart-plot">
+                  <div aria-hidden="true" class="chart-grid"><span v-for="line in 4" :key="line"></span></div>
+                  <div class="bars-wrap token-bars">
+                    <div v-for="row in tokenHistory" :key="row.day" :title="t('stats.tokens.chart.tooltip', { day: row.day, tokens: numberShort(row.prompt_tokens + row.output_tokens), cost: money(row.cost) })"
+                         class="token-bar">
+                      <span :style="{ height: outputHeight(row) + '%' }" class="out"></span>
+                      <span :style="{ height: inputHeight(row) + '%' }" class="in"></span>
+                    </div>
+                  </div>
+                  <svg aria-hidden="true" class="latency-line" preserveAspectRatio="none" viewBox="0 0 100 100">
+                    <polyline :points="costPoints()" vector-effect="non-scaling-stroke"/>
+                  </svg>
+                </div>
+              </div>
+
+              <div v-else class="inference-sub">{{ t('stats.tokens.chart.empty') }}</div>
+              <div v-if="tokenHistory.length" class="chart-labels token-labels">
+                <span v-for="(row, index) in tokenHistory" :key="row.day">{{
+                    index % 7 === 0 || index === tokenHistory.length - 1 ? row.day.slice(5) : ''
+                  }}</span>
+              </div>
+            </div>
+            <GridGrip/>
+          </div>
+        </div>
+      </div>
+
+      <!-- Anfragen der letzten 24 Stunden -->
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="calls-chart" gs-w="8" gs-h="15" gs-min-w="6"
+           gs-size-to-content="false">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card gs-chart gs-fixed">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('inference.chart.title') }}</div>
+                <div class="inference-sub">{{ t('inference.chart.window') }}</div>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-swatch"
+                      style="background: var(--data-1)"></span><span>{{ t('inference.chart.calls_legend') }}</span>
+                <span class="legend-line"
+                      style="background: var(--data-5)"></span><span>{{ t('inference.chart.latency_legend') }}</span>
+              </div>
+            </div>
+            <div class="tile-body inference-card-body">
+              <div class="chart-body calls-chart-body">
+                <div class="chart-y">
+                  <span v-for="(tick, index) in callTicks" :key="index">{{ tick }}</span>
+                </div>
+                <div class="chart-plot">
+                  <div aria-hidden="true" class="chart-grid"><span v-for="line in 4" :key="line"></span></div>
+                  <div class="bars-wrap">
+                    <div v-for="(row, index) in performance.hourly" :key="row.hour" :class="{ now: index === performance.hourly.length - 1 }"
+                         :style="{ height: Math.max(1, row.calls / maxCalls * 100) + '%' }"
+                         :title="t('inference.chart.tooltip', { hour: row.hour, calls: row.calls, latency: inferenceSeconds(row.avg_ms) })"
+                         class="bar"></div>
+                  </div>
+                  <svg aria-hidden="true" class="latency-line" preserveAspectRatio="none" viewBox="0 0 100 100">
+                    <polyline :points="latencyPoints" vector-effect="non-scaling-stroke"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="chart-labels">
+                <span v-for="(row, index) in performance.hourly" :key="row.hour">{{
+                    index % 6 === 0 || index === performance.hourly.length - 1 ? row.hour.slice(11, 13) : ''
+                  }}</span>
+              </div>
+            </div>
+            <GridGrip/>
           </div>
         </div>
       </div>
 
       <!-- --- Modell-Matrix & Historie (unten) ---------------------- -->
-      <div class="tile tile--flush inference-card">
-        <div class="tile-head tile-head--start inference-card-head">
-          <div class="inference-head-text">
-            <div class="chart-title">{{ t('stats.models.title') }}</div>
-            <div class="inference-sub">{{ t('stats.models.subtitle') }}</div>
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="model-matrix" gs-w="20" gs-min-w="10">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('stats.models.title') }}</div>
+                <div class="inference-sub">{{ t('stats.models.subtitle') }}</div>
+              </div>
+            </div>
+            <div class="tile-body inference-card-body table-wrap">
+              <table class="list model-matrix">
+                <thead>
+                <tr>
+                  <th>{{ t('stats.tokens.models.col.model') }}</th>
+                  <th class="num">{{ t('stats.tokens.models.col.calls') }}</th>
+                  <th class="num">{{ t('stats.tokens.models.col.tokens') }}</th>
+                  <th class="num">{{ t('stats.tokens.models.col.input') }}</th>
+                  <th class="num">{{ t('stats.tokens.models.col.output') }}</th>
+                  <th class="num">{{ t('stats.tokens.models.col.cost') }}</th>
+                  <th class="num">{{ t('inference.avg_duration') }}</th>
+                  <th class="num">{{ t('inference.throughput') }}</th>
+                  <th class="num">{{ t('stats.models.col.retries') }}</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr v-for="(row, index) in models" :key="row.model">
+                  <td class="model-cell">
+                    <div class="model-name">
+                      <span :style="{ background: modelColor(index) }" class="model-dot"></span>
+                      <span :title="row.model">{{ row.display }}</span>
+                    </div>
+                    <div :title="row.features.join(', ')" class="features">{{ row.provider }} ·
+                      {{ row.features.slice(0, 2).join(', ') }}
+                    </div>
+                  </td>
+                  <td class="num-cell">{{ row.calls }}</td>
+                  <td class="num-cell">
+                    <div>{{ numberShort(row.total_tokens) }}</div>
+                    <div class="mini-bar"><span
+                        :style="{ width: Math.max(2, Math.round(row.total_tokens / maxModelTokens * 100)) + '%', background: modelColor(index) }"></span>
+                    </div>
+                  </td>
+                  <td class="num-cell">{{ numberShort(row.prompt_tokens) }}</td>
+                  <td class="num-cell">{{ numberShort(row.output_tokens) }}</td>
+                  <td class="num-cell">{{ costLabel(row) }}</td>
+                  <td class="num-cell">
+                    <div>{{ inferenceSeconds(row.avg_ms) }}</div>
+                    <div class="mini-bar"><span
+                        :style="{ width: Math.max(2, Math.round(row.avg_ms / maxModelDuration * 100)) + '%' }"></span></div>
+                  </td>
+                  <td class="num-cell">
+                    <div>{{ row.tokens_per_second ? Math.round(row.tokens_per_second) : '–' }}</div>
+                    <div class="mini-bar tps"><span
+                        :style="{ width: Math.max(2, Math.round((row.tokens_per_second || 0) / maxModelThroughput * 100)) + '%' }"></span>
+                    </div>
+                  </td>
+                  <td class="num-cell">
+                    <span :class="{ warn: row.retries > 0 }" class="retry-value">{{ row.retries }}</span>
+                    <span v-if="row.calls" class="retry-rate">{{ Math.round(row.retry_rate * 100) }} %</span>
+                  </td>
+                </tr>
+                <tr v-if="!models.length">
+                  <td class="inference-sub" colspan="9">{{ t('stats.tokens.models.empty') }}</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+            <GridGrip/>
           </div>
-        </div>
-        <div class="tile-body inference-card-body table-wrap">
-          <table class="list model-matrix">
-            <thead>
-            <tr>
-              <th>{{ t('stats.tokens.models.col.model') }}</th>
-              <th class="num">{{ t('stats.tokens.models.col.calls') }}</th>
-              <th class="num">{{ t('stats.tokens.models.col.tokens') }}</th>
-              <th class="num">{{ t('stats.tokens.models.col.input') }}</th>
-              <th class="num">{{ t('stats.tokens.models.col.output') }}</th>
-              <th class="num">{{ t('stats.tokens.models.col.cost') }}</th>
-              <th class="num">{{ t('inference.avg_duration') }}</th>
-              <th class="num">{{ t('inference.throughput') }}</th>
-              <th class="num">{{ t('stats.models.col.retries') }}</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr v-for="(row, index) in models" :key="row.model">
-              <td class="model-cell">
-                <div class="model-name">
-                  <span :style="{ background: modelColor(index) }" class="model-dot"></span>
-                  <span :title="row.model">{{ row.display }}</span>
-                </div>
-                <div :title="row.features.join(', ')" class="features">{{ row.provider }} ·
-                  {{ row.features.slice(0, 2).join(', ') }}
-                </div>
-              </td>
-              <td class="num-cell">{{ row.calls }}</td>
-              <td class="num-cell">
-                <div>{{ numberShort(row.total_tokens) }}</div>
-                <div class="mini-bar"><span
-                    :style="{ width: Math.max(2, Math.round(row.total_tokens / maxModelTokens * 100)) + '%', background: modelColor(index) }"></span>
-                </div>
-              </td>
-              <td class="num-cell">{{ numberShort(row.prompt_tokens) }}</td>
-              <td class="num-cell">{{ numberShort(row.output_tokens) }}</td>
-              <td class="num-cell">{{ costLabel(row) }}</td>
-              <td class="num-cell">
-                <div>{{ inferenceSeconds(row.avg_ms) }}</div>
-                <div class="mini-bar"><span
-                    :style="{ width: Math.max(2, Math.round(row.avg_ms / maxModelDuration * 100)) + '%' }"></span></div>
-              </td>
-              <td class="num-cell">
-                <div>{{ row.tokens_per_second ? Math.round(row.tokens_per_second) : '–' }}</div>
-                <div class="mini-bar tps"><span
-                    :style="{ width: Math.max(2, Math.round((row.tokens_per_second || 0) / maxModelThroughput * 100)) + '%' }"></span>
-                </div>
-              </td>
-              <td class="num-cell">
-                <span :class="{ warn: row.retries > 0 }" class="retry-value">{{ row.retries }}</span>
-                <span v-if="row.calls" class="retry-rate">{{ Math.round(row.retry_rate * 100) }} %</span>
-              </td>
-            </tr>
-            <tr v-if="!models.length">
-              <td class="inference-sub" colspan="9">{{ t('stats.tokens.models.empty') }}</td>
-            </tr>
-            </tbody>
-          </table>
         </div>
       </div>
 
-      <div class="tile-grid inference-split stats-split">
-        <!-- Letzte Aufrufe -->
-        <div class="tile tile--flush inference-card inference-recent">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="chart-title">{{ t('inference.recent') }}</div>
-            <div class="inference-live"><span class="model-dot"></span>{{ t('inference.recent.live') }}</div>
-          </div>
-          <div class="tile-body inference-card-body">
-            <div class="recent-head"><span>{{ t('inference.time') }}</span><span>{{
-                t('inference.feature')
-              }}</span><span>{{ t('inference.model') }}</span><span>{{ t('inference.status') }}</span><span class="num">{{
-                t('inference.avg_duration')
-              }}</span></div>
-            <div class="recent-list">
-              <div v-for="row in recent.slice(0,12)" :key="row.created_at + row.feature" class="recent-row">
-                <span class="time">{{ dateTimeShort(row.created_at) }}</span>
-                <span :title="row.feature" class="feature">{{ row.feature }}</span>
-                <span :title="row.model" class="model">{{ row.model }}</span>
-                <span :class="{ retry: row.validation_retries }" :title="recentStatus(row)" class="call-status"></span>
-                <span :class="row.validation_retries ? 'retry' : 'ok'" :title="recentStatus(row)"
-                      class="duration">{{ inferenceSeconds(row.duration_ms) }}</span>
+      <!-- Letzte Aufrufe -->
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="recent" gs-w="12" gs-min-w="6">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card inference-recent">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="chart-title">{{ t('inference.recent') }}</div>
+              <div class="inference-live"><span class="model-dot"></span>{{ t('inference.recent.live') }}</div>
+            </div>
+            <div class="tile-body inference-card-body">
+              <div class="recent-head"><span>{{ t('inference.time') }}</span><span>{{
+                  t('inference.feature')
+                }}</span><span>{{ t('inference.model') }}</span><span>{{ t('inference.status') }}</span><span class="num">{{
+                  t('inference.avg_duration')
+                }}</span></div>
+              <div class="recent-list">
+                <div v-for="row in recent.slice(0,12)" :key="row.created_at + row.feature" class="recent-row">
+                  <span class="time">{{ dateTimeShort(row.created_at) }}</span>
+                  <span :title="row.feature" class="feature">{{ row.feature }}</span>
+                  <span :title="row.model" class="model">{{ row.model }}</span>
+                  <span :class="{ retry: row.validation_retries }" :title="recentStatus(row)" class="call-status"></span>
+                  <span :class="row.validation_retries ? 'retry' : 'ok'" :title="recentStatus(row)"
+                        class="duration">{{ inferenceSeconds(row.duration_ms) }}</span>
+                </div>
               </div>
             </div>
+            <GridGrip/>
           </div>
         </div>
+      </div>
 
-        <!-- Hardware: kompakt am Rand -->
-        <div class="tile tile--flush inference-card inference-memory-card">
-          <div class="tile-head tile-head--start inference-card-head">
-            <div class="inference-head-text">
-              <div class="chart-title">{{ t('inference.memory') }}</div>
-              <div class="inference-sub">{{
-                  data.gpu ? t('inference.memory.gpu', {
-                    name: data.gpu.name,
-                    vram: formatSize(data.gpu.vram)
-                  }) : t('inference.memory.no_gpu')
-                }}
-              </div>
-            </div>
-            <div v-if="vramPercent !== null" class="vram-gauge">
-              <div class="vram-gauge-label">
-                <span>{{
-                    t('inference.memory.used', {used: formatSize(vramUsed), total: formatSize(data.gpu.vram)})
-                  }}</span>
-                <strong>{{ vramPercent }} %</strong>
-              </div>
-              <div class="vram-gauge-bar"><span :class="{ bad: vramPercent > 90 }"
-                                                :style="{ width: vramPercent + '%' }"></span></div>
-            </div>
-          </div>
-          <div class="tile-body inference-card-body">
-            <template v-if="memoryRows.length">
-              <div v-for="row in memoryRows" :key="row.name" class="memory-row-block">
-                <div class="memory-row-head">
-                  <span :title="row.name" class="name">{{ row.name }}</span>
-                  <span :class="{ bad: row.on_cpu }" class="share">{{
-                      t('inference.memory.share', {share: Math.round(row.gpu_share * 100)})
-                    }}</span>
-                </div>
-                <div class="memory-bar"><span :class="{ bad: row.on_cpu }"
-                                              :style="{ width: Math.max(1, Math.round(row.gpu_share * 100)) + '%', background: row.on_cpu ? '' : row.color }"></span>
-                </div>
-                <div class="memory-size">{{
-                    t('inference.memory.size', {
-                      vram: formatSize(row.size_vram),
-                      size: formatSize(row.size),
-                      context: row.context || '–'
-                    })
+      <!-- Hardware: kompakt am Rand -->
+      <div class="grid-stack-item" gs-auto-position="true" gs-id="memory" gs-w="8" gs-h="6" gs-min-w="5">
+        <div class="grid-stack-item-content">
+          <div class="tile tile--flush inference-card inference-memory-card">
+            <div class="tile-head tile-head--start inference-card-head">
+              <div class="inference-head-text">
+                <div class="chart-title">{{ t('inference.memory') }}</div>
+                <div class="inference-sub">{{
+                    data.gpu ? t('inference.memory.gpu', {
+                      name: data.gpu.name,
+                      vram: formatSize(data.gpu.vram)
+                    }) : t('inference.memory.no_gpu')
                   }}
                 </div>
-                <div v-if="row.on_cpu" class="memory-warning">{{ t('inference.memory.cpu') }}</div>
               </div>
-            </template>
-            <div v-else class="inference-sub">{{ t('inference.memory.none') }}</div>
+            </div>
+            <div class="tile-body inference-card-body">
+              <template v-if="memoryRows.length">
+                <div v-for="row in memoryRows" :key="row.name" class="memory-row-block">
+                  <div class="memory-row-head">
+                    <span :title="row.name" class="name">{{ row.name }}</span>
+                    <span :class="{ bad: row.on_cpu }" class="share">{{
+                        t('inference.memory.share', {share: Math.round(row.gpu_share * 100)})
+                      }}</span>
+                  </div>
+                  <div class="memory-bar"><span :class="{ bad: row.on_cpu }"
+                                                :style="{ width: Math.max(1, Math.round(row.gpu_share * 100)) + '%', background: row.on_cpu ? '' : row.color }"></span>
+                  </div>
+                  <div class="memory-size">{{
+                      t('inference.memory.size', {
+                        vram: formatSize(row.size_vram),
+                        size: formatSize(row.size),
+                        context: row.context || '–'
+                      })
+                    }}
+                  </div>
+                  <div v-if="row.on_cpu" class="memory-warning">{{ t('inference.memory.cpu') }}</div>
+                </div>
+              </template>
+              <div v-else class="inference-sub">{{ t('inference.memory.none') }}</div>
+            </div>
+            <GridGrip/>
           </div>
         </div>
       </div>
-    </template>
+    </GridBoard>
   </div>
 </template>

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from mindunload.services import autostart
-from mindunload.services import settings as settings_service
+from guppi.services import autostart
+from guppi.services import settings as settings_service
 
 
 def test_enable_writes_a_login_entry(monkeypatch, tmp_path):
@@ -11,11 +11,11 @@ def test_enable_writes_a_login_entry(monkeypatch, tmp_path):
 
     path = autostart.enable()
 
-    assert path == tmp_path / "autostart" / "mindunload.desktop"
+    assert path == tmp_path / "autostart" / "guppi.desktop"
     assert path.is_file()
     assert autostart.is_enabled()
     content = path.read_text()
-    assert "Exec=" in content and "mindunload.web.main" in content
+    assert "Exec=" in content and "guppi.web.main" in content
     assert autostart.MARKER in content
 
 

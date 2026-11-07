@@ -6,7 +6,7 @@
 **Antwort:** Nein. Beide Kandidaten wurden gemessen, nicht vermutet — und beide verlieren gegen RapidOCR, sobald man die
 drei Dinge zählt, auf die es ankommt: Geschwindigkeit, Größe und die Erkennung von Überschriften, Absätzen, Tabellen und
 Bildern. Der Struktur Teil der Aufgabe wurde trotzdem gelöst — aber ohne das Modell zu wechseln: aus den Kästchen der
-Erkennung wird die Struktur rekonstruiert (`mindunload/services/ocr_layout.py`), mit Tests und einem Benchmark, der
+Erkennung wird die Struktur rekonstruiert (`guppi/services/ocr_layout.py`), mit Tests und einem Benchmark, der
 mitläuft.
 
 Die Messungen, die Umgebungen und die Reproduktion stehen unten.
@@ -81,7 +81,7 @@ PP-StructureV3 besser kann — die Tabelle als Tabelle — ist genau das, was si
 
 ## 3. Was stattdessen geändert wurde
 
-Der Struktur Teil der Aufgabe wird im Code gelöst, nicht durch ein größeres Modell: `mindunload/services/ocr_layout.py`
+Der Struktur Teil der Aufgabe wird im Code gelöst, nicht durch ein größeres Modell: `guppi/services/ocr_layout.py`
 baut aus den Kästchen der Erkennung, was ein Leser sieht.
 
 * **Überschriften** — gemessen an der *Breite der Buchstaben*, nicht an der Höhe des Kastens. Die Höhe lügt: eine Zeile

@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from mindunload.llm import prompts
+from guppi.llm import prompts
 
 
 def test_format_date_carries_the_weekday():

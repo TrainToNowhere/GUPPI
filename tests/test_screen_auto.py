@@ -20,10 +20,10 @@ from datetime import datetime
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from mindunload.services import screens
-from mindunload.services import settings as settings_service
-from mindunload.services.screens import Snapshot
-from mindunload.services.voice import VoiceCapture
+from guppi.services import screens
+from guppi.services import settings as settings_service
+from guppi.services.screens import Snapshot
+from guppi.services.voice import VoiceCapture
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
@@ -200,7 +200,7 @@ def test_the_number_of_automatic_pictures_is_capped(slides, monkeypatch):
 
 def test_a_recording_that_is_not_a_meeting_does_not_watch(monkeypatch, tmp_path):
     """Automatic pictures belong to a meeting, not to a dictation."""
-    from mindunload.db.models import CaptureMode
+    from guppi.db.models import CaptureMode
 
     monkeypatch.setattr(screens, "auto_interval", lambda: 30.0)
     monkeypatch.setattr(screens, "frame", _no_frame)
@@ -216,7 +216,7 @@ def _no_frame():
 
 
 def test_a_meeting_starts_the_watcher(monkeypatch):
-    from mindunload.db.models import CaptureMode
+    from guppi.db.models import CaptureMode
 
     monkeypatch.setattr(screens, "auto_interval", lambda: 30.0)
     monkeypatch.setattr(screens, "frame", lambda: (b"\x89PNG\r\n\x1a\n", b"\x00" * 10))
@@ -233,7 +233,7 @@ def test_a_meeting_starts_the_watcher(monkeypatch):
 
 
 def test_the_watcher_stops_with_the_recording(monkeypatch):
-    from mindunload.db.models import CaptureMode
+    from guppi.db.models import CaptureMode
 
     monkeypatch.setattr(screens, "auto_interval", lambda: 30.0)
     monkeypatch.setattr(screens, "frame", lambda: (b"\x89PNG\r\n\x1a\n", b"\x00" * 10))
@@ -248,7 +248,7 @@ def test_the_watcher_stops_with_the_recording(monkeypatch):
 
 def test_automatic_pictures_end_up_in_the_recording(monkeypatch, slides):
     """The same place the manual ones go: the meeting's snapshots."""
-    from mindunload.db.models import CaptureMode
+    from guppi.db.models import CaptureMode
 
     recorder = VoiceCapture(mode=CaptureMode.MEETING)
     calls = {"n": 0}

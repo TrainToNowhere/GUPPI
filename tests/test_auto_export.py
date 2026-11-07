@@ -14,10 +14,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mindunload.db.models import ItemType
-from mindunload.services import items as items_service
-from mindunload.services import settings
-from mindunload.services import transfer
+from guppi.db.models import ItemType
+from guppi.services import items as items_service
+from guppi.services import settings
+from guppi.services import transfer
 
 
 @pytest.fixture
@@ -71,9 +71,9 @@ def test_the_copy_is_the_export_this_app_writes(folder):
 
     target = transfer.auto_export(datetime(2026, 10, 29, 20, 0))
 
-    assert target is not None and target.name == "mindunload-2026-10-29.json"
+    assert target is not None and target.name == "guppi-2026-10-29.json"
     payload = json.loads(target.read_text())
-    assert payload["app"] == "mindunload"
+    assert payload["app"] == "guppi"
     assert [item["title"] for item in payload["items"]] == ["Angebot kalkulieren"]
 
 
@@ -104,24 +104,24 @@ def test_older_copies_are_deleted_and_the_newest_kept(folder):
     settings.set("export_keep", "3")
     folder.mkdir(parents=True)
     for day in range(1, 6):
-        (folder / f"mindunload-2026-09-0{day}.json").write_text("{}")
+        (folder / f"guppi-2026-09-0{day}.json").write_text("{}")
 
     transfer.auto_export(datetime(2026, 10, 29, 20, 0))
 
-    names = sorted(path.name for path in folder.glob("mindunload-*.json"))
+    names = sorted(path.name for path in folder.glob("guppi-*.json"))
     assert len(names) == 3
-    assert names[-1] == "mindunload-2026-10-29.json"  # today's copy survived
+    assert names[-1] == "guppi-2026-10-29.json"  # today's copy survived
 
 
 def test_zero_keeps_every_copy(folder):
     settings.set("export_keep", "0")
     folder.mkdir(parents=True)
     for day in range(1, 6):
-        (folder / f"mindunload-2026-09-0{day}.json").write_text("{}")
+        (folder / f"guppi-2026-09-0{day}.json").write_text("{}")
 
     transfer.auto_export(datetime(2026, 10, 29, 20, 0))
 
-    assert len(list(folder.glob("mindunload-*.json"))) == 6
+    assert len(list(folder.glob("guppi-*.json"))) == 6
 
 
 def test_files_this_app_did_not_write_are_left_alone(folder):
@@ -129,12 +129,12 @@ def test_files_this_app_did_not_write_are_left_alone(folder):
     settings.set("export_keep", "1")
     folder.mkdir(parents=True)
     (folder / "urlaubsbilder.json").write_text("{}")
-    (folder / "mindunload-2026-09-01.json").write_text("{}")
+    (folder / "guppi-2026-09-01.json").write_text("{}")
 
     transfer.auto_export(datetime(2026, 10, 29, 20, 0))
 
     assert (folder / "urlaubsbilder.json").exists()
-    assert not (folder / "mindunload-2026-09-01.json").exists()
+    assert not (folder / "guppi-2026-09-01.json").exists()
 
 
 def test_an_unreadable_keep_value_does_not_stop_the_backup(folder):

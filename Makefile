@@ -1,4 +1,4 @@
-# Makefile for the MindUnload Desktop
+# Makefile for GUPPI
 #
 # Quick start:
 #   make            # set everything up (venv, dependencies, Ollama models) and start the app
@@ -26,7 +26,7 @@ WHISPER_MODEL ?= large-v3-turbo
 # de_DE-eva_k-x_low, en_US-lessac-medium — https://huggingface.co/rhasspy/piper-voices
 VOICE         ?= de_DE-thorsten-medium
 # Database, log and voice models (platformdirs; keep in sync with paths.py)
-DATA_DIR      ?= $(HOME)/.local/share/MindUnloadDesktop
+DATA_DIR      ?= $(HOME)/.local/share/GUPPI
 # Size of the swapfile `make swap` builds, in MiB. Local inference on a 14B
 # model wants room to spill.
 SWAP_MB       ?= 24576
@@ -93,12 +93,12 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 .PHONY: run
 run: $(STAMP)   ## Build the Vue frontend and start the app
 	cd webui && npm install --silent && npm run build
-	$(PY) -m mindunload.web.main
+	$(PY) -m guppi.web.main
 
 .PHONY: run-browser
 run-browser: $(STAMP)   ## Build the Vue frontend and start the app in the system browser
 	cd webui && npm install --silent && npm run build
-	$(PY) -m mindunload.web.main --browser
+	$(PY) -m guppi.web.main --browser
 
 .PHONY: migrate
 migrate: $(STAMP)   ## Apply database migrations to 'head'
@@ -111,7 +111,7 @@ revision: $(STAMP)   ## New migration from the models (m="what changed")
 
 .PHONY: log
 log:   ## Follow the app log
-	tail -f "$(DATA_DIR)/mindunload.log"
+	tail -f "$(DATA_DIR)/guppi.log"
 
 .PHONY: test
 test: $(STAMP)   ## Run the tests (installs the dev dependencies if needed)
@@ -124,8 +124,8 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- ollama      : $$(command -v ollama >/dev/null 2>&1 && ollama --version 2>/dev/null || echo 'not installed')"
 	@echo "-- models      :"; ollama list 2>/dev/null | tail -n +2 | awk '{print "   " $$1}' || echo "   (ollama not reachable)"
 	@echo "-- data dir    : $(DATA_DIR)"
-	@echo "-- gpu         : $$($(PY) -c "from mindunload.services import ollama_check as o; c=o.gpu(); print(f'{c[0]} ({c[1]/1024**3:.0f} GB VRAM)' if c else 'no NVIDIA GPU found')" 2>/dev/null || echo 'unknown')"
-	@echo "-- on the gpu  : $$($(PY) -c "from mindunload.services import ollama_check as o; m=o.loaded('http://localhost:11434'); print(', '.join(f'{x.name} {x.gpu_share*100:.0f}% GPU' for x in m) or 'no model loaded')" 2>/dev/null || echo 'unknown')"
+	@echo "-- gpu         : $$($(PY) -c "from guppi.services import ollama_check as o; c=o.gpu(); print(f'{c[0]} ({c[1]/1024**3:.0f} GB VRAM)' if c else 'no NVIDIA GPU found')" 2>/dev/null || echo 'unknown')"
+	@echo "-- on the gpu  : $$($(PY) -c "from guppi.services import ollama_check as o; m=o.loaded('http://localhost:11434'); print(', '.join(f'{x.name} {x.gpu_share*100:.0f}% GPU' for x in m) or 'no model loaded')" 2>/dev/null || echo 'unknown')"
 	@echo "-- whisper     : $$($(PY) -c "from pathlib import Path; from faster_whisper.utils import _MODELS; print('$(WHISPER_MODEL)' if Path.home().joinpath('.cache/huggingface/hub/models--' + _MODELS['$(WHISPER_MODEL)'].replace('/', '--')).is_dir() else 'not downloaded — run make whisper')" 2>/dev/null || echo 'faster-whisper not installed')"
 	@echo "-- voice       : $$([ -f '$(DATA_DIR)/piper/$(VOICE).onnx' ] && echo '$(VOICE)' || echo 'none — system voice will be used')"
 	@echo "-- web media   : $$(gst-inspect-1.0 fakevideosink >/dev/null 2>&1 && echo 'gstreamer ready' || echo 'missing gstreamer1.0-plugins-bad')"
@@ -136,7 +136,7 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 # --- Cleanup -----------------------------------------------------------------
 .PHONY: clean
 clean:   ## Remove the virtual environment and caches (never the database)
-	rm -rf $(VENV) .pytest_cache mindunload.egg-info
+	rm -rf $(VENV) .pytest_cache guppi.egg-info
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 
 .PHONY: help

@@ -14,10 +14,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mindunload.db.models import Item, ItemType
-from mindunload.services import ics_sync
-from mindunload.services import items as items_service
-from mindunload.services import settings
+from guppi.db.models import Item, ItemType
+from guppi.services import ics_sync
+from guppi.services import items as items_service
+from guppi.services import settings
 
 # Before the series starts, so the 24-hour hide rule for past appointments
 # cannot make a perfectly imported one invisible to the test.

@@ -18,14 +18,14 @@ from datetime import datetime
 import pytest
 from conftest import FakeLlmClient
 
-from mindunload.db.engine import session
-from mindunload.db.models import ChatMessage, Item, ItemType
-from mindunload.llm.schemas import MeetingMeta, ParsedItem, ParsedItems, RouterResult
-from mindunload.pipeline import Pipeline
-from mindunload.services import capture as capture_service
-from mindunload.services import items as items_service
-from mindunload.services import meeting as meeting_service
-from mindunload.services import taxonomy
+from guppi.db.engine import session
+from guppi.db.models import ChatMessage, Item, ItemType
+from guppi.llm.schemas import MeetingMeta, ParsedItem, ParsedItems, RouterResult
+from guppi.pipeline import Pipeline
+from guppi.services import capture as capture_service
+from guppi.services import items as items_service
+from guppi.services import meeting as meeting_service
+from guppi.services import taxonomy
 
 
 def _created(text: str) -> Item:
@@ -134,7 +134,7 @@ def _drafted(page: str, meta: MeetingMeta | None = None) -> int:
     and where the category is settled, so the editor can show both.
     """
     capture = capture_service.enqueue("besprechung", mode=__import__(
-        "mindunload.db.models", fromlist=["CaptureMode"]).CaptureMode.MEETING)
+        "guppi.db.models", fromlist=["CaptureMode"]).CaptureMode.MEETING)
     summary = {
         "meeting": {
             "title": "Projektupdate Polaris",

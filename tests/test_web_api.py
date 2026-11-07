@@ -7,11 +7,11 @@ from datetime import datetime
 from fastapi.testclient import TestClient
 import pytest
 
-from mindunload import paths
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
-from mindunload.services import activity, assist, capture as capture_service, items as items_service, ollama_check, settings as settings_service, voice
-from mindunload.web.app import create_app
+from guppi import paths
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
+from guppi.services import activity, assist, capture as capture_service, items as items_service, ollama_check, settings as settings_service, voice
+from guppi.web.app import create_app
 
 
 @pytest.fixture
@@ -30,13 +30,13 @@ def client(monkeypatch):
 def test_the_window_and_bootstrap_are_served(client):
     index = client.get("/")
     assert index.status_code == 200
-    assert "MindUnload" in index.text
+    assert "GUPPI" in index.text
 
     boot = client.get("/api/bootstrap").json()
     assert boot["language"] in ("de", "en")
     assert any(item["key"] == "nav.today" for item in boot["nav"])
     nav_keys = {item["key"] for item in boot["nav"]}
-    assert not ({"nav.guide", "nav.inference", "nav.settings"} & nav_keys)
+    assert not ({"nav.guide", "nav.statistics", "nav.settings"} & nav_keys)
     assert boot["strings"]["nav.shopping"]
 
 
@@ -445,7 +445,7 @@ def test_a_copied_image_path_is_read_on_the_server(client, monkeypatch, tmp_path
     image = tmp_path / "shot.png"
     image.write_bytes(b"not really a png, OCR is mocked")
     monkeypatch.setattr(
-        "mindunload.services.clipboard.image_paths", lambda text: [image]
+        "guppi.services.clipboard.image_paths", lambda text: [image]
     )
 
     response = client.post("/api/chat/image-path", json={"text": str(image)})
@@ -474,7 +474,7 @@ def test_the_legacy_inference_endpoint_still_answers(client):
 
 def test_the_model_matrix_puts_spend_and_health_in_one_row(client):
     """The matrix is the table that used to exist twice."""
-    from mindunload.llm.client import log_inference
+    from guppi.llm.client import log_inference
 
     log_inference("parse_items", "qwen3:8b", 2000, 100, 40, validation_retries=1)
 
@@ -489,7 +489,7 @@ def test_the_model_matrix_puts_spend_and_health_in_one_row(client):
 
 
 def test_the_budget_reports_the_month_and_the_window(client):
-    from mindunload.llm.client import log_inference
+    from guppi.llm.client import log_inference
 
     log_inference("parse_items", "qwen3:8b", 2000, 100, 40)
 
@@ -502,7 +502,7 @@ def test_the_budget_reports_the_month_and_the_window(client):
 
 def test_openrouter_model_endpoint_keeps_the_current_model(client, monkeypatch):
     settings_service.set("openrouter_model", "custom/model")
-    monkeypatch.setattr("mindunload.llm.openrouter.newest_models", lambda *a, **k: [])
+    monkeypatch.setattr("guppi.llm.openrouter.newest_models", lambda *a, **k: [])
 
     data = client.get("/api/openrouter/models").json()
 
@@ -512,7 +512,7 @@ def test_openrouter_model_endpoint_keeps_the_current_model(client, monkeypatch):
 def test_the_pywebview_bridge_exposes_only_methods():
     """pywebview walks public attributes of js_api; a public window would make
     it introspect GTK objects and log “unable to get the value” on every start."""
-    from mindunload.web.main import WindowApi
+    from guppi.web.main import WindowApi
 
     api = WindowApi()
     public = [name for name in dir(api) if not name.startswith("_")]

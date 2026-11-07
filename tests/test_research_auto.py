@@ -16,10 +16,10 @@ from __future__ import annotations
 
 from conftest import FakeLlmClient
 
-from mindunload.llm.schemas import ParsedItem, ParsedItems, ResearchNeed, RouterResult
-from mindunload.pipeline import Pipeline
-from mindunload.services import items as items_service
-from mindunload.services import research, settings
+from guppi.llm.schemas import ParsedItem, ParsedItems, ResearchNeed, RouterResult
+from guppi.pipeline import Pipeline
+from guppi.services import items as items_service
+from guppi.services import research, settings
 
 
 def _route():
@@ -183,8 +183,8 @@ def test_the_research_note_carries_a_heading_and_the_sources():
 
 def test_the_app_finds_the_newest_research():
     """The app says the research is done — from another page, too."""
-    from mindunload.db.engine import session
-    from mindunload.db.models import ChatMessage
+    from guppi.db.engine import session
+    from guppi.db.models import ChatMessage
 
     with session() as s:
         s.add(ChatMessage(capture_id=None, summary_json={"research": {"item_id": 7, "title": "Drucker"}}))
@@ -204,9 +204,9 @@ def test_the_runtime_pushes_a_notice_for_a_research():
     """The notice is what tells the user that the app went to the web."""
     import asyncio
 
-    from mindunload.db.engine import session
-    from mindunload.db.models import ChatMessage
-    from mindunload.web.runtime import Runtime
+    from guppi.db.engine import session
+    from guppi.db.models import ChatMessage
+    from guppi.web.runtime import Runtime
 
     with session() as s:
         s.add(ChatMessage(capture_id=None, summary_json={"research": {"item_id": 7, "title": "Drucker"}}))

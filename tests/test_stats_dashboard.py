@@ -11,11 +11,11 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemType
-from mindunload.llm.client import log_inference
-from mindunload.services import items as items_service
-from mindunload.services import settings, stats
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType
+from guppi.llm.client import log_inference
+from guppi.services import items as items_service
+from guppi.services import settings, stats
 
 
 def aged(item: Item, days: int) -> Item:
@@ -97,7 +97,7 @@ def test_entries_without_a_category_do_not_fill_the_category_list():
 
 
 def test_captures_are_counted_by_state():
-    from mindunload.db.models import Capture, CaptureStatus
+    from guppi.db.models import Capture, CaptureStatus
 
     with session() as s:
         s.add(Capture(raw_text="Eins", status=CaptureStatus.DONE))
@@ -232,7 +232,7 @@ def test_the_budget_separates_the_month_from_the_window():
     The "now" is pinned to the first of a month so the test does not depend
     on the day it runs: three days before that is always the month before.
     """
-    from mindunload.db.models import InferenceLog
+    from guppi.db.models import InferenceLog
 
     now = datetime.now().replace(day=1, hour=12, minute=0, second=0, microsecond=0)
     with session() as s:
@@ -259,7 +259,7 @@ def test_the_budget_separates_the_month_from_the_window():
 
 
 def test_an_entry_outside_the_window_is_not_counted():
-    from mindunload.db.models import InferenceLog
+    from guppi.db.models import InferenceLog
 
     now = datetime.now()
     with session() as s:

@@ -14,9 +14,9 @@ import json
 import pytest
 from pydantic import BaseModel
 
-from mindunload.llm import client as client_module
-from mindunload.llm import openrouter
-from mindunload.services import settings
+from guppi.llm import client as client_module
+from guppi.llm import openrouter
+from guppi.services import settings
 
 
 class Answer(BaseModel):

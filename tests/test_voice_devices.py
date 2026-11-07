@@ -17,8 +17,8 @@ import types
 import numpy as np
 import pytest
 
-from mindunload.services import voice
-from mindunload.services.voice import VoiceCapture
+from guppi.services import voice
+from guppi.services.voice import VoiceCapture
 
 
 class FakeStream:

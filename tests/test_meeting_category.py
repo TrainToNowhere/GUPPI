@@ -12,11 +12,11 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureMode, ChatMessage, ItemType
-from mindunload.services import capture as capture_service
-from mindunload.services import items as items_service
-from mindunload.services import meeting as meeting_service
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, ChatMessage, ItemType
+from guppi.services import capture as capture_service
+from guppi.services import items as items_service
+from guppi.services import meeting as meeting_service
 
 START = datetime(2026, 11, 3, 9, 0)
 END = START + timedelta(minutes=60)

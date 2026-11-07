@@ -20,9 +20,9 @@ from datetime import datetime, time, timedelta
 
 from conftest import FakeLlmClient
 
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureMode, ItemType
-from mindunload.services import agenda, assist, items as items_service
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, ItemType
+from guppi.services import agenda, assist, items as items_service
 
 
 NOW = datetime(2026, 3, 3, 7, 30)  # a Tuesday morning
@@ -145,7 +145,7 @@ def test_today_names_at_most_three_goals():
 # --- the prompt ------------------------------------------------------------
 
 def test_the_prompt_keeps_yesterday_and_relieves_today():
-    from mindunload.llm import prompts
+    from guppi.llm import prompts
 
     text = prompts.load("briefing", with_language_rule=False)
 

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from mindunload.services import autostart
-from mindunload.web.app import create_app
+from guppi.services import autostart
+from guppi.web.app import create_app
 
 
 def _client():
@@ -25,7 +25,7 @@ def test_the_api_reports_the_state_of_the_login_entry(monkeypatch, tmp_path):
 
     assert data["supported"] is True
     assert data["enabled"] is False
-    assert data["path"].endswith("mindunload.desktop")
+    assert data["path"].endswith("guppi.desktop")
 
 
 def test_the_button_writes_the_entry_and_removes_it_again(monkeypatch, tmp_path):
@@ -55,7 +55,7 @@ def test_the_entry_keeps_the_command_of_the_running_installation(monkeypatch, tm
         client.post("/api/autostart", json={"enabled": True})
 
     content = autostart.desktop_path().read_text()
-    assert "mindunload.web.main" in content
+    assert "guppi.web.main" in content
     assert autostart.MARKER in content
 
 

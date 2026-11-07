@@ -21,7 +21,7 @@ export default defineConfig({
     ],
     base: '/vue-assets/',
     build: {
-        outDir: fileURLToPath(new URL('../mindunload/web/vue_dist', import.meta.url)),
+        outDir: fileURLToPath(new URL('../guppi/web/vue_dist', import.meta.url)),
         emptyOutDir: true,
         sourcemap: false,
     },

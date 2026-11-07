@@ -24,11 +24,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from mindunload.db.engine import init_db
-from mindunload.llm import prompts
-from mindunload.llm.client import OllamaClient, SchemaValidationFailed
-from mindunload.llm.schemas import ParsedCommands, ParsedItems, RouterResult
-from mindunload.services import settings
+from guppi.db.engine import init_db
+from guppi.llm import prompts
+from guppi.llm.client import OllamaClient, SchemaValidationFailed
+from guppi.llm.schemas import ParsedCommands, ParsedItems, RouterResult
+from guppi.services import settings
 
 DEFAULT_MODELS = ["qwen3:8b", "qwen3:14b", "gemma3:12b"]
 

@@ -1,7 +1,7 @@
 [project]
-name = "mindunload"
+name = "guppi"
 version = "0.1.0"
-description = "Local-first AI work organizer (desktop port of the AI Planner Android app)"
+description = "GUPPI (General Unit Primary Peripheral Interface) — local-first AI work organizer"
 requires-python = ">=3.12"
 dependencies = [
     "SQLAlchemy>=2.0",
@@ -47,18 +47,18 @@ extras = [
 ]
 
 [project.scripts]
-mindunload = "mindunload.web.main:main"
-mindunload-web = "mindunload.web.main:main"
+guppi = "guppi.web.main:main"
+guppi-web = "guppi.web.main:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["mindunload*"]
+include = ["guppi*"]
 
 [tool.setuptools.package-data]
-mindunload = [
+guppi = [
     "prompts/*.txt",
     "web/assets/fonts/*",
     "web/vue_dist/*",

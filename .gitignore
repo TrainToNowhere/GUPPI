@@ -9,3 +9,4 @@ dist/
 *.sqlite3
 .env
 webui/node_modules/
+guppi/web/vue_dist

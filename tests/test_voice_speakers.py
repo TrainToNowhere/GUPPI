@@ -14,9 +14,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from mindunload.i18n import t
-from mindunload.services import voice
-from mindunload.services.voice import SPEAKER_ME, SPEAKER_OTHERS, VoiceCapture
+from guppi.i18n import t
+from guppi.services import voice
+from guppi.services.voice import SPEAKER_ME, SPEAKER_OTHERS, VoiceCapture
 
 MIC = 0.1  # the level that marks the microphone track
 OTHERS = 0.2  # ... and the one that marks the system sound
@@ -248,7 +248,7 @@ def test_two_channels_cost_two_passes(recorder):
 def test_the_transcript_is_published_while_it_grows(recorder):
     """The chat polls the live buffer: a meeting must be watchable, not a
     frozen "transcribing…" until the last word."""
-    from mindunload.services import stream
+    from guppi.services import stream
 
     capture, _ = recorder(
         mic=[(0.0, 1.0, "Ja")], others=[(0.0, 1.0, "Wollen wir?"), (1.0, 2.0, "Donnerstag?")]
@@ -260,7 +260,7 @@ def test_the_transcript_is_published_while_it_grows(recorder):
         published.append(text)
         original(capture_id, text)
 
-    recorder_module = __import__("mindunload.services.voice", fromlist=["stream"])
+    recorder_module = __import__("guppi.services.voice", fromlist=["stream"])
     recorder_module.stream.publish = spy
     try:
         capture._transcribe_live(1, [(SPEAKER_OTHERS, _track(OTHERS))], 2.0)

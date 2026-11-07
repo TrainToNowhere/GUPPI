@@ -8,7 +8,7 @@ client asks once more without thinking, which is the cheap way out.
 
 from __future__ import annotations
 
-from mindunload.llm.client import OllamaClient
+from guppi.llm.client import OllamaClient
 
 
 class Thinking(OllamaClient):

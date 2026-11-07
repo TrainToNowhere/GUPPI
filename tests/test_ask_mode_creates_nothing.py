@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from conftest import FakeLlmClient
 
-from mindunload import worker
-from mindunload.db.models import CaptureMode, ItemType
-from mindunload.llm.schemas import AskQuery
-from mindunload.pipeline import Pipeline
-from mindunload.services import capture as capture_service
-from mindunload.services import items as items_service
+from guppi import worker
+from guppi.db.models import CaptureMode, ItemType
+from guppi.llm.schemas import AskQuery
+from guppi.pipeline import Pipeline
+from guppi.services import capture as capture_service
+from guppi.services import items as items_service
 
 
 def _ask_client() -> FakeLlmClient:

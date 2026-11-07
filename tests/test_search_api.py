@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from mindunload.db.models import ItemType
-from mindunload.services import items as items_service
-from mindunload.web.app import create_app
+from guppi.db.models import ItemType
+from guppi.services import items as items_service
+from guppi.web.app import create_app
 
 
 def _entry(title, item_type=ItemType.TASK, done=False, **kwargs):

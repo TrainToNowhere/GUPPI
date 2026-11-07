@@ -9,7 +9,7 @@ summary instead of an answer.
 
 What works is the original instruction verbatim plus one short bullet. The
 tests below keep that shape (fields named, JSON demanded) and — behind
-MINDUNLOAD_LIVE_LLM=1 — check the thing that actually broke: what the model
+GUPPI_LIVE_LLM=1 — check the thing that actually broke: what the model
 resolves from a real question.
 """
 
@@ -20,9 +20,9 @@ import pathlib
 
 import pytest
 
-from mindunload.llm import prompts
+from guppi.llm import prompts
 
-PROMPT_FILE = pathlib.Path(__file__).resolve().parent.parent / "mindunload" / "prompts" / "ask_query.txt"
+PROMPT_FILE = pathlib.Path(__file__).resolve().parent.parent / "guppi" / "prompts" / "ask_query.txt"
 
 
 def test_the_prompt_asks_for_all_three_fields():
@@ -55,25 +55,25 @@ def test_it_loads_without_the_language_rule():
 
 # --- what the model actually resolves -------------------------------------
 
-LIVE = os.environ.get("MINDUNLOAD_LIVE_LLM") == "1"
+LIVE = os.environ.get("GUPPI_LIVE_LLM") == "1"
 
 
 def _live_model() -> str | None:
     """The configured model, if Ollama is up and has it."""
-    from mindunload.services import ollama_check, settings
+    from guppi.services import ollama_check, settings
 
     base_url = settings.get("ollama_base_url") or "http://localhost:11434"
     model = settings.get("model_standard") or settings.DEFAULT_MODEL
     return model if model in ollama_check.list_models(base_url) else None
 
 
-@pytest.mark.skipif(not LIVE, reason="set MINDUNLOAD_LIVE_LLM=1 to ask a real model")
+@pytest.mark.skipif(not LIVE, reason="set GUPPI_LIVE_LLM=1 to ask a real model")
 def test_a_real_model_still_resolves_questions():
     """The regression this file exists for: every question came back empty."""
     from datetime import datetime
 
-    from mindunload.llm.client import default_client
-    from mindunload.llm.schemas import AskQuery
+    from guppi.llm.client import default_client
+    from guppi.llm.schemas import AskQuery
 
     model = _live_model()
     if model is None:

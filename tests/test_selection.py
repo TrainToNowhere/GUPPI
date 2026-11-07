@@ -14,10 +14,10 @@ from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 
-from mindunload.db.models import ItemType
-from mindunload.services import items as items_service
-from mindunload.services import selection
-from mindunload.web.app import create_app
+from guppi.db.models import ItemType
+from guppi.services import items as items_service
+from guppi.services import selection
+from guppi.web.app import create_app
 
 
 def _make(title, type=ItemType.TASK, due_at=None, tags=None):

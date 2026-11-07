@@ -18,10 +18,10 @@ from datetime import datetime
 import pytest
 from conftest import FakeLlmClient
 
-from mindunload.db.models import ItemType
-from mindunload.llm.schemas import ParsedItem, ParsedItems, RouterResult
-from mindunload.pipeline import Pipeline, lost_numbers
-from mindunload.services import items as items_service
+from guppi.db.models import ItemType
+from guppi.llm.schemas import ParsedItem, ParsedItems, RouterResult
+from guppi.pipeline import Pipeline, lost_numbers
+from guppi.services import items as items_service
 
 
 def _route():

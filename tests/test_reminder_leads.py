@@ -12,10 +12,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mindunload.db.models import ItemType
-from mindunload.services import items as items_service
-from mindunload.services import reminders
-from mindunload.services import settings as settings_service
+from guppi.db.models import ItemType
+from guppi.services import items as items_service
+from guppi.services import reminders
+from guppi.services import settings as settings_service
 
 DUE = datetime(2026, 7, 29, 14, 0)
 

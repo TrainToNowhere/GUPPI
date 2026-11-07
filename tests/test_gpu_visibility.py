@@ -14,9 +14,9 @@ import urllib.error
 
 import pytest
 
-from mindunload.llm import client as llm_client
-from mindunload.services import ollama_check
-from mindunload.services import settings as settings_service
+from guppi.llm import client as llm_client
+from guppi.services import ollama_check
+from guppi.services import settings as settings_service
 
 PS = {
     "models": [
@@ -147,7 +147,7 @@ def test_a_nonsense_window_falls_back_instead_of_breaking_inference():
 
 def test_a_meeting_still_gets_the_room_it_needs():
     """The floor is the configured window, the ceiling is the transcript."""
-    from mindunload.pipeline import meeting_num_ctx
+    from guppi.pipeline import meeting_num_ctx
 
     settings_service.set("num_ctx", "2048")
 

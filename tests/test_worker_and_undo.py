@@ -1,12 +1,12 @@
 from conftest import FakeLlmClient
 
-from mindunload import worker
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureStatus, ChatMessage, ItemType
-from mindunload.llm.client import SchemaValidationFailed
-from mindunload.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems, RouterResult
-from mindunload.services import capture as capture_service
-from mindunload.services import items as items_service
+from guppi import worker
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureStatus, ChatMessage, ItemType
+from guppi.llm.client import SchemaValidationFailed
+from guppi.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems, RouterResult
+from guppi.services import capture as capture_service
+from guppi.services import items as items_service
 
 
 def test_worker_processes_capture_end_to_end():

@@ -24,7 +24,7 @@ function close() {
 <template>
   <div class="titlebar">
     <div class="titlebar-drag" @dblclick="maximize" @mousedown="drag">
-      <div :aria-label="store.bootstrap?.brand || 'MindUnload Desktop'" :title="store.bootstrap?.brand || 'MindUnload Desktop'"
+      <div :aria-label="store.bootstrap?.brand || 'GUPPI'" :title="store.bootstrap?.brand || 'GUPPI'"
            class="brand"><span class="brand-mark"><Icon :size="26"
                                                                                                   name="wheelbarrow"/></span>
       </div>

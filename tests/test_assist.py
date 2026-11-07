@@ -2,9 +2,9 @@ from datetime import datetime, time, timedelta
 
 import pytest
 
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureMode, ChatMessage, Item, ItemType
-from mindunload.services import assist, capture as capture_service, items as items_service
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, ChatMessage, Item, ItemType
+from guppi.services import assist, capture as capture_service, items as items_service
 
 NOW = datetime(2026, 7, 29, 8, 30)
 

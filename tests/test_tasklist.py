@@ -13,10 +13,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mindunload.db.models import ItemType, Priority
-from mindunload.llm import prompts
-from mindunload.services import items as items_service
-from mindunload.services import tasklist
+from guppi.db.models import ItemType, Priority
+from guppi.llm import prompts
+from guppi.services import items as items_service
+from guppi.services import tasklist
 
 NOW = datetime(2026, 10, 28, 15, 0)
 

@@ -13,8 +13,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from mindunload.services import voice
-from mindunload.services.voice import SPEAKER_ME, SPEAKER_OTHERS
+from guppi.services import voice
+from guppi.services.voice import SPEAKER_ME, SPEAKER_OTHERS
 
 SAMPLE_RATE = voice.SAMPLE_RATE
 

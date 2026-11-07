@@ -2,7 +2,7 @@
 import {computed, onMounted, onUnmounted} from 'vue'
 import {closeEditor, store, t} from '../store'
 import ItemDetail from './ItemDetail.vue'
-import ItemEditor from './ItemEditor.vue'
+import ItemEditorView from '../views/ItemEditorView.vue'
 
 // Der Editor ist eine Spalte des Arbeitsbereichs, wie Chat und Suche: die
 // Liste bleibt eine Liste, der Eintrag steht daneben. Kein X-Knopf — der
@@ -30,7 +30,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section class="tile tile--shell editor-tile">
     <div class="editor-tile-body">
-      <ItemEditor v-if="isNew" inline/>
+      <ItemEditorView v-if="isNew" inline/>
       <ItemDetail v-else-if="editor.item" :item="editor.item"/>
       <!-- Noch kein Eintrag gewählt: die Spalte wartet. -->
       <div v-else class="item-detail-placeholder">{{ t('list.detail.placeholder') }}</div>

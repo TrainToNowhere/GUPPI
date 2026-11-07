@@ -2,11 +2,11 @@ from datetime import datetime, timedelta
 
 from conftest import FakeLlmClient
 
-from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemType
-from mindunload.services import inference, resurface
-from mindunload.services import items as items_service
-from mindunload.services import settings
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType
+from guppi.services import inference, resurface
+from guppi.services import items as items_service
+from guppi.services import settings
 
 
 def aged(item: Item, days: int) -> Item:
@@ -54,7 +54,7 @@ def test_resurface_done_and_discard():
 
 
 def test_inference_summary_groups_and_computes_throughput():
-    from mindunload.llm.client import log_inference
+    from guppi.llm.client import log_inference
 
     log_inference("parse_items", "qwen3:8b", 2000, 100, 40, validation_retries=1)
     log_inference("parse_items", "qwen3:8b", 2000, 100, 60)
@@ -70,7 +70,7 @@ def test_inference_summary_groups_and_computes_throughput():
 
 
 def test_inference_summary_ignores_old_entries():
-    from mindunload.llm.client import log_inference
+    from guppi.llm.client import log_inference
 
     log_inference("parse_items", "qwen3:8b", 1000, 10, 10)
     assert inference.summary(days=30) != []

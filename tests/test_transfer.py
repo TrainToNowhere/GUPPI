@@ -1,10 +1,10 @@
 import json
 from datetime import datetime
 
-from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemType, Priority
-from mindunload.services import items as items_service
-from mindunload.services import transfer
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType, Priority
+from guppi.services import items as items_service
+from guppi.services import transfer
 
 
 def test_export_includes_the_archive_and_no_links():

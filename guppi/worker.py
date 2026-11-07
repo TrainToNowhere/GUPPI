@@ -1,0 +1,187 @@
+"""Background outbox worker (§5): processes PENDING captures one at a time.
+
+Rules from lesson learned #1: a permanently failing capture must never block
+the queue (it goes to FAILED immediately, manual retry only), and worker
+crashes must not leave captures stuck in PROCESSING (reset at startup).
+Inference runs in a thread so the UI event loop never blocks.
+
+Only one process may do this at a time — see guppi/worker_lock.py. A
+second instance (the app started twice by accident) idles until the holder
+exits and then takes over, so the queue is never processed twice and never
+orphaned.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import traceback
+from datetime import datetime
+from typing import Awaitable, Callable
+
+from sqlalchemy import select
+
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
+from guppi.llm.client import LlmClient, SchemaValidationFailed
+from guppi.pipeline import Pipeline
+from guppi.services import meeting as meeting_service
+from guppi.services import stream
+from guppi.services import tasklist
+from guppi.worker_lock import WorkerLock
+
+log = logging.getLogger(__name__)
+
+POLL_INTERVAL_SECONDS = 1.0
+
+# How often an idle instance re-checks whether the lock holder is gone. Long
+# enough not to spin, short enough that a restart hands the queue over while the
+# user is still looking at it.
+LOCK_RETRY_SECONDS = 5.0
+
+
+def reset_stale() -> int:
+    """Clean up after a crash. Call at startup.
+
+    A capture left in PROCESSING goes back to PENDING — the model's work can
+    simply be run again. One left in TRANSCRIBING cannot: the recording is on
+    disk and the words were never written, so it is marked failed with a reason
+    the user can act on (the recording still plays, nothing is lost).
+    """
+    with session() as s:
+        stale = list(s.scalars(select(Capture).where(Capture.status == CaptureStatus.PROCESSING)).all())
+        for capture in stale:
+            capture.status = CaptureStatus.PENDING
+        interrupted = list(
+            s.scalars(select(Capture).where(Capture.status == CaptureStatus.TRANSCRIBING)).all()
+        )
+        for capture in interrupted:
+            capture.status = CaptureStatus.FAILED
+            capture.error_message = "transcription was interrupted"
+            capture.processed_at = datetime.now()
+        return len(stale) + len(interrupted)
+
+
+def _claim_next() -> Capture | None:
+    with session() as s:
+        capture = s.scalars(
+            select(Capture).where(Capture.status == CaptureStatus.PENDING).order_by(Capture.id).limit(1)
+        ).first()
+        if capture is None:
+            return None
+        capture.status = CaptureStatus.PROCESSING
+        capture.attempts += 1
+        return capture
+
+
+def process_one(client: LlmClient) -> bool:
+    """Process the next pending capture. Returns True if one was processed."""
+    capture = _claim_next()
+    if capture is None:
+        return False
+    try:
+        # Tokens of the visible answer go into the live buffer for this capture;
+        # the chat views read it while the status is still PROCESSING.
+        if not (capture.raw_text or "").strip():
+            # A recording whose transcription died (see reset_stale) has nothing
+            # to summarize; a model asked to condense silence invents a meeting.
+            raise ValueError("the recording has no transcript")
+        pipeline = Pipeline(client, on_token=stream.collector(capture.id))
+        # "What is still open" is a lookup, not a generation: the list of open
+        # tasks is answered from the database, exactly and without a model —
+        # and it is the same answer whether the app is on a model or not. The
+        # modes that exist to *produce* something (a report, a meeting page, a
+        # web answer) are left to their own pipeline.
+        request = (
+            tasklist.parse_request(capture.raw_text)
+            if capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK)
+            else None
+        )
+        if request is not None:
+            summary = tasklist.summary(request)
+        elif capture.mode == CaptureMode.ASK:
+            summary = pipeline.process_ask(capture.raw_text)
+        elif capture.mode == CaptureMode.REVIEW:
+            summary = pipeline.process_review(capture.raw_text)
+        elif capture.mode == CaptureMode.RESEARCH:
+            summary = pipeline.process_research(capture.raw_text)
+        elif capture.mode == CaptureMode.MEETING:
+            # The page goes straight into the wiki. There is no draft editor to
+            # confirm it any more; the first chat view jumps to the saved entry
+            # and offers undo once, which is the safety net that remains.
+            summary = pipeline.process_meeting(capture.raw_text)
+            # Where the page belongs, decided here while the capture (and with
+            # it the recording time) is in hand: the calendar names the meeting
+            # when an appointment covers it.
+            meeting_service.apply_filing(summary, capture)
+        else:
+            summary = pipeline.process(capture.raw_text, capture_id=capture.id)
+        message_id = None
+        with session() as s:
+            message = ChatMessage(capture_id=capture.id, summary_json=summary)
+            s.add(message)
+            s.flush()  # the accept below needs the id
+            message_id = message.id
+            row = s.get(Capture, capture.id)
+            row.status = CaptureStatus.DONE
+            row.processed_at = datetime.now()
+        if capture.mode == CaptureMode.MEETING and message_id is not None:
+            meeting_service.accept(message_id, automatic=True)
+    except (SchemaValidationFailed, Exception) as e:  # noqa: BLE001 — any failure must surface, not block
+        log.error("capture %s failed: %s", capture.id, traceback.format_exc())
+        with session() as s:
+            row = s.get(Capture, capture.id)
+            row.status = CaptureStatus.FAILED
+            row.error_message = f"{type(e).__name__}: {e}"
+            row.processed_at = datetime.now()
+    finally:
+        # The answer is in the DB (or the capture failed) — the live buffer has
+        # done its job and must not outlive the capture.
+        stream.finish(capture.id)
+    return True
+
+
+async def run(
+    client: LlmClient,
+    on_processed: Callable[[], Awaitable[None]] | None = None,
+    lock: WorkerLock | None = None,
+    on_active: Callable[[bool], Awaitable[None]] | None = None,
+) -> None:
+    """Worker loop, runs for the lifetime of the app.
+
+    Processes only while holding the outbox lock; otherwise it retries
+    acquiring it and reports the state change through on_active, so the UI can
+    say why nothing is being processed.
+    """
+    lock = lock if lock is not None else WorkerLock()
+    active: bool | None = None
+    try:
+        while True:
+            if not lock.acquire():
+                if active is not False:
+                    active = False
+                    log.info("outbox lock held by another instance; idling")
+                    if on_active is not None:
+                        await on_active(False)
+                await asyncio.sleep(LOCK_RETRY_SECONDS)
+                continue
+
+            if active is not True:
+                active = True
+                # Only the lock holder may do this: another instance's rows are
+                # legitimately in PROCESSING and must not be reset underneath it.
+                reset_stale()
+                if on_active is not None:
+                    await on_active(True)
+
+            try:
+                processed = await asyncio.to_thread(process_one, client)
+            except Exception:  # pragma: no cover — loop must survive anything
+                log.exception("worker iteration crashed")
+                processed = False
+            if processed and on_processed is not None:
+                await on_processed()
+            if not processed:
+                await asyncio.sleep(POLL_INTERVAL_SECONDS)
+    finally:
+        lock.release()

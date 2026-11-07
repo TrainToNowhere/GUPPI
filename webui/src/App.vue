@@ -4,14 +4,14 @@ import {loadBootstrap, navigate, pushNotice, refreshData, store, updateCounts} f
 import {api} from './api'
 import {openLink} from './format'
 import TitleBar from './components/TitleBar.vue'
-import Sidebar from './components/Sidebar.vue'
-import RightSidebar from './components/RightSidebar.vue'
-import ChatPanel from './components/ChatPanel.vue'
-import SearchPanel from './components/SearchPanel.vue'
+import SidebarView from './views/LeftSidebarView.vue'
+import RightSidebarView from './views/RightSidebarView.vue'
+import ChatPanelView from './views/ChatPanelView.vue'
+import SearchView from './views/SearchView.vue'
 import EditorPanel from './components/EditorPanel.vue'
 import ToastStack from './components/ToastStack.vue'
 import PageHeader from './components/PageHeader.vue'
-import ItemEditor from './components/ItemEditor.vue'
+import ItemEditorView from './views/ItemEditorView.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import OverviewView from './views/OverviewView.vue'
 import ItemsView from './views/ItemsView.vue'
@@ -26,7 +26,7 @@ const viewByName = {
   'nav.goals': {component: ItemsView, props: {kind: 'GOAL'}},
   'nav.wiki': {component: ItemsView, props: {kind: 'NOTE'}},
   'nav.shopping': {component: ShoppingView, props: {}},
-  'nav.inference': {component: StatsView, props: {}},
+  'nav.statistics': {component: StatsView, props: {}},
   'nav.settings': {component: SettingsView, props: {}},
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
@@ -108,7 +108,7 @@ onUnmounted(() => {
   <div v-if="store.bootstrap" class="app-shell">
     <TitleBar/>
     <div class="app-body">
-      <Sidebar/>
+      <SidebarView/>
       <!-- Der Arbeitsbereich zwischen den Seitenleisten: Liste, Editor und
            entweder Chat oder Suche. -->
       <div :class="workspaceClasses"
@@ -121,14 +121,14 @@ onUnmounted(() => {
           </div>
         </main>
         <EditorPanel v-if="editorOpen"/>
-        <ChatPanel v-if="store.chatOpen"/>
-        <SearchPanel v-if="store.searchOpen"/>
+        <ChatPanelView v-if="store.chatOpen"/>
+        <SearchView v-if="store.searchOpen"/>
       </div>
-      <RightSidebar/>
+      <RightSidebarView/>
     </div>
     <ToastStack/>
     <ContextMenu/>
-    <ItemEditor v-if="store.dialog && !store.dialog.inline"/>
+    <ItemEditorView v-if="store.dialog && !store.dialog.inline"/>
   </div>
-  <div v-else class="loading">MindUnload…</div>
+  <div v-else class="loading">GUPPI…</div>
 </template>

@@ -14,8 +14,8 @@ from datetime import datetime
 
 import pytest
 
-from mindunload.db.engine import session
-from mindunload.db.models import (
+from guppi.db.engine import session
+from guppi.db.models import (
     Capture,
     CaptureMode,
     CaptureStatus,
@@ -25,9 +25,9 @@ from mindunload.db.models import (
     ItemType,
     Priority,
 )
-from mindunload.services import items as items_service
-from mindunload.services import mail_sync
-from mindunload.services import settings
+from guppi.services import items as items_service
+from guppi.services import mail_sync
+from guppi.services import settings
 
 
 def configure(**overrides) -> None:
@@ -87,7 +87,7 @@ def test_round_trip_keeps_the_text():
 
     encrypted = mail_sync.encrypt("shared secret", payload)
 
-    assert encrypted.startswith("MU1.")
+    assert encrypted.startswith("GUPPI1.")
     assert mail_sync.decrypt("shared secret", encrypted) == payload
 
 
@@ -95,7 +95,7 @@ def test_the_envelope_matches_the_android_implementation():
     # Produced by SyncCrypto.kt (same secret, salt 0..15, IV 0..11). A change
     # here would silently break the cross-platform mailbox.
     payload = (
-        "MU1.AAECAwQFBgcICQoLDA0ODw.AAECAwQFBgcICQoL."
+        "GUPPI1.AAECAwQFBgcICQoLDA0ODw.AAECAwQFBgcICQoL."
         "BdtuqVOaQ10QemhuseFrCQ4bpGobW_NdgLmgRA"
     )
 

@@ -21,7 +21,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from mindunload.services import screens  # noqa: E402
+from guppi.services import screens  # noqa: E402
 
 REGULAR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -126,7 +126,7 @@ def build_pages(target: pathlib.Path) -> list[pathlib.Path]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--images", default="/tmp/mindunload-ocr-benchmark", help="where the pages are written")
+    parser.add_argument("--images", default="/tmp/guppi-ocr-benchmark", help="where the pages are written")
     args = parser.parse_args()
 
     pages = build_pages(pathlib.Path(args.images))

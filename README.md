@@ -1,9 +1,11 @@
-# MindUnload Desktop
+# GUPPI
+
+**General Unit Primary Peripheral Interface** — the local-first AI work organizer.
 
 Everything you have to do arrives as a sentence — in a meeting, on the way to the car, in the middle of something else.
 Task managers make you stop and fill in a form instead, so it never gets written down.
 
-MindUnload Desktop takes the sentence. You type or dictate "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das
+GUPPI takes the sentence. You type or dictate "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das
 Angebot kalkulieren" and a local AI turns it into an appointment and a task, with date, category and tags. Nothing is
 sent anywhere: the models run on your own machine via [Ollama](https://ollama.com), the data lives in one SQLite file
 next to them.
@@ -192,7 +194,7 @@ make voice                       # or: VOICE=de_DE-kerstin-low make voice
 ```bash
 # the same by hand
 python -m piper.download_voices de_DE-thorsten-medium \
-    --download-dir ~/.local/share/MindUnloadDesktop/piper
+    --download-dir ~/.local/share/GUPPI/piper
 ```
 
 The voice is picked by the app's language (`de_…` for German), runs offline from then on, and takes about a tenth of a
@@ -252,6 +254,12 @@ Anfrage, Token gesamt). Mitte die Live-Performance (Anfragen heute, Ø Latenz, D
 beiden Verläufe (Token und Kosten je Tag, Anfragen der letzten 24 h). Unten die **Modell-Matrix**: eine Tabelle, die je
 Modell Aufrufe, Token, Kosten, Ø Dauer, Durchsatz und Retries nebeneinander zeigt — das war vorher zwei getrennte
 Tabellen über dieselben Modelle. Der Hardware-Status („Gerade im Speicher") steht kompakt daneben.
+
+Die Kacheln liegen in einem **GridStack**-Raster (Zwanzig-Spalten-Raster, `webui/src/components/GridBoard.vue`). Am
+Griff oben rechts verschiebt der Nutzer eine Kachel, an der Ecke rechts unten ändert er ihre Größe — die beiden Diagramme
+wachsen dann mit, statt einer festen Höhe zu gehorchen; die Listen und Tabellen passen sich ihrem Inhalt an. Die
+Anordnung merkt sich die App je Ansicht im lokalen Speicher des Fensters und stellt sie beim nächsten Öffnen wieder
+her; **Layout zurücksetzen** in der Reiterleiste bringt die Ausgangsanordnung zurück.
 
 Die Zahlen im Einzelnen:
 
@@ -360,7 +368,7 @@ How it works, and what it costs:
 ### A backup that makes itself
 
 Settings → Daten → **Automatische Sicherung**: einen Ordner wählen, eine Uhrzeit (Standard 20:00) und wie viele Kopien
-bleiben sollen (Standard 30, `0` behält alle). Dann liegt dort jeden Tag `mindunload-2026-10-29.json` — dasselbe Format,
+bleiben sollen (Standard 30, `0` behält alle). Dann liegt dort jeden Tag `guppi-2026-10-29.json` — dasselbe Format,
 das der Export-Knopf schreibt, inklusive Archiv. War die App zur Uhrzeit aus, holt sie die Sicherung beim nächsten Start
 nach, statt den Tag zu überspringen. „Jetzt sichern" daneben schreibt sofort eine Kopie und zeigt, ob der Ordner
 überhaupt beschreibbar ist; das ist die Frage, die man vor dem ersten Ausfall beantworten will.
@@ -391,24 +399,24 @@ Zwei Dinge, die man vorher wissen sollte:
 ## Run
 
 ```bash
-make run           # or: mindunload
+make run           # or: guppi
 ```
 
-The database, the log and the voice models live in the platform data dir (Linux `~/.local/share/MindUnloadDesktop/`,
-Windows `%LOCALAPPDATA%\MindUnloadDesktop\`). `make log` follows the log, `make doctor` prints what is installed and
+The database, the log and the voice models live in the platform data dir (Linux `~/.local/share/GUPPI/`,
+Windows `%LOCALAPPDATA%\GUPPI\`; override it with `GUPPI_DATA_DIR`). `make log` follows the log, `make doctor` prints what is installed and
 what the app would actually use.
 
 Starting the app twice is fine: both poll the same capture queue, and a file lock decides which process works it — the
 other one says so in a banner and takes over within five seconds of the holder exiting.
 
-On a Linux desktop the app registers itself for automatic start at login (`~/.config/autostart/mindunload.desktop`) the
+On a Linux desktop the app registers itself for automatic start at login (`~/.config/autostart/guppi.desktop`) the
 first time it runs. That is what makes reminders and the morning briefing arrive without opening the window first. The
 switch is under Settings → Interface → *Mit dem System starten*; turning it off removes exactly the file the app wrote.
 
 ## Frontend
 
 The desktop app is **Vue 3 + Vite** inside a **pywebview** window, with a local **FastAPI** API in front of the same
-services and SQLite file. The Vue source is in `webui/`; its build output is committed under `mindunload/web/vue_dist`
+services and SQLite file. The Vue source is in `webui/`; its build output is committed under `guppi/web/vue_dist`
 and served by the local API.
 
 ```bash
@@ -417,11 +425,11 @@ make run            # build the Vue frontend and start the app
 # or by hand
 cd webui && npm install && npm run build && cd ..
 pip install -e ".[extras]"
-python -m mindunload.web.main
-python -m mindunload.web.main --browser   # same API, system browser
+python -m guppi.web.main
+python -m guppi.web.main --browser   # same API, system browser
 ```
 
-The login entry starts `python -m mindunload.web.main`; there is no second frontend to switch to. `make doctor` reports
+The login entry starts `python -m guppi.web.main`; there is no second frontend to switch to. `make doctor` reports
 whether the GStreamer media plugins for WebKit are present.
 
 ### Development notes
@@ -431,7 +439,7 @@ whether the GStreamer media plugins for WebKit are present.
 - **Shell components** (`Sidebar`, `TitleBar`, `PageHeader`, `ItemDialog`) live in
   `webui/src/components/`.
 - `webui/src/store.js` holds the small reactive app store; `webui/src/api.js` is the one HTTP boundary.
-- The Nocturne tokens and component CSS are in `webui/src/base.css`.
+- The Nocturne tokens and component CSS are in `webui/src/css/base.css`.
 - `make run` (and therefore plain `make`) builds the Vue bundle before starting; there is no separate build target. The
   API restart picks up the new hashed bundle.
 
@@ -446,5 +454,5 @@ make revision m="describe change"      # new migration from the models
 `make swap` is not part of the setup: it rebuilds the machine's swapfile (`sudo`, `SWAP_MB` MiB) to give local inference
 room to spill. Run it when you mean it.
 
-The design system and the rules the views are built to live in `webui/src/base.css` and the Vue components; the Python
+The design system and the rules the views are built to live in `webui/src/css/base.css` and the Vue components; the Python
 services are the source of truth for their data.

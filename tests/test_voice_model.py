@@ -10,7 +10,7 @@ import types
 
 import pytest
 
-from mindunload.services.voice import DEFAULT_WHISPER_MODEL, VoiceCapture
+from guppi.services.voice import DEFAULT_WHISPER_MODEL, VoiceCapture
 
 
 class FakeWhisperModel:
@@ -78,8 +78,8 @@ def test_progress_bars_are_switched_off_before_loading(fake_whisper, progress_ba
 
 def test_switching_the_model_does_not_keep_the_old_one_in_ram(fake_whisper, progress_bar_calls, monkeypatch):
     """The models are large; only the configured one is ever used again."""
-    from mindunload.services import settings
-    from mindunload.services import voice
+    from guppi.services import settings
+    from guppi.services import voice
 
     voice._model_cache.clear()
     monkeypatch.setattr(settings, "get", lambda key: "small")
@@ -93,8 +93,8 @@ def test_switching_the_model_does_not_keep_the_old_one_in_ram(fake_whisper, prog
 def test_the_default_model_is_offered_in_the_settings():
     """The default and the settings list must not drift apart: a model the app
     uses but does not offer is a model nobody can change."""
-    from mindunload.services import settings
-    from mindunload.services import voice
+    from guppi.services import settings
+    from guppi.services import voice
 
     assert DEFAULT_WHISPER_MODEL == "large-v3-turbo"
     assert DEFAULT_WHISPER_MODEL in voice.WHISPER_MODELS
@@ -102,7 +102,7 @@ def test_the_default_model_is_offered_in_the_settings():
 
 
 def test_the_configured_model_name_is_used(fake_whisper, progress_bar_calls, monkeypatch):
-    from mindunload.services import settings
+    from guppi.services import settings
 
     monkeypatch.setattr(settings, "get", lambda key: "medium" if key == "whisper_model" else None)
     assert VoiceCapture()._load_model(settings.get("whisper_model") or DEFAULT_WHISPER_MODEL) is not None

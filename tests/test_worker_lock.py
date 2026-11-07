@@ -4,11 +4,11 @@ import asyncio
 
 import pytest
 
-from mindunload import worker
-from mindunload.db.models import CaptureMode, CaptureStatus
-from mindunload.llm.schemas import ParsedItem, ParsedItems, RouterResult
-from mindunload.services import capture as capture_service
-from mindunload.worker_lock import WorkerLock
+from guppi import worker
+from guppi.db.models import CaptureMode, CaptureStatus
+from guppi.llm.schemas import ParsedItem, ParsedItems, RouterResult
+from guppi.services import capture as capture_service
+from guppi.worker_lock import WorkerLock
 from conftest import FakeLlmClient
 
 
@@ -159,8 +159,8 @@ async def test_an_idle_worker_does_not_reset_the_holders_rows(lock_path):
 
     await _run_briefly(lambda: worker.run(_capture_client(), lock=WorkerLock(lock_path)))
 
-    from mindunload.db.engine import session
-    from mindunload.db.models import Capture
+    from guppi.db.engine import session
+    from guppi.db.models import Capture
 
     with session() as s:
         assert s.get(Capture, capture.id).status == CaptureStatus.PROCESSING

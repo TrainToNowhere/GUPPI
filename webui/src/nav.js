@@ -10,7 +10,7 @@ export const NAV_ICONS = {
     'nav.wiki': 'wiki',
     'nav.chat': 'chat',
     'nav.search': 'search',
-    'nav.inference': 'stats',
+    'nav.statistics': 'stats',
     'nav.settings': 'settings',
 }
 

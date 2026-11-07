@@ -8,13 +8,13 @@ nothing about the finished result changes.
 
 from conftest import FakeLlmClient
 
-from mindunload import worker
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, InferenceLog
-from mindunload.llm.client import OllamaClient
-from mindunload.llm.schemas import AskQuery
-from mindunload.services import capture as capture_service
-from mindunload.services import stream
+from guppi import worker
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, InferenceLog
+from guppi.llm.client import OllamaClient
+from guppi.llm.schemas import AskQuery
+from guppi.services import capture as capture_service
+from guppi.services import stream
 
 
 class FakeOllama:

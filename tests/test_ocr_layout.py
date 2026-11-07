@@ -10,7 +10,7 @@ can be checked without an image and without a model.
 
 from __future__ import annotations
 
-from mindunload.services import ocr_layout
+from guppi.services import ocr_layout
 
 
 def _line(text, left, top, right, bottom, score=0.9):
@@ -139,7 +139,7 @@ def test_an_empty_page_gives_no_text():
 
 def test_the_screen_service_uses_the_structure():
     """The screen reader hands back the structure, not a flat list of lines."""
-    from mindunload.services import screens
+    from guppi.services import screens
 
     page = [
         _line("Protokoll", 40, 40, 300, 70),
@@ -155,7 +155,7 @@ def test_the_screen_service_uses_the_structure():
 
 def test_a_recognizer_without_boxes_still_returns_text():
     """Not every recognizer reports boxes — the text must not be lost."""
-    from mindunload.services import screens
+    from guppi.services import screens
 
     text = screens.structured_text([(None, "Erster Punkt", 0.9), (None, "Zweiter Punkt", 0.9)])
 

@@ -193,7 +193,7 @@ function exportJson() {
   try {
     const link = document.createElement('a')
     link.href = '/api/export/json';
-    link.download = 'mindunload-export.json'
+    link.download = 'guppi-export.json'
     document.body.appendChild(link);
     link.click();
     link.remove()

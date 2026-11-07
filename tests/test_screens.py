@@ -17,21 +17,21 @@ from datetime import datetime
 import pytest
 from conftest import FakeLlmClient
 
-from mindunload import paths
-from mindunload.db.models import CaptureMode
-from mindunload.i18n import t
-from mindunload.pipeline import Pipeline
-from mindunload.services import capture as capture_service
-from mindunload.services import screens
-from mindunload.services import voice
-from mindunload.services.screens import Snapshot
+from guppi import paths
+from guppi.db.models import CaptureMode
+from guppi.i18n import t
+from guppi.pipeline import Pipeline
+from guppi.services import capture as capture_service
+from guppi.services import screens
+from guppi.services import voice
+from guppi.services.screens import Snapshot
 
 
 @pytest.fixture(autouse=True)
 def temp_data_dir(tmp_path, monkeypatch):
     """Pictures and sidecars go where every other file of the app would go —
     which in a test is a temporary directory, never the user's data dir."""
-    from mindunload import paths
+    from guppi import paths
 
     monkeypatch.setattr(paths, "data_dir", lambda: tmp_path)
 

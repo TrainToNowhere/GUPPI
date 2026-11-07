@@ -2,9 +2,9 @@ from datetime import datetime, timedelta
 
 from conftest import FakeLlmClient
 
-from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemType, Priority
-from mindunload.llm.schemas import (
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType, Priority
+from guppi.llm.schemas import (
     AskQuery,
     ParsedCommand,
     ParsedCommands,
@@ -14,10 +14,10 @@ from mindunload.llm.schemas import (
     RouterResult,
     Selection,
 )
-from mindunload.llm import openrouter
-from mindunload.pipeline import Pipeline
-from mindunload.services import items as items_service
-from mindunload.services import research, settings
+from guppi.llm import openrouter
+from guppi.pipeline import Pipeline
+from guppi.services import items as items_service
+from guppi.services import research, settings
 
 
 def route(new_items=False, commands=False, question=False):
@@ -183,7 +183,7 @@ def test_ambiguous_command_uses_selection_call():
 
 
 def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
-    """Measured: "termin: heute 14:35, MindUnloadDesktop testen" comes back from the
+    """Measured: "termin: heute 14:35, GUPPI testen" comes back from the
     small router model as a SET_DUE against an entry that never existed. The
     capture must not be dropped — the input describes a new appointment."""
     due = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=35, second=0, microsecond=0)
@@ -195,7 +195,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
                     commands=[
                         ParsedCommand(
                             action="SET_DUE",
-                            search_terms=["MindUnloadDesktop testen"],
+                            search_terms=["GUPPI testen"],
                             due_date=due.strftime("%Y-%m-%d"),
                             due_time="14:35",
                             reason="Termin festgelegt.",
@@ -208,7 +208,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
                     items=[
                         ParsedItem(
                             type="APPOINTMENT",
-                            title="MindUnloadDesktop testen",
+                            title="GUPPI testen",
                             due_date=due.strftime("%Y-%m-%d"),
                             due_time="14:35",
                         )
@@ -217,9 +217,9 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
             ],
         }
     )
-    summary = Pipeline(client).process("morgen um 14:35 Uhr MindUnloadDesktop testen")
+    summary = Pipeline(client).process("morgen um 14:35 Uhr GUPPI testen")
 
-    assert [c["title"] for c in summary["created"]] == ["MindUnloadDesktop testen"]
+    assert [c["title"] for c in summary["created"]] == ["GUPPI testen"]
     assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == due
     assert summary["unresolved"] == []  # the failed command was the misreading
 
@@ -507,7 +507,7 @@ def test_command_cannot_target_an_entry_created_by_the_same_capture():
 
 def test_router_uses_its_own_model_only_when_configured():
     """Stage 1 may run on a small model; empty setting must not change behaviour."""
-    from mindunload.services import settings
+    from guppi.services import settings
 
     class ModelRecordingClient(FakeLlmClient):
         def __init__(self, responses):

@@ -14,7 +14,7 @@ import re
 
 import pytest
 
-from mindunload import i18n
+from guppi import i18n
 
 VUE_ROOT = pathlib.Path(__file__).resolve().parent.parent / "webui" / "src"
 

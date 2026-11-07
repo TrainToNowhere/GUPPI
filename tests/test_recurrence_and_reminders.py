@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 
-from mindunload.db.models import ItemType, Priority
-from mindunload.services import items as items_service
-from mindunload.services import recurrence, reminders
+from guppi.db.models import ItemType, Priority
+from guppi.services import items as items_service
+from guppi.services import recurrence, reminders
 
 
 def test_next_occurrence_weekly():

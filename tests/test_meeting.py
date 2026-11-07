@@ -15,15 +15,15 @@ from datetime import datetime
 import pytest
 from conftest import FakeLlmClient
 
-from mindunload import worker
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
-from mindunload import pipeline
-from mindunload.llm import prompts
-from mindunload.pipeline import Pipeline, split_title
-from mindunload.services import capture as capture_service
-from mindunload.services import items as items_service
-from mindunload.services import meeting as meeting_service
+from guppi import worker
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
+from guppi import pipeline
+from guppi.llm import prompts
+from guppi.pipeline import Pipeline, split_title
+from guppi.services import capture as capture_service
+from guppi.services import items as items_service
+from guppi.services import meeting as meeting_service
 
 PAGE = """# Sprint-Planung Q3
 
@@ -39,7 +39,7 @@ TRANSCRIPT = "also guten morgen erstmal wie war euer wochenende ähm also das bu
 
 def _client(page: str = PAGE, meta: dict | None = None) -> FakeLlmClient:
     """The two calls a meeting makes: the page, then what it is filed under."""
-    from mindunload.llm.schemas import MeetingMeta
+    from guppi.llm.schemas import MeetingMeta
 
     return FakeLlmClient(
         {
@@ -57,7 +57,7 @@ def _chunked_client(parts: int | None):
     `parts=None` means "as many as the transcript needs", which is what a test
     of the splitting itself wants.
     """
-    from mindunload.llm.schemas import MeetingMeta
+    from guppi.llm.schemas import MeetingMeta
 
     counter = {"n": 0}
 
@@ -349,8 +349,8 @@ def test_clearing_the_chat_takes_the_recording_with_it(tmp_path):
 
 def test_a_finished_recording_is_enqueued_as_a_meeting_with_its_audio(monkeypatch, tmp_path):
     numpy = pytest.importorskip("numpy")
-    from mindunload import paths
-    from mindunload.services import voice
+    from guppi import paths
+    from guppi.services import voice
 
     monkeypatch.setattr(paths, "recordings_dir", lambda: tmp_path)
     recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, keep_audio=True)
@@ -371,8 +371,8 @@ def test_a_finished_recording_is_enqueued_as_a_meeting_with_its_audio(monkeypatc
 def test_a_dictation_still_leaves_no_audio_behind(monkeypatch, tmp_path):
     """The mic button is unchanged: a spoken sentence is text, not a file."""
     numpy = pytest.importorskip("numpy")
-    from mindunload import paths
-    from mindunload.services import voice
+    from guppi import paths
+    from guppi.services import voice
 
     recordings = tmp_path / "recordings"
     recordings.mkdir()
@@ -393,8 +393,8 @@ def test_a_dictation_still_leaves_no_audio_behind(monkeypatch, tmp_path):
 
 def test_the_recording_is_written_as_a_playable_wav(monkeypatch, tmp_path):
     numpy = pytest.importorskip("numpy")
-    from mindunload import paths
-    from mindunload.services import voice
+    from guppi import paths
+    from guppi.services import voice
 
     monkeypatch.setattr(paths, "recordings_dir", lambda: tmp_path)
     tone = numpy.zeros(voice.SAMPLE_RATE, dtype="float32")
