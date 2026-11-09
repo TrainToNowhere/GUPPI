@@ -1,0 +1,140 @@
+/* Buttons and icon buttons. */
+/* Icon-only pill button — same background as the window, light border.
+   Used for the Edit action on the read-only detail. */
+.icon-pill-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: var(--border-w) solid var(--border-soft);
+    border-radius: var(--r-pill);
+    background: var(--bg);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.icon-pill-btn:hover {
+    background: var(--hover);
+    border-color: var(--border);
+    color: var(--accent-strong);
+}
+
+.icon-pill-btn:focus-visible {
+    outline: var(--focus-w) solid var(--accent-strong);
+    outline-offset: var(--focus-offset);
+}
+
+/* --- Buttons and icon buttons --- */
+.btn {
+    border: var(--border-w) solid var(--border);
+    background: var(--surface-2);
+    border-radius: var(--r-sm);
+    padding: var(--btn-pad-y) var(--btn-pad-x);
+    color: var(--text);
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-medium);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn:hover {
+    background: var(--hover);
+    border-color: var(--border);
+    color: var(--accent-strong);
+}
+
+.btn.primary {
+    background: var(--accent-surface);
+    border-color: var(--accent-surface);
+    color: var(--text-on-accent);
+}
+
+.btn.primary:hover {
+    background: var(--accent-surface);
+    border-color: var(--accent-surface);
+    color: var(--text-on-accent);
+    filter: brightness(1.08);
+}
+
+.btn.secondary {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text);
+}
+
+.btn.secondary:hover {
+    background: var(--hover);
+}
+
+.btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-muted);
+    padding: 6px var(--s2);
+}
+
+.btn.ghost:hover {
+    background: var(--hover);
+    color: var(--accent-strong);
+}
+
+.btn.small {
+    font-size: var(--fs-base);
+    padding: 4px var(--s2);
+}
+
+.btn:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.icon-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-faint);
+}
+
+.icon-btn:hover {
+    background: var(--hover);
+    color: var(--accent-strong);
+}
+
+.icon-btn.is-recording {
+    background: var(--accent-soft);
+    color: var(--accent-300);
+    box-shadow: inset 0 0 0 1px var(--accent-strong), 0 0 0 0 var(--accent-glow);
+    animation: recording-pulse 1.8s var(--ease-out) infinite;
+}
+
+.icon-btn.is-recording:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+}
+
+@keyframes recording-pulse {
+    0% {
+        box-shadow: inset 0 0 0 1px var(--accent-strong), 0 0 0 0 var(--accent-glow);
+    }
+    70% {
+        box-shadow: inset 0 0 0 1px var(--accent-strong), 0 0 0 7px transparent;
+    }
+    100% {
+        box-shadow: inset 0 0 0 1px var(--accent-strong), 0 0 0 0 transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .icon-btn.is-recording {
+        animation: none;
+        box-shadow: inset 0 0 0 1px var(--accent-strong);
+    }
+}

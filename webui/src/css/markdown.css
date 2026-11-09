@@ -1,0 +1,278 @@
+/* Markdown rendering: headings, highlights, Mermaid, task lists,
+   quotes, callouts and tables. */
+/* Markdown headings use the app-wide h1/h2/h3 sizes — so they
+   match the list and the display window. The space above a heading
+   grows with its level: h1 the widest, h3 the narrowest. This gives
+   the preceding text room without tearing the paragraphs apart. */
+.markdown {
+    color: var(--text-body);
+}
+
+.markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 {
+    color: var(--text);
+    margin: 0 0 var(--heading-space-bottom);
+}
+
+.markdown h1 {
+    color: var(--accent-strong);
+    margin-top: var(--h1-space);
+}
+
+.markdown h2 {
+    color: var(--accent-strong);
+    margin-top: var(--h2-space);
+    letter-spacing: var(--ls-label-sm);
+    text-transform: uppercase;
+}
+
+.markdown h3 {
+    color: var(--text);
+    margin-top: var(--h3-space);
+}
+
+.markdown > :first-child {
+    margin-top: 0;
+}
+
+.markdown p {
+    margin: var(--s2) 0;
+    color: var(--text-body);
+    font-size: inherit;
+    line-height: var(--lh-relaxed);
+}
+
+.markdown ul, .markdown ol {
+    margin: var(--s2) 0;
+    padding-left: 20px;
+    color: var(--text-body);
+    font-size: inherit;
+    line-height: var(--lh-relaxed);
+}
+
+.markdown ul {
+    list-style: disc;
+}
+
+.markdown ol {
+    list-style: decimal;
+}
+
+.markdown li {
+    margin: 3px 0;
+}
+
+.markdown li > p {
+    margin: 0;
+}
+
+.markdown li > ul, .markdown li > ol {
+    margin: 3px 0;
+}
+
+.markdown strong {
+    color: var(--text);
+    font-weight: var(--fw-semibold);
+}
+
+.markdown em {
+    font-style: italic;
+}
+
+.markdown del {
+    color: var(--text-faint);
+    text-decoration: line-through;
+}
+
+/* Text highlights: "==wichtig==" */
+.markdown mark {
+    background: var(--accent-soft);
+    color: var(--text);
+    border-radius: 3px;
+    padding: 0 3px;
+}
+
+.markdown code {
+    color: var(--accent-300);
+    background: var(--border-soft);
+    padding: 0 4px;
+    border-radius: var(--r-sm);
+    font-family: var(--mono);
+    font-size: var(--fs-base);
+}
+
+.markdown pre.md-code {
+    margin: var(--gutter) 0;
+    padding: var(--gutter) var(--tile-pad-x);
+    background: var(--bg);
+    border: var(--border-w) solid var(--border-soft);
+    border-radius: var(--r-md);
+    overflow-x: auto;
+}
+
+.markdown pre.md-code code {
+    padding: 0;
+    background: none;
+    color: var(--text-body);
+    font-size: var(--fs-base);
+    line-height: var(--lh-snug);
+    white-space: pre;
+}
+
+/* Mermaid: the fence stays readable until the diagram is drawn. */
+.markdown pre.mermaid {
+    margin: var(--gutter) 0;
+    padding: var(--gutter);
+    background: var(--bg);
+    border: var(--border-w) solid var(--border-soft);
+    border-radius: var(--r-md);
+    overflow-x: auto;
+    text-align: center;
+}
+
+.markdown pre.mermaid svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.markdown pre.mermaid.mermaid-error {
+    color: var(--error);
+    text-align: left;
+    white-space: pre-wrap;
+}
+
+.markdown hr {
+    border: 0;
+    border-top: var(--border-w) solid var(--border-soft);
+    margin: var(--grid-gap-sm) 0;
+}
+
+.markdown img.md-image {
+    max-width: 100%;
+    border-radius: var(--r-md);
+    display: block;
+    margin: var(--s2) 0;
+}
+
+.markdown a, a.ext-link {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.markdown a:hover, a.ext-link:hover {
+    color: var(--accent-300);
+}
+
+/* Task lists: "- [ ] something" (markdown-it-task-lists). */
+.markdown li.task-list-item {
+    list-style: none;
+    margin-left: -18px;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s2);
+}
+
+.markdown li.task-list-item > input.task-list-item-checkbox {
+    margin-top: 4px;
+    accent-color: var(--accent-strong);
+    flex: 0 0 auto;
+}
+
+/* Quotes and callouts: "> [!NOTE]" */
+.markdown blockquote.md-quote {
+    margin: var(--gutter) 0;
+    padding: var(--s2) var(--gutter);
+    border-left: var(--border-w-strong) solid var(--border);
+    color: var(--text-muted);
+}
+
+.markdown .md-callout {
+    margin: var(--gutter) 0;
+    padding: var(--gutter) var(--tile-pad-x);
+    background: var(--surface-2);
+    border: var(--border-w) solid var(--border-soft);
+    border-left: var(--border-w-strong) solid var(--accent-strong);
+    border-radius: var(--r-md);
+}
+
+.markdown .md-callout-title {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label);
+    color: var(--accent-strong);
+    margin-bottom: var(--s1);
+}
+
+.markdown .md-callout-body > :first-child {
+    margin-top: 0;
+}
+
+.markdown .md-callout-body > :last-child {
+    margin-bottom: 0;
+}
+
+.markdown .md-callout-info {
+    border-left-color: var(--accent-strong);
+}
+
+.markdown .md-callout-tip {
+    border-left-color: var(--data-3);
+}
+
+.markdown .md-callout-important {
+    border-left-color: var(--data-1);
+}
+
+.markdown .md-callout-warning {
+    border-left-color: var(--warning);
+}
+
+.markdown .md-callout-caution {
+    border-left-color: var(--error);
+}
+
+/* Tables */
+.markdown .md-table-wrap {
+    margin: var(--gutter) 0;
+    overflow-x: auto;
+}
+
+.markdown .md-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: inherit;
+}
+
+.markdown .md-table th, .markdown .md-table td {
+    padding: 7px 10px;
+    border-bottom: var(--border-w) solid var(--border-soft);
+    text-align: left;
+    vertical-align: top;
+}
+
+.markdown .md-table th {
+    color: var(--text-faint);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label-sm);
+    white-space: nowrap;
+}
+
+.markdown .md-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.markdown .md-align-left {
+    text-align: left;
+}
+
+.markdown .md-align-center {
+    text-align: center;
+}
+
+.markdown .md-align-right {
+    text-align: right;
+}

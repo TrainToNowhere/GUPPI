@@ -1,0 +1,257 @@
+/* Overview (dashboard): appointment calendar tile, list tiles and the
+   reminder tile. */
+.today-page, .appointments-page {
+    width: 100%;
+}
+
+/* The appointment calendar is the first tile, spanning the full width, with
+   the lists below. Two tiles share a row 50/50; with the reminder it is
+   30/30/40 (6/6/8 of 20 columns). */
+.today-cards {
+    --tile-cols: 20;
+}
+
+.today-cards > * {
+    --tile-span: 10;
+}
+
+.today-cards.with-reminder > * {
+    --tile-span: 6;
+}
+
+.today-cards.with-reminder > *:last-child {
+    --tile-span: 8;
+}
+
+.overview-calendar {
+    margin-bottom: var(--tile-gap);
+}
+
+.today-card {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The body holds the content and fills the tile so the lists in one row
+   keep the same height. */
+.today-card > .tile-body,
+.today-panel > .tile-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+/* The error state is just a different border color. */
+.today-card-head .count-badge {
+    margin-left: auto;
+}
+
+.today-card > .tile-body {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.today-card-list {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    max-height: min(34vh, 360px);
+    overflow-y: auto;
+}
+
+.today-card-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s2);
+    padding: var(--row-pad-y-compact) var(--tile-pad-x);
+    border-bottom: var(--border-w) solid var(--border-soft);
+    cursor: pointer;
+    min-width: 0;
+}
+
+.today-card-item:last-child {
+    border-bottom: 0;
+}
+
+.today-card-item:hover,
+.today-card-item:focus-within {
+    background: var(--hover);
+}
+
+.today-card-time {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--accent-strong);
+    font-size: var(--fs-base);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.today-card-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.today-card-item-title {
+    color: var(--text);
+    font-size: var(--fs-content);
+    font-weight: var(--fw-medium);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.today-card-item-meta {
+    color: var(--text-faint);
+    font-size: var(--fs-md);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.today-card-empty {
+    color: var(--text-faint);
+    font-size: var(--fs-body);
+    padding: var(--row-pad-y-compact) var(--tile-pad-x);
+}
+
+/* Two tiles side by side: 50 % each (10 of 20 columns). */
+.today-panels {
+    --tile-cols: 20;
+    margin-top: var(--tile-gap);
+}
+
+.today-panels > * {
+    --tile-span: 10;
+}
+
+.today-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.today-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-left: auto;
+    flex: 0 0 auto;
+}
+
+.today-panel-actions .today-panel-sub {
+    white-space: nowrap;
+}
+
+.today-panel-sub {
+    color: var(--text-faint);
+    font-size: var(--fs-md);
+}
+
+.briefing-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.briefing-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+
+.briefing-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    flex: 1;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.briefing-collapsed {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: var(--s2);
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+    min-width: 0;
+}
+
+.briefing-collapsed span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chevron {
+    color: var(--text-faint);
+    transition: transform var(--dur-mid) var(--ease);
+    display: inline-flex;
+}
+
+.is-open .chevron {
+    transform: rotate(180deg);
+    color: var(--accent-300);
+}
+
+.history-toggle {
+    cursor: pointer;
+    user-select: none;
+}
+
+.history-card {
+    margin-top: var(--tile-gap);
+}
+
+.history-body {
+    padding-left: var(--tile-pad-x);
+    padding-right: var(--tile-pad-x);
+}
+
+.history-card .today-card-head {
+    cursor: pointer;
+}
+
+.history-card .today-card-head .count-badge {
+    margin-left: 0;
+}
+
+.history-card .today-card-head .btn {
+    margin-left: auto;
+}
+
+.history-subtitle {
+    margin-bottom: var(--s2);
+}
+
+@container (max-width: 900px) {
+    .today-cards > *,
+    .today-cards.with-reminder > *,
+    .today-cards.with-reminder > *:last-child,
+    .today-panels > * {
+        --tile-span: 20;
+    }
+}
+
+/* The reminder on the overview: a few open entries with the three
+   responses: done, later, archive. */
+.selection-card {
+    margin-top: 0;
+}
+
+.selection-item {
+    align-items: center;
+}
+
+.selection-title {
+    cursor: pointer;
+}
+
+.selection-actions {
+    display: flex;
+    gap: var(--s1);
+    flex: 0 0 auto;
+}

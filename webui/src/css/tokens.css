@@ -1,0 +1,318 @@
+/* ============================================================================
+   GUPPI — design tokens
+   ----------------------------------------------------------------------------
+   The app is a grid: sidebars, main area, lists and tiles sit in columns
+   and rows. All widths are fractions (%) so the layout fits any window
+   size; fixed values only where a surface needs a minimum width
+   (SidebarView, chat panel).
+
+   ALL RECURRING VALUES LIVE IN THE ":root" BLOCKS — colors, grid,
+   spacing, radii, borders, typography, controls, motion and layers.
+   Everything else only references these variables.
+
+   Sections live in separate files; see style.css for the import order.
+   ========================================================================= */
+
+:root {
+    /* --- Colors: surfaces: backgrounds of windows, cards and fields --- */
+    --bg: #1E2022; /* main window surface */
+    --surface: #252528; /* cards, lists, panels */
+    --surface-2: #1E2022; /* input fields, buttons, dropdown surfaces */
+    --chrome: #3C3D3C; /* window frame, sidebars */
+    --nav-active: #29282B; /* background of active menu items */
+
+    /* --- Colors: text: from brightest to darkest --- */
+    --text: #f7f3ed; /* regular text */
+    --text-muted: #c4bbb1; /* labels, secondary text */
+    --text-faint: #a2988e; /* help texts, disabled */
+    --text-body: #cfc8bf; /* body text in notes and chats */
+    --text-on-accent: #fff; /* text on accent-colored surfaces */
+
+    /* --- Colors: accent: the color of the + button --- */
+    --accent-surface: #CC7722; /* + button, active menu item, badges */
+    --accent-strong: var(--accent-surface); /* text and icons in accent color */
+    --accent: #2D2C2D; /* soft accent: lines, dots */
+    --accent-soft: rgba(185, 138, 95, .16); /* accent as background surface */
+    --accent-line: rgba(185, 138, 95, .38); /* accent as line (e.g. chat bubble) */
+    --accent-border: rgba(185, 138, 95, .28); /* accent as thin border */
+    --accent-glow: rgba(185, 138, 95, .35); /* glow around active elements */
+    --accent-100: #fbf5ee; /* lightest accent step */
+    --accent-200: #f3e7d8;
+    --accent-300: #e6cfb4;
+    --accent-400: #d5b28b;
+    --accent-500: #b98a5f;
+    --accent-600: #a6744b;
+    --accent-700: #83593b;
+    --accent-800: #5a3d29;
+    --accent-900: #35261b;
+
+    /* --- Colors: data colors: the chart palette -------------------
+     The accent color alone can only distinguish one series. The dashboard
+     needs more: every category, type and data stream gets its own color.
+     Order = order of assignment, so a type keeps the same color everywhere. */
+    --data-1: #6ea8fe; /* blue */
+    --data-2: #79d6a0; /* green */
+    --data-3: #e0a458; /* amber */
+    --data-4: #c792ea; /* violet */
+    --data-5: #f28b82; /* coral */
+    --data-6: #4fd1c5; /* turquoise */
+    --data-7: #f2b3c6; /* pink */
+    --data-8: #9fb4ff; /* lavender blue */
+    /* The soft counterparts: the same colors with low opacity, for
+     areas, area bars and labels. */
+    --data-1-soft: rgba(110, 168, 254, .16);
+    --data-2-soft: rgba(121, 214, 160, .16);
+    --data-3-soft: rgba(224, 164, 88, .16);
+    --data-4-soft: rgba(199, 146, 234, .16);
+    --data-5-soft: rgba(242, 139, 130, .16);
+    --data-6-soft: rgba(79, 209, 197, .16);
+    --data-7-soft: rgba(242, 179, 198, .16);
+    --data-8-soft: rgba(159, 180, 255, .16);
+
+    /* --- Colors: borders and dividers --- */
+    --border: #545454; /* visible borders */
+    --border-soft: #545454; /* subtle dividers */
+
+    /* --- Colors: states --- */
+    --hover: rgba(255, 244, 230, .11); /* uniform hover veil */
+    /* The selection is deliberately its own color: it stays when the
+     hover tone changes. */
+    --selected: rgba(255, 244, 230, .07);
+    /* The right column is calmer: its hover is darker than the
+     selection color of a list entry. */
+    --hover-editor: rgba(255, 244, 230, .04);
+    --error: #d99284; /* error, high priority */
+    --error-soft: rgba(217, 146, 132, .13);
+    --error-border: rgba(217, 146, 132, .25);
+    --error-line: rgba(217, 146, 132, .35);
+    --error-deep: #3f2622; /* background of the error bubble */
+    --warning: #d9b47e; /* warning, medium priority */
+    --warning-soft: rgba(217, 180, 126, .12);
+    --warning-border: rgba(217, 180, 126, .25);
+    --warning-deep: #3b3022;
+    --success: #9fae8b; /* confirmations */
+
+    /* --- Colors: type dots in the lists --- */
+    --type-task: #b98a5f;
+    --type-appointment: #8c9ba3;
+    --type-shopping: #9aa889;
+    --type-idea: #d5b27f;
+    --type-goal: #c08b7d;
+    --type-note: #9e958a;
+
+    /* --- Colors: neutral ramp: grays for borders and surfaces --- */
+    --neutral-200: #e8e2da;
+    --neutral-300: #d6cec4;
+    --neutral-400: #b9b0a5;
+    --neutral-500: #9e958a;
+    --neutral-600: #80786f;
+    --neutral-700: #625c55;
+    --neutral-800: #46413c;
+    --neutral-900: #302c28;
+
+    /* --- Colors: overlay and gradients --- */
+    --backdrop: rgba(8, 8, 12, .66); /* dimming behind dialogs */
+    --app-glow: rgba(92, 68, 48, .28); /* warm glow top right */
+    --scrollbar: #545454;
+
+    /* --- Shadows: depth of the layers --- */
+    --shadow-sm: 0 8px 24px rgba(0, 0, 0, .38); /* Tooltips */
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, .5); /* menus, toasts */
+    --shadow-lg: 0 22px 48px -12px rgba(0, 0, 0, .55); /* dropdown panel */
+    --shadow-panel: 0px 18px 18px 0px rgba(0, 0, 0, 0.3); /* cards and sidebars */
+    --shadow-tile: 0 2px 8px rgba(0, 0, 0, .30); /* small tiles such as calendar days */
+
+    /* --- Grid: size scale --------------------------------------------
+     All widths and heights follow the same scheme: 5 % to 90 %.
+     A tile takes one step, a column another — so the tiles in
+     stats, settings, chat and search look the same. */
+    --size-05: 5%;
+    --size-10: 10%;
+    --size-15: 15%;
+    --size-20: 20%;
+    --size-25: 25%;
+    --size-30: 30%;
+    --size-40: 40%;
+    --size-50: 50%;
+    --size-60: 60%;
+    --size-75: 75%;
+    --size-90: 90%;
+
+    /* --- Grid: app proportions -------------------------------------
+     Columns are fractions, rows are fractions or free space. Fixed
+     values only where a surface needs a minimum width. */
+    --grid-gap-xs: var(--s2); /* gap between two values */
+    --grid-gap-sm: var(--s4); /* gap within a row */
+    --grid-gap: var(--s6); /* gap between the columns */
+    --grid-gap-xl: var(--s8); /* gap between the columns */
+    --list: var(--size-25); /* list on the left in list views */
+    --chat-track: var(--size-30); /* chat panel as tile */
+    --search-track: var(--size-30); /* search panel as tile */
+    --sidebar: 50px; /* left sidebar */
+    --titlebar: 40px; /* title bar */
+
+    /* --- Grid: surface padding ------------------------------ */
+    --content-pad-x: 28px;
+    --content-pad-y: 16px;
+    --content-pad-bottom: 96px;
+    --header-pad-y: 18px;
+    --header-pad-bottom: 16px;
+    --gutter: var(--s3); /* compact spacing within a surface */
+    --row-pad-y: var(--s4); /* vertical padding of a list row */
+    --row-pad-y-compact: var(--s2); /* vertical padding of a row in a tile */
+
+    /* --- Tiles: the shared toolkit -------------------------------
+     Every tile reads surface, border, radius, padding, header and grid
+     from these variables. Variants only override variables, never the
+     properties themselves. This keeps a tile fully controllable. */
+    --tile-bg: var(--surface);
+    --tile-border-w: var(--border-w);
+    --tile-border-color: var(--border-soft);
+    --tile-radius: var(--r-md);
+    --tile-shadow: none;
+    --tile-pad-x: var(--s4);
+    --tile-pad-y: var(--s4);
+    --tile-gap: var(--s4); /* gap between two tiles */
+    --tile-compact-pad-y: var(--s3);
+
+    /* The header of a tile: same spacing, same rule, same title. */
+    --tile-head-pad-x: var(--s4);
+    --tile-head-pad-y: var(--s4);
+    --tile-head-pad-bottom: var(--s3);
+    --tile-head-gap: var(--s2);
+    --tile-head-rule-w: var(--border-w);
+    --tile-head-rule-color: var(--border-soft);
+    --tile-title-size: var(--fs-3xl);
+    --tile-title-weight: var(--fw-semibold);
+    --tile-title-color: var(--text);
+
+    /* The tile grid: 20 columns of 5 % each, matching the size scale.
+     A tile occupies a number of columns via --tile-span. */
+    --tile-cols: 20;
+    --tile-span: var(--tile-cols);
+    --tile-align: stretch;
+
+    /* Tiles that carry the window (main area, chat, editor, search):
+     own background, larger radius, shadow. */
+    --shell-bg: var(--bg);
+    --shell-radius: var(--r-xl);
+    --shell-shadow: var(--shadow-panel);
+    --shell-margin-y: var(--s3);
+    --shell-margin-bottom: var(--s6);
+
+    --modal-width: 1200px;
+    --modal-pad-x: 28px;
+    --modal-pad-y: 24px;
+    --panel-pad: var(--s4);
+
+    /* --- Spacing: the app scale ------------------------------------- */
+    --s1: 4px;
+    --s2: 8px;
+    --s3: 12px;
+    --s4: 16px;
+    --s6: 24px;
+    --s8: 32px;
+
+    /* --- Radii: the corners of the surfaces ------------------------------------ */
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 12px;
+    --r-xl: 16px; /* large cards (window, main area, app shell) */
+    --r-pill: 999px; /* pills, fully rounded */
+
+    /* --- Borders and lines ------------------------------------------------ */
+    --border-w: 1px;
+    --border-w-strong: 2px;
+    --border-w-check: 1.5px;
+    --focus-w: 2px;
+    --focus-offset: 1px;
+    --row-line: 20px; /* height of a row in the lists (text and badges) */
+
+    /* --- Typography: headings ----------------------------------------
+     h1 matches the row heading of the list (what is the text heading in
+     the display window); h2 and h3 step down one level each. Every
+     component uses these variables — own font-size values for h1/h2/h3
+     are therefore unnecessary. */
+    --h-xl: 25px;
+    --h0-size: 20px;
+    --h1-size: 17px;
+    --h2-size: 15px;
+    --h3-size: 13px;
+    --heading-weight: 600;
+    --heading-line: 1.3;
+    --heading-letter: -.01em;
+    /* The space above a heading: h1 the widest, h3 the narrowest.
+     The preceding text gets room without the paragraphs being torn
+     apart. */
+    --h1-space: var(--s8);
+    --h2-space: var(--s6);
+    --h3-space: var(--s4);
+    --heading-space-bottom: var(--s2);
+
+    /* --- Typography: font sizes -----------------------------------------
+     One scale for all sizes that occur in several components. */
+    --fs-2xs: 11px; /* tiny caps hints (capture-hint) */
+    --fs-xs: 11.5px; /* pills, badges, priorities, tags */
+    --fs-sm: 12px; /* table header, ring numbers */
+    --fs-md: 12.5px; /* meta columns, appointments, agenda times */
+    --fs-base: 13px; /* hints, SidebarView texts, switch status */
+    --fs-body: 13.5px; /* row meta, form labels */
+    --fs-content: 14px; /* body text in cards, empty states */
+    --fs-lg: 14.5px; /* subtitles, long labels */
+    --fs-xl: 15px; /* buttons, input fields */
+    --fs-2xl: 15.5px; /* app body (main text) */
+    --fs-3xl: 16px; /* card titles, appointment list */
+    --fs-stat-num: 23px; /* stats figures and empty illustration */
+    --fs-stat-md: 24px; /* stats figures (slightly larger) */
+    --fs-stat-xl: 27px; /* large stats numbers and ring number */
+
+    /* --- Typography: weights --------------------------------------------- */
+    --fw-medium: 500; /* medium emphasis (list titles, buttons) */
+    --fw-semibold: 600; /* strong emphasis outside headings */
+    --fw-bold: 700; /* very strong emphasis (stats numbers) */
+
+    /* --- Typography: line heights ------------------------------------------ */
+    --lh-compact: 1.25; /* compact headings and appointments */
+    --lh-tight: 1.35; /* list, meeting and setting labels */
+    --lh-snug: 1.4; /* list titles, meta rows */
+    --lh-meta: 1.45; /* meta rows with a bit more room */
+    --lh-badge: 1.5; /* pills, badges */
+    --lh-relaxed: 1.6; /* body text (notes) */
+    --lh-stat: 1.05; /* dense stats numbers */
+    --lh-body: 1.58; /* line height of the app body text */
+
+    /* --- Typography: letter spacing ----------------------------------- */
+    --ls-label: .06em; /* caps labels (kicker, setting header) */
+    --ls-label-sm: .05em; /* smaller caps labels (Markdown h2, DOW) */
+    --ls-num: -.03em; /* numbers (stats, ring) — with tabular-nums */
+
+    /* --- Font families ---------------------------------------------------- */
+    --font: Inter, -apple-system, sans-serif;
+    --heading: 'Inter Medium', Inter, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+    /* --- Controls: heights and sizes ---------------------------------- */
+    --control-h: 30px; /* input fields, select fields */
+    --control-h-sm: 24px; /* small select fields (meta row) */
+    --control-h-lg: 34px; /* large fields (form) */
+    --fab-size: 52px; /* the floating plus button */
+    --btn-pad-y: 7px;
+    --btn-pad-x: 13px;
+    --checkbox-size: 17px;
+    --type-dot-size: 7px;
+    --scrollbar-w: 12px;
+
+    /* --- Motion ------------------------------------------------------------ */
+    --dur-fast: .12s;
+    --dur-mid: .15s;
+    --dur-slow: .18s;
+    --ease: ease;
+    --ease-out: ease-out;
+
+    /* --- Layers -------------------------------------------------------------- */
+    --z-fab: 6;
+    --z-modal: 50;
+    --z-toast: 70;
+    --z-menu: 90;
+    --z-dropdown: 120;
+}

@@ -1,0 +1,1166 @@
+/* Statistics page: stat tiles, dashboards, charts, history list and
+   the GridStack tile grid. */
+.stat .num {
+    font-weight: var(--fw-semibold);
+    font-size: var(--fs-stat-num);
+    font-variant-numeric: tabular-nums;
+}
+
+.stat .lbl {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label);
+}
+
+table.list {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-body);
+}
+
+table.list th {
+    text-align: left;
+    color: var(--text-faint);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label-sm);
+    padding: var(--s2);
+    border-bottom: var(--border-w) solid var(--border);
+}
+
+table.list td {
+    padding: var(--s2);
+    border-bottom: var(--border-w) solid var(--border-soft);
+    color: var(--text-body);
+}
+
+table.list tr:last-child td {
+    border-bottom: 0;
+}
+
+.memory-row-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: var(--gutter);
+}
+
+.memory-row-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+
+.memory-row-head .name {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-content);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.memory-row-head .share {
+    font-size: var(--fs-body);
+    color: var(--accent-300);
+    font-variant-numeric: tabular-nums;
+}
+
+.memory-row-head .share.bad {
+    color: var(--error);
+}
+
+.memory-row {
+    display: flex;
+    align-items: center;
+    gap: var(--gutter);
+    margin-bottom: var(--s2);
+}
+
+.memory-bar {
+    height: 6px;
+    background: var(--border-soft);
+    border-radius: var(--r-pill);
+    flex: 1;
+    overflow: hidden;
+}
+
+.memory-bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: var(--r-pill);
+}
+
+/* The statistics page is a GridStack grid: twenty columns holding
+   the tiles. The user rearranges them; the page only fixes the
+   tiles themselves. */
+.stats-page {
+    width: 100%;
+}
+
+.inference-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.inference-head-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.inference-sub {
+    color: var(--text-muted);
+    font-size: var(--fs-md);
+    line-height: var(--lh-snug);
+    margin-top: 3px;
+}
+
+.inference-stat .lbl {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+}
+
+.inference-stat .num {
+    margin-top: 7px;
+    font-size: var(--fs-stat-xl);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-stat);
+    letter-spacing: var(--ls-num);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.inference-stat .num.warn {
+    color: var(--warning);
+}
+
+.inference-stat .stat-note {
+    margin-top: 7px;
+    color: var(--text-muted);
+    font-size: var(--fs-md);
+    line-height: var(--lh-tight);
+}
+
+/* --- statistics dashboard --------------------------------------------- */
+/* The two master dashboards: content on the left, infrastructure on the
+   right. The tab bar is the only place where the split is visible — inside
+   each dashboard everything belongs to one domain. */
+.stats-tabs {
+    display: flex;
+    gap: var(--s2);
+}
+
+.stats-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2) 14px;
+    border: var(--border-w) solid var(--border-soft);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+    font-weight: var(--fw-medium);
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.stats-tab:hover {
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.stats-tab.active {
+    color: var(--text);
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+}
+
+.stats-tab .tab-dot {
+    width: var(--type-dot-size);
+    height: var(--type-dot-size);
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+
+/* The KPI tiles carry their own colour — a thin stripe at the top says
+   which number this is without turning the tile into a poster. */
+.stats-kpis .inference-stat {
+    position: relative;
+    overflow: hidden;
+}
+
+.stats-kpis .inference-stat::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: var(--border-w-strong);
+    background: var(--tone, var(--accent-500));
+    opacity: .85;
+}
+
+.stats-kpis .inference-stat .num {
+    color: var(--tone, var(--text));
+}
+
+/* Bars for "entries by type" and "entries by category". The bar is the
+   count; the number next to it is the exact one. */
+.type-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    padding: 0 0 var(--gutter);
+}
+
+.type-bar-row + .type-bar-row {
+    border-top: var(--border-w) solid var(--border-soft);
+    padding-top: var(--gutter);
+}
+
+.type-bar-row:last-child {
+    padding-bottom: 0;
+}
+
+.type-bar-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s2);
+}
+
+.type-bar-head .name {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    font-size: var(--fs-body);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.type-bar-head .share {
+    color: var(--text);
+    font-size: var(--fs-base);
+    font-variant-numeric: tabular-nums;
+}
+
+.type-bar-head .pct {
+    color: var(--text-faint);
+    font-size: var(--fs-xs);
+}
+
+.type-chip {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+}
+
+.type-bar {
+    height: 7px;
+    background: var(--border-soft);
+    border-radius: var(--r-pill);
+    overflow: hidden;
+}
+
+.type-bar span {
+    display: block;
+    height: 100%;
+    border-radius: var(--r-pill);
+}
+
+/* The pie chart of "entries by type": the whole circle stands for the total
+   of all entries, every type takes the share it has of it. The legend
+   beside it names the types and gives the exact numbers. */
+.pie-body {
+    display: flex;
+    align-items: stretch;
+    gap: var(--tile-gap);
+    flex: 1;
+    min-height: 0;
+}
+
+.pie-chart {
+    /* The ring gets a part of the width; how big it becomes decides the
+       height of the tile. */
+    flex: 0 0 42%;
+    min-width: 140px;
+}
+
+.donut {
+    /* The ring is a square as big as the smaller side of its box: it fills
+       the height of the tile and grows with it. */
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    position: relative;
+}
+
+/* The tooltip of the ring: a small box of the app next to the pointer. */
+.donut-tip {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    gap: var(--s2);
+    align-items: baseline;
+    padding: 5px 9px;
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    border: var(--border-w) solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -100%);
+    transition: opacity var(--dur-fast) var(--ease);
+}
+
+.donut-tip b {
+    color: var(--text);
+    font-weight: var(--fw-semibold);
+}
+
+.pie-legend {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    align-content: center;
+    gap: var(--s2) var(--tile-gap);
+    flex: 1;
+    min-width: 0;
+    max-width: 620px;
+}
+
+.pie-legend-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s2);
+    min-width: 0;
+}
+
+.pie-legend-row .name {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    font-size: var(--fs-base);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pie-legend-row .share {
+    color: var(--text);
+    font-size: var(--fs-base);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pie-legend-row .pct {
+    color: var(--text-faint);
+    font-size: var(--fs-xs);
+}
+
+/* The category list is long and flat — two columns keep it next to the type
+   list instead of pushing the page down. Two columns: 50 % each. */
+.category-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--tile-gap);
+}
+
+.category-list .type-bar-row {
+    padding-bottom: 0;
+}
+
+.category-list .type-bar-row + .type-bar-row {
+    border-top: 0;
+    padding-top: 0;
+}
+
+@container (max-width: 900px) {
+    .category-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+.type-bar-sub {
+    color: var(--text-faint);
+    font-size: var(--fs-xs);
+}
+
+.type-bar-row.uncategorised {
+    padding-top: 10px;
+    margin-top: 2px;
+    border-top: var(--border-w) dashed var(--border-soft) !important;
+}
+
+.type-bar-row.uncategorised .name {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* The OpenRouter credit panel: a ring for what is left, three figures for
+   the numbers behind it. */
+.credits-body {
+    display: flex;
+    align-items: center;
+    gap: var(--s6);
+}
+
+.credit-ring {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    flex: 0 0 auto;
+}
+
+.credit-ring svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.credit-ring .ring-track {
+    fill: none;
+    stroke: var(--border-soft);
+    stroke-width: 10;
+}
+
+.credit-ring .ring-value {
+    fill: none;
+    stroke: var(--data-2);
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dasharray .4s var(--ease);
+}
+
+.credit-ring .ring-value.low {
+    stroke: var(--warning);
+}
+
+.ring-center {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+}
+
+.ring-num {
+    font-size: var(--fs-stat-xl);
+    font-weight: var(--fw-bold);
+    letter-spacing: var(--ls-num);
+    font-variant-numeric: tabular-nums;
+}
+
+.ring-num.warn {
+    color: var(--warning);
+}
+
+.ring-label {
+    color: var(--text-faint);
+    font-size: var(--fs-2xs);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label);
+    margin-top: 2px;
+}
+
+/* Three figures side by side: 33 % each. */
+.credits-figures {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--tile-gap);
+}
+
+.credits-figure .lbl {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+}
+
+.credits-figure .num {
+    margin-top: 6px;
+    font-size: var(--fs-stat-md);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-stat);
+    letter-spacing: var(--ls-num);
+    font-variant-numeric: tabular-nums;
+}
+
+.credits-figure .num.warn {
+    color: var(--warning);
+}
+
+.credits-refresh {
+    flex: 0 0 auto;
+}
+
+.credits-updated {
+    margin-top: var(--gutter);
+    color: var(--text-faint);
+    font-size: var(--fs-xs);
+}
+
+@container (max-width: 900px) {
+    .credits-body {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--tile-gap);
+    }
+
+    .credits-figures {
+        grid-template-columns: 1fr;
+        gap: var(--tile-gap);
+    }
+}
+
+/* Budget: what the month cost, what the window cost, what one call cost. */
+/* Two figures side by side: 50 % each. */
+.budget-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--tile-gap);
+}
+
+.budget-figure {
+    padding-left: 11px;
+    border-left: var(--border-w-strong) solid var(--tone, var(--accent-500));
+}
+
+.budget-figure .lbl {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+}
+
+.budget-figure .num {
+    margin-top: 6px;
+    font-size: var(--fs-stat-md);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-stat);
+    letter-spacing: var(--ls-num);
+    font-variant-numeric: tabular-nums;
+}
+
+.budget-figure .stat-note {
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+}
+
+.token-chart-plot {
+    display: grid;
+    grid-template-columns: minmax(44px, var(--size-10)) minmax(0, 1fr);
+    gap: 10px;
+}
+
+.token-chart .chart-plot {
+    width: 100%;
+    height: 150px;
+}
+
+.token-chart-y {
+    height: 150px;
+}
+
+.token-chart .chart-labels {
+    margin-left: 72px;
+}
+
+.token-bars {
+    height: 150px;
+}
+
+.token-bar {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100%;
+    min-height: 2px;
+}
+
+.token-bar span {
+    display: block;
+    width: 100%;
+}
+
+.token-bar .in {
+    background: var(--data-1);
+    border-radius: 0 0 3px 3px;
+}
+
+.token-bar .out {
+    background: var(--data-2);
+    border-radius: 3px 3px 0 0;
+}
+
+.token-bar:hover .in {
+    background: var(--data-8);
+}
+
+/* The call chart of the last 24 hours gets the same two-colour language. */
+.calls-chart-body .bars-wrap .bar {
+    background: var(--data-1);
+}
+
+.calls-chart-body .bars-wrap .bar.now {
+    background: var(--data-8);
+}
+
+.calls-chart-body .bars-wrap .bar:hover {
+    background: var(--data-8);
+}
+
+.calls-chart-body .latency-line polyline {
+    stroke: var(--data-5);
+}
+
+/* The model matrix: one table for the spend and the health of a model. */
+.model-matrix td, .model-matrix th {
+    white-space: nowrap;
+}
+
+.model-matrix .model-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.model-matrix .model-dot {
+    width: var(--type-dot-size);
+    height: var(--type-dot-size);
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+
+.model-matrix .features {
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.model-matrix .retry-rate {
+    display: block;
+    color: var(--text-faint);
+    font-size: var(--fs-2xs);
+}
+
+.legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+}
+
+.memory-row-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    padding: 0 0 14px;
+}
+
+.memory-row-block + .memory-row-block {
+    border-top: var(--border-w) solid var(--border-soft);
+    padding-top: 14px;
+}
+
+.memory-row-block:last-child {
+    padding-bottom: 0;
+}
+
+.memory-row-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+
+.memory-row-head .name {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    font-size: var(--fs-content);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.memory-row-head .share {
+    font-size: var(--fs-base);
+    color: var(--accent-300);
+    font-variant-numeric: tabular-nums;
+}
+
+.memory-row-head .share.bad {
+    color: var(--error);
+}
+
+.memory-bar {
+    height: 6px;
+    background: var(--border-soft);
+    border-radius: var(--r-pill);
+    overflow: hidden;
+}
+
+.memory-bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: var(--r-pill);
+}
+
+.memory-bar span.bad {
+    background: var(--error);
+}
+
+.memory-size {
+    color: var(--text-muted);
+    font-size: var(--fs-md);
+    font-variant-numeric: tabular-nums;
+}
+
+.memory-warning {
+    color: var(--error);
+    font-size: var(--fs-md);
+    line-height: var(--lh-snug);
+}
+
+.chart-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: var(--fs-md);
+    flex-wrap: wrap;
+}
+
+.legend-bars {
+    width: 10px;
+    height: 10px;
+    background: var(--accent);
+    border-radius: 2px;
+    display: inline-block;
+}
+
+.legend-line {
+    width: 16px;
+    height: 2px;
+    background: var(--accent-300);
+    display: inline-block;
+    border-radius: 2px;
+}
+
+.chart-title {
+    font-weight: var(--fw-semibold);
+    font-size: var(--fs-3xl);
+    letter-spacing: var(--heading-letter);
+    color: var(--text);
+}
+
+.chart-body {
+    display: grid;
+    grid-template-columns: minmax(34px, var(--size-05)) minmax(0, 1fr);
+    gap: 10px;
+    padding: var(--header-pad-y) var(--header-pad-y) 0;
+}
+
+.chart-y {
+    height: 190px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-plot {
+    position: relative;
+    height: 190px;
+    min-width: 0;
+}
+
+.chart-grid {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.chart-grid span {
+    border-top: var(--border-w) solid var(--border-soft);
+}
+
+.chart-plot .bars-wrap {
+    position: relative;
+    height: 100%;
+    z-index: 1;
+}
+
+.bars-wrap {
+    display: flex;
+    gap: 2px;
+    height: 190px;
+    align-items: flex-end;
+}
+
+.bars-wrap .bar {
+    flex: 1;
+    background: var(--accent-line);
+    border-radius: 3px 3px 0 0;
+    min-height: 2px;
+}
+
+.bars-wrap .bar.now {
+    background: var(--accent);
+}
+
+.bars-wrap .bar:hover {
+    background: var(--accent-300);
+}
+
+.latency-line {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.latency-line polyline {
+    fill: none;
+    stroke: var(--accent-300);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.chart-labels {
+    display: flex;
+    gap: 2px;
+    margin: 6px var(--header-pad-y) 0 62px;
+}
+
+.chart-labels span {
+    flex: 1;
+    text-align: center;
+    color: var(--text-faint);
+    font-size: var(--fs-2xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.recent-list {
+    flex: 1;
+}
+
+.inference-table .model-name {
+    color: var(--text);
+    font-size: var(--fs-content);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.inference-table .features {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.inference-table .table-wrap {
+    padding-top: var(--s2);
+}
+
+.inference-table th {
+    color: var(--text-muted);
+}
+
+.inference-table th.num, .inference-table td.num-cell {
+    text-align: right;
+}
+
+.num-cell {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.mini-bar {
+    width: 62px;
+    height: 3px;
+    margin: 4px 0 0 auto;
+    border-radius: var(--r-pill);
+    background: var(--border);
+    overflow: hidden;
+}
+
+.mini-bar span {
+    display: block;
+    height: 100%;
+    border-radius: var(--r-pill);
+    background: var(--accent);
+}
+
+.mini-bar.tps span {
+    background: var(--accent-300);
+}
+
+.retry-value {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.retry-value.warn {
+    color: var(--warning);
+}
+
+.inference-recent .inference-card-head {
+    align-items: center;
+}
+
+.inference-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: var(--fs-md);
+}
+
+/* The history list is a grid: time, function, model, status, duration. */
+.recent-head {
+    display: grid;
+    grid-template-columns: minmax(72px, var(--size-10)) minmax(0, 1fr) minmax(64px, var(--size-10)) minmax(32px, var(--size-05)) minmax(40px, var(--size-10));
+    gap: var(--s2);
+    align-items: center;
+    padding: 0 0 7px;
+    border-bottom: var(--border-w) solid var(--border-soft);
+    color: var(--text-faint);
+    font-size: var(--fs-xs);
+    letter-spacing: var(--ls-label-sm);
+    text-transform: uppercase;
+}
+
+.recent-head .num {
+    text-align: right;
+}
+
+.recent-row {
+    display: grid;
+    grid-template-columns: minmax(72px, var(--size-10)) minmax(0, 1fr) minmax(64px, var(--size-10)) minmax(32px, var(--size-05)) minmax(40px, var(--size-10));
+    gap: var(--s2);
+    align-items: center;
+    padding: var(--s2) 0;
+    border-bottom: var(--border-w) solid var(--border-soft);
+}
+
+.recent-row:last-child {
+    border-bottom: 0;
+}
+
+.recent-row .feature {
+    color: var(--text);
+    font-size: var(--fs-body);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.recent-row .model {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.recent-row .time, .recent-row .duration {
+    font-family: var(--mono);
+    color: var(--accent-strong);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.recent-row .duration {
+    text-align: right;
+}
+
+.recent-row .duration.ok {
+    color: var(--text-muted);
+}
+
+.recent-row .duration.retry {
+    color: var(--warning);
+}
+
+.call-status {
+    width: var(--type-dot-size);
+    height: var(--type-dot-size);
+    border-radius: 50%;
+    background: var(--success);
+    justify-self: center;
+}
+
+.call-status.retry {
+    background: var(--warning);
+}
+
+/* --- GridStack: the chart grid --- */
+/* The statistics page is a GridStack: twenty columns holding the
+   tiles. The user moves them by the handle and resizes them at the
+   corner. GridStack brings its own dimensions; this only contains what
+   the app does differently from the defaults: the tiles look like all
+   other tiles of the app, the handle sits top right and the charts
+   fill their tile instead of having a fixed height. */
+.gs-board {
+    margin-top: var(--s2);
+    min-height: 120px;
+}
+
+/* The tile carries the edge: no border, no shadow — the frame
+   lives in the tile itself. */
+.gs-board .grid-stack-item-content {
+    overflow: hidden;
+}
+
+/* A tile with a fixed height (the charts, the tables) fills its
+   grid slot; a tile that grows with its content is as tall as its
+   content. */
+.gs-board .grid-stack-item-content > .tile {
+    height: auto;
+}
+
+.gs-board .grid-stack-item-content > .tile.gs-fixed {
+    height: 100%;
+}
+
+.gs-board .tile {
+    position: relative;
+}
+
+/* The content of a fixed tile scrolls inside instead of bursting the
+   tile. */
+.gs-board .grid-stack-item:not(.size-to-content) .tile-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* The KPIs stand in a row — they must be equally tall. The
+   label sometimes wraps, so it gets exactly two lines and cuts off
+   the rest; the line below stays one line. */
+.gs-board .inference-stat .lbl {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 38px;
+    max-height: 38px;
+}
+
+.gs-board .inference-stat .stat-note {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The handle: it moves the tile. It always sits top right so the
+   controls look the same everywhere and nothing is in the way. */
+.gs-grip {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--r-sm);
+    color: var(--text-faint);
+    cursor: grab;
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.gs-board .grid-stack-item:hover .gs-grip,
+.gs-grip:focus-visible {
+    opacity: 1;
+}
+
+.gs-grip:hover {
+    color: var(--text);
+    background: var(--hover);
+}
+
+.gs-grip:active {
+    cursor: grabbing;
+}
+
+/* The tile header needs room for the handle. */
+.gs-board .tile-head {
+    padding-right: 30px;
+}
+
+/* The charts fill their tile: the height comes from the grid, not
+   from a fixed number in the stylesheet. */
+.gs-board .gs-chart .tile-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.gs-board .gs-chart .chart-body,
+.gs-board .gs-chart .token-chart-plot {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.gs-board .gs-chart .chart-plot,
+.gs-board .gs-chart .chart-y,
+.gs-board .gs-chart .bars-wrap,
+.gs-board .gs-chart .token-bars {
+    height: 100%;
+}
+
+/* The corner handle: the same glyph as in the original, only in the
+   app colour. */
+.gs-board .grid-stack-item > .ui-resizable-se {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23a2988e' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' viewBox='0 0 20 20'><path d='m10 3 2 2H8l2-2v14l-2-2h4l-2 2'/></svg>");
+}
+
+/* --- the tab bar of the statistics page -------------------------------- */
+/* The hint tells the user that the tiles can be moved; the button puts the
+   arrangement back the way it was. */
+.stats-layout-hint {
+    margin-left: auto;
+    align-self: center;
+    color: var(--text-faint);
+    font-size: var(--fs-md);
+}
+
+.stats-layout-reset {
+    align-self: center;
+}

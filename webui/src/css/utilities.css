@@ -1,0 +1,90 @@
+/* Text styles and helper classes. */
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s6) 0 var(--s2);
+    color: var(--text);
+    font-size: var(--fs-3xl);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--heading-letter);
+}
+
+.section-title::before {
+    display: none;
+}
+
+.kicker {
+    color: var(--accent-strong);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+}
+
+.muted {
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+}
+
+.faint {
+    color: var(--text-faint);
+    font-size: var(--fs-sm);
+}
+
+.hairline {
+    height: var(--border-w);
+    background: var(--border-soft);
+    margin: var(--s2) 0;
+}
+
+.empty {
+    color: var(--text-faint);
+    padding: var(--s8) var(--gutter);
+    text-align: center;
+    font-size: var(--fs-content);
+}
+
+.empty-illust {
+    font-size: var(--fs-stat-num);
+    margin-bottom: var(--s2);
+}
+
+.spinner {
+    width: 14px;
+    height: 14px;
+    border: var(--border-w-strong) solid var(--neutral-800);
+    border-top-color: var(--accent);
+    border-radius: var(--r-pill);
+    display: inline-block;
+    flex: 0 0 auto;
+    animation: spin .8s linear infinite;
+}
+
+.btn .spinner {
+    width: 13px;
+    height: 13px;
+}
+
+.icon-btn .spinner {
+    width: 15px;
+    height: 15px;
+}
+
+button:disabled .spinner {
+    opacity: 1;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.hidden {
+    display: none !important;
+}
+
+.mono {
+    font-variant-numeric: tabular-nums;
+}

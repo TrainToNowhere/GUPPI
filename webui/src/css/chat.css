@@ -1,0 +1,284 @@
+/* Chat view: messages, bubbles and their footer actions. */
+.chat-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+}
+
+.chat-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--s2);
+    padding-bottom: var(--gutter);
+}
+
+.chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: var(--s2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--grid-gap-sm);
+}
+
+.turn {
+    display: flex;
+}
+
+.turn.user {
+    justify-content: flex-end;
+}
+
+.bubble {
+    max-width: min(680px, var(--size-90));
+    min-width: 0;
+    background: var(--nav-active);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-md);
+    padding: var(--gutter) var(--gutter) 42px;
+    position: relative;
+    overflow-wrap: anywhere;
+}
+
+.turn.user .bubble {
+    background: var(--accent-soft);
+    border-color: var(--accent-line);
+}
+
+.turn.failed .bubble {
+    background: var(--error-deep);
+    border-color: var(--error-line);
+}
+
+.bubble-copy {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-xl);
+}
+
+/* Markdown in the chat bubble reads like the rest of the bubble text. */
+.bubble .markdown {
+    font-size: var(--fs-xl);
+    overflow-wrap: anywhere;
+}
+
+/* The query behind the question: a block, not running text; it is a
+   command to the database, not a sentence. */
+.chat-request {
+    margin: var(--s3) 0;
+    padding: var(--s3);
+    background: var(--tile-bg);
+    border: var(--tile-border-w) solid var(--tile-border-color);
+    border-radius: var(--tile-radius);
+}
+
+.chat-request .kicker {
+    margin-bottom: 4px;
+}
+
+.chat-request-clause {
+    display: block;
+    font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+    font-size: var(--fs-sm);
+    color: var(--text);
+    word-break: break-word;
+}
+
+.chat-request .muted {
+    margin-top: 4px;
+}
+
+.research-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    align-items: baseline;
+    margin-top: var(--s2);
+}
+
+.research-sources a {
+    font-size: var(--fs-sm);
+    color: var(--accent-strong);
+}
+
+.bubble-footer {
+    position: absolute;
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: var(--s2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--s2);
+}
+
+/* Undo sits at the left edge of the footer row; copy, delete and the time
+   stay grouped on the right. */
+.bubble-undo {
+    flex: 0 0 auto;
+    margin-right: auto;
+}
+
+.bubble-openable {
+    cursor: pointer;
+}
+
+
+
+.bubble-time {
+    color: var(--accent-strong);
+    font-size: var(--fs-md);
+    font-variant-numeric: tabular-nums;
+}
+
+.bubble-actions {
+    display: flex;
+    gap: var(--grid-gap-xs);
+    opacity: .55;
+}
+
+.bubble-actions .icon-btn {
+    width: 28px;
+    height: 28px;
+}
+
+.bubble:hover .bubble-actions {
+    opacity: 1;
+}
+
+.chat-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: var(--s2) 10px 7px;
+    background: var(--surface);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-lg);
+    margin: 0 var(--s2) var(--s2);
+    transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.chat-composer:focus-within {
+    border-color: var(--border);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.chat-input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    max-height: 200px;
+    resize: none;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text);
+    padding: 5px 6px 2px;
+    outline: none;
+    font-size: var(--fs-xl);
+    line-height: var(--lh-badge);
+}
+
+.chat-composer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+}
+
+.chat-composer-buttons {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--grid-gap-xs);
+}
+
+.tasks-list {
+    margin: var(--s2) 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+}
+
+.tasks-list .task-line {
+    font-size: var(--fs-content);
+}
+
+.bubble.draft {
+    width: min(720px, var(--size-90));
+    max-width: var(--size-90);
+}
+
+.meeting-readonly {
+    margin-top: var(--s2);
+    width: 100%;
+}
+
+.meeting-save-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0 0 var(--gutter);
+    padding: 6px var(--s2) 6px 10px;
+    border: var(--border-w) solid var(--accent-border);
+    border-radius: var(--r-sm);
+    background: var(--accent-soft);
+    color: var(--accent-200);
+    font-size: var(--fs-base);
+}
+
+.meeting-save-banner .btn {
+    margin-left: auto;
+}
+
+.meeting-title {
+    margin: 0 0 2px;
+    line-height: var(--lh-tight);
+    color: var(--accent-strong);
+}
+
+.meeting-meta {
+    margin-bottom: var(--s2);
+    color: var(--text-faint);
+    font-size: var(--fs-md);
+}
+
+.streaming {
+    color: var(--text-muted);
+    white-space: pre-wrap;
+    font-size: var(--fs-content);
+}
+
+.content-scroll.chat-scroll {
+    overflow: hidden;
+    padding: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.content-scroll.chat-scroll .chat-toolbar {
+    padding: var(--gutter) var(--tile-pad-x) 0;
+}
+
+.content-scroll.chat-scroll .chat-messages {
+    padding: var(--s2) var(--tile-pad-x);
+}
+
+.content-scroll.chat-scroll .chat-composer {
+    margin: 0 var(--tile-pad-x) var(--tile-pad-x);
+}
+
+.content-scroll.chat-scroll > .chat-view {
+    min-height: 0;
+}

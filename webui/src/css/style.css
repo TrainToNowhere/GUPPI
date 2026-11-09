@@ -1,1 +1,42 @@
+/* GUPPI stylesheet entry point.
+   Linear-inspired quiet theme: flat, row-based, mouse-first. No palette, no inbox.
+
+   The import order is part of the cascade: later files may override earlier
+   ones with selectors of equal specificity. Keep it when adding files.
+
+   fonts      font faces
+   tokens     design tokens (:root) — every recurring value lives here
+   base       element resets, typography, selection, scrollbars
+   layout     window frame, sidebars, workspace grid, main area, page header
+   editor     inline editor, item detail, editor tile
+   buttons    buttons, icon buttons, pill buttons
+   tiles      tile primitives and the 20-column tile grid
+   utilities  text styles, helper classes, spinner
+   lists      row lists (tasks, shopping), plan, history, chips, filters
+   overview   overview page (dashboard cards, briefing, reminders)
+   calendar   week calendar
+   chat       chat view and composer
+   pickers    dropdown, time and date pickers
+   markdown   rendered markdown
+   settings   settings and guide pages
+   stats      statistics page, charts, GridStack board
+   dialogs    modals, toasts, context menu
+   search     search panel and result highlighting */
+@import 'fonts.css';
+@import 'tokens.css';
 @import 'base.css';
+@import 'layout.css';
+@import 'editor.css';
+@import 'buttons.css';
+@import 'tiles.css';
+@import 'utilities.css';
+@import 'lists.css';
+@import 'overview.css';
+@import 'calendar.css';
+@import 'chat.css';
+@import 'pickers.css';
+@import 'markdown.css';
+@import 'settings.css';
+@import 'stats.css';
+@import 'dialogs.css';
+@import 'search.css';

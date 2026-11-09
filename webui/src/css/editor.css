@@ -1,0 +1,614 @@
+/* The editor in the workspace column. */
+.item-editor {
+    min-width: 0;
+    display: grid;
+}
+
+.modal.item-editor-panel {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "banner" "hint" "title" "meta" "notes" "actions";
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-md);
+    padding: var(--panel-pad);
+    box-shadow: none;
+}
+
+/* --- Inline editor ---
+   The editor in the right column follows the style of the text display:
+   title on top, meta row below, the text at the bottom. No edges
+   around the fields — the dividers separate the sections. */
+.editor-panel .meeting-save-banner {
+    grid-area: banner;
+    margin: 0 0 var(--s2);
+}
+
+.editor-panel .editor-hint {
+    grid-area: hint;
+}
+
+.editor-panel .editor-title-row {
+    grid-area: title;
+}
+
+.editor-panel .editor-meta {
+    grid-area: meta;
+}
+
+.editor-panel .editor-notes {
+    grid-area: notes;
+}
+
+.editor-panel .modal-actions {
+    grid-area: actions;
+    margin-top: var(--gutter);
+}
+
+/* The heading sits on the left, the action on the right — with room in between. */
+.editor-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3);
+}
+
+.editor-title-row .icon-pill-btn {
+    flex: 0 0 auto;
+    margin-top: -2px;
+}
+
+.editor-title {
+    width: 100%;
+    padding: 0 0 var(--s2);
+    background: transparent;
+    border: 0;
+    border-bottom: var(--border-w) solid transparent;
+    border-radius: 0;
+    color: var(--text);
+    font-size: var(--h0-size);
+    font-weight: var(--fw-medium);
+    line-height: var(--lh-snug);
+    outline: none;
+}
+
+.editor-title::placeholder {
+    color: var(--text-faint);
+    font-weight: 400;
+}
+
+.editor-title:focus {
+    border-bottom-color: var(--border-soft);
+}
+
+.editor-hint {
+    margin-bottom: var(--s2);
+}
+
+/* The editor header distributes its fields evenly: every column is as
+   wide as the others, the label sits above the field. */
+.editor-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--s3) var(--grid-gap-sm);
+}
+
+/* Label left, field right: the meta row stays one row and needs less
+   height than stacked labels. Every field grows along, so the last row
+   also fills the full width. */
+.editor-meta-field {
+    flex: 1 1 280px;
+    display: grid;
+    grid-template-columns: minmax(72px, 88px) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+}
+
+.editor-meta-field > :not(.editor-meta-label) {
+    grid-column: 2;
+    min-width: 0;
+}
+
+.editor-meta-field .datetime-pair {
+    width: 100%;
+}
+
+.editor-meta-field .dropdown {
+    width: 100%;
+}
+
+.editor-meta-label {
+    grid-column: 1;
+    color: var(--text-faint);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label-sm);
+    white-space: nowrap;
+    text-align: right;
+}
+
+.editor-meta-field :where(input:not([type="checkbox"])) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding: 3px 6px;
+    background: transparent;
+    border: var(--border-w) solid transparent;
+    border-radius: var(--r-sm);
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+    outline: none;
+}
+
+
+.editor-meta-field input:hover {
+    border-color: transparent;
+    background: var(--hover-editor);
+}
+
+.editor-meta-field input:focus {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--text);
+}
+
+.editor-meta .datetime-pair {
+    gap: var(--s1);
+}
+
+.editor-meta .dropdown-trigger {
+    height: var(--control-h-sm);
+    padding: 0 var(--s2);
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+}
+
+.editor-meta .dropdown-trigger:hover:not(:disabled) {
+    background: var(--hover-editor);
+    border-color: transparent;
+}
+
+/* Only clicking into the field shows its border. */
+.editor-meta .dropdown-trigger:focus {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--text);
+}
+
+.editor-meta-check {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+
+.editor-meta-check .editor-meta-label {
+    grid-column: auto;
+    text-align: left;
+}
+
+.editor-meta-check input {
+    accent-color: var(--accent-strong);
+}
+
+.editor-notes {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    padding-top: var(--gutter);
+}
+
+.editor-label {
+    color: var(--text-faint);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label-sm);
+}
+
+.editor-notes textarea {
+    flex: 1;
+    min-height: 120px;
+    resize: none;
+    background: var(--bg);
+    border: var(--border-w) solid var(--border-soft);
+    border-radius: var(--r-md);
+    padding: 10px var(--gutter);
+    color: var(--text-body);
+    font-size: var(--fs-content);
+    line-height: var(--lh-relaxed);
+    outline: none;
+}
+
+.editor-notes textarea:focus {
+    border-color: transparent;
+}
+
+/* The editor for new entries also works without borders — the border
+   only appears when the field is clicked. */
+.editor-panel .editor-notes textarea {
+    background: transparent;
+    border-color: transparent;
+}
+
+.editor-panel .editor-notes textarea:hover {
+    background: var(--hover-editor);
+    border-color: transparent;
+}
+
+.editor-panel .editor-notes textarea:focus {
+    background: var(--bg);
+    border-color: var(--border);
+}
+
+/* The read-only counterpart of the inline editor — same tile, same
+   height, no input fields. Header, title and meta stay in place, the
+   text scrolls on its own so header and meta row are always visible. */
+/* --- Jira view: display and editor are one surface ---
+   The fields have no border. Only on hover does it become visible
+   that the entry can be edited. */
+/* The large tile on the right is part of the window: same background, no
+   border. */
+.item-detail {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "title" "meta" "text" "foot";
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-md);
+    padding: 5% 10%;
+    gap: var(--gutter);
+    min-width: 0;
+    position: relative;
+}
+
+/* Heading, priority and action in one row. */
+.item-detail-title-row {
+    grid-area: title;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3);
+    min-width: 0;
+}
+
+.item-detail-title-row .priority {
+    flex: 0 0 auto;
+    margin-top: 3px;
+}
+
+.item-detail-archive {
+    position: absolute;
+    top: var(--s4);
+    right: var(--s4);
+    z-index: 2;
+}
+
+/* The title is an input field without a border — it looks like a
+   heading and is still editable. Some room above and below makes the
+   field easier to grab without shifting the row. */
+.item-detail-title-input {
+    flex: 1;
+    min-width: 0;
+    padding: .5% 1%;
+    margin: 1% 0;
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-sm);
+    color: var(--text);
+    font-family: var(--heading);
+    font-size: var(--h-xl);
+    font-weight: var(--heading-weight);
+    line-height: var(--heading-line);
+    letter-spacing: var(--heading-letter);
+    outline: none;
+}
+
+.item-detail-title-input::placeholder {
+    color: var(--text-faint);
+}
+
+.item-detail-title-input.done {
+    color: var(--text-faint);
+    text-decoration: line-through;
+}
+
+.item-detail-title-input:hover {
+    background: var(--hover-editor);
+}
+
+/* When clicked, the field shows its border. */
+.item-detail-title-input:focus {
+    background: var(--bg);
+    box-shadow: inset 0 0 0 var(--border-w) var(--border);
+}
+
+/* On hover, text and fields reveal that they are editable. */
+.item-detail-editable {
+    cursor: text;
+    border-radius: var(--r-sm);
+    transition: background-color var(--dur-fast) var(--ease);
+}
+
+.item-detail-editable:hover {
+    background: var(--hover-editor);
+}
+
+.item-detail-meta-view {
+    cursor: pointer;
+}
+
+.item-detail-meta-view:hover {
+    background: var(--hover-editor);
+    border-radius: var(--r-sm);
+}
+
+/* In edit mode the tile's fields have the same surfaces as the
+   display. */
+.item-detail .editor-meta {
+    grid-area: meta;
+}
+
+.item-detail .editor-notes {
+    grid-area: text;
+    min-height: 0;
+}
+
+.item-detail .item-detail-notes {
+    padding: 1%;
+}
+
+.item-detail-notes-view {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.item-detail .modal-actions {
+    grid-area: foot;
+    margin-bottom: -4%;
+}
+
+/* The plus button floats above the tile — the actions therefore need
+   room to the right. There is no divider above here. */
+.item-detail .item-detail-actions-row {
+    padding-right: calc(var(--fab-size) + var(--s8) + var(--s2));
+    border-top: 0;
+    padding-top: 0;
+}
+
+/* The notes have the same surface in both states — only the click
+   shows the border. */
+.item-detail .editor-notes textarea {
+    background: transparent;
+    border-color: transparent;
+    padding: 0;
+}
+
+.item-detail .editor-notes textarea:hover {
+    background: var(--hover-editor);
+    border-color: transparent;
+}
+
+.item-detail .editor-notes textarea:focus {
+    background: var(--bg);
+    border-color: var(--border);
+}
+
+.item-detail-empty-text {
+    color: var(--text-faint);
+    font-style: italic;
+}
+
+/* The buttons of the right column also stay calmer than the hover of
+   the list. */
+.item-detail :is(.btn:not(.primary), .icon-btn):hover,
+.editor-panel :is(.btn:not(.primary), .icon-btn):hover {
+    background: var(--hover-editor);
+}
+
+.item-detail-meta {
+    grid-area: meta;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--grid-gap-sm);
+    padding-left: 1%;
+    border: 0;
+    margin: -1% 0 1% 0;
+}
+
+.item-detail-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+    white-space: nowrap;
+}
+
+.item-detail-meta-created {
+    flex: 0 0 auto;
+    color: var(--text-faint);
+    font-size: var(--fs-md);
+    width: 14.2%;
+}
+
+.item-detail-meta-field {
+    flex: 0 1 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+}
+
+.item-detail-meta-field > :not(.editor-meta-label) {
+    grid-column: auto;
+}
+
+.item-detail-meta-field-type { width: 14.2%; }
+.item-detail-meta-field-priority { width: 14.2%; }
+.item-detail-meta-field-due { flex: 1 1 14.2%; width: 14.2%; }
+.item-detail-meta-field-end { flex: 1 1 14.2%; width: 14.2%; }
+.item-detail-meta-field-recurrence { width: 14.2%; }
+.item-detail-meta-field-category { width: 14.2%; }
+.item-detail-meta-field-tags { width: 14.2%; }
+
+.item-detail-meta-item.tags {
+    color: var(--text);
+}
+
+.item-detail-meta-item.category {
+    color: var(--accent-300);
+    font-weight: var(--fw-medium);
+}
+
+.item-detail-meta-item .priority {
+    flex: 0 0 auto;
+}
+
+/* The text gets the scrollbar when it does not fit completely. */
+.item-detail-notes, .item-detail-empty {
+    grid-area: text;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 0;
+    color: var(--text-body);
+}
+
+.item-detail-notes .markdown {
+    font-size: var(--fs-xl);
+    line-height: var(--lh-relaxed);
+}
+
+.item-detail-empty {
+    padding: var(--s4) 0;
+    color: var(--text-faint);
+    font-style: italic;
+    font-size: var(--fs-content);
+}
+
+.item-detail-foot {
+    grid-area: foot;
+    display: flex;
+    justify-content: flex-end;
+    padding-top: var(--s2);
+    border-top: var(--border-w) solid var(--border-soft);
+}
+
+/* Empty right side when no entry is selected — the list always occupies
+   its column, the user just hasn't picked anything yet. The card keeps
+   the same shape as the detail/editor so the layout stays balanced. */
+.item-detail-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-faint);
+    font-size: var(--fs-content);
+    text-align: center;
+    padding: var(--s6);
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-md);
+}
+
+@media (max-width: 760px) {
+    .editor-tile {
+        margin: var(--s6);
+    }
+}
+
+/* --- Editor window and selection --- */
+/* The editor window is a tile like chat and search: same width steps,
+   same margin, same shadow. It has no X button — the way back is
+   Escape or a click on the same entry. */
+.editor-tile {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: var(--shell-margin-y) var(--shell-margin-y) var(--shell-margin-bottom) 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.editor-tile-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 0;
+}
+
+.editor-tile-body > .item-editor,
+.editor-tile-body > .item-detail {
+    min-width: 0;
+    width: 100%;
+}
+
+/* --- Item detail: focus ring and tooltips --- */
+/* The focus ring belongs to the notes surface, not to the textarea inside it. */
+.item-detail .editor-notes textarea:focus,
+.item-detail .editor-notes textarea:focus-visible {
+    background: transparent;
+    border-color: transparent;
+    outline: none;
+    box-shadow: none;
+}
+
+.item-detail .item-detail-notes:focus-within {
+    background: var(--bg);
+    box-shadow: inset 0 0 0 var(--border-w) var(--border);
+    border-radius: var(--r-sm);
+}
+
+/* Tooltips in the same style as the side navigation tooltips. */
+.item-detail-meta-field,
+.item-detail-meta-created {
+    position: relative;
+}
+
+.tip::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 80;
+    padding: 5px 9px;
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+    font-size: var(--fs-base);
+    line-height: 1.3;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease);
+}
+
+.tip:hover::after,
+.tip:focus-within::after {
+    opacity: 1;
+    visibility: visible;
+}
+
+.tip--right::after {
+    left: auto;
+    right: 0;
+}

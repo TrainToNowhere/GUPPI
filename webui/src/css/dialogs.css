@@ -1,0 +1,267 @@
+/* Dialogs: modal backdrop, item editor layout and copy menu. */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--backdrop);
+    backdrop-filter: blur(2px);
+    display: grid;
+    place-items: center;
+    z-index: var(--z-modal);
+}
+
+.modal {
+    position: relative;
+    width: min(var(--modal-width), var(--size-90));
+    max-height: var(--size-90);
+    overflow-y: auto;
+    background: var(--surface-2);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-lg);
+    padding: var(--modal-pad-y) var(--modal-pad-x);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+}
+
+.modal h2 {
+    margin: 0 0 var(--grid-gap-sm);
+    padding-right: 30px;
+}
+
+.modal-close {
+    position: absolute;
+    top: var(--gutter);
+    right: var(--gutter);
+    z-index: 1;
+}
+
+.modal .form-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gutter);
+}
+
+/* Item editor layout: priority and type sit left of the title, the notes field
+   starts below the title and spans the full width, every other field sits
+   below the notes. The columns are set as fractions, not pixels. */
+.modal .editor-main {
+    display: grid;
+    grid-template-columns: var(--size-15) var(--size-20) minmax(0, 1fr);
+    grid-template-rows: auto minmax(140px, 1fr);
+    gap: var(--gutter) var(--grid-gap-sm);
+}
+
+.modal .editor-main .priority-field {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+}
+
+.modal .editor-main .type-field {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+}
+
+.modal .editor-main .title-field {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+.modal .editor-main .notes-field {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: var(--s1);
+}
+
+.modal .editor-main .notes-field textarea {
+    flex: 1;
+    min-height: 120px;
+    resize: vertical;
+}
+
+.modal .editor-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gutter) var(--grid-gap-sm);
+}
+
+/* In the dialog too, the meta labels sit left of the field.
+   Title and notes keep their label on top — they are not
+   short meta fields. */
+.modal .editor-main .setting:not(.title-field):not(.notes-field),
+.modal .editor-fields .setting {
+    display: grid;
+    grid-template-columns: minmax(72px, 96px) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s2);
+}
+
+.modal .editor-main .setting:not(.title-field):not(.notes-field) > label,
+.modal .editor-fields .setting > label {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.modal .editor-fields .span {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+    .modal .editor-fields {
+        grid-template-columns: 1fr;
+    }
+}
+
+.modal textarea {
+    min-height: 180px;
+    resize: vertical;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s2);
+    margin-top: var(--grid-gap-sm);
+    padding-top: var(--gutter);
+    border-top: var(--border-w) solid var(--border-soft);
+}
+
+.toast-stack {
+    position: fixed;
+    right: var(--s4);
+    bottom: var(--s4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    z-index: var(--z-toast);
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface-2);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-md);
+    padding: var(--s2) 14px;
+    font-size: var(--fs-body);
+    max-width: 380px;
+    box-shadow: var(--shadow-md);
+    cursor: default;
+}
+
+.toast.error {
+    border-color: var(--error-border);
+}
+
+/* Copy menu for a text selection — the native webview has no context menu. */
+.context-menu {
+    position: fixed;
+    z-index: var(--z-menu);
+    min-width: 150px;
+    padding: 4px;
+    background: var(--surface-2);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-md);
+}
+
+.context-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text);
+    font-size: var(--fs-content);
+    text-align: left;
+}
+
+.context-menu-item:hover {
+    background: var(--hover);
+    color: var(--accent-strong);
+}
+
+.toast-action {
+    margin-left: auto;
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: var(--accent-300);
+    font-weight: var(--fw-medium);
+    padding: 2px 4px;
+}
+
+.toast-action:hover {
+    color: var(--accent-strong);
+}
+
+.scope-modal {
+    width: min(460px, var(--size-90));
+}
+
+.scope-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s1);
+    width: 100%;
+    padding: var(--s3) var(--tile-pad-x);
+    text-align: left;
+    background: var(--tile-bg);
+    border: var(--tile-border-w) solid var(--border);
+    border-radius: var(--tile-radius);
+    color: var(--text);
+}
+
+.scope-option:hover {
+    background: var(--hover);
+    border-color: var(--border);
+}
+
+.scope-option strong {
+    font-size: var(--fs-content);
+    font-weight: var(--fw-semibold);
+}
+
+.scope-option span {
+    color: var(--text-muted);
+    font-size: var(--fs-base);
+}
+
+@container (max-width: 900px) {
+    .modal.item-editor-panel {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        display: block;
+    }
+
+    .modal.item-editor-panel .modal-actions {
+        margin-top: var(--grid-gap);
+    }
+}
+
+@container (max-width: 600px) {
+    .modal .editor-main {
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+    }
+
+    .modal .editor-main .priority-field,
+    .modal .editor-main .type-field,
+    .modal .editor-main .title-field,
+    .modal .editor-main .notes-field {
+        grid-column: 1;
+        grid-row: auto;
+    }
+
+    .modal .editor-fields {
+        grid-template-columns: 1fr;
+    }
+}

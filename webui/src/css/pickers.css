@@ -1,0 +1,368 @@
+/* Pickers: dropdown menus, time picker and date picker. */
+.dropdown {
+    position: relative;
+    display: inline-flex;
+    min-width: 0;
+}
+
+.dropdown-field {
+    display: flex;
+    width: 100%;
+}
+
+.dropdown-compact {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.dropdown-trigger {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    height: var(--control-h);
+    padding: 0 9px 0 10px;
+    border: var(--border-w) solid var(--border-soft);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-medium);
+    text-align: left;
+    white-space: nowrap;
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.dropdown-field :where(.dropdown-trigger) {
+    height: auto;
+    min-height: var(--control-h-lg);
+    padding: 7px 10px;
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--text);
+    font-size: var(--fs-content);
+    font-weight: 400;
+}
+
+.dropdown-trigger:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--border);
+    color: var(--text);
+}
+
+.dropdown-field .dropdown-trigger:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--border);
+}
+
+.dropdown.open .dropdown-trigger {
+    border-color: var(--border);
+    color: var(--text);
+}
+
+.dropdown-trigger:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.dropdown-trigger > svg {
+    flex: 0 0 auto;
+    color: var(--text-faint);
+}
+
+.dropdown.open .dropdown-trigger > svg {
+    color: var(--accent-strong);
+}
+
+.dropdown-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dropdown-caret {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: var(--text-faint);
+    transition: transform var(--dur-fast) var(--ease);
+}
+
+.dropdown.open .dropdown-caret {
+    transform: rotate(180deg);
+    color: var(--accent-strong);
+}
+
+/* The menu is as wide as its longest entry — text is never
+   cut off. At most half the screen width, after that the content
+   scrolls. */
+.dropdown-menu {
+    position: fixed;
+    z-index: var(--z-dropdown);
+    width: max-content;
+    max-width: min(480px, 90vw);
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 5px;
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, .5), var(--shadow-lg);
+}
+
+.dropdown-group {
+    padding: var(--s2) var(--gutter) 4px;
+    color: var(--text-faint);
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label-sm);
+    text-transform: uppercase;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 10px var(--gutter);
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+    text-align: left;
+    transition: background-color .1s var(--ease), color .1s var(--ease);
+}
+
+.dropdown-item:hover, .dropdown-item.highlight {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.dropdown-item.active {
+    color: var(--text);
+}
+
+.dropdown-item > svg {
+    flex: 0 0 auto;
+    color: var(--text-faint);
+}
+
+.dropdown-item:hover > svg, .dropdown-item.highlight > svg {
+    color: var(--accent-strong);
+}
+
+.dropdown-item.active > svg {
+    color: var(--accent-strong);
+}
+
+.dropdown-item-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdown-badge {
+    flex: 0 0 auto;
+    min-width: 18px;
+    padding: 1px 6px;
+    border-radius: var(--r-pill);
+    background: var(--accent-strong);
+    color: var(--text-on-accent);
+    font-size: var(--fs-2xs);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.dropdown-item.active .dropdown-badge, .dropdown-trigger .dropdown-badge {
+    background: var(--accent-strong);
+    color: var(--text-on-accent);
+}
+
+/* Time picker: hours and minutes as two compact grids in the same
+   menu style as the other dropdowns. */
+.time-menu {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: var(--s3);
+    padding: var(--s2);
+}
+
+.time-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+}
+
+.time-section-label {
+    padding: 0 var(--s1);
+    color: var(--text-faint);
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label-sm);
+    text-transform: uppercase;
+}
+
+.time-grid {
+    display: grid;
+    gap: var(--s1);
+}
+
+.time-grid-hours {
+    grid-template-columns: repeat(4, minmax(36px, 1fr));
+}
+
+.time-grid-minutes {
+    grid-template-columns: repeat(3, minmax(36px, 1fr));
+}
+
+.time-option {
+    border: 0;
+    border-radius: var(--r-sm);
+    padding: 6px 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.time-option:hover, .time-option:focus-visible {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.time-option.active {
+    background: var(--accent-surface);
+    color: var(--text-on-accent);
+}
+
+.time-menu-foot {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s1);
+    margin-top: var(--s1);
+}
+
+/* Date picker: a month grid in the same menu style. */
+.date-menu {
+    min-width: 280px;
+    padding: var(--s2);
+}
+
+.date-menu-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-bottom: var(--s2);
+}
+
+.date-menu-title {
+    flex: 1;
+    text-align: center;
+    color: var(--text);
+    font-weight: var(--fw-semibold);
+}
+
+.date-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.date-weekday {
+    padding: 4px 0;
+    color: var(--text-faint);
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label-sm);
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.date-day {
+    width: 34px;
+    height: 30px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.date-day:hover, .date-day:focus-visible {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.date-day.outside {
+    color: var(--text-faint);
+    opacity: .45;
+}
+
+.date-day.today {
+    color: var(--accent-300);
+    font-weight: var(--fw-semibold);
+}
+
+.date-day.selected {
+    background: var(--accent-surface);
+    color: var(--text-on-accent);
+}
+
+.date-menu-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s1);
+    margin-top: var(--s2);
+}
+
+.datetime-pair {
+    display: flex;
+    gap: var(--s2);
+}
+
+.datetime-pair .date-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+}
+
+.datetime-pair .date-select .dropdown-trigger,
+.datetime-pair .time-select .dropdown-trigger {
+    width: 100%;
+}
+
+.datetime-pair .time-select {
+    flex: 0 0 110px;
+    width: auto;
+}
+
+.datetime-pair .field-clear {
+    flex: none;
+    align-self: flex-end;
+    width: 28px;
+    height: 28px;
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text-faint);
+}
+
+.datetime-pair .field-clear:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--accent-strong);
+}
+
+.datetime-pair .field-clear:disabled {
+    opacity: .35;
+    cursor: default;
+}

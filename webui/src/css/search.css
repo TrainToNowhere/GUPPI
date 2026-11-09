@@ -1,0 +1,120 @@
+/* Search panel and search results. */
+.search-panel-body {
+    gap: var(--s2);
+    padding: var(--tile-pad-x);
+}
+
+.search-group-label {
+    padding-left: var(--tile-pad-x);
+    padding-right: var(--tile-pad-x);
+}
+
+.search-result {
+    padding-left: var(--tile-pad-x);
+    padding-right: var(--tile-pad-x);
+}
+
+.search-result:hover,
+.search-result:focus-within {
+    background: var(--hover);
+}
+
+.search-empty {
+    padding-left: var(--tile-pad-x);
+    padding-right: var(--tile-pad-x);
+}
+
+.search-field {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 9px var(--gutter);
+    background: var(--surface);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-xl);
+    color: var(--text-faint);
+}
+
+.search-field:focus-within {
+    border-color: var(--border);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.search-field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-size: var(--fs-xl);
+}
+
+.search-field input::placeholder {
+    color: var(--text-faint);
+}
+
+.search-field input::-webkit-search-decoration, .search-field input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.search-field .search-clear {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    border-radius: 50%;
+}
+
+.search-results {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.search-group-label {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--s2) 2px 5px;
+    background: var(--bg);
+    color: var(--text-faint);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label-sm);
+    text-transform: uppercase;
+}
+
+.search-result .type-dot {
+    margin-top: 6px;
+}
+
+.search-empty {
+    padding: var(--s4) 6px;
+}
+
+/* A search result jumps here: mark the row without opening the editor.
+   The selected row has its own tone — independent of the hover colour.
+   No frame around it: the tone alone marks the row. */
+.linear-row.focused, .shopping-row.focused, .agenda-item.focused, .allday-chip.focused,
+.linear-row.selected, .shopping-row.selected {
+    background: var(--selected);
+}
+
+/* Search hits are list entries: same row, same spacing,
+   same dot. */
+.search-field-head {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    margin-left: 0;
+    padding: 3px var(--s3);
+}
+
+.search-field-head input {
+    font-size: var(--fs-body);
+}
+
+.search-filters {
+    flex: 0 0 auto;
+}
