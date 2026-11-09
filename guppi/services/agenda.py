@@ -85,6 +85,19 @@ def search(keywords: list[str], limit: int = 30) -> list[Item]:
     # the word as a tag or a category before one whose notes merely mention it.
     # The due-date order inside each class survives (the sort is stable), and
     # the caller's data block then spends its note budget on the right entries.
+    # SQL found every entry that contains the word somewhere; a short word
+    # ("KI") has to stand on its own, or it finds every "Kinder" as well.
+    from guppi.services.query import word_pattern
+
+    patterns = [word_pattern(keyword.lstrip("#")) for keyword in keywords if keyword.strip()]
+    rows = [
+        item for item in rows
+        if any(
+            pattern.search(text)
+            for pattern in patterns
+            for text in (item.title, item.notes or "", item.category or "", " ".join(item.tags or []))
+        )
+    ]
     terms = [keyword.lstrip("#").casefold() for keyword in keywords if keyword.strip()]
     rows.sort(key=lambda item: _relevance(item, terms), reverse=True)
     return rows[:limit]

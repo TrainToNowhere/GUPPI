@@ -61,7 +61,7 @@ class AskQuery(BaseModel):
 
     period_start: str | None = Field(default=None, description="YYYY-MM-DD or null")
     period_end: str | None = Field(default=None, description="YYYY-MM-DD or null")
-    keywords: list[str] = Field(default_factory=list, description="Search words, empty for pure period questions")
+    keywords: list[str] = Field(default_factory=list, description="The subject of the question and its usual variants (alternatives: any of them matches); empty for pure period questions")
     # A period can mean two different things, and answering one with the other
     # is how "what did I capture today" came back empty: the window was applied
     # to due dates, and what was captured this morning had no due date at all.

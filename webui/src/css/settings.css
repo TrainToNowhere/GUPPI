@@ -435,16 +435,3 @@
     }
 }
 
-.auto-screen {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-width: 0;
-    color: var(--text-muted);
-    font-size: var(--fs-base);
-    margin-right: auto;
-}
-
-.auto-screen input {
-    accent-color: var(--accent-strong);
-}

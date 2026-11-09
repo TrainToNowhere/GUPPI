@@ -58,6 +58,18 @@ _OPENER = re.compile(
     re.IGNORECASE,
 )
 
+# "Erstelle aus allen offenen Aufgaben zu X einen Prompt" asks for the same
+# list, as the prompt it ends in. The verb opens the sentence, so it only counts
+# when the sentence also names the prompt — "erstelle eine Aufgabe: …" stays a
+# new task.
+_PROMPT_OPENER = re.compile(
+    r"^(?:erstell|erzeug|schreib|generier|bau|mach|formulier|create|write|generate|build|make)\w*\b",
+    re.IGNORECASE,
+)
+_PROMPT = re.compile(r"\bprompts?\b", re.IGNORECASE)
+# A prompt request says what the prompt is for, and that takes words.
+MAX_PROMPT_WORDS = 40
+
 # "alle aufgaben auf erledigt setzen" is a command, not a question. Anything
 # that wants the list *changed* goes through the ordinary pipeline.
 _COMMAND = re.compile(
@@ -66,16 +78,6 @@ _COMMAND = re.compile(
     r"delete|archive|rename|reschedul)",
     re.IGNORECASE,
 )
-
-# A topic the list is narrowed to: "offene aufgaben zu stadtwerke". Only
-# prepositions that introduce a subject — "für morgen" is a date, not a topic,
-# and filtering by the word "morgen" would find nothing at all.
-_TOPIC = re.compile(
-    r"\b(?:zu|zur|zum|bezüglich|bezueglich|wegen|über|ueber|about|regarding)\s+(.+)$",
-    re.IGNORECASE,
-)
-# Words that introduce the subject without being part of it: "zum Thema X".
-_ARTICLES = ("das", "der", "die", "dem", "den", "des", "the", "a", "an", "thema", "topic")
 
 # Long input is not a question about the list — it is a capture that mentions
 # one (a note, a dictated thought, a meeting transcript).
@@ -96,7 +98,9 @@ class Request:
 def parse_request(text: str) -> Request | None:
     """The request in this input, or None if it is not one."""
     cleaned = " ".join(text.split())
-    if not cleaned or len(cleaned.split()) > MAX_WORDS:
+    wants_prompt = bool(_PROMPT.search(cleaned)) and bool(_PROMPT_OPENER.match(cleaned))
+    limit = MAX_PROMPT_WORDS if wants_prompt else MAX_WORDS
+    if not cleaned or len(cleaned.split()) > limit:
         return None
     if _COMMAND.search(cleaned):
         return None
@@ -104,37 +108,34 @@ def parse_request(text: str) -> Request | None:
     if trigger is None:
         return None
     head = cleaned[: trigger.start()].strip(" ,.;:-–—")
-    if head and not _OPENER.match(head):
+    if head and not (_OPENER.match(head) or wants_prompt):
         return None
     return Request(needle=_topic(cleaned))
 
 
 def _topic(text: str) -> str:
-    match = _TOPIC.search(text)
-    if match is None:
-        return ""
-    words = match.group(1).strip(" .?!,;:").split()
-    while words and words[0].casefold() in _ARTICLES:
-        words.pop(0)
-    return " ".join(words)
+    # One rule for the subject of a question, shared with the request the ask
+    # mode runs: "zum Thema X einen Prompt …" is about X, not about the rest.
+    from guppi.services.query import topic_from_text
+
+    return topic_from_text(text)
 
 
 def open_tasks(now: datetime | None = None) -> list[Item]:
-    """Open tasks — undone, unarchived, not snoozed away — due first.
+    """Open tasks — undone and unarchived — due first.
 
     `list_active` already orders them that way: overdue and soonest at the top,
     the undated ones last. It keeps an entry ticked off in the last 24 hours in
     the list on purpose (the hide rule is about what still demands attention),
     which is exactly what is *not* open any more — so done is filtered here.
-    A snoozed task was deliberately pushed out of sight and is not open today
-    either.
+
+    A snoozed task counts: "Später" on a reminder postpones the reminder, not
+    the task. The task list shows it, so a question about the open tasks has to
+    as well — leaving it out answered "nothing open on MindUnload" while twelve
+    tasks sat in the list.
     """
     now = now or datetime.now()
-    return [
-        item
-        for item in items_service.list_active(ItemType.TASK, now)
-        if not item.done and (item.snoozed_until is None or item.snoozed_until <= now)
-    ]
+    return [item for item in items_service.list_active(ItemType.TASK, now) if not item.done]
 
 
 def summary(request: Request, now: datetime | None = None) -> dict:
@@ -148,7 +149,7 @@ def summary(request: Request, now: datetime | None = None) -> dict:
     everything = open_tasks(now=now)
     # matches() is true for an empty needle, so the unfiltered case needs no
     # branch of its own.
-    items = [item for item in everything if items_service.matches(item, request.needle)]
+    items = [item for item in everything if _about(item, request.needle)]
     return {
         "created": [],
         "links_created": 0,
@@ -165,6 +166,20 @@ def summary(request: Request, now: datetime | None = None) -> dict:
             "prompt": as_prompt(items, now) if items else "",
         },
     }
+
+
+def _about(item: Item, needle: str) -> bool:
+    """Does a task belong to the topic? Title, notes, category or tags — the
+    same rule as the request the ask mode runs, so "KI" is not "Kickoff"."""
+    from guppi.services.query import word_pattern
+
+    if not needle.strip():
+        return True
+    pattern = word_pattern(needle)
+    return any(
+        pattern.search(text)
+        for text in (item.title, item.notes or "", item.category or "", " ".join(item.tags or []))
+    )
 
 
 def _snapshot(item: Item) -> dict:

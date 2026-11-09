@@ -275,3 +275,96 @@
     min-height: 16.25rem;
     margin-top: var(--s2);
 }
+
+/* --- Composer tools ---
+   Below the input: the automatic screen capture (meeting mode only) on the
+   left; on the right the tray behind the plus button and the main action. */
+.chat-composer .tip {
+    position: relative;
+}
+
+.chat-composer span.tip {
+    display: inline-flex;
+}
+
+/* A clicked button keeps its focus; its tooltip should not stay with it. */
+.chat-composer .tip:not(:hover):not(:focus-visible):not(:has(:focus-visible))::after {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.auto-screen {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    margin-right: auto;
+    padding: var(--s1) var(--s2) var(--s1) var(--s1);
+    border: 0;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: var(--fs-base);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.auto-screen:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.composer-tray {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* The tray slides out to the left of the plus button, over whatever sits
+   there. clip-path does the sliding; its generous top and side margins leave
+   room for the tooltips. */
+.composer-tray-items {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: calc(100% + var(--s1));
+    display: flex;
+    align-items: center;
+    gap: var(--grid-gap-xs);
+    padding: 0 var(--s1);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    white-space: nowrap;
+    clip-path: inset(-3rem -20rem -1rem 100%);
+    visibility: hidden;
+    transition: clip-path var(--dur-slow) var(--ease-out), visibility 0s linear var(--dur-slow);
+}
+
+.composer-tray.open .composer-tray-items {
+    clip-path: inset(-3rem -20rem -1rem 0);
+    visibility: visible;
+    transition: clip-path var(--dur-slow) var(--ease-out), visibility 0s;
+}
+
+.composer-tray-toggle svg {
+    transition: rotate var(--dur-mid) var(--ease);
+}
+
+/* Open, the plus turns into a cross: the same button closes the tray. */
+.composer-tray.open .composer-tray-toggle svg {
+    rotate: 45deg;
+}
+
+.composer-file {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .composer-tray-items,
+    .composer-tray.open .composer-tray-items,
+    .composer-tray-toggle svg {
+        transition: none;
+    }
+}
+

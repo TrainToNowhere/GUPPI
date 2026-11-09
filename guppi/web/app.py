@@ -930,6 +930,31 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             raise HTTPException(503, f"{type(error).__name__}: {error}") from error
         return {"text": shot.text, "degraded": shot.degraded}
 
+    @app.post("/api/chat/file")
+    async def chat_file(request: Request):
+        """A file picked in the chat: its text goes into the input.
+
+        The body is the raw file; the name travels in X-Filename (URL-encoded),
+        because the suffix decides how the file is read.
+        """
+        from urllib.parse import unquote
+
+        from guppi.services import documents
+
+        filename = unquote(request.headers.get("x-filename", ""))
+        body = await request.body()
+        if not body:
+            raise HTTPException(400, "empty file")
+        try:
+            result = await asyncio.to_thread(documents.text_of, body, filename)
+        except documents.UnsupportedFile as error:
+            raise HTTPException(415, t("chat.file.unsupported", suffix=str(error))) from error
+        except documents.FileTooLarge as error:
+            raise HTTPException(413, t("chat.file.too_large", mb=documents.MAX_BYTES // (1024 * 1024))) from error
+        except Exception as error:  # noqa: BLE001
+            raise HTTPException(503, f"{type(error).__name__}: {error}") from error
+        return {"text": result.text, "degraded": result.degraded}
+
     @app.post("/api/chat/screen")
     def screen_text():
         from guppi.services import screens

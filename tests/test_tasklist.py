@@ -116,11 +116,13 @@ def test_a_freshly_ticked_off_task_is_not_open_either():
     assert tasklist.open_tasks(now=datetime.now()) == []
 
 
-def test_a_snoozed_task_is_not_open_today():
+def test_a_snoozed_task_is_still_open():
+    """"Später" on a reminder postpones the reminder, not the task: the task list
+    shows it, and the question about the open tasks has to find it too."""
     later = _task("Später")
     items_service.update(later.id, snoozed_until=datetime.now() + timedelta(days=2))
 
-    assert tasklist.open_tasks(now=datetime.now()) == []
+    assert [item.title for item in tasklist.open_tasks(now=datetime.now())] == ["Später"]
 
 
 def test_dated_tasks_come_before_undated_ones():
@@ -234,3 +236,33 @@ def test_a_full_list_is_counted_as_a_whole():
     summary = tasklist.summary(tasklist.Request(), now=NOW)
 
     assert tasklist.count_line(summary["tasks"]) == tasklist.t("tasks.count.all", n=2)
+
+
+# --- the prompt request -------------------------------------------------------
+
+def test_a_prompt_request_is_the_list_as_a_prompt():
+    """"Erstelle aus allen offenen Aufgaben … einen Prompt" asks for the same
+    list; it went to the model instead and came back as something else."""
+    request = tasklist.parse_request(
+        "erstelle aus allen offenen aufgaben zum thema mindunload einen prompt, "
+        "den ich im nachgang an eine ki übergeben kann"
+    )
+
+    assert request is not None
+    assert request.needle == "mindunload"
+
+
+def test_creating_a_task_is_still_a_new_task():
+    assert tasklist.parse_request("Erstelle eine Aufgabe: offene Aufgaben prüfen") is None
+
+
+def test_a_short_topic_is_matched_as_a_word(monkeypatch):
+    from guppi.db.models import ItemType
+    from guppi.services import items as items_service
+
+    items_service.create(type=ItemType.TASK, title="KI-Prompt schreiben")
+    items_service.create(type=ItemType.TASK, title="Kickoff vorbereiten")
+
+    result = tasklist.summary(tasklist.Request(needle="KI"))
+
+    assert [item["title"] for item in result["tasks"]["items"]] == ["KI-Prompt schreiben"]

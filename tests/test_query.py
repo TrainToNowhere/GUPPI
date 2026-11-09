@@ -56,7 +56,7 @@ def test_the_request_is_written_in_a_readable_order():
     )
 
     assert request.clause() == (
-        "where title contains GUPPI and type = TASK and status = open"
+        "where text contains GUPPI and type = TASK and status = open"
     )
 
 
@@ -100,7 +100,7 @@ def test_the_request_runs_against_the_database():
     _make_item("GUPPI erledigt", done=True)
     _make_item("GUPPI notiz", type=ItemType.NOTE)
 
-    found = entry_query.run("where title contains GUPPI and type = TASK and status = open")
+    found = entry_query.run("where text contains GUPPI and type = TASK and status = open")
 
     assert [item.title for item in found] == ["GUPPI offen"]
 
@@ -154,7 +154,7 @@ def test_the_example_question_becomes_a_request_that_runs():
     request, matched = entry_query.resolve(question, request)
 
     assert request.clause() == (
-        "where title contains GUPPI and type = TASK and status = open"
+        "where text contains GUPPI and type = TASK and status = open"
     )
     assert [item.title for item in matched] == ["GUPPI bauen"]
 
@@ -179,7 +179,101 @@ def test_the_pipeline_shows_the_request_it_ran():
     result = pipeline.process_ask("erstelle aus allen offenen aufgaben zu GUPPI einen prompt")
 
     assert result["query"] == (
-        "where title contains GUPPI and type = TASK and status = open"
+        "where text contains GUPPI and type = TASK and status = open"
     )
     assert result["query_count"] == 1
     assert result["answer"] == "Ein Projekt."
+
+
+# --- a subject is found wherever the entry names it --------------------------
+
+def test_a_subject_is_found_in_category_tags_and_notes_not_only_the_title():
+    """"offene Aufgaben zum Thema MindUnload" found only the tasks with the word
+    in their title; one filed under the category or carrying the tag is just as
+    much about it."""
+    _make_item("API definieren", category="MindUnloadDesktop")
+    _make_item("Backlog sortieren", tags=["mindunload"])
+    _make_item("Release", notes="Für MindUnload 1.0")
+    _make_item("Steuer", category="Finanzen")
+
+    found = entry_query.run("where text contains mindunload and type = TASK and status = open")
+
+    assert sorted(item.title for item in found) == ["API definieren", "Backlog sortieren", "Release"]
+
+
+def test_a_short_word_is_a_word_of_its_own():
+    """"KI" in the wiki must not find every note about "Kinder" or a "Kickoff"."""
+    _make_item("KI-Agenten bauen", type=ItemType.NOTE)
+    _make_item("Notiz", type=ItemType.NOTE, notes="Was eine KI kann")
+    _make_item("Kinderarzt", type=ItemType.NOTE)
+    _make_item("Kickoff", type=ItemType.NOTE, notes="Wiki pflegen")
+
+    found = entry_query.run("where text contains KI and type = NOTE")
+
+    assert sorted(item.title for item in found) == ["KI-Agenten bauen", "Notiz"]
+
+
+def test_search_words_are_alternatives():
+    """A subject and its variant name the same thing; asking for both at once
+    found only the entries that say it twice."""
+    _make_item("KI im Alltag", type=ItemType.NOTE)
+    _make_item("Künstliche Intelligenz erklärt", type=ItemType.NOTE)
+
+    request = entry_query.build(
+        "habe ich im wiki etwas zu KI?", keywords=["KI", "künstliche Intelligenz"]
+    )
+
+    assert request.clause() == 'where text contains KI | "künstliche Intelligenz" and type = NOTE'
+    assert len(entry_query.run(request)) == 2
+    assert entry_query.parse(request.clause()) == request
+
+
+@pytest.mark.parametrize(
+    ("question", "topic"),
+    [
+        ("welche offenen aufgaben gibt es zum thema mindunload", "mindunload"),
+        ("habe ich im wiki etwas zu KI abgespeichert?", "KI"),
+        ("erstelle aus allen offenen aufgaben zum thema mindunload einen prompt", "mindunload"),
+        ("was gibt es zu Stadtwerke Kickoff", "Stadtwerke Kickoff"),
+    ],
+)
+def test_the_subject_is_read_without_its_filler_words(question, topic):
+    assert entry_query.topic_from_text(question) == topic
+
+
+def test_kind_and_state_words_are_no_subject():
+    """A model that puts "Aufgaben" into the keywords must not narrow the
+    request to entries that contain the word "Aufgaben"."""
+    request = entry_query.build("offene aufgaben zu GUPPI", keywords=["Aufgaben", "offen", "GUPPI"])
+
+    assert request.clause() == "where text contains GUPPI and type = TASK and status = open"
+
+
+def test_an_entry_of_another_kind_or_state_is_not_part_of_the_answer():
+    request = entry_query.parse("where text contains GUPPI and type = TASK and status = open")
+    open_task = _make_item("GUPPI offen")
+    done_task = _make_item("GUPPI fertig", done=True)
+    note = _make_item("GUPPI Notiz", type=ItemType.NOTE)
+
+    assert entry_query.holds_kind_and_state(open_task, request)
+    assert not entry_query.holds_kind_and_state(items_service.get(done_task.id), request)
+    assert not entry_query.holds_kind_and_state(note, request)
+
+
+def test_a_known_tag_without_the_word_tag_is_only_a_subject():
+    """"habe ich im Wiki etwas zu KI?" — KI is also a tag here, and reading it
+    as one hid every note about KI that does not carry the tag."""
+    from conftest import FakeLlmClient
+    from guppi.llm.schemas import AskQuery
+    from guppi.pipeline import Pipeline
+
+    _make_item("Prompting-Tricks", type=ItemType.NOTE, tags=["KI"])
+    _make_item("Modelle im Vergleich", type=ItemType.NOTE, notes="Welche KI für Code?")
+    client = FakeLlmClient({"ask_query": [AskQuery(keywords=["KI"])], "ask_answer": ["Antwort"]})
+
+    result = Pipeline(client).process_ask("habe ich im wiki etwas zu KI abgespeichert?")
+
+    data = next(user for feature, user in client.calls if feature == "ask_answer")
+    assert "Prompting-Tricks" in data and "Modelle im Vergleich" in data
+    assert result["query"] == "where text contains KI and type = NOTE"
+    assert result["query_count"] == 2

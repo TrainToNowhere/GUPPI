@@ -68,6 +68,7 @@
     --accent-200: #f3e7d8;
     --accent-300: #e6cfb4;
     --accent-500: #b98a5f;
+    --accent-900: #35261b; /* darkest accent step (diagram nodes) */
 
     /* --- Colors: data colors: the chart palette -------------------
      The accent color alone can only distinguish one series. The dashboard

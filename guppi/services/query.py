@@ -9,9 +9,16 @@ The language is deliberately tiny and readable:
 
     where title contains GUPPI and type = NOTE and status = open
 
-* fields: title, notes, category, tags, type, status, priority, due, created
+* fields: text, title, notes, category, tags, type, status, priority, due, created
 * operators: contains, =, !=, <, <=, >, >=
-* values: a word, or a text in quotes
+* values: a word, or a text in quotes; ``contains`` takes alternatives
+  separated by ``|`` (``text contains KI | "künstliche Intelligenz"``)
+
+``text`` is the topic of an entry: its title, notes, category and tags at once.
+A question about a subject is answered by any of them — a task filed under the
+category "MindUnload" is about MindUnload even when its title does not say so.
+A search word of up to three letters ("KI") has to stand as a word of its own;
+as a part of a word it would find every "Kinder" and "Kickoff".
 
 Every clause can be parsed back (`parse`), so the app can show the request it
 ran and run it again — the query in the chat is not a picture of the work, it
@@ -38,7 +45,7 @@ from guppi.db.models import Item, ItemType, Priority
 
 # --- the vocabulary ---------------------------------------------------------
 
-TEXT_FIELDS = ("title", "notes", "category", "tags")
+TEXT_FIELDS = ("text", "title", "notes", "category", "tags")
 TYPE_VALUES = tuple(kind.value for kind in ItemType)
 STATUS_VALUES = ("open", "done", "archived")
 PRIORITY_VALUES = ("LOW", "MEDIUM", "HIGH", "NONE")
@@ -52,7 +59,7 @@ FIELDS = TEXT_FIELDS + ("type", "status", "priority") + DATE_FIELDS
 # The order the conditions are written in. It is the order a person reads them
 # in: what it says, then what it is, then where it stands.
 FIELD_ORDER = {
-    "title": 0, "notes": 1, "category": 2, "tags": 3,
+    "text": -1, "title": 0, "notes": 1, "category": 2, "tags": 3,
     "type": 4, "status": 5, "priority": 6,
     "due": 7, "created": 8, "done": 9,
 }
@@ -84,6 +91,8 @@ _TOPIC_NOISE = {
     "sachen", "them", "allen", "allem", "mir", "bitte",
     "dem projekt", "dem thema", "thema", "topic", "allen themen",
 }
+# Words that introduce the subject without being part of it: "zum Thema X".
+_TOPIC_LEAD = {"thema", "themen", "projekt", "topic", "project", "bereich", "stichwort", "the"}
 # The subject ends where the sentence continues: "… zu GUPPI einen
 # prompt für …" is about GUPPI, not about the rest of the line.
 _TOPIC_STOP = {
@@ -93,6 +102,11 @@ _TOPIC_STOP = {
     "für", "fuer", "zur", "und", "oder", "mit", "über", "ueber", "damit",
     "daraus", "als", "bitte", "eine", "einen", "einem", "einer", "das", "der",
     "die", "dem", "den", "des",
+    # The verbs a question goes on with: "… zu KI abgespeichert?", "… zu X gibt es".
+    "gibt", "gibts", "gab", "habe", "hab", "hast", "hat", "haben", "ist", "sind", "war", "steht",
+    "stehen", "liegt", "liegen", "gespeichert", "abgespeichert", "gespeichert?", "notiert",
+    "aufgeschrieben", "angelegt", "erfasst", "vorhanden", "offen", "noch", "schon", "denn", "alles",
+    "etwas", "was", "is", "are", "do", "does", "have", "has", "saved", "stored",
 }
 # A subject longer than this is a sentence, not a subject.
 _TOPIC_MAX_WORDS = 5
@@ -230,8 +244,13 @@ def _parse_condition(part: str) -> Condition:
         operator = "contains"
     if operator == "contains" and field not in TEXT_FIELDS:
         raise QueryError(f"unknown operator in: {part!r}")
-    value = _unquote(value.strip())
-    if not value:
+    value = value.strip()
+    # Alternatives keep their own quotes: "a b" | "c d" is two texts, not one.
+    if "|" not in value:
+        value = _unquote(value)
+    elif operator != "contains":
+        raise QueryError(f"alternatives need contains: {part!r}")
+    if not value or ("|" in value and not alternatives(value)):
         raise QueryError(f"the condition has no value: {part!r}")
     if field == "type" and value.upper() not in TYPE_VALUES:
         raise QueryError(f"unknown type: {value}")
@@ -244,8 +263,37 @@ def _parse_condition(part: str) -> Condition:
 
 # --- running ---------------------------------------------------------------
 
+def alternatives(value: str) -> list[str]:
+    """The search words of one condition: ``KI | "künstliche Intelligenz"``."""
+    return [_unquote(part.strip()) for part in value.split("|") if _unquote(part.strip())]
+
+
+def _quote(word: str) -> str:
+    return f'"{word}"' if re.search(r"\s|\|", word) else word
+
+
+def _any_text_clause(value: str):
+    """Any of the alternatives, in any of the text fields."""
+    clauses = []
+    for word in alternatives(value):
+        pattern = f"%{word}%"
+        clauses.extend((
+            Item.title.ilike(pattern),
+            Item.notes.ilike(pattern),
+            Item.category.ilike(pattern),
+            cast(Item.tags, String).ilike(pattern),
+        ))
+    return or_(*clauses)
+
+
 def _text_clause(field: str, op: str, value: str):
+    if op == "contains" and (field == "text" or "|" in value):
+        if field == "text":
+            return _any_text_clause(value)
+        return or_(*(_text_clause(field, op, word) for word in alternatives(value)))
     pattern = f"%{value}%"
+    if field == "text":
+        return _any_text_clause(value)
     if field == "title":
         return Item.title.ilike(pattern)
     if field == "notes":
@@ -330,7 +378,47 @@ def run(query: Query | str) -> list[Item]:
                 .order_by(Item.archived_at.is_not(None), Item.done, Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
             ).all()
         )
-    return [item for item in rows if _exact_tags_hold(item, query)]
+    return [item for item in rows if _exact_tags_hold(item, query) and _short_words_hold(item, query)]
+
+
+# A word this short is a word of its own, never a part of one: "KI" is not
+# "Kinder", "AI" is not "Mail".
+SHORT_WORD = 3
+
+
+def word_pattern(word: str) -> re.Pattern:
+    """The search word as a pattern: a short one as a whole word, a longer one
+    anywhere (German compounds: "Webentwicklung" answers to "entwicklung")."""
+    escaped = re.escape(word.strip())
+    if len(word.strip()) <= SHORT_WORD:
+        return re.compile(rf"(?<![^\W_]){escaped}(?![^\W_])", re.IGNORECASE)
+    return re.compile(escaped, re.IGNORECASE)
+
+
+def _field_texts(item: Item, field: str) -> list[str]:
+    tags = " ".join(item.tags or [])
+    return {
+        "text": [item.title, item.notes or "", item.category or "", tags],
+        "title": [item.title],
+        "notes": [item.notes or ""],
+        "category": [item.category or ""],
+        "tags": [tags],
+    }[field]
+
+
+def _short_words_hold(item: Item, query: Query) -> bool:
+    """SQL can only look for a part of a word; a short search word is checked
+    again here, as a whole word."""
+    for condition in query.conditions:
+        if condition.field not in TEXT_FIELDS or condition.op != "contains":
+            continue
+        words = alternatives(condition.value)
+        if not any(len(word) <= SHORT_WORD for word in words):
+            continue
+        texts = _field_texts(item, condition.field)
+        if not any(word_pattern(word).search(text) for word in words for text in texts):
+            return False
+    return True
 
 
 def _exact_tags_hold(item: Item, query: Query) -> bool:
@@ -376,6 +464,8 @@ def topic_from_text(text: str) -> str:
     if match is None:
         return ""
     words = match.group("topic").split()
+    while words and words[0].casefold().strip(".,;:!?") in _TOPIC_LEAD:
+        words.pop(0)
     subject: list[str] = []
     for word in words:
         if word.casefold().strip(".,;:!?") in _TOPIC_STOP:
@@ -413,14 +503,22 @@ def build(
         topic = topic_from_text(text)
         if topic:
             keywords = [topic]
+    # The search words are alternatives, not a chain: "KI" and "künstliche
+    # Intelligenz" name the same subject, and asking for both at once finds the
+    # entries that happen to say it twice. A word that only names the kind of
+    # entry ("Aufgaben", "Wiki") or its state ("offen") is not a topic — the
+    # type and the state are read from the question below.
+    words: list[str] = []
     for keyword in keywords:
         needle = (keyword or "").strip()
-        if not needle:
+        if not needle or _is_kind_or_state(needle):
             continue
         if needle.startswith("#"):
             conditions.append(Condition("tags", "=", needle.lstrip("#")))
-        else:
-            conditions.append(Condition("title", "contains", needle))
+        elif needle.casefold() not in {word.casefold() for word in words}:
+            words.append(needle)
+    if words:
+        conditions.append(Condition("text", "contains", " | ".join(_quote(word) for word in words)))
 
     for category in categories or []:
         name = (category or "").strip()
@@ -448,6 +546,14 @@ def build(
     return Query(tuple(conditions))
 
 
+def _is_kind_or_state(word: str) -> bool:
+    lowered = word.casefold()
+    return any(
+        re.fullmatch(pattern, lowered)
+        for pattern, _ in (*TYPE_NOUNS, *STATUS_WORDS)
+    )
+
+
 def resolve(text: str, query: Query) -> tuple[Query, list[Item]]:
     """The request that is actually run — and what it returned.
 
@@ -471,6 +577,27 @@ def resolve(text: str, query: Query) -> tuple[Query, list[Item]]:
             candidate = candidate.with_field("type", "=", kind.value)
         return candidate, rows
     return query, []
+
+
+def holds_kind_and_state(item: Item, query: Query) -> bool:
+    """Does an entry have the type and the state the request names?
+
+    The data a question is answered from comes from more than one search; this
+    keeps the ones that contradict the question itself ("offene Aufgaben" gets
+    no ticked-off task and no note) out of the answer.
+    """
+    for condition in query.conditions:
+        if condition.field == "type" and item.type != ItemType(condition.value.upper()):
+            return False
+        if condition.field == "status":
+            status = condition.value.lower()
+            if status == "archived" and item.archived_at is None:
+                return False
+            if status == "done" and (item.archived_at is not None or not item.done):
+                return False
+            if status == "open" and (item.archived_at is not None or item.done):
+                return False
+    return True
 
 
 def describe(query: Query | str) -> str:

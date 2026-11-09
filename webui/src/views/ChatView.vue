@@ -26,6 +26,17 @@ const promptText = ref('')
 const signature = ref('')
 let poll = null
 const recording = ref(null)
+const trayOpen = ref(false)
+const fileEl = ref(null)
+// The send button replaces the microphone as soon as there is something to send.
+const showSend = computed(() => !!inputText.value.trim() && !recording.value)
+// What the file picker offers; the server (services/documents.py) decides what it
+// can read and names the type it cannot.
+const FILE_ACCEPT = [
+  '.pdf', '.docx', '.xlsx', '.pptx', '.html', '.htm', '.epub',
+  '.txt', '.md', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', '.log',
+  'image/*',
+].join(',')
 let recordingCleanup = null
 let stopSnapshots = null
 let recordChunks = []
@@ -267,6 +278,42 @@ async function insertScreenText() {
   }
 }
 
+// A tool from the tray runs and the tray closes again.
+async function trayAction(action) {
+  trayOpen.value = false
+  await action()
+}
+
+async function postFile(file) {
+  const response = await fetch('/api/chat/file', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name)},
+    body: file
+  })
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || response.statusText);
+  return data
+}
+
+async function onFilePicked(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  trayOpen.value = false
+  if (!file) return
+  notify(t('chat.file.working', {name: file.name}), 'info')
+  try {
+    const text = ((await postFile(file)).text || '').trim()
+    if (!text) {
+      notify(t('chat.file.empty', {name: file.name}), 'info')
+      return
+    }
+    inputText.value = inputText.value.trim() ? `${inputText.value.trim()}\n\n${text}` : text
+    notify(t('chat.file.inserted', {name: file.name}), 'ok')
+  } catch (error) {
+    notify(t('chat.file.failed', {error: error.message}), 'error')
+  }
+}
+
 async function insertClipboard() {
   if (!navigator.clipboard?.read) {
     notify(t('chat.paste.hint'), 'info');
@@ -316,8 +363,8 @@ async function onPaste(event) {
   }
 }
 
-async function toggleAutoScreen(event) {
-  if (event.target.checked) {
+async function toggleAutoScreen() {
+  if (!(store.screenAuto > 0)) {
     const seconds = store.autoScreenSeconds || 60;
     store.screenAuto = seconds
     await api('/api/settings', {method: 'PATCH', body: JSON.stringify({key: 'screen_auto', value: String(seconds)})})
@@ -531,26 +578,53 @@ onUnmounted(() => {
       <textarea ref="inputEl" v-model="inputText" :placeholder="t('chat.input.hint')" class="chat-input" rows="1"
                 @paste="onPaste" @keydown.enter.exact.prevent="send"></textarea>
       <div class="chat-composer-actions">
-        <DropdownSelect v-model="mode" :counts="counts" :options="modeOptions" :title="t('chat.mode')" variant="compact"
-                        @change="changeMode"/>
-        <label v-if="mode === 'MEETING'" class="auto-screen"><input :checked="store.screenAuto > 0" type="checkbox"
-                                                                    @change="toggleAutoScreen"> {{
-            t('chat.auto_screen')
-          }}</label>
+        <button v-if="mode === 'MEETING'" :aria-checked="store.screenAuto > 0" :data-tip="t('chat.auto_screen.hint')"
+                class="auto-screen tip tip--up" role="switch" type="button" @click="toggleAutoScreen">
+          <span :class="{ on: store.screenAuto > 0 }" aria-hidden="true" class="switch"></span>
+          {{ t('chat.auto_screen') }}
+        </button>
         <div class="chat-composer-buttons">
-          <button :title="t('chat.image')" class="icon-btn" @click="insertClipboard">
-            <Icon :size="20" name="image"/>
-          </button>
-          <button :title="t('chat.screen')" class="icon-btn" @click="insertScreenText">
-            <Icon :size="20" name="screen"/>
-          </button>
-          <button :aria-pressed="!!recording" :class="{ 'is-recording': !!recording }"
-                  :title="recording ? t('chat.voice.stop') : t('chat.voice')" class="icon-btn"
-                  @click="toggleRecording">
-            <Icon :size="20" name="mic"/>
-          </button>
-          <button :title="t('chat.send')" class="icon-btn" @click="send">
+          <!-- The tray: the less used tools sit behind the plus button and
+               slide out to its left. -->
+          <div :class="{ open: trayOpen }" class="composer-tray" @keydown.esc="trayOpen = false">
+            <div :inert="!trayOpen" class="composer-tray-items">
+              <span :data-tip="t('chat.mode')" class="tip tip--up">
+                <DropdownSelect v-model="mode" :counts="counts" :options="modeOptions" variant="compact"
+                                @change="changeMode"/>
+              </span>
+              <button :aria-label="t('chat.image')" :data-tip="t('chat.image')" class="icon-btn tip tip--up"
+                      type="button" @click="trayAction(insertClipboard)">
+                <Icon :size="20" name="image"/>
+              </button>
+              <button :aria-label="t('chat.screen')" :data-tip="t('chat.screen')" class="icon-btn tip tip--up"
+                      type="button" @click="trayAction(insertScreenText)">
+                <Icon :size="20" name="screen"/>
+              </button>
+              <button :aria-label="t('chat.file')" :data-tip="t('chat.file')" class="icon-btn tip tip--up"
+                      type="button" @click="fileEl.click()">
+                <Icon :size="20" name="paperclip"/>
+              </button>
+              <input ref="fileEl" :accept="FILE_ACCEPT" class="composer-file" tabindex="-1" type="file"
+                     @change="onFilePicked">
+            </div>
+            <button :aria-expanded="trayOpen" :aria-label="trayOpen ? t('chat.more.close') : t('chat.more')"
+                    :data-tip="trayOpen ? t('chat.more.close') : t('chat.more')"
+                    class="icon-btn composer-tray-toggle tip tip--up tip--right" type="button"
+                    @click="trayOpen = !trayOpen">
+              <Icon :size="20" name="plus"/>
+            </button>
+          </div>
+          <!-- One place for the main action: the microphone while the input is
+               empty (or a recording runs), the send button once there is text. -->
+          <button v-if="showSend" :aria-label="t('chat.send')" :data-tip="t('chat.send')"
+                  class="icon-btn tip tip--up tip--right" type="button" @click="send">
             <Icon :size="20" name="send"/>
+          </button>
+          <button v-else :aria-label="recording ? t('chat.voice.stop') : t('chat.voice')"
+                  :aria-pressed="!!recording" :class="{ 'is-recording': !!recording }"
+                  :data-tip="recording ? t('chat.voice.stop') : t('chat.voice')"
+                  class="icon-btn tip tip--up tip--right" type="button" @click="toggleRecording">
+            <Icon :size="20" name="mic"/>
           </button>
         </div>
       </div>

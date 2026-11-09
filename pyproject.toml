@@ -29,6 +29,10 @@ extras = [
     "APScheduler>=3.10",
     "desktop-notifier>=5.0",
     "faster-whisper>=1.0",
+    # faster-whisper 1.2.1 opens audio with av.open(metadata_errors=...), which
+    # PyAV 19 removed: every transcription fails. Lift the cap once a newer
+    # faster-whisper drops the argument.
+    "av>=11,<19",
     "sounddevice>=0.4",
     # Spoken notifications. Piper is the neural voice — the only one that does
     # not sound like a machine; it needs a voice model in <data dir>/piper.
@@ -44,6 +48,9 @@ extras = [
     # on the CPU, models fetched on first use. Pulls opencv in — heavy, but it
     # is the only OCR that installs without a system package and reads German.
     "rapidocr-onnxruntime>=1.2",
+    # Files picked in the chat (services/documents.py): PDF, Word, Excel and
+    # PowerPoint converted to text for the input.
+    "markitdown[pdf,docx,xlsx,pptx]>=0.1.9",
 ]
 
 [project.scripts]

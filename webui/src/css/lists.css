@@ -21,11 +21,15 @@
     gap: var(--s2);
 }
 
+/* The pane reaches into the right padding of the main area, so its scrollbar
+   sits at the right edge of the tile; the rows still end where the filters
+   end. */
 .list-pane {
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
-    padding-right: var(--s2);
+    margin-right: calc(-1 * var(--content-pad-x));
+    padding-right: calc(var(--content-pad-x) - var(--scrollbar-w));
 }
 
 .page-fill > .empty {

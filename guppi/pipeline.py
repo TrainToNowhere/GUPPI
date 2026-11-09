@@ -90,6 +90,10 @@ def _router_model() -> str:
     return settings.get("model_router") or _model()
 
 
+# The question itself says it is about a tag ("mit dem Tag Meeting", "tagged X").
+_TAG_WORD = re.compile(r"\b(?:tags?|getaggt|getagged|tagged|schlagw(?:ort|örter|orte))\b", re.IGNORECASE)
+
+
 def _hashtags(text: str) -> list[str]:
     """The tags the user wrote as "#kunde" — without the hash."""
     # A sentence ends in a full stop, a tag does not: "…#support." is a tag.
@@ -596,9 +600,11 @@ class Pipeline:
         now = now or datetime.now()
         query, start, end = self._resolve_query(raw_text, now)
         # Two ways a question names a tag without the model being reliable
-        # about it: it is written as "#kunde", or it is a word that this
-        # organizer actually uses as a tag.
-        used = agenda.known_tags()
+        # about it: it is written as "#kunde", or the question says "Tag" and
+        # names a word that this organizer actually uses as a tag. Without the
+        # word "Tag" a known tag is only a subject: "etwas zu KI" wants every
+        # entry about KI, not only the ones that happen to carry the tag.
+        used = agenda.known_tags() if _TAG_WORD.search(raw_text) else set()
         named = [
             keyword for keyword in query.keywords if _tag_of(keyword) in used
         ]
@@ -612,6 +618,10 @@ class Pipeline:
         # same entries.
         request, matched = self._entry_request(raw_text, query, start, end)
         items = self._sorted(items + self._extra(matched, items), query)
+        # The question names a kind and a state ("offene Aufgaben", "im Wiki");
+        # an entry of another kind or state is not part of the answer, however
+        # well its words match.
+        items = [item for item in items if entry_query.holds_kind_and_state(item, request)]
         period_line = ""
         if start is not None or end is not None:
             period_line = (
