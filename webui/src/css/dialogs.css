@@ -23,7 +23,7 @@
 
 .modal h2 {
     margin: 0 0 var(--grid-gap-sm);
-    padding-right: 30px;
+    padding-right: 1.875rem;
 }
 
 .modal-close {
@@ -45,7 +45,7 @@
 .modal .editor-main {
     display: grid;
     grid-template-columns: var(--size-15) var(--size-20) minmax(0, 1fr);
-    grid-template-rows: auto minmax(140px, 1fr);
+    grid-template-rows: auto minmax(8.75rem, 1fr);
     gap: var(--gutter) var(--grid-gap-sm);
 }
 
@@ -77,7 +77,7 @@
 
 .modal .editor-main .notes-field textarea {
     flex: 1;
-    min-height: 120px;
+    min-height: 7.5rem;
     resize: vertical;
 }
 
@@ -93,7 +93,7 @@
 .modal .editor-main .setting:not(.title-field):not(.notes-field),
 .modal .editor-fields .setting {
     display: grid;
-    grid-template-columns: minmax(72px, 96px) minmax(0, 1fr);
+    grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr);
     align-items: center;
     gap: var(--s2);
 }
@@ -108,14 +108,14 @@
     grid-column: 1 / -1;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) { /* bp-window-narrow */
     .modal .editor-fields {
         grid-template-columns: 1fr;
     }
 }
 
 .modal textarea {
-    min-height: 180px;
+    min-height: 11.25rem;
     resize: vertical;
 }
 
@@ -141,13 +141,13 @@
 .toast {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: .625rem;
     background: var(--surface-2);
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-md);
-    padding: var(--s2) 14px;
+    padding: var(--s2) .875rem;
     font-size: var(--fs-body);
-    max-width: 380px;
+    max-width: 23.75rem;
     box-shadow: var(--shadow-md);
     cursor: default;
 }
@@ -160,8 +160,8 @@
 .context-menu {
     position: fixed;
     z-index: var(--z-menu);
-    min-width: 150px;
-    padding: 4px;
+    min-width: 9.375rem;
+    padding: var(--s1);
     background: var(--surface-2);
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-md);
@@ -173,7 +173,7 @@
     align-items: center;
     gap: var(--s2);
     width: 100%;
-    padding: 7px 10px;
+    padding: .4375rem .625rem;
     border: 0;
     border-radius: var(--r-sm);
     background: transparent;
@@ -194,7 +194,7 @@
     background: transparent;
     color: var(--accent-300);
     font-weight: var(--fw-medium);
-    padding: 2px 4px;
+    padding: 2px var(--s1);
 }
 
 .toast-action:hover {
@@ -202,7 +202,7 @@
 }
 
 .scope-modal {
-    width: min(460px, var(--size-90));
+    width: min(28.75rem, var(--size-90));
 }
 
 .scope-option {
@@ -234,7 +234,7 @@
     font-size: var(--fs-base);
 }
 
-@container (max-width: 900px) {
+@container main (max-width: 900px) { /* bp-main-narrow */
     .modal.item-editor-panel {
         height: auto;
         max-height: none;
@@ -247,7 +247,7 @@
     }
 }
 
-@container (max-width: 600px) {
+@container main (max-width: 600px) { /* bp-main-compact */
     .modal .editor-main {
         grid-template-columns: 1fr;
         grid-template-rows: none;
@@ -264,4 +264,26 @@
     .modal .editor-fields {
         grid-template-columns: 1fr;
     }
+}
+
+/* --- Recurrence: choose occurrence or series --- */
+.scope-modal .scope-item-title {
+    margin-bottom: .375rem;
+}
+
+.scope-modal .scope-item-date {
+    margin-bottom: var(--s4);
+}
+
+.scope-modal .scope-options {
+    gap: var(--s2);
+}
+
+/* --- Appointment dialog --- */
+.modal .occurrence-hint {
+    margin-bottom: var(--s4);
+}
+
+.keep-field input[type="checkbox"] {
+    accent-color: var(--accent-strong);
 }

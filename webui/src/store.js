@@ -171,7 +171,7 @@ export function openItemDialog(item = null, defaultType = 'TASK', options = {}) 
 
 export function closeDialog() {
     store.dialog = null
-    // Der neue Eintrag lebt im Editorfenster — mit dem Dialog fällt auch das
-    // Fenster weg.
+    // The new entry lives in the editor window — the window goes away
+    // together with the dialog.
     if (store.editor?.mode === 'new') store.editor = {open: false, item: null, mode: 'detail', type: 'TASK'}
 }

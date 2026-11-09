@@ -45,10 +45,6 @@
     --tile-border-color: var(--error-line);
 }
 
-.tile--borderless {
-    --tile-border-w: 0;
-}
-
 .tile--bare {
     --tile-bg: transparent;
     --tile-border-w: 0;
@@ -71,10 +67,6 @@
     min-width: 0;
     padding: var(--tile-head-pad-y) var(--tile-head-pad-x) var(--tile-head-pad-bottom);
     border-bottom: var(--tile-head-rule-w) solid var(--tile-head-rule-color);
-}
-
-.tile-head--plain {
-    border-bottom-color: transparent;
 }
 
 .tile-head--start {
@@ -101,18 +93,13 @@
     flex: 1;
 }
 
-.tile-sub {
-    color: var(--text-faint);
-    font-size: var(--fs-md);
-}
-
 .tile-body {
     min-width: 0;
     padding: var(--tile-pad-y) var(--tile-pad-x);
 }
 
 /* The tile grid: 20 columns of 5 % each. A tile spans its columns via
-   --tile-span (see .tile-span-*). */
+   --tile-span. */
 .tile-grid {
     display: grid;
     grid-template-columns: repeat(var(--tile-cols), minmax(0, 1fr));
@@ -125,24 +112,3 @@
     grid-column: span var(--tile-span);
     min-width: 0;
 }
-
-.tile-span-1 { --tile-span: 1; }
-.tile-span-2 { --tile-span: 2; }
-.tile-span-3 { --tile-span: 3; }
-.tile-span-4 { --tile-span: 4; }
-.tile-span-5 { --tile-span: 5; }
-.tile-span-6 { --tile-span: 6; }
-.tile-span-7 { --tile-span: 7; }
-.tile-span-8 { --tile-span: 8; }
-.tile-span-9 { --tile-span: 9; }
-.tile-span-10 { --tile-span: 10; }
-.tile-span-11 { --tile-span: 11; }
-.tile-span-12 { --tile-span: 12; }
-.tile-span-13 { --tile-span: 13; }
-.tile-span-14 { --tile-span: 14; }
-.tile-span-15 { --tile-span: 15; }
-.tile-span-16 { --tile-span: 16; }
-.tile-span-17 { --tile-span: 17; }
-.tile-span-18 { --tile-span: 18; }
-.tile-span-19 { --tile-span: 19; }
-.tile-span-20 { --tile-span: 20; }

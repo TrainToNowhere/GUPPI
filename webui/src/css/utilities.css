@@ -51,8 +51,8 @@
 }
 
 .spinner {
-    width: 14px;
-    height: 14px;
+    width: .875rem;
+    height: .875rem;
     border: var(--border-w-strong) solid var(--neutral-800);
     border-top-color: var(--accent);
     border-radius: var(--r-pill);
@@ -62,13 +62,13 @@
 }
 
 .btn .spinner {
-    width: 13px;
-    height: 13px;
+    width: .8125rem;
+    height: .8125rem;
 }
 
 .icon-btn .spinner {
-    width: 15px;
-    height: 15px;
+    width: .9375rem;
+    height: .9375rem;
 }
 
 button:disabled .spinner {
@@ -83,8 +83,4 @@ button:disabled .spinner {
 
 .hidden {
     display: none !important;
-}
-
-.mono {
-    font-variant-numeric: tabular-nums;
 }

@@ -382,8 +382,8 @@ watch(() => store.dataTick, load)
               </div>
             </div>
 
-            <!-- Der Autostart hat einen eigenen Knopf: er schreibt den
-                 Start-Eintrag und sagt danach, wo er steht. -->
+            <!-- Autostart has its own button: it writes the
+                 startup entry and then says where it is. -->
             <div v-if="field.key === 'autostart'" class="setting setting-action">
               <div class="setting-context">
                 <div class="setting-label">{{ field.label }}</div>

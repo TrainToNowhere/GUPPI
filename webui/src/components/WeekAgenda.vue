@@ -208,9 +208,9 @@ watch(() => store.weekStart, load)
         <h2>{{
             t(scopeChoice.action === 'edit' ? 'recurrence.scope.edit_title' : 'recurrence.scope.delete_title')
           }}</h2>
-        <div class="muted" style="margin-bottom:6px">{{ scopeChoice.item.title }}</div>
-        <div class="faint" style="margin-bottom:16px">{{ dateTime(scopeChoice.item.due_at) }}</div>
-        <div class="setting" style="gap:8px">
+        <div class="muted scope-item-title">{{ scopeChoice.item.title }}</div>
+        <div class="faint scope-item-date">{{ dateTime(scopeChoice.item.due_at) }}</div>
+        <div class="setting scope-options">
           <button class="scope-option" @click="chooseScope('occurrence')">
             <strong>{{ t('recurrence.scope.occurrence') }}</strong>
             <span>{{ dateTime(scopeChoice.item.due_at) }}</span>

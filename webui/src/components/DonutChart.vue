@@ -2,19 +2,19 @@
 import {onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {ArcElement, Chart, DoughnutController, Tooltip} from 'chart.js'
 
-// Nur das, was der Ring braucht: der Rest der Bibliothek (Balken, Linien,
-// Radar) würde die Datei nur aufblähen.
+// Only what the ring needs: the rest of the library (bars, lines,
+// radar) would only bloat the file.
 Chart.register(DoughnutController, ArcElement, Tooltip)
 
-// Das Kreisdiagramm der Statistikseite. Chart.js zeichnet den Ring; die
-// App liefert die Stücke (Farbe, Anzahl, Name) und die Legende daneben.
+// The pie chart of the statistics page. Chart.js draws the ring; the
+// app supplies the slices (colour, count, name) and the legend next to it.
 const props = defineProps({
-    // Die Stücke des Rings: {label, value, color}.
+    // The slices of the ring: {label, value, color}.
     slices: {type: Array, default: () => []},
-    // Die Zahl in der Mitte: der Ring steht für die Gesamtzahl, also gehört
-    // sie in die Mitte.
+    // The number in the middle: the ring stands for the total, so it belongs
+    // in the middle.
     centerValue: {type: String, default: ''},
-    // Die Beschriftung unter der Zahl.
+    // The label below the number.
     centerLabel: {type: String, default: ''},
 })
 
@@ -24,8 +24,8 @@ const tip = ref(null)
 let chart = null
 let observer = null
 
-// Die Farben der App stehen als CSS-Variablen; die Leinwand kennt sie
-// nicht. Also werden sie hier einmal ausgelesen.
+// The app's colours are CSS variables; the canvas does not know
+// them. So they are read out here once.
 function theme(name, fallback) {
     const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
     return value || fallback
@@ -115,8 +115,8 @@ function build() {
             datasets: [{
                 data: slices.map(slice => slice.value),
                 backgroundColor: slices.map(slice => slice.color),
-                // Zwischen den Stücken liegt ein Spalt: ohne ihn verschmelzen
-                // die Farben an den Kanten.
+                // There is a gap between the slices: without it the colours
+                // blend at the edges.
                 borderColor: theme('--surface', '#252528'),
                 borderWidth: 2,
                 borderRadius: 4,
@@ -129,13 +129,13 @@ function build() {
             // the tile is high, and the tile is resized by the user.
             responsive: false,
             maintainAspectRatio: false,
-            // Wie dick der Ring ist: die Mitte bleibt frei für die Zahl.
+            // How thick the ring is: the middle stays free for the number.
             cutout: '64%',
             animation: {duration: 350},
             layout: {padding: 4},
             plugins: {
-                // Die Legende baut die App selbst — sie kennt die Farben und
-                // die Zahlen der App.
+                // The app builds the legend itself — it knows the colours and
+                // the numbers of the app.
                 legend: {display: false},
                 tooltip: {
                     enabled: false,
@@ -169,7 +169,7 @@ onMounted(() => {
     observer.observe(box.value)
     fit()
 })
-// Neue Zahlen: der Ring wird neu gezeichnet.
+// New numbers: the ring is redrawn.
 watch(() => props.slices, build, {deep: true})
 watch(() => props.centerValue, () => chart?.update('none'))
 watch(() => props.centerLabel, () => chart?.update('none'))

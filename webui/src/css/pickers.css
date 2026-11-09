@@ -18,11 +18,11 @@
 .dropdown-trigger {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: .4375rem;
     width: 100%;
     min-width: 0;
     height: var(--control-h);
-    padding: 0 9px 0 10px;
+    padding: 0 .5625rem 0 .625rem;
     border: var(--border-w) solid var(--border-soft);
     border-radius: var(--r-sm);
     background: var(--surface);
@@ -37,7 +37,7 @@
 .dropdown-field :where(.dropdown-trigger) {
     height: auto;
     min-height: var(--control-h-lg);
-    padding: 7px 10px;
+    padding: .4375rem .625rem;
     background: var(--bg);
     border-color: var(--border);
     color: var(--text);
@@ -101,10 +101,10 @@
     position: fixed;
     z-index: var(--z-dropdown);
     width: max-content;
-    max-width: min(480px, 90vw);
-    max-height: 340px;
+    max-width: min(30rem, 90vw);
+    max-height: 21.25rem;
     overflow-y: auto;
-    padding: 5px;
+    padding: .3125rem;
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-md);
     background: var(--surface-2);
@@ -112,7 +112,7 @@
 }
 
 .dropdown-group {
-    padding: var(--s2) var(--gutter) 4px;
+    padding: var(--s2) var(--gutter) var(--s1);
     color: var(--text-faint);
     font-size: var(--fs-2xs);
     font-weight: var(--fw-semibold);
@@ -123,9 +123,9 @@
 .dropdown-item {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: .5625rem;
     width: 100%;
-    padding: 10px var(--gutter);
+    padding: .625rem var(--gutter);
     border: 0;
     border-radius: var(--r-sm);
     background: transparent;
@@ -167,8 +167,8 @@
 
 .dropdown-badge {
     flex: 0 0 auto;
-    min-width: 18px;
-    padding: 1px 6px;
+    min-width: 1.125rem;
+    padding: 1px .375rem;
     border-radius: var(--r-pill);
     background: var(--accent-strong);
     color: var(--text-on-accent);
@@ -212,17 +212,17 @@
 }
 
 .time-grid-hours {
-    grid-template-columns: repeat(4, minmax(36px, 1fr));
+    grid-template-columns: repeat(4, minmax(2.25rem, 1fr));
 }
 
 .time-grid-minutes {
-    grid-template-columns: repeat(3, minmax(36px, 1fr));
+    grid-template-columns: repeat(3, minmax(2.25rem, 1fr));
 }
 
 .time-option {
     border: 0;
     border-radius: var(--r-sm);
-    padding: 6px 8px;
+    padding: .375rem var(--s2);
     background: transparent;
     color: var(--text-muted);
     font-size: var(--fs-body);
@@ -252,7 +252,7 @@
 
 /* Date picker: a month grid in the same menu style. */
 .date-menu {
-    min-width: 280px;
+    min-width: 17.5rem;
     padding: var(--s2);
 }
 
@@ -277,7 +277,7 @@
 }
 
 .date-weekday {
-    padding: 4px 0;
+    padding: var(--s1) 0;
     color: var(--text-faint);
     font-size: var(--fs-2xs);
     font-weight: var(--fw-semibold);
@@ -287,8 +287,8 @@
 }
 
 .date-day {
-    width: 34px;
-    height: 30px;
+    width: 2.125rem;
+    height: 1.875rem;
     border: 0;
     border-radius: var(--r-sm);
     background: transparent;
@@ -343,15 +343,15 @@
 }
 
 .datetime-pair .time-select {
-    flex: 0 0 110px;
+    flex: 0 0 6.875rem;
     width: auto;
 }
 
 .datetime-pair .field-clear {
     flex: none;
     align-self: flex-end;
-    width: 28px;
-    height: 28px;
+    width: 1.75rem;
+    height: 1.75rem;
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-sm);
     color: var(--text-faint);

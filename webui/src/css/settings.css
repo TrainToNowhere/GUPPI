@@ -18,7 +18,7 @@
 .settings-layout {
     --tile-cols: 20;
     align-items: stretch;
-    min-height: calc(100vh - 190px);
+    min-height: calc(100vh - 11.875rem);
 }
 
 .settings-sidebar {
@@ -41,7 +41,7 @@
     font-weight: var(--fw-semibold);
     letter-spacing: var(--ls-label);
     text-transform: uppercase;
-    padding: 0 0 0 10px;
+    padding: 0 0 0 .625rem;
 }
 
 .settings-nav {
@@ -55,7 +55,7 @@
     display: block;
     width: 100%;
     text-align: left;
-    padding: 10px var(--gutter);
+    padding: .625rem var(--gutter);
     border: 0;
     border-radius: var(--r-md);
     background: transparent;
@@ -94,7 +94,7 @@
 .settings-nav-divider {
     height: var(--border-w);
     background: var(--border-soft);
-    margin: var(--gutter) 10px var(--s2);
+    margin: var(--gutter) .625rem var(--s2);
 }
 
 .settings-content .setting {
@@ -124,13 +124,13 @@
     color: var(--text-faint);
     font-size: var(--fs-base);
     line-height: var(--lh-meta);
-    margin-top: 3px;
+    margin-top: .1875rem;
 }
 
 .settings-content .setting-control {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: .375rem;
     min-width: 0;
 }
 
@@ -161,7 +161,7 @@
     border-radius: var(--r-sm);
     background: var(--bg);
     color: var(--text);
-    padding: 7px 10px;
+    padding: .4375rem .625rem;
     outline: none;
     font-size: var(--fs-content);
 }
@@ -180,7 +180,7 @@
 .settings-content .switch-control {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: .625rem;
 }
 
 .settings-content .switch-state {
@@ -232,7 +232,7 @@
 .setting {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: .375rem;
 }
 
 .setting label {
@@ -251,7 +251,7 @@
     border-radius: var(--r-sm);
     background: var(--bg);
     color: var(--text);
-    padding: 7px 10px;
+    padding: .4375rem .625rem;
     outline: none;
     font-size: var(--fs-content);
 }
@@ -293,7 +293,7 @@
 .field-wrap > input {
     flex: 1;
     min-width: 0;
-    padding-right: 34px;
+    padding-right: 2.125rem;
 }
 
 .field-wrap.boxed {
@@ -310,16 +310,16 @@
 .field-wrap.boxed .dropdown-trigger {
     border: 0;
     background: transparent;
-    padding-right: 34px;
+    padding-right: 2.125rem;
 }
 
 .field-wrap .field-icon {
     position: absolute;
-    right: 4px;
+    right: var(--s1);
     top: 50%;
     transform: translateY(-50%);
-    width: 26px;
-    height: 26px;
+    width: 1.625rem;
+    height: 1.625rem;
     display: inline-grid;
     place-items: center;
     border: 0;
@@ -340,13 +340,13 @@
 }
 
 .field-wrap .spinner {
-    width: 14px;
-    height: 14px;
+    width: .875rem;
+    height: .875rem;
 }
 
 .switch {
-    width: 34px;
-    height: 20px;
+    width: 2.125rem;
+    height: 1.25rem;
     border-radius: var(--r-pill);
     background: var(--neutral-800);
     position: relative;
@@ -357,13 +357,13 @@
 
 .switch::after {
     content: '';
-    width: 14px;
-    height: 14px;
+    width: .875rem;
+    height: .875rem;
     border-radius: var(--r-pill);
     background: var(--neutral-500);
     position: absolute;
-    top: 3px;
-    left: 3px;
+    top: .1875rem;
+    left: .1875rem;
     transition: var(--dur-mid) var(--ease);
 }
 
@@ -372,7 +372,7 @@
 }
 
 .switch.on::after {
-    left: 17px;
+    left: 1.0625rem;
     background: var(--text-on-accent);
 }
 
@@ -389,14 +389,14 @@
 
 /* The settings adapt to the width of the main area, not that of the
    window — otherwise the grid breaks when the chat opens. */
-@container (max-width: 1100px) {
+@container main (max-width: 1100px) { /* bp-main-wide */
     .settings-content .setting {
         grid-template-columns: 1fr;
         gap: var(--tile-gap);
     }
 }
 
-@container (max-width: 900px) {
+@container main (max-width: 900px) { /* bp-main-narrow */
     .settings-layout {
         min-height: 0;
     }
@@ -447,8 +447,4 @@
 
 .auto-screen input {
     accent-color: var(--accent-strong);
-}
-
-.secret-row .secret-toggle {
-    flex: 0 0 28px;
 }

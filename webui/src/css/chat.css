@@ -8,14 +8,6 @@
     width: 100%;
 }
 
-.chat-toolbar {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: var(--s2);
-    padding-bottom: var(--gutter);
-}
-
 .chat-messages {
     flex: 1;
     min-height: 0;
@@ -36,12 +28,12 @@
 }
 
 .bubble {
-    max-width: min(680px, var(--size-90));
+    max-width: min(42.5rem, var(--size-90));
     min-width: 0;
     background: var(--nav-active);
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-md);
-    padding: var(--gutter) var(--gutter) 42px;
+    padding: var(--gutter) var(--gutter) 2.625rem;
     position: relative;
     overflow-wrap: anywhere;
 }
@@ -79,7 +71,7 @@
 }
 
 .chat-request .kicker {
-    margin-bottom: 4px;
+    margin-bottom: var(--s1);
 }
 
 .chat-request-clause {
@@ -91,7 +83,7 @@
 }
 
 .chat-request .muted {
-    margin-top: 4px;
+    margin-top: var(--s1);
 }
 
 .research-sources {
@@ -145,8 +137,8 @@
 }
 
 .bubble-actions .icon-btn {
-    width: 28px;
-    height: 28px;
+    width: 1.75rem;
+    height: 1.75rem;
 }
 
 .bubble:hover .bubble-actions {
@@ -156,9 +148,9 @@
 .chat-composer {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--s1);
     min-width: 0;
-    padding: var(--s2) 10px 7px;
+    padding: var(--s2) .625rem .4375rem;
     background: var(--surface);
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-lg);
@@ -175,15 +167,15 @@
     display: block;
     width: 100%;
     min-width: 0;
-    min-height: 36px;
-    max-height: 200px;
+    min-height: 2.25rem;
+    max-height: 12.5rem;
     resize: none;
     overflow-y: hidden;
     border: 0;
     border-radius: var(--r-sm);
     background: transparent;
     color: var(--text);
-    padding: 5px 6px 2px;
+    padding: .3125rem .375rem 2px;
     outline: none;
     font-size: var(--fs-xl);
     line-height: var(--lh-badge);
@@ -216,7 +208,7 @@
 }
 
 .bubble.draft {
-    width: min(720px, var(--size-90));
+    width: min(45rem, var(--size-90));
     max-width: var(--size-90);
 }
 
@@ -230,7 +222,7 @@
     align-items: center;
     gap: var(--s2);
     margin: 0 0 var(--gutter);
-    padding: 6px var(--s2) 6px 10px;
+    padding: .375rem var(--s2) .375rem .625rem;
     border: var(--border-w) solid var(--accent-border);
     border-radius: var(--r-sm);
     background: var(--accent-soft);
@@ -260,25 +252,26 @@
     font-size: var(--fs-content);
 }
 
-.content-scroll.chat-scroll {
-    overflow: hidden;
-    padding: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
+/* --- Bubble states --- */
+.bubble-error {
+    color: var(--error);
 }
 
-.content-scroll.chat-scroll .chat-toolbar {
-    padding: var(--gutter) var(--tile-pad-x) 0;
+.bubble-status {
+    display: flex;
+    gap: .375rem;
+    align-items: center;
 }
 
-.content-scroll.chat-scroll .chat-messages {
-    padding: var(--s2) var(--tile-pad-x);
+/* Muted instead of the accent color of a kicker: open questions are a
+   note, not a highlight. */
+.bubble .chat-unresolved {
+    color: var(--text-muted);
 }
 
-.content-scroll.chat-scroll .chat-composer {
-    margin: 0 var(--tile-pad-x) var(--tile-pad-x);
-}
-
-.content-scroll.chat-scroll > .chat-view {
-    min-height: 0;
+/* The prompt behind an answer, shown in a modal for copying. */
+.modal .prompt-text {
+    width: 100%;
+    min-height: 16.25rem;
+    margin-top: var(--s2);
 }

@@ -166,8 +166,8 @@ async function undoMeetingSave() {
 </script>
 
 <template>
-  <!-- Der Editor in der rechten Spalte — gleicher Stil wie die Textanzeige:
-       Titel oben, Meta-Zeile darunter, Text unten. -->
+  <!-- The editor in the right column — same style as the text display:
+       title on top, meta row below, text at the bottom. -->
   <div v-if="inline" class="item-editor">
     <div class="modal item-editor-panel editor-panel">
       <div v-if="undoMessageId" class="meeting-save-banner">
@@ -242,7 +242,7 @@ async function undoMeetingSave() {
     </div>
   </div>
 
-  <!-- Der Editor als eigenes Fenster — der Kalender nutzt ihn so. -->
+  <!-- The editor as a window of its own — the calendar uses it this way. -->
   <div v-else class="modal-backdrop" @click.self="closeDialog()">
     <div class="modal">
       <button :title="t('action.close')" class="icon-btn modal-close" @click="closeDialog">
@@ -256,7 +256,7 @@ async function undoMeetingSave() {
           {{ t('action.undo') }}
         </button>
       </div>
-      <div v-if="isOccurrence" class="muted" style="margin-bottom:16px">{{ t('recurrence.edit.single') }}</div>
+      <div v-if="isOccurrence" class="muted occurrence-hint">{{ t('recurrence.edit.single') }}</div>
       <div class="form-grid">
         <div class="editor-main">
           <div class="setting priority-field"><label>{{ t('item.priority') }}</label>
@@ -292,7 +292,7 @@ async function undoMeetingSave() {
           </div>
           <div v-if="form.type === 'APPOINTMENT' && editing && originalDuration > 0"
                class="setting-row span keep-field">
-            <input v-model="keepDuration" style="accent-color:var(--accent-strong)" type="checkbox">
+            <input v-model="keepDuration" type="checkbox">
             <span class="muted">{{ t('item.duration.keep') }}</span>
           </div>
           <div v-if="form.type === 'APPOINTMENT' && !isOccurrence" class="setting span recurrence-field">

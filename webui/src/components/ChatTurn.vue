@@ -89,14 +89,14 @@ function copyText() {
   <div :class="{ failed: capture.status === 'FAILED' }" class="turn">
     <div :class="{ draft: summary.meeting, 'bubble-openable': entryId }" class="bubble" @click="onBubbleClick">
       <template v-if="capture.status === 'FAILED'">
-        <div style="color:var(--error)">{{ t('chat.failed', {error: capture.error_message || '?'}) }}</div>
+        <div class="bubble-error">{{ t('chat.failed', {error: capture.error_message || '?'}) }}</div>
         <button v-if="capture.raw_text.trim()" class="btn ghost" @click="emit('retry', capture.id)">
           <Icon :size="16" name="refresh"/>
           {{ t('chat.retry') }}
         </button>
       </template>
       <template v-else-if="['PENDING','PROCESSING','TRANSCRIBING'].includes(capture.status)">
-        <div style="display:flex;gap:6px;align-items:center"><span class="spinner"></span><span class="muted">{{
+        <div class="bubble-status"><span class="spinner"></span><span class="muted">{{
             capture.status === 'TRANSCRIBING' ? (capture.mode === 'MEETING' ? t('meeting.transcribing') : t('voice.transcribing')) : t('chat.processing')
           }}</span></div>
         <div class="streaming">{{ store.liveText }}</div>
@@ -112,8 +112,8 @@ function copyText() {
       </template>
       <template v-else>
         <MarkdownContent v-if="summary.answer" :source="summary.answer"/>
-        <!-- Die Anfrage hinter der Frage: sie steht in der Antwort und ist
-             ausführbar — sie läuft gegen die Datenbank, nicht gegen ein Modell. -->
+        <!-- The query behind the question: it is part of the answer and can be
+             run — it runs against the database, not against a model. -->
         <div v-if="summary.query" class="chat-request">
           <div class="kicker">{{ t('chat.request') }}</div>
           <code class="chat-request-clause">{{ summary.query }}</code>
@@ -153,8 +153,8 @@ function copyText() {
             {{ change.reason || change.action }}
           </div>
         </template>
-        <!-- Die Recherche, die von selbst lief: das Ergebnis steht in den
-             Notizen des Eintrags — und hier, damit man es nicht suchen muss. -->
+        <!-- The research that ran on its own: the result is in the entry's
+             notes — and here, so nobody has to look for it. -->
         <template v-if="summary.research">
           <div class="kicker">{{ t('chat.research') }}</div>
           <div v-if="summary.research.query" class="muted">{{
@@ -170,7 +170,7 @@ function copyText() {
           <div class="muted">{{ t('chat.research.note', {title: summary.research.title || ''}) }}</div>
         </template>
         <template v-if="summary.unresolved?.length">
-          <div class="kicker" style="color:var(--text-muted)">{{
+          <div class="kicker chat-unresolved">{{
               t('chat.unresolved', {n: summary.unresolved.length})
             }}
           </div>

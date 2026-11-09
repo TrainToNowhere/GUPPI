@@ -42,7 +42,7 @@ table.list tr:last-child td {
 .memory-row-block {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--s1);
     margin-bottom: var(--gutter);
 }
 
@@ -71,15 +71,8 @@ table.list tr:last-child td {
     color: var(--error);
 }
 
-.memory-row {
-    display: flex;
-    align-items: center;
-    gap: var(--gutter);
-    margin-bottom: var(--s2);
-}
-
 .memory-bar {
-    height: 6px;
+    height: .375rem;
     background: var(--border-soft);
     border-radius: var(--r-pill);
     flex: 1;
@@ -115,7 +108,7 @@ table.list tr:last-child td {
     color: var(--text-muted);
     font-size: var(--fs-md);
     line-height: var(--lh-snug);
-    margin-top: 3px;
+    margin-top: .1875rem;
 }
 
 .inference-stat .lbl {
@@ -127,7 +120,7 @@ table.list tr:last-child td {
 }
 
 .inference-stat .num {
-    margin-top: 7px;
+    margin-top: .4375rem;
     font-size: var(--fs-stat-xl);
     font-weight: var(--fw-bold);
     line-height: var(--lh-stat);
@@ -141,7 +134,7 @@ table.list tr:last-child td {
 }
 
 .inference-stat .stat-note {
-    margin-top: 7px;
+    margin-top: .4375rem;
     color: var(--text-muted);
     font-size: var(--fs-md);
     line-height: var(--lh-tight);
@@ -160,7 +153,7 @@ table.list tr:last-child td {
     display: inline-flex;
     align-items: center;
     gap: var(--s2);
-    padding: var(--s2) 14px;
+    padding: var(--s2) .875rem;
     border: var(--border-w) solid var(--border-soft);
     border-radius: var(--r-pill);
     background: var(--surface);
@@ -214,7 +207,7 @@ table.list tr:last-child td {
 .type-bar-row {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: .3125rem;
     margin: 0;
     padding: 0 0 var(--gutter);
 }
@@ -256,16 +249,8 @@ table.list tr:last-child td {
     font-size: var(--fs-xs);
 }
 
-.type-chip {
-    display: inline-block;
-    padding: 2px 9px;
-    border-radius: var(--r-pill);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-}
-
 .type-bar {
-    height: 7px;
+    height: .4375rem;
     background: var(--border-soft);
     border-radius: var(--r-pill);
     overflow: hidden;
@@ -292,7 +277,7 @@ table.list tr:last-child td {
     /* The ring gets a part of the width; how big it becomes decides the
        height of the tile. */
     flex: 0 0 42%;
-    min-width: 140px;
+    min-width: 8.75rem;
 }
 
 .donut {
@@ -311,7 +296,7 @@ table.list tr:last-child td {
     display: flex;
     gap: var(--s2);
     align-items: baseline;
-    padding: 5px 9px;
+    padding: .3125rem .5625rem;
     border-radius: var(--r-sm);
     background: var(--surface-2);
     border: var(--border-w) solid var(--border);
@@ -331,12 +316,12 @@ table.list tr:last-child td {
 
 .pie-legend {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11.875rem, 1fr));
     align-content: center;
     gap: var(--s2) var(--tile-gap);
     flex: 1;
     min-width: 0;
-    max-width: 620px;
+    max-width: 38.75rem;
 }
 
 .pie-legend-row {
@@ -385,19 +370,14 @@ table.list tr:last-child td {
     padding-top: 0;
 }
 
-@container (max-width: 900px) {
+@container main (max-width: 900px) { /* bp-main-narrow */
     .category-list {
         grid-template-columns: 1fr;
     }
 }
 
-.type-bar-sub {
-    color: var(--text-faint);
-    font-size: var(--fs-xs);
-}
-
 .type-bar-row.uncategorised {
-    padding-top: 10px;
+    padding-top: .625rem;
     margin-top: 2px;
     border-top: var(--border-w) dashed var(--border-soft) !important;
 }
@@ -417,8 +397,8 @@ table.list tr:last-child td {
 
 .credit-ring {
     position: relative;
-    width: 132px;
-    height: 132px;
+    width: 8.25rem;
+    height: 8.25rem;
     flex: 0 0 auto;
 }
 
@@ -490,7 +470,7 @@ table.list tr:last-child td {
 }
 
 .credits-figure .num {
-    margin-top: 6px;
+    margin-top: .375rem;
     font-size: var(--fs-stat-md);
     font-weight: var(--fw-bold);
     line-height: var(--lh-stat);
@@ -512,7 +492,7 @@ table.list tr:last-child td {
     font-size: var(--fs-xs);
 }
 
-@container (max-width: 900px) {
+@container main (max-width: 900px) { /* bp-main-narrow */
     .credits-body {
         flex-direction: column;
         align-items: flex-start;
@@ -534,7 +514,7 @@ table.list tr:last-child td {
 }
 
 .budget-figure {
-    padding-left: 11px;
+    padding-left: .6875rem;
     border-left: var(--border-w-strong) solid var(--tone, var(--accent-500));
 }
 
@@ -547,7 +527,7 @@ table.list tr:last-child td {
 }
 
 .budget-figure .num {
-    margin-top: 6px;
+    margin-top: .375rem;
     font-size: var(--fs-stat-md);
     font-weight: var(--fw-bold);
     line-height: var(--lh-stat);
@@ -556,32 +536,23 @@ table.list tr:last-child td {
 }
 
 .budget-figure .stat-note {
-    margin-top: 6px;
+    margin-top: .375rem;
     color: var(--text-muted);
     font-size: var(--fs-sm);
 }
 
 .token-chart-plot {
     display: grid;
-    grid-template-columns: minmax(44px, var(--size-10)) minmax(0, 1fr);
-    gap: 10px;
-}
-
-.token-chart .chart-plot {
-    width: 100%;
-    height: 150px;
+    grid-template-columns: minmax(2.75rem, var(--size-10)) minmax(0, 1fr);
+    gap: .625rem;
 }
 
 .token-chart-y {
-    height: 150px;
-}
-
-.token-chart .chart-labels {
-    margin-left: 72px;
+    height: 9.375rem;
 }
 
 .token-bars {
-    height: 150px;
+    height: 9.375rem;
 }
 
 .token-bar {
@@ -600,12 +571,12 @@ table.list tr:last-child td {
 
 .token-bar .in {
     background: var(--data-1);
-    border-radius: 0 0 3px 3px;
+    border-radius: 0 0 .1875rem .1875rem;
 }
 
 .token-bar .out {
     background: var(--data-2);
-    border-radius: 3px 3px 0 0;
+    border-radius: .1875rem .1875rem 0 0;
 }
 
 .token-bar:hover .in {
@@ -637,7 +608,7 @@ table.list tr:last-child td {
 .model-matrix .model-name {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: .4375rem;
 }
 
 .model-matrix .model-dot {
@@ -662,8 +633,8 @@ table.list tr:last-child td {
 }
 
 .legend-swatch {
-    width: 10px;
-    height: 10px;
+    width: .625rem;
+    height: .625rem;
     border-radius: 2px;
     display: inline-block;
 }
@@ -671,14 +642,14 @@ table.list tr:last-child td {
 .memory-row-block {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: .3125rem;
     margin: 0;
-    padding: 0 0 14px;
+    padding: 0 0 .875rem;
 }
 
 .memory-row-block + .memory-row-block {
     border-top: var(--border-w) solid var(--border-soft);
-    padding-top: 14px;
+    padding-top: .875rem;
 }
 
 .memory-row-block:last-child {
@@ -712,7 +683,7 @@ table.list tr:last-child td {
 }
 
 .memory-bar {
-    height: 6px;
+    height: .375rem;
     background: var(--border-soft);
     border-radius: var(--r-pill);
     overflow: hidden;
@@ -744,22 +715,14 @@ table.list tr:last-child td {
 .chart-legend {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: .375rem;
     color: var(--text-muted);
     font-size: var(--fs-md);
     flex-wrap: wrap;
 }
 
-.legend-bars {
-    width: 10px;
-    height: 10px;
-    background: var(--accent);
-    border-radius: 2px;
-    display: inline-block;
-}
-
 .legend-line {
-    width: 16px;
+    width: 1rem;
     height: 2px;
     background: var(--accent-300);
     display: inline-block;
@@ -775,13 +738,13 @@ table.list tr:last-child td {
 
 .chart-body {
     display: grid;
-    grid-template-columns: minmax(34px, var(--size-05)) minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: minmax(2.125rem, var(--size-05)) minmax(0, 1fr);
+    gap: .625rem;
     padding: var(--header-pad-y) var(--header-pad-y) 0;
 }
 
 .chart-y {
-    height: 190px;
+    height: 11.875rem;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -793,7 +756,7 @@ table.list tr:last-child td {
 
 .chart-plot {
     position: relative;
-    height: 190px;
+    height: 11.875rem;
     min-width: 0;
 }
 
@@ -819,14 +782,14 @@ table.list tr:last-child td {
 .bars-wrap {
     display: flex;
     gap: 2px;
-    height: 190px;
+    height: 11.875rem;
     align-items: flex-end;
 }
 
 .bars-wrap .bar {
     flex: 1;
     background: var(--accent-line);
-    border-radius: 3px 3px 0 0;
+    border-radius: .1875rem .1875rem 0 0;
     min-height: 2px;
 }
 
@@ -857,7 +820,7 @@ table.list tr:last-child td {
 .chart-labels {
     display: flex;
     gap: 2px;
-    margin: 6px var(--header-pad-y) 0 62px;
+    margin: .375rem var(--header-pad-y) 0 3.875rem;
 }
 
 .chart-labels span {
@@ -873,43 +836,15 @@ table.list tr:last-child td {
     flex: 1;
 }
 
-.inference-table .model-name {
-    color: var(--text);
-    font-size: var(--fs-content);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.inference-table .features {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.inference-table .table-wrap {
-    padding-top: var(--s2);
-}
-
-.inference-table th {
-    color: var(--text-muted);
-}
-
-.inference-table th.num, .inference-table td.num-cell {
-    text-align: right;
-}
-
 .num-cell {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
 .mini-bar {
-    width: 62px;
-    height: 3px;
-    margin: 4px 0 0 auto;
+    width: 3.875rem;
+    height: .1875rem;
+    margin: var(--s1) 0 0 auto;
     border-radius: var(--r-pill);
     background: var(--border);
     overflow: hidden;
@@ -942,7 +877,7 @@ table.list tr:last-child td {
 .inference-live {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: .375rem;
     color: var(--text-muted);
     font-size: var(--fs-md);
 }
@@ -950,10 +885,10 @@ table.list tr:last-child td {
 /* The history list is a grid: time, function, model, status, duration. */
 .recent-head {
     display: grid;
-    grid-template-columns: minmax(72px, var(--size-10)) minmax(0, 1fr) minmax(64px, var(--size-10)) minmax(32px, var(--size-05)) minmax(40px, var(--size-10));
+    grid-template-columns: minmax(4.5rem, var(--size-10)) minmax(0, 1fr) minmax(4rem, var(--size-10)) minmax(2rem, var(--size-05)) minmax(2.5rem, var(--size-10));
     gap: var(--s2);
     align-items: center;
-    padding: 0 0 7px;
+    padding: 0 0 .4375rem;
     border-bottom: var(--border-w) solid var(--border-soft);
     color: var(--text-faint);
     font-size: var(--fs-xs);
@@ -967,7 +902,7 @@ table.list tr:last-child td {
 
 .recent-row {
     display: grid;
-    grid-template-columns: minmax(72px, var(--size-10)) minmax(0, 1fr) minmax(64px, var(--size-10)) minmax(32px, var(--size-05)) minmax(40px, var(--size-10));
+    grid-template-columns: minmax(4.5rem, var(--size-10)) minmax(0, 1fr) minmax(4rem, var(--size-10)) minmax(2rem, var(--size-05)) minmax(2.5rem, var(--size-10));
     gap: var(--s2);
     align-items: center;
     padding: var(--s2) 0;
@@ -1035,7 +970,7 @@ table.list tr:last-child td {
    fill their tile instead of having a fixed height. */
 .gs-board {
     margin-top: var(--s2);
-    min-height: 120px;
+    min-height: 7.5rem;
 }
 
 /* The tile carries the edge: no border, no shadow — the frame
@@ -1055,8 +990,11 @@ table.list tr:last-child td {
     height: 100%;
 }
 
+/* No shadow: GridStack rounds a tile's slot up to whole rows, and the
+   shadow would show as a dark band in the leftover space below. */
 .gs-board .tile {
     position: relative;
+    box-shadow: none;
 }
 
 /* The content of a fixed tile scrolls inside instead of bursting the
@@ -1076,8 +1014,8 @@ table.list tr:last-child td {
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    min-height: 38px;
-    max-height: 38px;
+    min-height: 2.375rem;
+    max-height: 2.375rem;
 }
 
 .gs-board .inference-stat .stat-note {
@@ -1090,14 +1028,14 @@ table.list tr:last-child td {
    controls look the same everywhere and nothing is in the way. */
 .gs-grip {
     position: absolute;
-    top: 5px;
-    right: 5px;
+    top: .3125rem;
+    right: .3125rem;
     z-index: 3;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 1.25rem;
+    height: 1.25rem;
     border-radius: var(--r-sm);
     color: var(--text-faint);
     cursor: grab;
@@ -1121,7 +1059,7 @@ table.list tr:last-child td {
 
 /* The tile header needs room for the handle. */
 .gs-board .tile-head {
-    padding-right: 30px;
+    padding-right: 1.875rem;
 }
 
 /* The charts fill their tile: the height comes from the grid, not

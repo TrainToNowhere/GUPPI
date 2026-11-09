@@ -4,21 +4,21 @@ import {closeEditor, store, t} from '../store'
 import ItemDetail from './ItemDetail.vue'
 import ItemEditorView from '../views/ItemEditorView.vue'
 
-// Der Editor ist eine Spalte des Arbeitsbereichs, wie Chat und Suche: die
-// Liste bleibt eine Liste, der Eintrag steht daneben. Kein X-Knopf — der
-// Editor gehört zur Liste, Escape oder ein zweiter Klick auf den Eintrag
-// schließt ihn.
+// The editor is a column of the workspace, like chat and search: the
+// list stays a list, the entry stands next to it. No X button — the
+// editor belongs to the list; Escape or a second click on the entry
+// closes it.
 //
-// Mit der Liste steht der Editor immer: ist noch kein Eintrag gewählt,
-// wartet die Spalte auf einen. Ohne Liste (Übersicht, Einstellungen) öffnet
-// der Editor nur, wenn ein Eintrag offen ist.
+// With the list the editor always stands: if no entry is chosen yet,
+// the column waits for one. Without a list (overview, settings) the
+// editor only opens when an entry is open.
 const editor = computed(() => store.editor || {open: false, item: null, mode: 'detail', type: 'TASK'})
 const isNew = computed(() => editor.value.mode === 'new')
 
 function onKeydown(event) {
   if (event.key !== 'Escape') return
   if (!editor.value.open) return
-  // Das Detailfeld behandelt Escape selbst, solange es bearbeitet wird.
+  // The detail field handles Escape itself while it is being edited.
   if (editor.value.mode === 'detail') return
   closeEditor()
 }
@@ -32,7 +32,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     <div class="editor-tile-body">
       <ItemEditorView v-if="isNew" inline/>
       <ItemDetail v-else-if="editor.item" :item="editor.item"/>
-      <!-- Noch kein Eintrag gewählt: die Spalte wartet. -->
+      <!-- No entry chosen yet: the column waits. -->
       <div v-else class="item-detail-placeholder">{{ t('list.detail.placeholder') }}</div>
     </div>
   </section>

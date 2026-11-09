@@ -286,8 +286,8 @@ watch(() => store.dataTick, load)
 
 <template>
   <div v-if="data" class="stats-page">
-    <!-- Die zwei Dashboards: Inhalt und Infrastruktur. Getrennt, weil sie
-         verschiedene Fragen beantworten und verschiedene Leute lesen. -->
+    <!-- The two dashboards: content and infrastructure. Separate because they
+         answer different questions and are read by different people. -->
     <div class="stats-tabs">
       <button :class="{ active: tab === 'content' }" class="stats-tab" @click="tab = 'content'">
         <span class="tab-dot" style="background: var(--data-2)"></span>
@@ -304,7 +304,7 @@ watch(() => store.dataTick, load)
     </div>
 
     <!-- ============================================================ -->
-    <!-- Dashboard 1: Wissensbasis & Produktivität                   -->
+    <!-- Dashboard 1: Knowledge base & productivity                 -->
     <!-- ============================================================ -->
     <GridBoard v-if="tab === 'content'"
                ref="board"
@@ -375,7 +375,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- Links: granulare Aufteilung nach Typ -->
+      <!-- Left: granular breakdown by type -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="by-type" gs-w="12" gs-h="18" gs-min-w="6"
            gs-size-to-content="false">
         <div class="grid-stack-item-content">
@@ -407,7 +407,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- Rechts: Gewichtung nach Top-Kategorien -->
+      <!-- Right: weighting by top categories -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="by-category" gs-w="8" gs-h="8" gs-min-w="6">
         <div class="grid-stack-item-content">
           <div class="tile tile--flush inference-card">
@@ -447,14 +447,14 @@ watch(() => store.dataTick, load)
     </GridBoard>
 
     <!-- ============================================================ -->
-    <!-- Dashboard 2: KI-Infrastruktur & Performance                 -->
+    <!-- Dashboard 2: AI infrastructure & performance               -->
     <!-- ============================================================ -->
     <GridBoard v-else
                ref="board"
                class="stats-kpis"
                storage-key="guppi.stats.infrastructure"
                :defaults="INFRA_LAYOUT">
-      <!-- --- Finanz & Budget (oben) ------------------------------- -->
+      <!-- --- Finance & budget (top) ------------------------------- -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="credits" gs-w="10" gs-h="8" gs-min-w="6">
         <div class="grid-stack-item-content">
           <div class="tile tile--flush inference-card credits-card">
@@ -549,7 +549,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- --- Live-Performance (Mitte) ----------------------------- -->
+      <!-- --- Live performance (middle) ---------------------------- -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="kpi-calls" gs-w="4" gs-h="7" gs-min-w="2">
         <div class="grid-stack-item-content">
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-1)">
@@ -608,7 +608,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- Verlauf: Token und Kosten je Tag -->
+      <!-- History: tokens and costs per day -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="tokens-chart" gs-w="12" gs-h="15" gs-min-w="6"
            gs-size-to-content="false">
         <div class="grid-stack-item-content">
@@ -664,7 +664,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- Anfragen der letzten 24 Stunden -->
+      <!-- Requests of the last 24 hours -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="calls-chart" gs-w="8" gs-h="15" gs-min-w="6"
            gs-size-to-content="false">
         <div class="grid-stack-item-content">
@@ -710,7 +710,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- --- Modell-Matrix & Historie (unten) ---------------------- -->
+      <!-- --- Model matrix & history (bottom) ---------------------- -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="model-matrix" gs-w="20" gs-min-w="10">
         <div class="grid-stack-item-content">
           <div class="tile tile--flush inference-card">
@@ -783,7 +783,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- Letzte Aufrufe -->
+      <!-- Recent calls -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="recent" gs-w="12" gs-min-w="6">
         <div class="grid-stack-item-content">
           <div class="tile tile--flush inference-card inference-recent">
@@ -813,7 +813,7 @@ watch(() => store.dataTick, load)
         </div>
       </div>
 
-      <!-- Hardware: kompakt am Rand -->
+      <!-- Hardware: compact at the edge -->
       <div class="grid-stack-item" gs-auto-position="true" gs-id="memory" gs-w="8" gs-h="6" gs-min-w="5">
         <div class="grid-stack-item-content">
           <div class="tile tile--flush inference-card inference-memory-card">

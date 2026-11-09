@@ -5,6 +5,7 @@
 
 html {
     color-scheme: dark;
+    font-size: var(--root-size);
 }
 
 html, body {
@@ -58,10 +59,10 @@ select {
     -webkit-appearance: none;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c4bbb1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
-    background-position: calc(100% - 10px) 50%;
-    background-size: 12px 12px;
+    background-position: calc(100% - .625rem) 50%;
+    background-size: .75rem .75rem;
     background-repeat: no-repeat;
-    padding-right: 30px !important;
+    padding-right: 1.875rem !important;
 }
 
 select option, select optgroup {
@@ -119,7 +120,7 @@ a {
 
 ::-webkit-scrollbar {
     width: var(--scrollbar-w);
-    height: 50px;
+    height: 3.125rem;
 }
 
 ::-webkit-scrollbar-thumb {

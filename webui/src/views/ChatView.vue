@@ -521,7 +521,7 @@ onUnmounted(() => {
 <template>
   <div class="chat-view">
     <div ref="messagesEl" class="chat-messages">
-      <div v-if="!turns.length" class="empty" style="text-align:center">
+      <div v-if="!turns.length" class="empty">
         {{ t('chat.empty', {mode: t(`chat.mode.${mode}`)}) }}
       </div>
       <ChatTurn v-for="turn in turns" :key="turn.capture.id" :turn="turn" @copy="copy" @delete="deleteTurn"
@@ -560,7 +560,7 @@ onUnmounted(() => {
       <div class="modal">
         <h2>{{ t('tasks.prompt.title') }}</h2>
         <div class="muted">{{ t('tasks.prompt.hint') }}</div>
-        <textarea style="width:100%;min-height:260px;margin-top:8px">{{ promptText }}</textarea>
+        <textarea class="prompt-text">{{ promptText }}</textarea>
         <div class="modal-actions">
           <button class="btn secondary" @click="promptText = ''">{{ t('action.close') }}</button>
           <button class="btn primary" @click="copy(promptText); promptText = ''">{{ t('action.copy') }}</button>

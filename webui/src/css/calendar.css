@@ -55,9 +55,10 @@
     border-radius: var(--tile-radius);
     box-shadow: var(--tile-shadow);
     overflow: hidden;
-    min-height: 120px;
+    min-height: 7.5rem;
     display: flex;
     flex-direction: column;
+    container: agenda-day / inline-size;
 }
 
 .agenda-day > .agenda-item:last-child {
@@ -73,7 +74,7 @@
 }
 
 .agenda-day-head {
-    padding: 10px var(--gutter);
+    padding: .625rem var(--gutter);
     border-bottom: var(--border-w) solid var(--border-soft);
     display: flex;
     align-items: baseline;
@@ -102,7 +103,7 @@
 .agenda-day.today .date {
     background: var(--accent-surface);
     color: var(--text-on-accent);
-    padding: 0 9px;
+    padding: 0 .5625rem;
     border-radius: var(--r-pill);
     font-weight: var(--fw-bold);
     font-size: var(--fs-md);
@@ -113,9 +114,9 @@
    close together and the timestamp barely stood apart from the title. */
 .agenda-item {
     display: grid;
-    grid-template-columns: minmax(44px, var(--size-20)) minmax(0, 1fr);
+    grid-template-columns: minmax(2.75rem, var(--size-20)) minmax(0, 1fr);
     column-gap: var(--grid-gap-sm);
-    padding: 10px var(--gutter);
+    padding: .625rem var(--gutter);
     border-bottom: var(--border-w) solid var(--border-soft);
     cursor: pointer;
     align-items: flex-start;
@@ -161,8 +162,8 @@
 .agenda-allday {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 6px var(--s2);
+    gap: var(--s1);
+    padding: .375rem var(--s2);
 }
 
 .allday-title {
@@ -175,7 +176,7 @@
 
 .agenda-empty {
     color: var(--text-faint);
-    padding: 4px var(--gutter) var(--gutter);
+    padding: var(--s1) var(--gutter) var(--gutter);
 }
 
 .agenda-item .atitle {
@@ -202,21 +203,21 @@
 
 .agenda-item > .recurrence-badge {
     position: absolute;
-    right: 5px;
-    top: 7px;
+    right: .3125rem;
+    top: .4375rem;
 }
 
 .agenda-item > .row-delete {
     position: absolute;
-    right: 3px;
-    top: 5px;
+    right: .1875rem;
+    top: .3125rem;
     background: var(--surface);
 }
 
 .row-delete {
-    width: 24px;
-    height: 24px;
-    flex: 0 0 24px;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: 0 0 1.5rem;
     opacity: 0;
 }
 
@@ -227,12 +228,12 @@
 .recurrence-badge {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: .1875rem;
     height: var(--row-line);
     background: var(--accent-strong);
     color: var(--text-on-accent);
     border-radius: var(--r-pill);
-    padding: 0 7px;
+    padding: 0 .4375rem;
     font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
     white-space: nowrap;
@@ -243,10 +244,10 @@
     color: var(--accent-200);
     border-radius: var(--r-sm);
     font-size: var(--fs-md);
-    padding: 3px var(--s2);
+    padding: .1875rem var(--s2);
     cursor: pointer;
     display: flex;
-    gap: 6px;
+    gap: .375rem;
     align-items: center;
 }
 
@@ -256,7 +257,7 @@
 
 /* The views adapt to the width of the main area, not of the window;
    otherwise the grid breaks as soon as the chat panel is open. */
-@container (max-width: 900px) {
+@container main (max-width: 900px) { /* bp-main-narrow */
     .agenda-week {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -267,7 +268,7 @@
 
     .agenda-item {
         grid-template-columns: var(--size-20) minmax(0, 1fr);
-        padding: 10px 34px 10px 14px;
+        padding: .625rem 2.125rem .625rem .875rem;
     }
 
     .agenda-item > div {
@@ -277,12 +278,37 @@
 
     .agenda-time {
         flex-direction: row;
-        gap: 4px;
+        gap: var(--s1);
         white-space: nowrap;
     }
 
     .agenda-time-end::before {
         content: '–';
-        margin-right: 4px;
+        margin-right: var(--s1);
+    }
+}
+
+/* Narrow day columns (laptop windows): the time moves above the title, so
+   the title gets the full column width instead of breaking inside words. */
+@container agenda-day (max-width: 200px) { /* bp-day-narrow */
+    .agenda-item {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 2px;
+    }
+
+    .agenda-item > div {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .agenda-time {
+        flex-direction: row;
+        gap: var(--s1);
+        white-space: nowrap;
+    }
+
+    .agenda-time-end::before {
+        content: '–';
+        margin-right: var(--s1);
     }
 }

@@ -6,6 +6,10 @@
    size; fixed values only where a surface needs a minimum width
    (SidebarView, chat panel).
 
+   SIZES ARE IN rem: they follow --root-size, which shrinks from 16px on
+   wide windows to 14px on small laptop windows. Hairlines (<= 2px),
+   shadows and container/media query breakpoints stay in px.
+
    ALL RECURRING VALUES LIVE IN THE ":root" BLOCKS — colors, grid,
    spacing, radii, borders, typography, controls, motion and layers.
    Everything else only references these variables.
@@ -13,7 +17,31 @@
    Sections live in separate files; see style.css for the import order.
    ========================================================================= */
 
+/* --- Breakpoints ------------------------------------------------------
+   CSS does not allow custom properties in @media/@container conditions, so
+   the breakpoints cannot be variables. This is the one list of them; every
+   query carries its name as a comment (grep for "bp-"). Change a value
+   here and in all queries of that name.
+
+   Containers: "main" is the main area (layout.css), "agenda-day" one day
+   column of the week calendar (calendar.css). Container queries follow the
+   width of the area, not of the window, so an open chat panel counts.
+
+   name               query                                   used for
+   bp-main-wide       @container main (max-width: 1100px)     settings: one column per setting
+   bp-main-narrow     @container main (max-width: 900px)      views stack: calendar, overview, lists,
+                                                              settings, stats, page header, editor dialog
+   bp-main-compact    @container main (max-width: 600px)      dialog fields in one column
+   bp-window-narrow   @media (max-width: 760px)               workspace columns stack; dialog fields
+   bp-day-narrow      @container agenda-day (max-width: 200px) calendar: time above the title
+   ------------------------------------------------------------------------- */
+
 :root {
+    /* --- Root size: the whole UI scales with it --------------------------
+       16px from a 1600px wide window up, 14px at 1066px and below, linear
+       in between. rem inside clamp() refers to the browser default (16px). */
+    --root-size: clamp(.875rem, .625rem + .375vw, 1rem);
+
     /* --- Colors: surfaces: backgrounds of windows, cards and fields --- */
     --bg: #1E2022; /* main window surface */
     --surface: #252528; /* cards, lists, panels */
@@ -39,12 +67,7 @@
     --accent-100: #fbf5ee; /* lightest accent step */
     --accent-200: #f3e7d8;
     --accent-300: #e6cfb4;
-    --accent-400: #d5b28b;
     --accent-500: #b98a5f;
-    --accent-600: #a6744b;
-    --accent-700: #83593b;
-    --accent-800: #5a3d29;
-    --accent-900: #35261b;
 
     /* --- Colors: data colors: the chart palette -------------------
      The accent color alone can only distinguish one series. The dashboard
@@ -58,16 +81,6 @@
     --data-6: #4fd1c5; /* turquoise */
     --data-7: #f2b3c6; /* pink */
     --data-8: #9fb4ff; /* lavender blue */
-    /* The soft counterparts: the same colors with low opacity, for
-     areas, area bars and labels. */
-    --data-1-soft: rgba(110, 168, 254, .16);
-    --data-2-soft: rgba(121, 214, 160, .16);
-    --data-3-soft: rgba(224, 164, 88, .16);
-    --data-4-soft: rgba(199, 146, 234, .16);
-    --data-5-soft: rgba(242, 139, 130, .16);
-    --data-6-soft: rgba(79, 209, 197, .16);
-    --data-7-soft: rgba(242, 179, 198, .16);
-    --data-8-soft: rgba(159, 180, 255, .16);
 
     /* --- Colors: borders and dividers --- */
     --border: #545454; /* visible borders */
@@ -89,7 +102,6 @@
     --warning: #d9b47e; /* warning, medium priority */
     --warning-soft: rgba(217, 180, 126, .12);
     --warning-border: rgba(217, 180, 126, .25);
-    --warning-deep: #3b3022;
     --success: #9fae8b; /* confirmations */
 
     /* --- Colors: type dots in the lists --- */
@@ -101,14 +113,11 @@
     --type-note: #9e958a;
 
     /* --- Colors: neutral ramp: grays for borders and surfaces --- */
-    --neutral-200: #e8e2da;
     --neutral-300: #d6cec4;
     --neutral-400: #b9b0a5;
     --neutral-500: #9e958a;
-    --neutral-600: #80786f;
     --neutral-700: #625c55;
     --neutral-800: #46413c;
-    --neutral-900: #302c28;
 
     /* --- Colors: overlay and gradients --- */
     --backdrop: rgba(8, 8, 12, .66); /* dimming behind dialogs */
@@ -120,7 +129,6 @@
     --shadow-md: 0 12px 32px rgba(0, 0, 0, .5); /* menus, toasts */
     --shadow-lg: 0 22px 48px -12px rgba(0, 0, 0, .55); /* dropdown panel */
     --shadow-panel: 0px 18px 18px 0px rgba(0, 0, 0, 0.3); /* cards and sidebars */
-    --shadow-tile: 0 2px 8px rgba(0, 0, 0, .30); /* small tiles such as calendar days */
 
     /* --- Grid: size scale --------------------------------------------
      All widths and heights follow the same scheme: 5 % to 90 %.
@@ -132,10 +140,7 @@
     --size-20: 20%;
     --size-25: 25%;
     --size-30: 30%;
-    --size-40: 40%;
     --size-50: 50%;
-    --size-60: 60%;
-    --size-75: 75%;
     --size-90: 90%;
 
     /* --- Grid: app proportions -------------------------------------
@@ -144,19 +149,18 @@
     --grid-gap-xs: var(--s2); /* gap between two values */
     --grid-gap-sm: var(--s4); /* gap within a row */
     --grid-gap: var(--s6); /* gap between the columns */
-    --grid-gap-xl: var(--s8); /* gap between the columns */
-    --list: var(--size-25); /* list on the left in list views */
+    --list: max(22rem, var(--size-25)); /* list on the left in list views; never narrower than its filters */
     --chat-track: var(--size-30); /* chat panel as tile */
     --search-track: var(--size-30); /* search panel as tile */
-    --sidebar: 50px; /* left sidebar */
-    --titlebar: 40px; /* title bar */
+    --sidebar: 3.125rem; /* left sidebar */
+    --titlebar: 2.5rem; /* title bar */
 
     /* --- Grid: surface padding ------------------------------ */
-    --content-pad-x: 28px;
-    --content-pad-y: 16px;
-    --content-pad-bottom: 96px;
-    --header-pad-y: 18px;
-    --header-pad-bottom: 16px;
+    --content-pad-x: 1.75rem;
+    --content-pad-y: 1rem;
+    --content-pad-bottom: 6rem;
+    --header-pad-y: 1.125rem;
+    --header-pad-bottom: 1rem;
     --gutter: var(--s3); /* compact spacing within a surface */
     --row-pad-y: var(--s4); /* vertical padding of a list row */
     --row-pad-y-compact: var(--s2); /* vertical padding of a row in a tile */
@@ -200,25 +204,25 @@
     --shell-margin-y: var(--s3);
     --shell-margin-bottom: var(--s6);
 
-    --modal-width: 1200px;
-    --modal-pad-x: 28px;
-    --modal-pad-y: 24px;
+    --modal-width: 75rem;
+    --modal-pad-x: 1.75rem;
+    --modal-pad-y: 1.5rem;
     --panel-pad: var(--s4);
 
     /* --- Spacing: the app scale ------------------------------------- */
-    --s1: 4px;
-    --s2: 8px;
-    --s3: 12px;
-    --s4: 16px;
-    --s6: 24px;
-    --s8: 32px;
+    --s1: .25rem;
+    --s2: .5rem;
+    --s3: .75rem;
+    --s4: 1rem;
+    --s6: 1.5rem;
+    --s8: 2rem;
 
     /* --- Radii: the corners of the surfaces ------------------------------------ */
-    --r-sm: 6px;
-    --r-md: 8px;
-    --r-lg: 12px;
-    --r-xl: 16px; /* large cards (window, main area, app shell) */
-    --r-pill: 999px; /* pills, fully rounded */
+    --r-sm: .375rem;
+    --r-md: .5rem;
+    --r-lg: .75rem;
+    --r-xl: 1rem; /* large cards (window, main area, app shell) */
+    --r-pill: 62.4375rem; /* pills, fully rounded */
 
     /* --- Borders and lines ------------------------------------------------ */
     --border-w: 1px;
@@ -226,18 +230,18 @@
     --border-w-check: 1.5px;
     --focus-w: 2px;
     --focus-offset: 1px;
-    --row-line: 20px; /* height of a row in the lists (text and badges) */
+    --row-line: 1.25rem; /* height of a row in the lists (text and badges) */
 
     /* --- Typography: headings ----------------------------------------
      h1 matches the row heading of the list (what is the text heading in
      the display window); h2 and h3 step down one level each. Every
      component uses these variables — own font-size values for h1/h2/h3
      are therefore unnecessary. */
-    --h-xl: 25px;
-    --h0-size: 20px;
-    --h1-size: 17px;
-    --h2-size: 15px;
-    --h3-size: 13px;
+    --h-xl: 1.5625rem;
+    --h0-size: 1.25rem;
+    --h1-size: 1.0625rem;
+    --h2-size: .9375rem;
+    --h3-size: .8125rem;
     --heading-weight: 600;
     --heading-line: 1.3;
     --heading-letter: -.01em;
@@ -251,20 +255,20 @@
 
     /* --- Typography: font sizes -----------------------------------------
      One scale for all sizes that occur in several components. */
-    --fs-2xs: 11px; /* tiny caps hints (capture-hint) */
-    --fs-xs: 11.5px; /* pills, badges, priorities, tags */
-    --fs-sm: 12px; /* table header, ring numbers */
-    --fs-md: 12.5px; /* meta columns, appointments, agenda times */
-    --fs-base: 13px; /* hints, SidebarView texts, switch status */
-    --fs-body: 13.5px; /* row meta, form labels */
-    --fs-content: 14px; /* body text in cards, empty states */
-    --fs-lg: 14.5px; /* subtitles, long labels */
-    --fs-xl: 15px; /* buttons, input fields */
-    --fs-2xl: 15.5px; /* app body (main text) */
-    --fs-3xl: 16px; /* card titles, appointment list */
-    --fs-stat-num: 23px; /* stats figures and empty illustration */
-    --fs-stat-md: 24px; /* stats figures (slightly larger) */
-    --fs-stat-xl: 27px; /* large stats numbers and ring number */
+    --fs-2xs: .6875rem; /* tiny caps hints */
+    --fs-xs: .7188rem; /* pills, badges, priorities, tags */
+    --fs-sm: .75rem; /* table header, ring numbers */
+    --fs-md: .7813rem; /* meta columns, appointments, agenda times */
+    --fs-base: .8125rem; /* hints, SidebarView texts, switch status */
+    --fs-body: .8438rem; /* row meta, form labels */
+    --fs-content: .875rem; /* body text in cards, empty states */
+    --fs-lg: .9063rem; /* subtitles, long labels */
+    --fs-xl: .9375rem; /* buttons, input fields */
+    --fs-2xl: .9688rem; /* app body (main text) */
+    --fs-3xl: 1rem; /* card titles, appointment list */
+    --fs-stat-num: 1.4375rem; /* stats figures and empty illustration */
+    --fs-stat-md: 1.5rem; /* stats figures (slightly larger) */
+    --fs-stat-xl: 1.6875rem; /* large stats numbers and ring number */
 
     /* --- Typography: weights --------------------------------------------- */
     --fw-medium: 500; /* medium emphasis (list titles, buttons) */
@@ -292,15 +296,15 @@
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
     /* --- Controls: heights and sizes ---------------------------------- */
-    --control-h: 30px; /* input fields, select fields */
-    --control-h-sm: 24px; /* small select fields (meta row) */
-    --control-h-lg: 34px; /* large fields (form) */
-    --fab-size: 52px; /* the floating plus button */
-    --btn-pad-y: 7px;
-    --btn-pad-x: 13px;
-    --checkbox-size: 17px;
-    --type-dot-size: 7px;
-    --scrollbar-w: 12px;
+    --control-h: 1.875rem; /* input fields, select fields */
+    --control-h-sm: 1.5rem; /* small select fields (meta row) */
+    --control-h-lg: 2.125rem; /* large fields (form) */
+    --fab-size: 3.25rem; /* the floating plus button */
+    --btn-pad-y: .4375rem;
+    --btn-pad-x: .8125rem;
+    --checkbox-size: 1.0625rem;
+    --type-dot-size: .4375rem;
+    --scrollbar-w: .75rem;
 
     /* --- Motion ------------------------------------------------------------ */
     --dur-fast: .12s;

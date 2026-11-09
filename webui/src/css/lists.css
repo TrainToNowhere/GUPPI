@@ -29,7 +29,7 @@
 }
 
 .page-fill > .empty {
-    padding: 48px var(--gutter);
+    padding: 3rem var(--gutter);
 }
 
 .shopping-groups {
@@ -59,8 +59,8 @@
 .linear-row {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: var(--row-pad-y) 6px;
+    gap: .625rem;
+    padding: var(--row-pad-y) .375rem;
     border-radius: var(--r-md);
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
@@ -73,7 +73,7 @@
 }
 
 .linear-row .checkbox {
-    margin-top: 4px;
+    margin-top: var(--s1);
     flex: 0 0 auto;
 }
 
@@ -86,7 +86,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: .375rem;
 }
 
 /* Title and priority on one line: the priority sits at the right edge of
@@ -126,7 +126,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px var(--grid-gap-sm);
+    gap: var(--s1) var(--grid-gap-sm);
     color: var(--text-muted);
     font-size: var(--fs-body);
     line-height: var(--lh-meta);
@@ -135,7 +135,7 @@
 .linear-row-meta-item {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: .3125rem;
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -151,6 +151,10 @@
 }
 
 .linear-row-meta-item.tags {
+    /* A block, not a flex box: only a block shows the ellipsis when the
+       tags do not fit. */
+    display: block;
+    max-width: 100%;
     color: var(--text-muted);
 }
 
@@ -189,58 +193,7 @@
     background: var(--type-note);
 }
 
-/* --- Plan, history and day cards --- */
-.plan-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: var(--s2) 10px;
-    border-radius: var(--r-sm);
-    cursor: pointer;
-    font-size: var(--fs-content);
-}
-
-.plan-row:hover {
-    background: var(--hover);
-}
-
-.plan-row.anchor {
-    background: var(--accent-soft);
-}
-
-.plan-time {
-    width: clamp(46px, var(--size-10), 96px);
-    flex: 0 0 clamp(46px, var(--size-10), 96px);
-    color: var(--accent-strong);
-    font-size: var(--fs-base);
-    font-variant-numeric: tabular-nums;
-}
-
-.plan-tick {
-    width: var(--border-w-strong);
-    align-self: stretch;
-    min-height: 20px;
-    border-radius: var(--r-pill);
-    background: var(--border);
-}
-
-.plan-row.anchor .plan-tick {
-    background: var(--accent-strong);
-}
-
-.plan-title {
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.plan-cat {
-    color: var(--text-faint);
-    font-size: var(--fs-md);
-}
-
+/* --- Checkboxes, history and day cards --- */
 .checkbox {
     appearance: none;
     width: var(--checkbox-size);
@@ -273,8 +226,8 @@
 }
 
 .date-box {
-    width: clamp(92px, var(--size-20), 180px);
-    flex: 0 0 clamp(92px, var(--size-20), 180px);
+    width: clamp(5.75rem, var(--size-20), 11.25rem);
+    flex: 0 0 clamp(5.75rem, var(--size-20), 11.25rem);
     grid-column: 1;
     grid-row: 1;
     text-align: left;
@@ -283,10 +236,10 @@
 .history-entry {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: minmax(96px, var(--size-15)) minmax(0, 1fr);
+    grid-template-columns: minmax(6rem, var(--size-15)) minmax(0, 1fr);
     gap: var(--grid-gap-sm);
     align-items: start;
-    padding: 6px 0;
+    padding: .375rem 0;
 }
 
 .history-entry.clickable {
@@ -301,7 +254,7 @@
 
 .history-direction {
     display: grid;
-    grid-template-columns: minmax(96px, var(--size-15)) minmax(0, 1fr);
+    grid-template-columns: minmax(6rem, var(--size-15)) minmax(0, 1fr);
     column-gap: var(--grid-gap-sm);
     row-gap: var(--grid-gap-xs);
 }
@@ -310,7 +263,7 @@
     grid-column: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: .375rem;
     color: var(--accent-300);
     font-weight: var(--fw-semibold);
     font-size: var(--fs-md);
@@ -340,27 +293,16 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: .1875rem;
 }
 
 .history-title {
     font-size: var(--fs-content);
 }
 
-.history-meta {
-    color: var(--text-faint);
-    font-size: var(--fs-md);
-}
-
-.history-notes {
-    color: var(--text-muted);
-    font-size: var(--fs-base);
-    white-space: pre-wrap;
-}
-
 .history-day {
     display: grid;
-    grid-template-columns: minmax(80px, var(--size-10)) minmax(0, 1fr);
+    grid-template-columns: minmax(5rem, var(--size-10)) minmax(0, 1fr);
     gap: var(--grid-gap-sm);
     align-items: start;
     padding: var(--gutter) 0;
@@ -382,7 +324,7 @@
 .priority {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: .3125rem;
     height: var(--row-line);
     border-radius: var(--r-pill);
     padding: 0 var(--s2);
@@ -412,8 +354,8 @@
 }
 
 .priority .dot {
-    width: 5px;
-    height: 5px;
+    width: .3125rem;
+    height: .3125rem;
     border-radius: var(--r-pill);
     background: currentColor;
 }
@@ -438,7 +380,7 @@
     background: var(--surface);
     border: var(--border-w) solid var(--border-soft);
     border-radius: var(--r-md);
-    padding: 3px;
+    padding: .1875rem;
     width: fit-content;
 }
 
@@ -446,7 +388,7 @@
     background: transparent;
     color: var(--text-muted);
     border-radius: var(--r-sm);
-    padding: 5px var(--gutter);
+    padding: .3125rem var(--gutter);
     font-size: var(--fs-body);
     font-weight: var(--fw-medium);
     cursor: pointer;
@@ -477,7 +419,7 @@
 }
 
 .facet-select .dropdown-trigger {
-    height: 28px;
+    height: 1.75rem;
     padding: 0 var(--s2);
     background: transparent;
     border-color: transparent;
@@ -493,14 +435,7 @@
 }
 
 .facet-select .dropdown-label {
-    max-width: 180px;
-}
-
-
-
-.item-title-box {
-    flex: 1;
-    min-width: 0;
+    max-width: 11.25rem;
 }
 
 .item-title {
@@ -523,21 +458,6 @@
     text-overflow: ellipsis;
 }
 
-.item-trailing {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.item-details {
-    padding-top: var(--gutter);
-    margin-top: var(--gutter);
-    border-top: var(--border-w) solid var(--border-soft);
-    display: flex;
-    flex-direction: column;
-    gap: var(--s2);
-}
-
 .row-actions {
     display: flex;
     justify-content: flex-end;
@@ -556,7 +476,7 @@
     display: flex;
     align-items: center;
     gap: var(--s2);
-    padding: 10px 6px;
+    padding: .625rem .375rem;
     cursor: pointer;
     border-radius: var(--r-md);
 }
@@ -581,8 +501,8 @@
 .shopping-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: var(--row-pad-y) 6px;
+    gap: .625rem;
+    padding: var(--row-pad-y) .375rem;
     border-radius: var(--r-md);
     cursor: pointer;
     font-size: var(--fs-content);
@@ -599,7 +519,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: .1875rem;
 }
 
 /* Title and priority on one line: the priority sits at the right edge of
@@ -637,7 +557,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px var(--grid-gap-sm);
+    gap: var(--s1) var(--grid-gap-sm);
     padding-left: 0;
     color: var(--text-muted);
     font-size: var(--fs-base);
@@ -646,7 +566,7 @@
 .shopping-row-meta-item {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: .3125rem;
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -654,7 +574,7 @@
     color: var(--accent-strong);
 }
 
-@container (max-width: 900px) {
+@container main (max-width: 900px) { /* bp-main-narrow */
     .content-scroll.list-scroll {
         display: block;
         overflow-y: auto;

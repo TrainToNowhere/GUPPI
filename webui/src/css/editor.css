@@ -101,9 +101,9 @@
    height than stacked labels. Every field grows along, so the last row
    also fills the full width. */
 .editor-meta-field {
-    flex: 1 1 280px;
+    flex: 1 1 17.5rem;
     display: grid;
-    grid-template-columns: minmax(72px, 88px) minmax(0, 1fr);
+    grid-template-columns: minmax(4.5rem, 5.5rem) minmax(0, 1fr);
     align-items: center;
     gap: var(--s2);
     min-width: 0;
@@ -137,7 +137,7 @@
     width: 100%;
     min-width: 0;
     max-width: none;
-    padding: 3px 6px;
+    padding: .1875rem .375rem;
     background: transparent;
     border: var(--border-w) solid transparent;
     border-radius: var(--r-sm);
@@ -216,12 +216,12 @@
 
 .editor-notes textarea {
     flex: 1;
-    min-height: 120px;
+    min-height: 7.5rem;
     resize: none;
     background: var(--bg);
     border: var(--border-w) solid var(--border-soft);
     border-radius: var(--r-md);
-    padding: 10px var(--gutter);
+    padding: .625rem var(--gutter);
     color: var(--text-body);
     font-size: var(--fs-content);
     line-height: var(--lh-relaxed);
@@ -285,7 +285,7 @@
 
 .item-detail-title-row .priority {
     flex: 0 0 auto;
-    margin-top: 3px;
+    margin-top: .1875rem;
 }
 
 .item-detail-archive {
@@ -343,15 +343,6 @@
 
 .item-detail-editable:hover {
     background: var(--hover-editor);
-}
-
-.item-detail-meta-view {
-    cursor: pointer;
-}
-
-.item-detail-meta-view:hover {
-    background: var(--hover-editor);
-    border-radius: var(--r-sm);
 }
 
 /* In edit mode the tile's fields have the same surfaces as the
@@ -431,7 +422,7 @@
 .item-detail-meta-item {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: .375rem;
     color: var(--text-muted);
     font-size: var(--fs-body);
     white-space: nowrap;
@@ -478,24 +469,17 @@
 }
 
 /* The text gets the scrollbar when it does not fit completely. */
-.item-detail-notes, .item-detail-empty {
+.item-detail-notes {
     grid-area: text;
     min-height: 0;
     overflow-y: auto;
-    padding: 4px 0;
+    padding: var(--s1) 0;
     color: var(--text-body);
 }
 
 .item-detail-notes .markdown {
     font-size: var(--fs-xl);
     line-height: var(--lh-relaxed);
-}
-
-.item-detail-empty {
-    padding: var(--s4) 0;
-    color: var(--text-faint);
-    font-style: italic;
-    font-size: var(--fs-content);
 }
 
 .item-detail-foot {
@@ -522,12 +506,6 @@
     background: transparent;
     border: 0;
     border-radius: var(--r-md);
-}
-
-@media (max-width: 760px) {
-    .editor-tile {
-        margin: var(--s6);
-    }
 }
 
 /* --- Editor window and selection --- */
@@ -584,10 +562,10 @@
 .tip::after {
     content: attr(data-tip);
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + .375rem);
     left: 0;
     z-index: 80;
-    padding: 5px 9px;
+    padding: .3125rem .5625rem;
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-sm);
     background: var(--surface-2);

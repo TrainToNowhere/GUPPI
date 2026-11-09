@@ -296,9 +296,9 @@ watch(() => store.dataTick, load)
         </div>
       </section>
 
-    <!-- Die Auswahl: ein paar offene Aufgaben, Ideen und Ziele. Sie dreht
-         sich in regelmäßigen Abständen weiter — ein zweiter Blick auf das,
-         was offen ist, ohne dass man darum bitten muss. -->
+    <!-- The selection: a few open tasks, ideas and goals. It rotates at
+         regular intervals — a second look at what is open, without having
+         to ask for it. -->
     <section class="tile tile--flush today-card selection-card">
       <header class="tile-head today-card-head">
         <span class="tile-icon"><Icon :size="18" name="bell"/></span>
@@ -383,10 +383,10 @@ watch(() => store.dataTick, load)
     <template v-if="data.resurface?.length">
       <div class="section-title"><span class="tile-icon"><Icon :size="18" name="refresh"/></span>{{ t('resurface.title') }}</div>
       <div class="linear-list">
-        <div v-for="item in data.resurface" :key="item.id" class="linear-row" style="cursor:default">
+        <div v-for="item in data.resurface" :key="item.id" class="linear-row resurface-row">
           <span :class="`type-${item.type}`" class="type-dot"></span>
           <span class="row-title">{{ item.title }}</span>
-          <span class="row-actions" style="display:flex">
+          <span class="row-actions">
             <button class="btn ghost small" @click="resurface(item.id, 'done')">{{ t('resurface.done') }}</button>
             <button class="btn ghost small" @click="resurface(item.id, 'later')">{{ t('resurface.later') }}</button>
             <button class="btn ghost small" @click="resurface(item.id, 'discard')">{{ t('resurface.discard') }}</button>

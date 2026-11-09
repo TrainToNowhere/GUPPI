@@ -3,28 +3,28 @@ import {nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
 import {GridStack, Utils} from 'gridstack'
 import 'gridstack/dist/gridstack.min.css'
 
-// Das Raster der Diagramme. GridStack macht daraus ein Dashboard: die
-// Kacheln lassen sich am Griff verschieben und an der Ecke in der Größe
-// ändern. Die Anordnung merkt sich die App — je Dashboard ein eigener
-// Schlüssel, damit sich die beiden Ansichten nicht ins Gehege kommen.
+// The grid of the charts. GridStack turns it into a dashboard: the
+// tiles can be moved by the grip and resized at the
+// corner. The app remembers the arrangement — a separate key per
+// dashboard, so the two views do not get in each other's way.
 const props = defineProps({
-    // Der Schlüssel im lokalen Speicher.
+    // The key in local storage.
     storageKey: {type: String, required: true},
-    // Das Ausgangsraster: gilt, solange nichts gespeichert ist und nach
-    // einem "Layout zurücksetzen".
+    // The starting grid: applies as long as nothing is saved and after
+    // a "reset layout".
     defaults: {type: Array, default: () => []},
-    // Spalten des Rasters.
+    // Columns of the grid.
     columns: {type: Number, default: 20},
-    // Höhe einer Rasterzeile in Pixeln.
+    // Height of a grid row in pixels.
     cellHeight: {type: Number, default: 20},
 })
 
-// Der Abstand zwischen zwei Kacheln: je eine halbe Kachel Lücke.
+// The gap between two tiles: half a tile of space each.
 const MARGIN = 8
 
-// Wo das Raster schmaler wird. GridStack zählt die Spalten selbst —
-// dieselben Zahlen braucht die App, um die Kacheln vorher auf die richtige
-// Spaltenzahl zu bringen.
+// Where the grid gets narrower. GridStack counts the columns itself —
+// the app needs the same numbers to bring the tiles to the right
+// column count beforehand.
 const BREAKPOINTS = [
   {w: 1100, c: 10},
   {w: 700, c: 5},
@@ -40,7 +40,7 @@ function readLayout() {
         const parsed = JSON.parse(raw)
         return Array.isArray(parsed) ? parsed : null
     } catch (_) {
-        // Ein kaputter oder gesperrter Speicher ist kein Grund für einen Fehler.
+        // A broken or blocked storage is no reason for an error.
         return null
     }
 }
@@ -49,13 +49,13 @@ function writeLayout(items) {
     try {
         if (items) window.localStorage.setItem(props.storageKey, JSON.stringify(items))
         else window.localStorage.removeItem(props.storageKey)
-    } catch (_) { /* gesperrter Speicher: das Layout gilt nur für diese Sitzung */ }
+    } catch (_) { /* blocked storage: the layout only applies to this session */ }
 }
 
-// Die Spaltenzahl, in der das Raster gerade steht. GridStack rechnet mit
-// dieser Zahl; die App rechnet mit dem Ausgangsraster. Beide Zahlen müssen
-// zusammenpassen, sonst verrutscht das Layout, sobald das Fenster schmaler
-// oder breiter wird.
+// The column count the grid is currently in. GridStack calculates with
+// this number; the app calculates with the starting grid. Both numbers must
+// match, otherwise the layout shifts as soon as the window gets narrower
+// or wider.
 function currentColumns() {
     const width = root.value?.clientWidth || 0
     let columns = props.columns
@@ -66,8 +66,8 @@ function currentColumns() {
     return columns
 }
 
-// Ein Layout umrechnen: von einer Spaltenzahl in die andere. Die Anordnung
-// bleibt dabei dieselbe, nur die Zahlen ändern sich.
+// Convert a layout: from one column count to the other. The arrangement
+// stays the same, only the numbers change.
 function scaleLayout(items, factor) {
     if (!items?.length || factor === 1) return items
     return items.map(item => ({
@@ -78,15 +78,15 @@ function scaleLayout(items, factor) {
     }))
 }
 
-// Das Layout immer in der Spaltenzahl des Ausgangsrasters ablegen. Sonst
-// zerstörrt ein schmales Fenster die Aufteilung, die für breite Fenster
-// gedacht war.
+// Always store the layout in the column count of the starting grid. Otherwise
+// a narrow window destroys the arrangement that was meant for wide
+// windows.
 function save() {
     if (!grid) return
     const factor = props.columns / (grid.getColumn() || props.columns)
     const items = grid.engine.nodes.map(node => {
-        // Die Mindestbreite steht im Ausgangsraster: sie gehört zur Kachel,
-        // nicht zu dem Fenster, in dem sie gerade steht.
+        // The minimum width is in the starting grid: it belongs to the tile,
+        // not to the window it is currently in.
         const fallback = props.defaults.find(item => item.id === node.id)
         return {
             id: node.id,
@@ -100,7 +100,7 @@ function save() {
     writeLayout(items)
 }
 
-// Das Ausgangsraster wiederherstellen.
+// Restore the starting grid.
 function reset() {
     writeLayout(null)
     if (grid && props.defaults.length) {
@@ -110,7 +110,7 @@ function reset() {
     }
 }
 
-// Nach einem Datenwechsel neu messen: die Kacheln wachsen mit ihrem Inhalt.
+// Measure again after a data change: the tiles grow with their content.
 function refresh() {
     if (!grid) return
     grid.batchUpdate()
@@ -120,27 +120,27 @@ function refresh() {
     grid.batchUpdate(false)
 }
 
-// GridStack baut das Raster aus den Höhen, die die Kacheln im Markup
-// bekommen. Die stimmen aber nicht: eine Kachel ist so hoch wie ihr Inhalt,
-// und den kennt nur der Browser. Also wird vorher gemessen — sonst stünde
-// das Raster zuerst schief, bis die Kacheln sich selbst vermessen hätten.
+// GridStack builds the grid from the heights the tiles get in the
+// markup. But those are wrong: a tile is as high as its content,
+// and only the browser knows that. So it is measured beforehand — otherwise
+// the grid would first be skewed until the tiles had measured themselves.
 function measureTiles(columns) {
     const board = root.value
     if (!board) return
     board.querySelectorAll('.grid-stack-item').forEach(el => {
         const tile = el.querySelector('.grid-stack-item-content > .tile')
-        // Kacheln mit fester Höhe bekommen ihre Höhe vom Raster.
+        // Tiles with a fixed height get their height from the grid.
         if (!tile || tile.classList.contains('gs-fixed')) return
         const w = Number(el.getAttribute('gs-w')) || 1
-        // Die Breite steht erst nach dem Aufbau fest. Für die Messung muss
-        // sie jetzt schon stimmen, sonst bricht der Text anders um.
+        // The width is only fixed after the build. For the measurement it
+        // must already be right, otherwise the text wraps differently.
         el.style.width = (w / columns * 100) + '%'
         const height = tile.getBoundingClientRect().height + MARGIN * 2
         el.setAttribute('gs-h', String(Math.max(1, Math.ceil(height / props.cellHeight))))
     })
 }
 
-// Die Kacheln auf die Spaltenzahl bringen, in der das Raster steht.
+// Bring the tiles to the column count the grid is in.
 function scaleTiles(columns) {
     const factor = columns / props.columns
     if (factor === 1) return
@@ -154,11 +154,11 @@ function scaleTiles(columns) {
 
 onMounted(async () => {
     await nextTick()
-    // Die Schriften erst laden lassen: sonst misst das Raster mit der
-    // Ersatzschrift und die Kacheln stimmen nicht.
+    // Let the fonts load first: otherwise the grid measures with the
+    // fallback font and the tiles are wrong.
     try {
         await Promise.race([document.fonts?.ready, new Promise(resolve => setTimeout(resolve, 800))])
-    } catch (_) { /* ohne Schriften läuft es auch */ }
+    } catch (_) { /* it works without fonts too */ }
     const columns = currentColumns()
     scaleTiles(columns)
     measureTiles(columns)
@@ -166,17 +166,17 @@ onMounted(async () => {
         column: props.columns,
         cellHeight: props.cellHeight,
         margin: MARGIN,
-        // Die Kacheln bleiben, wo der Nutzer sie hingestellt hat.
+        // The tiles stay where the user put them.
         mode: 'float',
         animate: true,
-        // Die Höhe einer Kachel folgt ihrem Inhalt: eine Liste mit drei
-        // Zeilen ist so hoch wie drei Zeilen, nicht wie die Nachbarkachel.
+        // The height of a tile follows its content: a list with three
+        // rows is as high as three rows, not as the neighbouring tile.
         sizeToContent: true,
-        // Nur der Griff verschiebt eine Kachel — Text bleibt auswählbar.
+        // Only the grip moves a tile — text stays selectable.
         handle: '.gs-grip',
         alwaysShowResizeHandle: false,
-        // Schmale Fenster bekommen weniger Spalten; die Kacheln skalieren
-        // mit, ihre Anordnung bleibt erhalten.
+        // Narrow windows get fewer columns; the tiles scale
+        // along, their arrangement is kept.
         columnOpts: {
             columnMax: props.columns,
             breakpoints: BREAKPOINTS,
@@ -185,11 +185,11 @@ onMounted(async () => {
     if (!grid) return
     grid.on('change', save)
     grid.on('resizestop', save)
-    // Das gespeicherte Layout — sonst das Ausgangsraster.
+    // The saved layout — otherwise the starting grid.
     const factor = columns / props.columns
     grid.load(scaleLayout(readLayout() || props.defaults.map(item => ({...item})), factor), false)
-    // Nach dem ersten Aufbau noch einmal messen: der Inhalt steht dann
-    // endgültig.
+    // Measure once more after the first build: the content is then
+    // final.
     requestAnimationFrame(refresh)
 })
 

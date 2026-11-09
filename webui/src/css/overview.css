@@ -1,6 +1,6 @@
 /* Overview (dashboard): appointment calendar tile, list tiles and the
    reminder tile. */
-.today-page, .appointments-page {
+.today-page {
     width: 100%;
 }
 
@@ -57,7 +57,7 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    max-height: min(34vh, 360px);
+    max-height: min(34vh, 22.5rem);
     overflow-y: auto;
 }
 
@@ -155,12 +155,6 @@
     flex-direction: column;
 }
 
-.briefing-head {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-}
-
 .briefing-toggle {
     display: flex;
     align-items: center;
@@ -168,22 +162,6 @@
     flex: 1;
     cursor: pointer;
     min-width: 0;
-}
-
-.briefing-collapsed {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    margin-top: var(--s2);
-    color: var(--text-muted);
-    font-size: var(--fs-body);
-    min-width: 0;
-}
-
-.briefing-collapsed span:first-child {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .chevron {
@@ -223,11 +201,7 @@
     margin-left: auto;
 }
 
-.history-subtitle {
-    margin-bottom: var(--s2);
-}
-
-@container (max-width: 900px) {
+@container main (max-width: 900px) { /* bp-main-narrow */
     .today-cards > *,
     .today-cards.with-reminder > *,
     .today-cards.with-reminder > *:last-child,
@@ -254,4 +228,9 @@
     display: flex;
     gap: var(--s1);
     flex: 0 0 auto;
+}
+
+/* Resurfaced entries are not opened by a click: only their buttons act. */
+.linear-row.resurface-row {
+    cursor: default;
 }

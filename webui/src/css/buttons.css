@@ -4,8 +4,8 @@
 .icon-pill-btn {
     display: inline-grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 2.125rem;
+    height: 2.125rem;
     padding: 0;
     border: var(--border-w) solid var(--border-soft);
     border-radius: var(--r-pill);
@@ -38,7 +38,7 @@
     font-weight: var(--fw-medium);
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: .375rem;
 }
 
 .btn:hover {
@@ -74,7 +74,7 @@
     background: transparent;
     border-color: transparent;
     color: var(--text-muted);
-    padding: 6px var(--s2);
+    padding: .375rem var(--s2);
 }
 
 .btn.ghost:hover {
@@ -84,7 +84,7 @@
 
 .btn.small {
     font-size: var(--fs-base);
-    padding: 4px var(--s2);
+    padding: var(--s1) var(--s2);
 }
 
 .btn:disabled {
@@ -93,8 +93,8 @@
 }
 
 .icon-btn {
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
     display: inline-grid;
     place-items: center;
     border: 0;

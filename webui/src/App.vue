@@ -30,14 +30,14 @@ const viewByName = {
   'nav.settings': {component: SettingsView, props: {}},
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
-// Die Listenansichten: die Liste füllt den Hauptbereich und scrollt für
-// sich. Der Editor ist eine Spalte daneben — mit der Liste kommt der
-// Editor, die beiden gehören zusammen.
+// The list views: the list fills the main area and scrolls on its
+// own. The editor is a column next to it — the list comes with the
+// editor, the two belong together.
 const listViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
 const isListView = computed(() => listViews.has(store.currentKey))
-// Der Arbeitsbereich zwischen den Seitenleisten: die Liste, der Editor und
-// entweder der Chat oder die Suche. Mit der Liste steht der Editor — ohne
-// Liste (Übersicht, Einstellungen) nur, wenn ein Eintrag geöffnet ist.
+// The workspace between the sidebars: the list, the editor and
+// either the chat or the search. With the list the editor stands — without
+// a list (overview, settings) only when an entry is open.
 const editorOpen = computed(() => store.editor.open || isListView.value)
 const workspaceClasses = computed(() => ({
   'with-list': isListView.value,
@@ -45,8 +45,8 @@ const workspaceClasses = computed(() => ({
   'with-chat': store.chatOpen,
   'with-search': store.searchOpen,
 }))
-// Das Chatpanel ist eine Kachel des Arbeitsbereichs: es nimmt 30 % der
-// Breite. Ziehen ändert die Spur, nicht das Element.
+// The chat panel is a tile of the workspace: it takes 30 % of the
+// width. Dragging changes the track, not the element.
 const workspaceStyle = computed(() => (
     store.chatOpen && store.chatWidth ? {'--chat-track': `${store.chatWidth}px`} : null
 ))
@@ -109,8 +109,8 @@ onUnmounted(() => {
     <TitleBar/>
     <div class="app-body">
       <SidebarView/>
-      <!-- Der Arbeitsbereich zwischen den Seitenleisten: Liste, Editor und
-           entweder Chat oder Suche. -->
+      <!-- The workspace between the sidebars: list, editor and
+           either chat or search. -->
       <div :class="workspaceClasses"
            :style="workspaceStyle"
            class="workspace">

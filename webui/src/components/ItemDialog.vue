@@ -130,8 +130,8 @@ async function undoMeetingSave() {
 </script>
 
 <template>
-  <!-- Der Editor in der rechten Spalte. Er folgt dem Stil der Textanzeige:
-       Titel oben, Meta-Zeile darunter, Text unten. -->
+  <!-- The editor in the right column. It follows the style of the text view:
+       title on top, meta line below, text at the bottom. -->
   <div v-if="inline" class="item-editor">
     <div class="modal item-editor-panel editor-panel">
       <div v-if="undoMessageId" class="meeting-save-banner">
@@ -189,7 +189,7 @@ async function undoMeetingSave() {
     </div>
   </div>
 
-  <!-- Der Editor als eigenes Fenster — Kalender und Übersicht nutzen ihn so. -->
+  <!-- The editor as a separate window — calendar and overview use it this way. -->
   <div v-else class="modal-backdrop" @click.self="closeDialog()">
     <div class="modal">
       <button :title="t('action.close')" class="icon-btn modal-close" @click="closeDialog">
