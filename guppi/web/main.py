@@ -199,6 +199,19 @@ class WindowApi:
             self._window.destroy()
 
 
+def _url_file() -> Path:
+    return paths.data_dir() / "web.url"
+
+
+def _running_url() -> str:
+    """The address of the frontend that is already running, if it answers."""
+    try:
+        url = _url_file().read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return url if url and _wait_for_server(f"{url}api/health", timeout=1.0) else ""
+
+
 def run(
     debug: bool = False,
     browser_only: bool = False,
@@ -206,7 +219,8 @@ def run(
 ) -> None:
     instance = WorkerLock(paths.data_dir() / "web.lock")
     if not instance.acquire():
-        print("GUPPI web frontend is already running.")
+        url = _running_url()
+        print(f"GUPPI web frontend is already running: {url}" if url else "GUPPI web frontend is already running.")
         return
 
     _add_system_gtk_path()
@@ -236,6 +250,10 @@ def run(
         print("The web API did not start — see the log file.")
         server.should_exit = True
         return
+    # The port is free-chosen on every start, so the address is said out loud —
+    # and written down, so a second start can name it too.
+    _url_file().write_text(url, encoding="utf-8")
+    print(f"GUPPI frontend: {url}", flush=True)
 
     if browser_only:
         webbrowser.open(url)

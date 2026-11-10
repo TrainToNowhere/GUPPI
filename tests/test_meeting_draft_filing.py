@@ -1,7 +1,7 @@
 """Category and tags are part of the draft, not a decision behind it.
 
-The calendar names the meeting when an appointment covers the recording, the
-model reads its topics, and the editor shows both — so the user can correct them
+The model picks a category from the list and reads the topics, the calendar
+adds the meeting's name as a tag, and the editor shows both — so the user can correct them
 before the page exists. What stands in the editor when the button is pressed is
 what the wiki entry gets.
 """
@@ -22,7 +22,10 @@ from guppi.services import taxonomy
 START = datetime(2026, 11, 3, 9, 0)
 
 
-def _draft(category: str = "Projekt Polaris", tags: list[str] | None = None) -> int:
+WORK, HEALTH = "Arbeit", "Gesundheit"  # on the default list
+
+
+def _draft(category: str = WORK, tags: list[str] | None = None) -> int:
     capture = capture_service.start_recording(
         CaptureMode.MEETING, audio_seconds=3600
     )
@@ -58,9 +61,9 @@ def _appointment(title: str) -> None:
 
 
 def test_the_draft_carries_a_category_to_edit():
-    message_id = _draft(category="Projekt Polaris")
+    message_id = _draft(category=WORK)
 
-    assert meeting_service.draft(message_id)["category"] == "Projekt Polaris"
+    assert meeting_service.draft(message_id)["category"] == WORK
 
 
 def test_the_draft_carries_tags_to_edit():
@@ -80,23 +83,23 @@ def test_the_topics_of_the_page_are_in_the_draft_s_tags():
 
 
 def test_a_changed_category_is_what_the_page_gets():
-    message_id = _draft(category="Projekt Polaris")
+    message_id = _draft(category=WORK)
 
-    item = meeting_service.accept(message_id, category="Budgetrunde")
+    item = meeting_service.accept(message_id, category=HEALTH)
 
-    assert item.category == "Budgetrunde"
+    assert item.category == HEALTH
 
 
-def test_a_changed_category_beats_the_calendar():
-    """The calendar is a suggestion. After the user has edited the field it is
-    the user's word that counts."""
+def test_the_calendar_tag_is_a_suggestion_the_user_can_take_out():
+    """apply_filing puts "refinement" in; after the user has edited the tags it
+    is the user's word that counts."""
     _appointment("Refinement")
-    message_id = _draft()  # apply_filing puts "Refinement" in
-    assert meeting_service.draft(message_id)["category"] == "Refinement"
+    message_id = _draft()
+    assert "refinement" in meeting_service.draft(message_id)["tags"]
 
-    item = meeting_service.accept(message_id, category="Code-Review")
+    item = meeting_service.accept(message_id, tags=["budget"])
 
-    assert item.category == "Code-Review"
+    assert "refinement" not in item.tags
 
 
 def test_changed_tags_are_what_the_page_gets():
@@ -117,31 +120,31 @@ def test_an_emptied_tags_field_still_yields_a_tag():
     assert item.tags
 
 
-def test_an_emptied_category_field_falls_back_instead_of_storing_nothing():
-    message_id = _draft(category="Projekt Polaris")
+def test_an_emptied_category_field_is_unsorted():
+    message_id = _draft(category=WORK)
 
     item = meeting_service.accept(message_id, category="   ")
 
-    assert item.category  # the page's own topic, never an empty category
+    assert item.category is None  # "Unsortiert" — nothing made up in its place
 
 
 def test_saving_a_draft_does_not_accept_it():
     message_id = _draft()
 
-    meeting_service.save_draft(message_id, category="Budgetrunde", tags=["kunde"])
+    meeting_service.save_draft(message_id, category=HEALTH, tags=["kunde"])
 
     assert meeting_service.accepted_item(message_id) is None
-    assert meeting_service.draft(message_id)["category"] == "Budgetrunde"
+    assert meeting_service.draft(message_id)["category"] == HEALTH
 
 
 def test_the_edited_filing_survives_accepting_twice():
     message_id = _draft()
 
-    first = meeting_service.accept(message_id, category="Budgetrunde", tags=["kunde"])
-    second = meeting_service.accept(message_id, category="Budgetrunde", tags=["kunde"])
+    first = meeting_service.accept(message_id, category=HEALTH, tags=["kunde"])
+    second = meeting_service.accept(message_id, category=HEALTH, tags=["kunde"])
 
     assert second.id == first.id
-    assert second.category == "Budgetrunde"
+    assert second.category == HEALTH
     assert second.tags == first.tags
 
 

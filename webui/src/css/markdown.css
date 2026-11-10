@@ -6,6 +6,8 @@
    the preceding text room without tearing the paragraphs apart. */
 .markdown {
     color: var(--text-body);
+    /* A long word wraps instead of running past the edge. */
+    overflow-wrap: break-word;
 }
 
 .markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 {
@@ -153,7 +155,10 @@
     margin: var(--s2) 0;
 }
 
+/* A URL has no place to break on its own (Teams links run for a whole
+   line); it may break anywhere. */
 .markdown a, a.ext-link {
+    overflow-wrap: anywhere;
     color: var(--accent-strong);
     text-decoration: underline;
     text-underline-offset: 2px;

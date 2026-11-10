@@ -398,34 +398,13 @@ body.resizing-chat * {
     overflow-y: auto;
     overflow-x: hidden;
     display: grid;
+    /* One column, never wider than the area: a page with a wide child (the
+       week calendar in a narrow column) shrinks instead of running under
+       the right edge. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
     align-content: start;
     padding: var(--content-pad-y) var(--content-pad-x) var(--content-pad-bottom);
-}
-
-.fab {
-    position: absolute;
-    right: var(--s8);
-    bottom: var(--s8);
-    z-index: var(--z-fab);
-    width: var(--fab-size);
-    height: var(--fab-size);
-    display: grid;
-    place-items: center;
-    border: var(--border-w) solid var(--accent-surface);
-    border-radius: 50%;
-    background: var(--accent-surface);
-    color: var(--text-on-accent);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, .46), 0 3px 9px rgba(0, 0, 0, .30);
-    transition: background-color var(--dur-mid) var(--ease), box-shadow var(--dur-mid) var(--ease), transform var(--dur-mid) var(--ease);
-}
-
-.fab:hover {
-    background: var(--accent-surface);
-    border-color: var(--accent-surface);
-    filter: brightness(1.08);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, .52), 0 5px 12px rgba(0, 0, 0, .34);
-    transform: translateY(-1px);
 }
 
 .page-fill {

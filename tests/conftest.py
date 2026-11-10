@@ -87,5 +87,9 @@ class FakeLlmClient:
         response = self.responses[feature].pop(0)
         if isinstance(response, Exception):
             raise response
-        assert isinstance(response, schema), f"{feature}: wrong schema {type(response)}"
+        # A schema restricted at runtime (llm/schemas.parsed_items_schema) is a
+        # subclass of the plain one; a test queues the plain one.
+        assert isinstance(response, schema) or issubclass(schema, type(response)), (
+            f"{feature}: wrong schema {type(response)}"
+        )
         return response

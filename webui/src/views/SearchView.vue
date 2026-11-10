@@ -1,6 +1,6 @@
 <script setup>
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
-import {navigate, openEditor, store, t} from '../store.js'
+import {expandGroups, navigate, openEditor, store, t} from '../store.js'
 import {api} from '../api.js'
 import {appointmentSpan, hasTextSelection, isLinkClick, itemMeta} from '../format.js'
 import Icon from '../components/Icon.vue'
@@ -87,11 +87,13 @@ function choose(item, event) {
       store.weekStart = monday
     }
   } else if (item.type === 'NOTE') {
+    expandGroups('NOTE')
     store.expanded.add(item.id)
   } else if (item.type === 'SHOPPING_ITEM') {
-    store.shoppingCollapsed.clear()
+    expandGroups('SHOPPING_ITEM')
     store.filters.SHOPPING_ITEM = item.done ? 'done' : 'open'
   } else if (store.filters[item.type] !== undefined) {
+    expandGroups(item.type)
     store.filters[item.type] = item.done ? 'done' : 'open'
   }
   navigate(navFor[item.type] || 'nav.today')

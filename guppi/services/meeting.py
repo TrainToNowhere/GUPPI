@@ -39,8 +39,8 @@ def save_draft(
     """Keep what the user has edited so far, without accepting it yet.
 
     Category and tags are part of the draft for the same reason the title is:
-    the calendar names the meeting, the model reads its topics — and the user
-    knows better than both. What stands in the editor when the page is accepted
+    the model picks the category and reads the topics, the calendar names the
+    meeting — and the user knows better than all of them. What stands in the editor when the page is accepted
     is what the wiki entry gets.
     """
     with session() as s:
@@ -71,10 +71,9 @@ APPOINTMENT_LOOKBACK = timedelta(days=1)
 def appointment_during(start: datetime, end: datetime) -> Item | None:
     """The calendar appointment the recording falls into, if there is one.
 
-    A meeting that was recorded because something stood in the calendar should
-    be filed under that name — "Refinement", "Code-Review" — and not under
-    whatever topic a model guessed from the transcript. So the calendar is asked
-    first, and only when it has nothing to say does the category stay free.
+    A meeting that was recorded because something stood in the calendar is
+    that meeting — "Refinement", "Code-Review" — whatever topic a model reads
+    from the transcript; its page is tagged with that name (apply_filing).
 
     What counts as "during": the appointment's block (its `end_at`, or an hour
     from its start when it has no end) overlaps the recorded span. An
@@ -134,25 +133,25 @@ def recorded_window(capture: Capture | None) -> tuple[datetime, datetime] | None
 def apply_filing(summary: dict, capture: Capture | None = None) -> None:
     """Decide where the draft belongs, once, when it is made.
 
-    The category is settled here rather than at accept time so that the editor
-    can show it: the appointment the recording fell into names the meeting
-    ("Refinement", "Code-Review"), and failing that the model's reading of the
-    text stands. What the editor shows is then what the page gets — a category
-    that changed under the user's eyes on the last click would be worse than no
-    suggestion at all.
+    Settled here rather than at accept time so that the editor can show it.
+    The category is the model's pick from the category list, or none. The
+    appointment the recording fell into names the meeting ("Refinement",
+    "Code-Review") — that is a topic, so it is the first tag, where filtering
+    by it finds every Refinement. What the editor shows is then what the page
+    gets — a filing that changed under the user's eyes on the last click would
+    be worse than no suggestion at all.
     """
     meeting = dict(summary.get("meeting") or {})
     if not meeting:
         return
+    appointment = _appointment_name(capture)
     tags = taxonomy.ensure_tags(
         meeting.get("title") or "",
-        meeting.get("tags") or [],
+        [*([appointment] if appointment else []), *(meeting.get("tags") or [])],
         taxonomy.topics_from_markdown(meeting.get("text") or ""),
         known=agenda.known_tags(),
     )
-    meeting["category"] = _calendar_category(capture) or taxonomy.ensure_category(
-        meeting.get("category"), agenda.known_categories(), tags
-    )
+    meeting["category"] = taxonomy.resolve_category(meeting.get("category"))
     meeting["tags"] = tags
     summary["meeting"] = meeting
 
@@ -161,8 +160,9 @@ def _filing(meeting: dict) -> dict:
     """Where the page goes and what it is tagged with.
 
     The page's own sections are its topics, so they are tags whether or not the
-    metadata call answered — the guarantee lives here, not in the model. A
-    category and at least one tag, always (services/taxonomy.py).
+    metadata call answered — the guarantee lives here, not in the model. At
+    least one tag, always; a category from the list or none
+    (services/taxonomy.py).
     """
     tags = taxonomy.ensure_tags(
         meeting.get("title") or "",
@@ -174,19 +174,16 @@ def _filing(meeting: dict) -> dict:
         known=agenda.known_tags(),
     )
     return {
-        # What the draft carries: the calendar's name for the meeting or the
-        # model's reading of it (apply_filing settled that when the draft was
-        # made), and whatever the user changed in the editor since. Folded onto
-        # the spellings already in use; an emptied field falls back to the
-        # page's first topic rather than to a placeholder.
-        "category": taxonomy.ensure_category(
-            meeting.get("category"), agenda.known_categories(), tags
-        ),
+        # What the draft carries: the model's pick (apply_filing settled it
+        # when the draft was made) and whatever the user chose in the editor
+        # since. In the list's spelling; anything else, an emptied field
+        # included, is no category — "Unsortiert" — not one made up here.
+        "category": taxonomy.resolve_category(meeting.get("category")),
         "tags": tags,
     }
 
 
-def _calendar_category(capture: Capture | None) -> str | None:
+def _appointment_name(capture: Capture | None) -> str | None:
     """The name of the appointment the recording fell into, if there was one."""
     window = recorded_window(capture)
     if window is None:

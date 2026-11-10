@@ -1,6 +1,6 @@
 <script setup>
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
-import {closeEditor, openEditor, setPage, store, t, updateCounts} from '../store'
+import {closeEditor, isCollapsed, openEditor, setPage, store, t, toggleCollapsed, updateCounts} from '../store'
 import {api} from '../api'
 import {dateTime, hasTextSelection, isLinkClick} from '../format'
 import Icon from '../components/Icon.vue'
@@ -55,8 +55,7 @@ function setFacet(facet) {
 }
 
 function toggleGroup(name) {
-  if (store.shoppingCollapsed.has(name)) store.shoppingCollapsed.delete(name)
-  else store.shoppingCollapsed.add(name)
+  toggleCollapsed('SHOPPING_ITEM', name)
 }
 
 async function open(item, event) {
@@ -94,17 +93,17 @@ watch(() => store.dataTick, load)
         <div class="empty-illust">○</div>
         {{ store.facet.category || store.facet.tag ? t('list.empty.filter') : t('shopping.empty') }}
       </div>
-      <div v-else class="shopping-groups">
-        <div v-for="[name, list] in groups" :key="name" class="shopping-list">
-          <div class="shopping-head" @click="toggleGroup(name)">
+      <div v-else class="category-groups">
+        <div v-for="[name, list] in groups" :key="name" class="group-list">
+          <div class="group-head" @click="toggleGroup(name)">
             <h3>{{ name }}</h3><span class="muted">{{
               t('shopping.open_count', {n: list.filter(i => !i.done).length})
             }}</span>
-            <span :style="{ transform: store.shoppingCollapsed.has(name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
+            <span :style="{ transform: isCollapsed('SHOPPING_ITEM', name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
                 :size="18" name="chevron"/></span>
           </div>
-          <template v-if="!store.shoppingCollapsed.has(name)">
-            <div class="shopping-items">
+          <template v-if="!isCollapsed('SHOPPING_ITEM', name)">
+            <div class="group-items">
               <div v-for="item in list" :key="item.id" :class="{ focused: store.focusItemId === item.id, selected: store.editor?.open && store.editor.item?.id === item.id }"
                    :data-item-id="item.id"
                    class="shopping-row" @click="open(item, $event)">

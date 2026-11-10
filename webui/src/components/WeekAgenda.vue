@@ -1,6 +1,6 @@
 <script setup>
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
-import {notify, openItemDialog, store, t, updateCounts} from '../store'
+import {notify, openEditor, store, t, updateCounts} from '../store'
 import {api} from '../api'
 import {
   appointmentTimeParts,
@@ -85,13 +85,13 @@ function goToday() {
 async function edit(item, event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
   if (item.recurrence && item.occurrence_at) scopeChoice.value = {item, action: 'edit'}
-  else openItemDialog(await api(`/api/items/${item.id}`).catch(() => item))
+  else openEditor(item)
 }
 
 function requestScope(item, action) {
   if (item.recurrence && item.occurrence_at) scopeChoice.value = {item, action}
   else if (action === 'delete') remove(item)
-  else openItemDialog(item)
+  else openEditor(item)
 }
 
 async function chooseScope(scope) {
@@ -103,8 +103,8 @@ async function chooseScope(scope) {
     await remove(item, scope);
     return
   }
-  if (scope === 'series') openItemDialog(await api(`/api/items/${item.id}`))
-  else openItemDialog(item, 'APPOINTMENT', {occurrenceAt: item.occurrence_at})
+  if (scope === 'series') openEditor(item)
+  else openEditor(item, {occurrence: item})
 }
 
 async function remove(item, scope = 'series') {

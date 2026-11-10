@@ -7,9 +7,9 @@ validating them happens in code, never in the model.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
 
 class RouterResult(BaseModel):
@@ -24,7 +24,7 @@ class ParsedItem(BaseModel):
     type: Literal["TASK", "IDEA", "GOAL", "APPOINTMENT", "SHOPPING_ITEM", "NOTE"]
     title: str
     notes: str | None = None
-    category: str | None = Field(default=None, description="Project or topic area")
+    category: str | None = Field(default=None, description="One of the listed categories, or null")
     tags: list[str] = Field(default_factory=list)
     due_date: str | None = Field(default=None, description="YYYY-MM-DD or null")
     due_time: str | None = Field(default=None, description="HH:MM or null")
@@ -36,6 +36,30 @@ class ParsedItem(BaseModel):
 
 class ParsedItems(BaseModel):
     items: list[ParsedItem]
+
+
+def _category_field(categories: list[str]):
+    """`category` restricted to the list, or null.
+
+    Ollama turns the JSON schema into a grammar, so an enum here is a value the
+    model cannot leave — a category it would make up never reaches the app.
+    """
+    return (
+        Optional[Literal[tuple(categories)]],  # noqa: UP007 — Literal[...] | None needs a type, not a form
+        Field(default=None, description="One of the listed categories, or null when none fits"),
+    )
+
+
+def parsed_items_schema(categories: list[str]) -> type[ParsedItems]:
+    """ParsedItems whose `category` can only be one of `categories` or null.
+
+    Built per call because the list belongs to the user and grows. Without a
+    list there is nothing to restrict to, and the open schema stands.
+    """
+    if not categories:
+        return ParsedItems
+    item = create_model("ParsedItem", __base__=ParsedItem, category=_category_field(categories))
+    return create_model("ParsedItems", __base__=ParsedItems, items=(list[item], ...))
 
 
 class ParsedCommand(BaseModel):
@@ -115,11 +139,18 @@ class MeetingMeta(BaseModel):
     metadata squeezed into it is metadata that gets edited away.
     """
 
-    category: str = Field(description="The project or area the meeting belonged to")
+    category: str | None = Field(default=None, description="One of the listed categories, or null")
     tags: list[str] = Field(
         default_factory=list,
         description="3-6 short lowercase keywords, one per topic the page covers",
     )
+
+
+def meeting_meta_schema(categories: list[str]) -> type[MeetingMeta]:
+    """MeetingMeta whose `category` can only be one of `categories` or null."""
+    if not categories:
+        return MeetingMeta
+    return create_model("MeetingMeta", __base__=MeetingMeta, category=_category_field(categories))
 
 
 class Selection(BaseModel):

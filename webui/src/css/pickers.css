@@ -346,23 +346,3 @@
     flex: 0 0 6.875rem;
     width: auto;
 }
-
-.datetime-pair .field-clear {
-    flex: none;
-    align-self: flex-end;
-    width: 1.75rem;
-    height: 1.75rem;
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--r-sm);
-    color: var(--text-faint);
-}
-
-.datetime-pair .field-clear:hover:not(:disabled) {
-    background: var(--hover);
-    color: var(--accent-strong);
-}
-
-.datetime-pair .field-clear:disabled {
-    opacity: .35;
-    cursor: default;
-}

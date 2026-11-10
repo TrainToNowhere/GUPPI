@@ -91,14 +91,16 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 
 # --- Operation ---------------------------------------------------------------
 .PHONY: run
-run: $(STAMP)   ## Build the Vue frontend and start the app
-	cd webui && npm install --silent && npm run build
+run: $(STAMP) build-webui   ## Build the Vue frontend and start the app
 	$(PY) -m guppi.web.main
 
 .PHONY: run-browser
-run-browser: $(STAMP)   ## Build the Vue frontend and start the app in the system browser
-	cd webui && npm install --silent && npm run build
+run-browser: $(STAMP) build-webui   ## Build the Vue frontend and start the app in the system browser
 	$(PY) -m guppi.web.main --browser
+
+.PHONY: build-webui
+build-webui:   ## Build the Vue frontend only, without starting the app
+	cd webui && npm install --silent && npm run build
 
 .PHONY: migrate
 migrate: $(STAMP)   ## Apply database migrations to 'head'
@@ -117,6 +119,15 @@ log:   ## Follow the app log
 test: $(STAMP)   ## Run the tests (installs the dev dependencies if needed)
 	$(PIP) install -e ".[dev]"
 	$(BIN)/pytest
+
+# The model the app actually uses: the standard model from the settings table,
+# read without opening the app (which would migrate the real database), and
+# OLLAMA_MODELS' first entry on a fresh install. Override with MODEL=...
+MODEL ?= $(shell sqlite3 -readonly "$(DATA_DIR)/guppi.db" "select value from settings where key = 'model_standard'" 2>/dev/null | grep . || echo $(firstword $(OLLAMA_MODELS)))
+
+.PHONY: benchmark-parse
+benchmark-parse: $(STAMP)   ## Quick parse benchmark against the standard model (MODEL=... to override)
+	$(PY) scripts/benchmark_parse.py --quick $(MODEL)
 
 .PHONY: doctor
 doctor: $(STAMP)   ## Report what is installed and what the app would use

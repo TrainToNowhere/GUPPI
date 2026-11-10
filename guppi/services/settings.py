@@ -13,6 +13,11 @@ DEFAULT_QUALITY_MODEL = "qwen3:14b"
 
 DEFAULTS: dict[str, str] = {
     "language": "de",
+    # The categories tasks, ideas, goals and notes are filed under, one per
+    # line. Empty means the default list of the interface language
+    # (services/taxonomy.categories); the first category the user adds stores
+    # the whole list.
+    "categories": "",
     # Start with the desktop session (see services/autostart.py). On by default:
     # reminders and the morning briefing are useless if the app only starts when
     # the user remembers to click it.

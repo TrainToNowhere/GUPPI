@@ -11,7 +11,6 @@ import SearchView from './views/SearchView.vue'
 import EditorPanel from './components/EditorPanel.vue'
 import ToastStack from './components/ToastStack.vue'
 import PageHeader from './components/PageHeader.vue'
-import ItemEditorView from './views/ItemEditorView.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import OverviewView from './views/OverviewView.vue'
 import ItemsView from './views/ItemsView.vue'
@@ -128,7 +127,6 @@ onUnmounted(() => {
     </div>
     <ToastStack/>
     <ContextMenu/>
-    <ItemEditorView v-if="store.dialog && !store.dialog.inline"/>
   </div>
   <div v-else class="loading">GUPPI…</div>
 </template>

@@ -1,6 +1,17 @@
 <script setup>
 import {computed, nextTick, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
-import {closeEditor, notify, refreshCurrent, showItemIn, store, t, updateCounts} from '../store'
+import {
+  addCategory,
+  closeEditor,
+  loadCategories,
+  notify,
+  openEditor,
+  refreshCurrent,
+  showItemIn,
+  store,
+  t,
+  updateCounts,
+} from '../store'
 import {api} from '../api'
 import {dateTime, hasTextSelection, isLinkClick} from '../format'
 import Icon from './Icon.vue'
@@ -76,6 +87,27 @@ const form = reactive({
 
 // The item as it is on the server and the item as it is being edited.
 const formIsAppointment = computed(() => form.type === 'APPOINTMENT')
+// Tasks, ideas, goals and notes pick from the category list; a shopping
+// item's list name and an appointment's category stay free text.
+const CATEGORISED = ['TASK', 'IDEA', 'GOAL', 'NOTE']
+const NEW_CATEGORY = '\u0000new'
+const formIsCategorised = computed(() => CATEGORISED.includes(form.type))
+const newCategory = ref('')
+const categoryOptions = computed(() => {
+  const names = [...store.categories]
+  // A category from elsewhere (an Android import) stays selectable, so
+  // opening the entry does not throw it away.
+  const current = (props.item?.category || '').trim()
+  if (current && !names.includes(current)) names.push(current)
+  return [
+    {value: '', label: t('taxonomy.category.none')},
+    ...names.map(name => ({value: name, label: name})),
+    {value: NEW_CATEGORY, label: t('item.category.new')},
+  ]
+})
+// One date of a series, opened from the calendar with "only this date": the
+// form shows that date, and saving changes it alone, not the series.
+const occurrence = computed(() => store.editor?.occurrence || null)
 const isIdea = computed(() => props.item?.type === 'IDEA')
 
 let originalDuration = 0
@@ -90,6 +122,7 @@ function fillForm(item) {
   form.title = item.title || ''
   form.notes = item.notes || ''
   form.category = item.category || ''
+  newCategory.value = ''
   form.tags = (item.tags || []).join(', ')
   form.due_date = item.due_at ? String(item.due_at).slice(0, 10) : ''
   form.due_time = item.due_at ? String(item.due_at).slice(11, 16) : ''
@@ -97,8 +130,15 @@ function fillForm(item) {
   form.end_time = item.end_at ? String(item.end_at).slice(11, 16) : ''
   form.priority = item.priority || ''
   form.recurrence = item.recurrence || ''
-  const start = item.due_at ? new Date(item.due_at) : null
-  const end = item.end_at ? new Date(item.end_at) : null
+  const single = occurrence.value
+  if (single) {
+    form.due_date = single.due_at ? String(single.due_at).slice(0, 10) : ''
+    form.due_time = single.due_at ? String(single.due_at).slice(11, 16) : ''
+    form.end_date = single.end_at ? String(single.end_at).slice(0, 10) : ''
+    form.end_time = single.end_at ? String(single.end_at).slice(11, 16) : ''
+  }
+  const start = form.due_date ? new Date(moment(form.due_date, form.due_time)) : null
+  const end = form.end_date ? new Date(moment(form.end_date, form.end_time)) : null
   originalDuration = start && end ? end.getTime() - start.getTime() : 0
   keepDuration.value = originalDuration > 0
 }
@@ -118,9 +158,11 @@ async function refresh() {
 onMounted(async () => {
   fillForm(props.item)
   refresh()
+  loadCategories().catch(() => {
+  })  // without the list the field still shows the entry's own category
 })
 watch(() => store.dataTick, refresh)
-watch(() => props.item?.id, async () => {
+watch(() => [props.item?.id, occurrence.value?.occurrence_at], async () => {
   editing.value = false
   notesEditing.value = false
   fillForm(props.item)
@@ -180,26 +222,56 @@ async function save() {
     notify(t('item.title.required'), 'error');
     return
   }
+  let category = form.category.trim() || null
+  if (formIsCategorised.value && form.category === NEW_CATEGORY) {
+    if (!newCategory.value.trim()) {
+      notify(t('item.category.new.required'), 'error')
+      return
+    }
+    try {
+      category = await addCategory(newCategory.value)
+    } catch (error) {
+      notify(error.message, 'error')
+      return
+    }
+    form.category = category
+    newCategory.value = ''
+  }
   const payload = {
     type: form.type,
     title: form.title.trim(),
     notes: form.notes.trim() || null,
-    category: form.category.trim() || null,
+    category,
     tags: form.tags.split(',').map(tag => tag.trim()).filter(Boolean),
     due_at: moment(form.due_date, form.due_time),
     end_at: formIsAppointment.value ? moment(form.end_date, form.end_time) : null,
     priority: form.priority || null,
-    recurrence: formIsAppointment.value ? (form.recurrence || null) : null,
+    recurrence: formIsAppointment.value && !occurrence.value ? (form.recurrence || null) : null,
+  }
+  if (payload.due_at && payload.end_at && new Date(payload.end_at) <= new Date(payload.due_at)) {
+    notify(t('item.end.invalid'), 'error');
+    return
   }
   saving.value = true
   try {
-    const saved = await api(`/api/items/${props.item.id}`, {method: 'PATCH', body: JSON.stringify(payload)})
+    const saved = occurrence.value
+        ? await api(`/api/items/${props.item.id}/occurrence`, {
+          method: 'POST',
+          body: JSON.stringify({...payload, occurrence_at: occurrence.value.occurrence_at})
+        })
+        : await api(`/api/items/${props.item.id}`, {method: 'PATCH', body: JSON.stringify(payload)})
     editing.value = false
     notesEditing.value = false
     notify(t('item.saved'), 'ok')
     await updateCounts()
+    // A changed date of a series is an entry of its own from now on: the
+    // editor carries on with it, not with the series.
+    if (occurrence.value && saved?.id) {
+      await openEditor(saved)
+      refreshCurrent()
+    }
     // A changed type moves the entry: it now belongs to another list.
-    if (payload.type !== props.item.type) showItemIn(payload.type, saved?.id ?? props.item.id)
+    else if (payload.type !== props.item.type) showItemIn(payload.type, saved?.id ?? props.item.id)
     else {
       await refresh();
       refreshCurrent()
@@ -236,13 +308,15 @@ async function convert() {
 </script>
 
 <template>
-  <div class="item-detail">
-    <button :aria-label="t('item.archive')" :data-tip="t('item.archive')" :disabled="archiving || saving"
+  <div :class="{ 'has-hint': occurrence }" class="item-detail">
+    <button v-if="!occurrence" :aria-label="t('item.archive')" :data-tip="t('item.archive')"
+            :disabled="archiving || saving"
             class="tip tip--right icon-pill-btn item-detail-archive" type="button" @click="archive">
       <span v-if="archiving" class="spinner"></span>
       <Icon v-else :size="18" name="archive"/>
     </button>
 
+    <div v-if="occurrence" class="muted editor-hint">{{ t('recurrence.edit.single') }}</div>
     <div class="item-detail-title-row">
       <input
           ref="titleField"
@@ -280,14 +354,19 @@ async function convert() {
           <TimeSelect v-model="form.end_time" :aria-label="t('item.time')"/>
         </span>
       </div>
-      <div v-if="formIsAppointment" :data-tip="t('item.recurrence')"
+      <div v-if="formIsAppointment && !occurrence" :data-tip="t('item.recurrence')"
            class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-recurrence">
         <DropdownSelect v-model="form.recurrence" :aria-label="t('item.recurrence')"
                         :options="recurrenceOptionsList"/>
       </div>
       <div :data-tip="t('item.category')"
            class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-category">
-        <input v-model="form.category" :aria-label="t('item.category')">
+        <template v-if="formIsCategorised">
+          <DropdownSelect v-model="form.category" :aria-label="t('item.category')" :options="categoryOptions"/>
+          <input v-if="form.category === NEW_CATEGORY" v-model="newCategory" :aria-label="t('item.category.new')"
+                 :placeholder="t('item.category.new.placeholder')" maxlength="200">
+        </template>
+        <input v-else v-model="form.category" :aria-label="t('item.category')">
       </div>
       <div :data-tip="t('item.tags.short')" class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-tags">
         <input v-model="form.tags" :aria-label="t('item.tags')">

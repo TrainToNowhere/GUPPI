@@ -32,7 +32,7 @@ from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, assist, autostart, capture as capture_service, ics_sync, items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, recurrence
 from guppi.services import resurface, selection, settings as settings_service, stats as stats_service
-from guppi.services import stream, tasklist, transfer, voice
+from guppi.services import stream, tasklist, taxonomy, transfer, voice
 from guppi.web import serializers, settings_schema
 from guppi.web.runtime import Runtime
 
@@ -115,6 +115,10 @@ class DoneIn(BaseModel):
 class SettingIn(BaseModel):
     key: str
     value: str = ""
+
+
+class CategoryIn(BaseModel):
+    name: str
 
 
 class DraftIn(BaseModel):
@@ -228,6 +232,27 @@ def _item_type(value: str) -> ItemType:
         return ItemType(str(value).upper())
     except ValueError as error:
         raise HTTPException(400, f"unknown item type: {value}") from error
+
+
+def _category(item_type: ItemType, value: str | None, current: str | None = None) -> str | None:
+    """The category a saved entry gets, or 422.
+
+    Tasks, ideas, goals and notes are filed under the category list or under
+    none — a new category is added through /api/categories first, so a typo
+    cannot start a group of its own. A category the entry already had stays
+    when the field was not changed (an Android import may bring one that is
+    not on the list). Shopping lists and appointments are free text.
+    """
+    if item_type.value not in taxonomy.CATEGORISED_TYPES:
+        return value
+    if value is None or not value.strip():
+        return None
+    if current is not None and value == current:
+        return value
+    resolved = taxonomy.resolve_category(value)
+    if resolved is None:
+        raise HTTPException(422, f"not on the category list: {value}")
+    return resolved
 
 
 def _priority(value: str | None) -> Priority | None:
@@ -418,6 +443,17 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
 
     # --- items ------------------------------------------------------------
 
+    @app.get("/api/categories")
+    def list_categories():
+        return {"categories": taxonomy.categories()}
+
+    @app.post("/api/categories")
+    def add_category(payload: CategoryIn):
+        try:
+            return {"category": taxonomy.add_category(payload.name)}
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
     @app.get("/api/items")
     def list_items(type: str, filter: str = "open", query: str = "", category: str = "", tag: str = ""):
         kind = _item_type(type)
@@ -489,11 +525,12 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     def create_item(payload: ItemIn):
         due_at, end_at = _moment(payload.due_at), _moment(payload.end_at)
         _validate_interval(due_at, end_at)
+        item_type = _item_type(payload.type)
         item = items_service.create(
-            type=_item_type(payload.type),
+            type=item_type,
             title=payload.title,
             notes=payload.notes,
-            category=payload.category,
+            category=_category(item_type, payload.category),
             tags=payload.tags,
             due_at=due_at,
             end_at=end_at,
@@ -524,6 +561,10 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         existing = items_service.get(item_id)
         if existing is None:
             raise HTTPException(404, "item not found")
+        if "category" in fields:
+            fields["category"] = _category(
+                fields.get("type") or existing.type, fields["category"], existing.category
+            )
         _validate_interval(
             fields.get("due_at", existing.due_at),
             fields.get("end_at", existing.end_at),
@@ -835,13 +876,20 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             raise HTTPException(404, "audio is gone")
         return FileResponse(path)
 
+    def _draft_category(value: str | None) -> str | None:
+        """A meeting page is a note: its category comes from the list too.
+        None leaves the draft's category as it is, a blank clears it."""
+        if value is None or not value.strip():
+            return value
+        return _category(ItemType.NOTE, value)
+
     @app.post("/api/chat/message/{message_id}/draft")
     def save_draft(message_id: int, payload: DraftIn):
         tags = payload.tags
         if isinstance(tags, str):
             tags = [part.strip() for part in tags.split(",") if part.strip()]
         meeting_service.save_draft(
-            message_id, payload.title, payload.text, payload.category, tags
+            message_id, payload.title, payload.text, _draft_category(payload.category), tags
         )
         return {"ok": True}
 
@@ -851,7 +899,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         if isinstance(tags, str):
             tags = [part.strip() for part in tags.split(",") if part.strip()]
         item = meeting_service.accept(
-            message_id, payload.title, payload.text, payload.category, tags
+            message_id, payload.title, payload.text, _draft_category(payload.category), tags
         )
         if item is None:
             raise HTTPException(422, "the draft has no text")

@@ -32,6 +32,8 @@ from guppi.llm.schemas import (
     ResearchQuery,
     RouterResult,
     Selection,
+    meeting_meta_schema,
+    parsed_items_schema,
 )
 from guppi.services import agenda
 from guppi.services import items as items_service
@@ -142,14 +144,20 @@ def _fields_of(parsed: ParsedItems) -> str:
 def _user_message(raw_text: str, now: datetime) -> str:
     """The user turn for a structured call.
 
-    Deliberately without a list of the categories and tags already in use:
-    measured against qwen3.5:4b, showing it made the model pick one from the
-    list instead of naming the area ("Zahnarzt" → category "Stadtwerke", and the
-    same tag for every capture). What it names is normalised onto the existing
-    spelling in _apply_items, which is where reuse belongs — in the app, not in
-    the model's field of view.
+    Deliberately without a list of the tags already in use: measured against
+    qwen3.5:4b, showing it made the model pick one from the list instead of
+    naming the topic (the same tag for every capture). What it names is
+    normalised onto the existing spelling in _apply_items, which is where reuse
+    belongs — in the app, not in the model's field of view. The category list
+    is a different thing — a handful of general areas to choose from, not the
+    projects in use — and goes in through _category_line where it is asked for.
     """
     return f"{prompts.current_date_line(now)}\nInput: {raw_text}"
+
+
+def _category_line() -> str:
+    """The categories the model picks from, for the calls that file an entry."""
+    return "Categories: " + ", ".join(taxonomy.categories()) + "\n"
 
 
 # A date only counts when the user actually wrote one. The model gets the
@@ -456,7 +464,9 @@ class Pipeline:
             "router", prompts.load("router", with_language_rule=False),
             _user_message(raw_text, now), RouterResult, _router_model(),
         )
-        summary: dict = {"created": [], "links_created": 0, "applied": [], "unresolved": []}
+        summary: dict = {
+            "created": [], "links_created": 0, "applied": [], "unresolved": [], "uncategorised": [],
+        }
 
         extracted = route.new_items or not (route.commands or route.question)
         if extracted:
@@ -744,7 +754,7 @@ class Pipeline:
             "meeting": {
                 "title": title,
                 "text": body,
-                "category": meta.category,
+                "category": meta.category or "",
                 "tags": meta.tags,
             }
         }
@@ -837,14 +847,15 @@ class Pipeline:
         Never fatal: a page that arrives without metadata is still worth having,
         and services/taxonomy.py then derives the tags from its sections.
         """
-        user = f"Title: {title}\n\nPage:\n{body}"
+        user = f"{_category_line()}Title: {title}\n\nPage:\n{body}"
+        schema = meeting_meta_schema(taxonomy.categories())
         try:
             return self.client.structured(
-                "meeting_meta", prompts.load("meeting_meta"), user, MeetingMeta, _model()
+                "meeting_meta", prompts.load("meeting_meta"), user, schema, _model()
             )
         except Exception:  # noqa: BLE001 — the page is what matters, not its labels
             logging.getLogger(__name__).warning("meeting metadata failed", exc_info=True)
-            return MeetingMeta(category="", tags=[])
+            return MeetingMeta(category=None, tags=[])
 
     # --- research (web) --------------------------------------------------
 
@@ -983,12 +994,13 @@ class Pipeline:
 
     def _parse_items(self, raw_text: str, now: datetime) -> ParsedItems:
         system = prompts.load("parse_items")
-        # Deliberately *without* the list of categories and tags in use: measured
-        # against qwen3.5:4b, showing it made the model pick one from the list
-        # ("Zahnarzt" → category "Stadtwerke") instead of naming the area. What
-        # it names is normalised onto the existing spelling in _apply_items.
-        user = _user_message(raw_text, now)
-        parsed = self.client.structured("parse_items", system, user, ParsedItems, _model())
+        # The general categories go in, restricted by the schema; the tags in
+        # use do not (see _user_message). The measurement that kept the list
+        # out was about project names ("Zahnarzt" → "Stadtwerke"), an open set
+        # the model latched onto — not about a closed list of general areas.
+        user = _category_line() + _user_message(raw_text, now)
+        schema = parsed_items_schema(taxonomy.categories())
+        parsed = self.client.structured("parse_items", system, user, schema, _model())
 
         implausible = [
             f"{item.title}: {item.due_date} {item.due_time or ''}"
@@ -1001,7 +1013,7 @@ class Pipeline:
                 "\nThese resolved dates are implausible (wrong year or too far away), "
                 "please fix them: " + "; ".join(implausible)
             )
-            parsed = self.client.structured("parse_items_repair", system, user, ParsedItems, _model())
+            parsed = self.client.structured("parse_items_repair", system, user, schema, _model())
 
         missing = lost_numbers(raw_text, _fields_of(parsed))
         if missing:
@@ -1016,7 +1028,7 @@ class Pipeline:
                 " all of these in it."
             )
             repaired = self.client.structured(
-                "parse_items_repair", system, user, ParsedItems, _model()
+                "parse_items_repair", system, user, schema, _model()
             )
             still = lost_numbers(raw_text, _fields_of(repaired))
             if still:
@@ -1073,19 +1085,23 @@ class Pipeline:
             due_at, plausible = _resolve_due(parsed_item.due_date, parsed_item.due_time)
             if not plausible:
                 due_at = None  # repair retry already happened; drop rather than store nonsense
+            # At least one tag per entry, whatever the model said:
+            # services/taxonomy.py fills in what it forgot, and reuses the
+            # spellings already in use.
+            tags = taxonomy.ensure_tags(parsed_item.title, parsed_item.tags, known=known_tags)
+            categorised = parsed_item.type in taxonomy.CATEGORISED_TYPES
+            if categorised:
+                # A category from the list or none — never one made up here.
+                category = taxonomy.resolve_category(parsed_item.category)
+            else:
+                # Shopping lists and appointments keep their free category.
+                category = taxonomy.ensure_category(parsed_item.category, known_categories, tags)
             item = items_service.create(
                 type=ItemType(parsed_item.type),
                 title=parsed_item.title,
                 notes=parsed_item.notes,
-                # A category and at least one tag per entry, whatever the model
-                # said: services/taxonomy.py fills in what it forgot, and reuses
-                # the spellings already in use.
-                category=taxonomy.ensure_category(
-                    parsed_item.category,
-                    known_categories,
-                    taxonomy.ensure_tags(parsed_item.title, parsed_item.tags, known=known_tags),
-                ),
-                tags=taxonomy.ensure_tags(parsed_item.title, parsed_item.tags, known=known_tags),
+                category=category,
+                tags=tags,
                 due_at=due_at,
                 priority=Priority(parsed_item.priority) if parsed_item.priority else None,
                 recurrence=parsed_item.recurrence,
@@ -1093,6 +1109,9 @@ class Pipeline:
             )
             created.append(item)
             summary["created"].append({"id": item.id, "type": item.type.value, "title": item.title})
+            if categorised and category is None:
+                # Said in the chat, so the user can file it — see ChatTurn.vue.
+                summary.setdefault("uncategorised", []).append({"id": item.id, "title": item.title})
 
     # --- commands ----------------------------------------------------------
 

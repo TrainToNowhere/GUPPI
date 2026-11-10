@@ -1,6 +1,6 @@
 <script setup>
 import {computed, onMounted, ref, watch} from 'vue'
-import {navigate, notify, openEditor, openItemDialog, setPage, showItemIn, store, t, updateCounts} from '../store'
+import {expandGroups, navigate, notify, openEditor, setPage, showItemIn, store, t, updateCounts} from '../store'
 import {api} from '../api'
 import {dateOnly, hasTextSelection, isLinkClick, localIso, longDate, timeOnly, weekdayLong} from '../format'
 import Icon from '../components/Icon.vue'
@@ -25,8 +25,6 @@ async function load() {
     setPage({
       title: t('nav.today'),
       subtitle: longDate(),
-      // The calendar lives here now, so a new appointment is created here too.
-      action: {label: t('appointments.new'), icon: 'plus', onClick: () => openEditor(null, {type: 'APPOINTMENT'})},
     })
   } catch (error) {
     notify(error.message, 'error')
@@ -116,8 +114,7 @@ async function toggleDone(item, done) {
 
 async function edit(itemId, event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
-  const item = await api(`/api/items/${itemId}`)
-  openItemDialog(item)
+  await openEditor({id: itemId})
 }
 
 async function resurface(itemId, action) {
@@ -231,11 +228,13 @@ async function jumpToEntry(entry) {
       store.weekStart = monday
     }
   } else if (item.type === 'NOTE') {
+    expandGroups('NOTE')
     store.expanded.add(item.id)
   } else if (item.type === 'SHOPPING_ITEM') {
-    store.shoppingCollapsed.clear()
+    expandGroups('SHOPPING_ITEM')
     store.filters.SHOPPING_ITEM = item.done ? 'done' : 'open'
   } else if (store.filters[item.type] !== undefined) {
+    expandGroups(item.type)
     store.filters[item.type] = item.done ? 'done' : 'open'
   }
   navigate(navFor[item.type] || 'nav.today')

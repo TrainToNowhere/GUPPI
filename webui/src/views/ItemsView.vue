@@ -1,6 +1,6 @@
 <script setup>
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
-import {closeEditor, openEditor, setPage, store, t, updateCounts} from '../store'
+import {closeEditor, isCollapsed, openEditor, setPage, store, t, toggleCollapsed, updateCounts} from '../store'
 import {api} from '../api'
 import {hasTextSelection, isLinkClick, itemFacts, itemTags, itemTime} from '../format'
 import Icon from '../components/Icon.vue'
@@ -23,6 +23,31 @@ const filter = computed(() => store.filters[props.kind] || 'open')
 // still needs attention, not every entry ever created.
 const openCount = computed(() => counts.value.open ?? items.value.filter(item => !item.done).length)
 
+// Category groups, alphabetical, with the unsorted entries last. An entry
+// without a category is grouped under '' and labelled "Unsortiert"; a
+// category that is not on the list (an Android import) gets a group of its own
+// rather than disappearing.
+const groups = computed(() => {
+  const map = new Map()
+  for (const item of items.value) {
+    const key = (item.category || '').trim()
+    if (!map.has(key)) map.set(key, [])
+    map.get(key).push(item)
+  }
+  return [...map.entries()].sort(([a], [b]) => (a === '') - (b === '') || a.localeCompare(b))
+})
+
+function groupLabel(name) {
+  return name || t('taxonomy.category.none')
+}
+
+function groupCount(list) {
+  // Notes are never done, so their groups count entries rather than open ones.
+  return props.kind === 'NOTE'
+      ? t('list.group.count', {n: list.length})
+      : t('list.group.open_count', {n: list.filter(item => !item.done).length})
+}
+
 async function load() {
   const params = new URLSearchParams({type: props.kind, filter: filter.value})
   if (store.facet.category) params.set('category', store.facet.category)
@@ -37,6 +62,9 @@ async function load() {
     count: openCount.value,
   })
   if (store.focusItemId) {
+    // An entry jumped to must not sit in a folded group.
+    const focused = items.value.find(item => item.id === store.focusItemId)
+    if (focused) store.collapsed[props.kind]?.delete((focused.category || '').trim())
     await nextTick()
     document.querySelector(`.linear-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
       block: 'center',
@@ -90,29 +118,38 @@ watch(() => store.dataTick, load)
         <div class="empty-illust">○</div>
         {{ store.facet.category || store.facet.tag ? t('list.empty.filter') : t('list.empty') }}
       </div>
-      <div v-else class="linear-list">
-        <div v-for="item in items" :key="item.id" :class="{ focused: store.focusItemId === item.id, selected: store.editor?.open && store.editor.item?.id === item.id, 'no-checkbox': item.type === 'NOTE' }"
-             :data-item-id="item.id"
-             class="linear-row" @click="open(item, $event)">
-          <input :aria-label="t('item.done')" :checked="item.done" :disabled="item.type === 'NOTE'" class="checkbox"
-                 type="checkbox" @change="toggleDone(item, $event.target.checked)" @click.stop>
-          <div class="linear-row-body">
-            <div class="linear-row-title">
-              <span :class="{ done: item.done }" class="row-title">{{ item.title }}</span>
-              <span v-if="item.priority && item.type !== 'IDEA' && item.type !== 'NOTE'" :class="item.priority"
-                    class="priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
-            </div>
-            <div v-if="itemTime(item) || itemFacts(item).length || item.category || itemTags(item)"
-                 class="linear-row-meta">
-              <span v-if="itemTime(item)" class="linear-row-meta-item time"><Icon :size="13" name="calendar"/>{{
-                  itemTime(item)
-                }}</span>
-              <span v-for="fact in itemFacts(item)" :key="fact.icon" :title="fact.title" class="linear-row-meta-item">
-                <Icon :name="fact.icon" :size="13"/>
-                <span v-if="fact.text">{{ fact.text }}</span>
-              </span>
-              <span v-if="item.category" class="linear-row-meta-item category">{{ item.category }}</span>
-              <span v-if="itemTags(item)" class="linear-row-meta-item tags">{{ itemTags(item) }}</span>
+      <div v-else class="category-groups">
+        <div v-for="[name, list] in groups" :key="name" class="group-list">
+          <div class="group-head" @click="toggleCollapsed(kind, name)">
+            <h3>{{ groupLabel(name) }}</h3><span class="muted">{{ groupCount(list) }}</span>
+            <span :style="{ transform: isCollapsed(kind, name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
+                :size="18" name="chevron"/></span>
+          </div>
+          <div v-if="!isCollapsed(kind, name)" class="linear-list">
+            <div v-for="item in list" :key="item.id"
+                 :class="{ focused: store.focusItemId === item.id, selected: store.editor?.open && store.editor.item?.id === item.id, 'no-checkbox': item.type === 'NOTE' }"
+                 :data-item-id="item.id"
+                 class="linear-row" @click="open(item, $event)">
+              <input :aria-label="t('item.done')" :checked="item.done" :disabled="item.type === 'NOTE'" class="checkbox"
+                     type="checkbox" @change="toggleDone(item, $event.target.checked)" @click.stop>
+              <div class="linear-row-body">
+                <div class="linear-row-title">
+                  <span :class="{ done: item.done }" class="row-title">{{ item.title }}</span>
+                  <span v-if="item.priority && item.type !== 'IDEA' && item.type !== 'NOTE'" :class="item.priority"
+                        class="priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
+                </div>
+                <div v-if="itemTime(item) || itemFacts(item).length || itemTags(item)" class="linear-row-meta">
+                  <span v-if="itemTime(item)" class="linear-row-meta-item time"><Icon :size="13" name="calendar"/>{{
+                      itemTime(item)
+                    }}</span>
+                  <span v-for="fact in itemFacts(item)" :key="fact.icon" :title="fact.title"
+                        class="linear-row-meta-item">
+                    <Icon :name="fact.icon" :size="13"/>
+                    <span v-if="fact.text">{{ fact.text }}</span>
+                  </span>
+                  <span v-if="itemTags(item)" class="linear-row-meta-item tags">{{ itemTags(item) }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

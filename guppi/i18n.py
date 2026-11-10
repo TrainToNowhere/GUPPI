@@ -138,10 +138,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "stats.credits.fmt": "${value}",
         "item.end": "End",
         "item.end.none": "open end",
-        "item.end.clear": "Clear end",
         "item.end.needs_due": "Pick a start first.",
         "item.end.invalid": "The end must be after the start.",
-        "item.duration.keep": "Keep the duration when moving the start",
         "recurrence.scope.edit_title": "Edit recurring appointment",
         "recurrence.scope.delete_title": "Delete recurring appointment",
         "recurrence.scope.question": "What should be changed?",
@@ -166,7 +164,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "ideas.new": "Capture idea",
         "goals.new": "New goal",
         "wiki.new": "New note",
-        "appointments.new": "New appointment",
         "appointments.delete": "Delete appointment",
         "appointments.all_day": "all day",
         "appointments.deleted": "“{title}” deleted",
@@ -332,12 +329,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "list.filter.label": "Filter",
         "list.filter.categories": "Categories",
         "list.filter.tags": "Tags",
+        "list.group.count": "{n} entries",
+        "list.group.open_count": "{n} open",
         "list.empty.search": "Nothing found for “{query}”.",
         "list.detail.placeholder": "Select an entry to see its details.",
-        "item.new": "New entry",
-        "item.edit": "Edit entry",
         "item.title": "Title",
-        "item.notes": "Notes",
         # The info boxes of a markdown text: "> [!NOTE]" and friends.
         "markdown.callout.note": "Note",
         "markdown.callout.info": "Info",
@@ -346,9 +342,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "markdown.callout.warning": "Warning",
         "markdown.callout.caution": "Caution",
         "item.category": "Category",
+        "item.category.new": "New category …",
+        "item.category.new.placeholder": "Name of the new category",
+        "item.category.new.required": "Give the new category a name.",
         "item.tags": "Tags (comma-separated)",
         "item.tags.short": "Tags",
-        "item.tags.hint": "tag1, tag2",
         "item.due": "Due",
         "item.date": "Date",
         "item.date.today": "Today",
@@ -437,6 +435,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tasks.prompt.hint": "The whole list as one block — copy it into a model to prioritise, plan or slice the tasks.",
         "tasks.prompt.instruction": "Please prioritise these tasks, propose an order for the next few days and name the next concrete step for each. Keep to the given due dates.",
         "chat.undone": "Undone.",
+        "chat.uncategorised.quote": "“{title}”",
+        "chat.uncategorised.one": "No category fits “{title}” — it is filed under Unsorted. You can add a new category in the editor.",
+        "chat.uncategorised.many": "No category fits {titles} — they are filed under Unsorted. You can add a new category in the editor.",
         "chat.mode": "Mode",
         "chat.clear": "Clear",
         "chat.clear.title": "Clear the “{mode}” history?",
@@ -468,8 +469,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "meeting.missing_audio": "Recording file no longer there.",
         "meeting.draft": "Meeting page",
         "meeting.saved": "Saved to the wiki",
-        "meeting.auto_saved": "Automatically saved to the wiki",
-        "meeting.undo.done": "Meeting page removed again.",
         "meeting.draft.title": "Title",
         "meeting.draft.category": "Category",
         "meeting.draft.tags": "Tags",
@@ -482,6 +481,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "research.sources": "Sources",
         "taxonomy.category.default": "General",
         "taxonomy.tag.default": "unsorted",
+        "taxonomy.category.none": "Unsorted",
+        "taxonomy.categories.default": "Work\nSoftware & IT\nAI\nHealth\nKnowledge\nPolitics & Society\nFinance & Law\nHome & Household\nLeisure\nPersonal",
         "sync.untitled": "(untitled)",
         "sync.imported": "from the calendar",
         "sync.imported.hint": "Imported from the calendar subscription — it stays in the calendar, deleting it here only hides it.",
@@ -651,8 +652,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.capture.body": (
             "Every message in the chat is a capture: you write or speak, and the model decides what it becomes "
             "— task, appointment, idea, goal or note — when it is due and where it belongs. One sentence may "
-            "become several entries; each of them gets a category and at least one tag per topic it is about, "
-            "and each can be undone.\n\n"
+            "become several entries; each of them gets at least one tag per topic it is about, and each can be "
+            "undone.\n\n"
+            "Tasks, ideas, goals and notes are filed under one of a few general categories — Work, Health, "
+            "Leisure and so on — and the lists group them by it; the finer topic is in the tags. When none of the "
+            "categories fits, the entry stands under “Unsorted” and the last sentence of the answer says so. In "
+            "the editor you pick the category from the list, or add a new one with “New category …”. Shopping "
+            "items keep their list name, appointments their own category.\n\n"
             "Capturing also cleans up what it stores: filler words, false starts and repetitions out, punctuation "
             "and case fixed, and material with several points gets headings and bullets. The content itself does "
             "not move — every figure stays where it was said, and the app counts them: a capture whose notes lost "
@@ -730,13 +736,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "photographs the whole desktop, so the choice is a cut-out). In a meeting the app can also look by itself: every so often "
             "(a setting) it compares the screen with the last look and keeps a picture only when something "
             "changed. The pictures sit next to the recording and go away with it.\n\n"
-            "The calendar has the last word on where the page is filed: a recording that falls into an "
-            "appointment takes that appointment's name as its category — “Refinement”, “Code-Review” — because "
-            "that is what the meeting was. Without one, the category stays what the model guessed from the "
-            "text.\n\n"
+            "The calendar knows what the meeting was: a recording that falls into an appointment gets that "
+            "appointment's name as a tag — “refinement”, “code-review” — so every Refinement is one filter away. "
+            "The category is one of the general ones, picked by the model, or none.\n\n"
             "What comes out is a draft. Nothing is written until you accept it, and accepting it makes a wiki "
             "page whose sections become its tags. Title, text, category and tags are all editable in the draft — "
-            "what stands there when you press the button is what the page gets, the calendar's suggestion "
+            "what stands there when you press the button is what the page gets, the calendar's tag "
             "included."
         ),
         "guide.meeting.audio": "A meeting records the microphone plus this source, so the other participants make it into the transcript even with headphones on. Pick a monitor/loopback input — on PipeWire and PulseAudio every output has a “Monitor of …”, on Windows it is called “Stereo Mix”. Without one, a meeting stays microphone-only.",
@@ -960,10 +965,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "item.end": "Ende",
 
         "item.end.none": "offenes Ende",
-        "item.end.clear": "Ende entfernen",
         "item.end.needs_due": "Erst einen Beginn wählen.",
         "item.end.invalid": "Das Ende muss nach dem Beginn liegen.",
-        "item.duration.keep": "Dauer beim Verschieben des Beginns beibehalten",
         "recurrence.scope.edit_title": "Serientermin bearbeiten",
         "recurrence.scope.delete_title": "Serientermin löschen",
         "recurrence.scope.question": "Was soll geändert werden?",
@@ -988,7 +991,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "ideas.new": "Idee erfassen",
         "goals.new": "Neues Ziel",
         "wiki.new": "Notiz anlegen",
-        "appointments.new": "Termin anlegen",
         "appointments.delete": "Termin löschen",
         "appointments.all_day": "ganztägig",
         "appointments.deleted": "„{title}“ gelöscht",
@@ -1154,12 +1156,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "list.filter.label": "Filter",
         "list.filter.categories": "Kategorien",
         "list.filter.tags": "Tags",
+        "list.group.count": "{n} Einträge",
+        "list.group.open_count": "{n} offen",
         "list.empty.search": "Nichts gefunden für „{query}“.",
         "list.detail.placeholder": "Wähle einen Eintrag aus, um die Details zu sehen.",
-        "item.new": "Neuer Eintrag",
-        "item.edit": "Eintrag bearbeiten",
         "item.title": "Titel",
-        "item.notes": "Notizen",
         # Die Info-Boxen eines Markdown-Texts: "> [!NOTE]" und Verwandte.
         "markdown.callout.note": "Hinweis",
         "markdown.callout.info": "Info",
@@ -1168,9 +1169,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "markdown.callout.warning": "Warnung",
         "markdown.callout.caution": "Vorsicht",
         "item.category": "Kategorie",
+        "item.category.new": "Neue Kategorie …",
+        "item.category.new.placeholder": "Name der neuen Kategorie",
+        "item.category.new.required": "Gib der neuen Kategorie einen Namen.",
         "item.tags": "Tags (kommagetrennt)",
         "item.tags.short": "Tags",
-        "item.tags.hint": "tag1, tag2",
         "item.due": "Fällig",
         "item.date": "Datum",
         "item.date.today": "Heute",
@@ -1259,6 +1262,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tasks.prompt.hint": "Die ganze Liste als ein Block — in ein Modell kopieren, um die Aufgaben zu priorisieren, zu planen oder zu schneiden.",
         "tasks.prompt.instruction": "Bitte priorisiere diese Aufgaben, schlage eine Reihenfolge für die nächsten Tage vor und nenne zu jeder den nächsten konkreten Schritt. Halte dich an die genannten Fristen.",
         "chat.undone": "Rückgängig gemacht.",
+        "chat.uncategorised.quote": "„{title}“",
+        "chat.uncategorised.one": "Für „{title}“ passt keine Kategorie – der Eintrag steht unter Unsortiert. Im Editor kannst du eine neue anlegen.",
+        "chat.uncategorised.many": "Für {titles} passt keine Kategorie – die Einträge stehen unter Unsortiert. Im Editor kannst du eine neue anlegen.",
         "chat.mode": "Modus",
         "chat.clear": "Leeren",
         "chat.clear.title": "Verlauf „{mode}“ leeren?",
@@ -1290,8 +1296,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "meeting.missing_audio": "Aufnahmedatei nicht mehr vorhanden.",
         "meeting.draft": "Meeting-Seite",
         "meeting.saved": "Im Wiki gespeichert",
-        "meeting.auto_saved": "Automatisch im Wiki gespeichert",
-        "meeting.undo.done": "Meeting-Seite wieder entfernt.",
         "meeting.draft.title": "Titel",
         "meeting.draft.category": "Kategorie",
         "meeting.draft.tags": "Tags",
@@ -1304,6 +1308,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "research.sources": "Quellen",
         "taxonomy.category.default": "Allgemein",
         "taxonomy.tag.default": "unsortiert",
+        "taxonomy.category.none": "Unsortiert",
+        "taxonomy.categories.default": "Arbeit\nSoftware & IT\nKI\nGesundheit\nWissen\nPolitik & Gesellschaft\nFinanzen & Recht\nHaushalt & Wohnen\nFreizeit\nPersönliches",
         "sync.untitled": "(ohne Titel)",
         "sync.imported": "aus dem Kalender",
         "sync.imported.hint": "Aus dem Kalender-Abo übernommen — dort bleibt der Termin; Löschen hier blendet ihn nur aus.",
@@ -1473,8 +1479,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.capture.body": (
             "Jede Nachricht im Chat ist ein Erfassungsvorgang: du schreibst oder sprichst, und das Modell "
             "entscheidet, was daraus wird — Aufgabe, Termin, Idee, Ziel oder Notiz —, wann es fällig ist und "
-            "wohin es gehört. Ein Satz darf mehrere Einträge ergeben; jeder davon bekommt eine Kategorie und "
-            "mindestens einen Tag je Thema, um das es geht, und jeder lässt sich rückgängig machen.\n\n"
+            "wohin es gehört. Ein Satz darf mehrere Einträge ergeben; jeder davon bekommt mindestens einen Tag "
+            "je Thema, um das es geht, und jeder lässt sich rückgängig machen.\n\n"
+            "Aufgaben, Ideen, Ziele und Notizen landen in einer von wenigen allgemeinen Kategorien — Arbeit, "
+            "Gesundheit, Freizeit und so weiter —, und die Listen gruppieren danach; das genauere Thema steht in "
+            "den Tags. Passt keine der Kategorien, steht der Eintrag unter „Unsortiert“, und der letzte Satz der "
+            "Antwort sagt es. Im Editor wählst du die Kategorie aus der Liste oder legst mit „Neue Kategorie …“ "
+            "eine neue an. Einkäufe behalten ihren Listennamen, Termine ihre eigene Kategorie.\n\n"
             "Beim Erfassen wird außerdem geglättet, was gespeichert wird: Füllwörter, Satzabbrüche und "
             "Wiederholungen fallen weg, Zeichensetzung und Groß-/Kleinschreibung werden korrigiert, und Material "
             "mit mehreren Punkten bekommt Überschriften und Aufzählungen. Der Inhalt selbst verschiebt sich "
@@ -1562,13 +1573,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "(einstellbar) vergleicht sie den Bildschirm mit dem letzten Blick und hält nur dann ein Bild "
             "fest, wenn sich etwas geändert hat. Die Bilder liegen neben der Aufnahme und verschwinden mit "
             "ihr.\n\n"
-            "Wo die Seite landet, entscheidet zuletzt der Kalender: Fällt die Aufnahme in einen Termin, "
-            "bekommt die Seite dessen Namen als Kategorie — „Refinement“, „Code-Review“ —, denn das war das "
-            "Meeting. Ohne einen solchen Termin bleibt die Kategorie, was das Modell aus dem Text gelesen "
-            "hat.\n\n"
+            "Was das Meeting war, weiß der Kalender: Fällt die Aufnahme in einen Termin, bekommt die Seite "
+            "dessen Namen als Tag — „refinement“, „code-review“ —, so ist jedes Refinement einen Filter "
+            "entfernt. Die Kategorie ist eine der allgemeinen, vom Modell gewählt, oder keine.\n\n"
             "Das Ergebnis ist ein Entwurf. Nichts ist geschrieben, bis du ihn annimmst — und angenommen wird "
             "eine Wiki-Seite, deren Abschnitte zu ihren Tags werden. Titel, Text, Kategorie und Tags lassen sich "
-            "im Entwurf ändern; was beim Drücken des Knopfes dort steht, bekommt die Seite — auch der Vorschlag "
+            "im Entwurf ändern; was beim Drücken des Knopfes dort steht, bekommt die Seite — auch der Tag "
             "des Kalenders."
         ),
         "guide.meeting.audio": "Ein Meeting nimmt das Mikrofon und zusätzlich diesen Eingang auf, damit die anderen Teilnehmer auch mit Kopfhörern im Transkript landen. Wähle einen Monitor-/Loopback-Eingang — unter PipeWire und PulseAudio hat jede Ausgabe ein „Monitor of …“, unter Windows heißt er „Stereomix“. Ohne einen bleibt das Meeting beim Mikrofon.",

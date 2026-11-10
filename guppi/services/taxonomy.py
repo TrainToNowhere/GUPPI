@@ -1,16 +1,21 @@
 """Tags and categories every captured entry carries.
 
-Two promises the app makes to itself: **no entry without a category**, and **one
-tag per topic an entry is about** — never zero. They matter because everything
-that makes the organizer useful hangs off them: the question mode filters by
-tag and category, a meeting page is only findable by what it covers, and the
-lists lose their shape when half the entries have neither.
+Two promises the app makes to itself. **A category from a short, fixed list — or
+none:** tasks, ideas, goals and notes are filed under one of a handful of general
+areas the user can extend ("Arbeit", "Gesundheit", ...), and an entry that fits
+none of them stays without one, shown as "Unsortiert", instead of getting an area
+made up for it. **One tag per topic an entry is about — never zero:** the finer
+distinction lives in the tags. Shopping items and appointments keep their own
+free category (the list name, "Kalender"); `ensure_category` is for them.
 
-The model does most of the work, and it does it consistently when it is shown
-what is already in use (see `parse_items.txt` and the taxonomy line in the
-message): a tag it reuses is worth more than a tag it invents next to it. What
-it forgets is filled in here, deterministically, because "the model usually
-does it" is not a promise.
+They matter because everything that makes the organizer useful hangs off them:
+the lists are grouped by category, the question mode filters by tag and
+category, and a meeting page is only findable by what it covers.
+
+The model picks from the list (its output is restricted to it, see
+llm/schemas.py) and names the tags; a tag it reuses is worth more than a tag it
+invents next to it. What it forgets is filled in here, deterministically,
+because "the model usually does it" is not a promise.
 """
 
 from __future__ import annotations
@@ -18,6 +23,13 @@ from __future__ import annotations
 import re
 
 from guppi.i18n import t
+from guppi.services import settings
+
+# The types filed under the fixed category list. Shopping items keep their list
+# name and appointments their calendar category — both are free text.
+CATEGORISED_TYPES = frozenset({"TASK", "IDEA", "GOAL", "NOTE"})
+# Item.category is a String(200).
+MAX_CATEGORY_LENGTH = 200
 
 # An entry with twenty tags is a tag soup, not an entry.
 MAX_TAGS = 6
@@ -47,6 +59,50 @@ def slug(value: str) -> str:
     """A tag or category as this app writes it: lowercase, one word."""
     text = _CLEAN.sub(" ", (value or "").strip().lstrip("#"))
     return re.sub(r"\s+", "-", " ".join(text.split()).casefold()).strip("-")
+
+
+def categories() -> list[str]:
+    """The categories an entry may be filed under, in the user's order.
+
+    Stored one per line in the `categories` setting once the user added one;
+    until then the default list of the interface language.
+    """
+    stored = settings.get("categories") or t("taxonomy.categories.default")
+    return [line.strip() for line in stored.splitlines() if line.strip()]
+
+
+def resolve_category(value: str | None) -> str | None:
+    """The list's spelling of a category, or None when it is not on the list.
+
+    Compared by slug, so "arbeit" is "Arbeit"; anything else is no category at
+    all rather than a new one — a new one is the user's decision.
+    """
+    wanted = slug(value or "")
+    if not wanted:
+        return None
+    for name in categories():
+        if slug(name) == wanted:
+            return name
+    return None
+
+
+def add_category(name: str) -> str:
+    """Put a category on the list and return how it is spelled there.
+
+    A name that is already on the list in another spelling is that entry — a
+    second spelling would split a group in two. The whole list is stored, the
+    defaults included, so adding one never drops the others.
+    """
+    cleaned = " ".join((name or "").split())
+    if not slug(cleaned):
+        raise ValueError("a category needs a name")
+    if len(cleaned) > MAX_CATEGORY_LENGTH:
+        raise ValueError(f"a category is at most {MAX_CATEGORY_LENGTH} characters")
+    existing = resolve_category(cleaned)
+    if existing is not None:
+        return existing
+    settings.set("categories", "\n".join([*categories(), cleaned]))
+    return cleaned
 
 
 def ensure_category(

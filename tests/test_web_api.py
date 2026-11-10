@@ -99,12 +99,12 @@ def test_item_list_offers_and_filters_categories_and_tags(client):
     )
     client.post(
         "/api/items",
-        json={"type": "TASK", "title": "Urlaub", "category": "Privat", "tags": ["idee"]},
+        json={"type": "TASK", "title": "Urlaub", "category": "Freizeit", "tags": ["idee"]},
     )
 
     listing = client.get("/api/items?type=TASK&filter=all").json()
     assert listing["facets"] == {
-        "categories": ["Arbeit", "Privat"],
+        "categories": ["Arbeit", "Freizeit"],
         "tags": ["idee", "kunde", "offerte"],
     }
 

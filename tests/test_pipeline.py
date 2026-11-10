@@ -1,6 +1,9 @@
+import json
 from datetime import datetime, timedelta
 
+import pytest
 from conftest import FakeLlmClient
+from pydantic import ValidationError
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
@@ -15,9 +18,10 @@ from guppi.llm.schemas import (
     Selection,
 )
 from guppi.llm import openrouter
+from guppi.llm import schemas
 from guppi.pipeline import Pipeline
 from guppi.services import items as items_service
-from guppi.services import research, settings
+from guppi.services import research, settings, taxonomy
 
 
 def route(new_items=False, commands=False, question=False):
@@ -613,3 +617,55 @@ def test_an_every_second_weekday_keeps_its_step():
     assert item.recurrence == "weekly:2"
     assert item.due_date == "2026-11-03"
     assert item.due_time == "15:30"
+
+
+# --- the fixed category list ------------------------------------------------
+
+
+def _capture(parsed_item):
+    client = FakeLlmClient(
+        {
+            "router": [route(new_items=True)],
+            "parse_items": [ParsedItems(items=[parsed_item])],
+        }
+    )
+    summary = Pipeline(client).process("x", now=datetime(2026, 11, 10, 9, 0))
+    return summary, client
+
+
+def test_a_listed_category_is_kept_in_the_list_s_spelling():
+    category = taxonomy.categories()[0]
+    summary, _ = _capture(ParsedItem(type="TASK", title="Bericht", category=category.lower(), tags=["bericht"]))
+    item = items_service.get(summary["created"][0]["id"])
+    assert item.category == category
+    assert summary["uncategorised"] == []
+
+
+@pytest.mark.parametrize("given", [None, "Stadtwerke"])
+def test_no_or_an_unlisted_category_lands_unsorted_and_is_reported(given):
+    summary, _ = _capture(ParsedItem(type="NOTE", title="Quanten", category=given, tags=["physik"]))
+    item = items_service.get(summary["created"][0]["id"])
+    assert item.category is None
+    assert item.tags == ["physik"]
+    assert summary["uncategorised"] == [{"id": item.id, "title": "Quanten"}]
+
+
+def test_a_shopping_item_keeps_its_list_name():
+    summary, _ = _capture(ParsedItem(type="SHOPPING_ITEM", title="Milch", category="Edeka", tags=["milch"]))
+    assert items_service.get(summary["created"][0]["id"]).category == "Edeka"
+    assert summary["uncategorised"] == []
+
+
+def test_the_model_is_shown_the_category_list():
+    _, client = _capture(ParsedItem(type="TASK", title="a", tags=["a"]))
+    parse_user = next(user for feature, user in client.calls if feature == "parse_items")
+    assert all(name in parse_user for name in taxonomy.categories())
+
+
+def test_the_schema_restricts_the_category_to_the_list():
+    schema = schemas.parsed_items_schema(["Arbeit", "KI"])
+    dumped = json.dumps(schema.model_json_schema())
+    assert "Arbeit" in dumped and "KI" in dumped
+    assert schema.model_validate({"items": [{"type": "TASK", "title": "a", "category": None}]})
+    with pytest.raises(ValidationError):
+        schema.model_validate({"items": [{"type": "TASK", "title": "a", "category": "Stadtwerke"}]})

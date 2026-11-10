@@ -13,9 +13,16 @@ next to them.
 ## What it does
 
 - **Capture** — one input for everything. The AI decides what an entry is (task, appointment, idea, goal, note), when it
-  is due and where it belongs: **every entry gets a category and at least one tag per topic it is about** — the model
-  names them, the app guarantees them (services/taxonomy.py) and folds a new spelling onto the one already in use, so
-  filtering does not fragment. **What is stored is written, not dictated**: filler words, false starts and repetitions
+  is due and where it belongs: **every entry gets at least one tag per topic it is about** — the model names them, the
+  app guarantees them (services/taxonomy.py) and folds a new spelling onto the one already in use, so filtering does not
+  fragment. **Tasks, ideas, goals and notes are filed under a short list of general categories** (Arbeit, Software & IT,
+  KI, Gesundheit, Wissen, Politik & Gesellschaft, Finanzen & Recht, Haushalt & Wohnen, Freizeit, Persönliches — the
+  `categories` setting, one per line, extendable from the editor with "Neue Kategorie …"). The model's output is
+  restricted to that list or null (llm/schemas.parsed_items_schema); an entry no category fits stands under
+  "Unsortiert", and the last sentence of the chat answer names it. Every list view groups its entries by category in
+  folding sections, like the shopping lists; the finer distinction lives in the tags. Shopping items keep their list
+  name and appointments their category (`Kalender` included). Migration 0012 moved the old free-text categories of these
+  four types into their tags. **What is stored is written, not dictated**: filler words, false starts and repetitions
   are taken out, punctuation and case fixed, and material with several points comes back as headings and bullets — while
   the content itself stays put. Numbers are counted afterwards, and a capture whose notes lost a figure goes back to the
   model once (measured on a dictation: "also ähm das angebot muss bis freitag raus ja und dann…" became two clean
@@ -89,9 +96,10 @@ next to them.
   that changed the week says so in the sidebar. Series are expanded on arrival, so a moved occurrence is its own
   appointment; cancellations and deletions follow along. One-way by nature: nothing is written back, and an appointment
   deleted here stays deleted.
-- **A meeting is filed under the appointment it was recorded in.** A wiki page made from a recording takes the name of
-  the calendar appointment whose block overlaps that recording — "Refinement", "Code-Review" — because that is what the
-  meeting was; without one, the category stays what the model read from the text. The recording's span is its audio
+- **A meeting is tagged with the appointment it was recorded in.** A wiki page made from a recording gets the name of
+  the calendar appointment whose block overlaps that recording — "refinement", "code-review" — as its first tag, because
+  that is what the meeting was; its category is one of the general categories, picked by the model, or none. The
+  recording's span is its audio
   length backwards from the moment its capture was written, so a meeting that started ten minutes late still lands in
   its appointment. A timed appointment beats an all-day entry (the day's context is not the meeting), and the
   appointment that began closest to the recording wins when two overlap. **Category and tags are editable in the
@@ -440,8 +448,8 @@ whether the GStreamer media plugins for WebKit are present.
   `webui/src/components/`.
 - `webui/src/store.js` holds the small reactive app store; `webui/src/api.js` is the one HTTP boundary.
 - The Nocturne tokens and component CSS are in `webui/src/css/base.css`.
-- `make run` (and therefore plain `make`) builds the Vue bundle before starting; there is no separate build target. The
-  API restart picks up the new hashed bundle.
+- `make run` (and therefore plain `make`) builds the Vue bundle before starting; `make build-webui` builds it without
+  starting the app. The API restart picks up the new hashed bundle.
 
 ## Development
 
@@ -449,6 +457,8 @@ whether the GStreamer media plugins for WebKit are present.
 make test                              # pytest, installs the dev extra if needed
 make migrate                           # alembic upgrade head (the app does this at startup too)
 make revision m="describe change"      # new migration from the models
+make build-webui                       # build the Vue frontend only
+make benchmark-parse                   # quick parse benchmark against the standard model (MODEL=... overrides)
 ```
 
 `make swap` is not part of the setup: it rebuilds the machine's swapfile (`sudo`, `SWAP_MB` MiB) to give local inference

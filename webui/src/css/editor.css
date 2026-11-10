@@ -1,88 +1,4 @@
-/* The editor in the workspace column. */
-.item-editor {
-    min-width: 0;
-    display: grid;
-}
-
-.modal.item-editor-panel {
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
-    overflow: hidden;
-    display: grid;
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "banner" "hint" "title" "meta" "notes" "actions";
-    background: transparent;
-    border: 0;
-    border-radius: var(--r-md);
-    padding: var(--panel-pad);
-    box-shadow: none;
-}
-
-/* --- Inline editor ---
-   The editor in the right column follows the style of the text display:
-   title on top, meta row below, the text at the bottom. No edges
-   around the fields — the dividers separate the sections. */
-.editor-panel .meeting-save-banner {
-    grid-area: banner;
-    margin: 0 0 var(--s2);
-}
-
-.editor-panel .editor-hint {
-    grid-area: hint;
-}
-
-.editor-panel .editor-title-row {
-    grid-area: title;
-}
-
-.editor-panel .editor-meta {
-    grid-area: meta;
-}
-
-.editor-panel .editor-notes {
-    grid-area: notes;
-}
-
-.editor-panel .modal-actions {
-    grid-area: actions;
-    margin-top: var(--gutter);
-}
-
-/* The heading sits on the left, the action on the right — with room in between. */
-.editor-title-row {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--s3);
-}
-
-.editor-title-row .icon-pill-btn {
-    flex: 0 0 auto;
-    margin-top: -2px;
-}
-
-.editor-title {
-    width: 100%;
-    padding: 0 0 var(--s2);
-    background: transparent;
-    border: 0;
-    border-bottom: var(--border-w) solid transparent;
-    border-radius: 0;
-    color: var(--text);
-    font-size: var(--h0-size);
-    font-weight: var(--fw-medium);
-    line-height: var(--lh-snug);
-    outline: none;
-}
-
-.editor-title::placeholder {
-    color: var(--text-faint);
-    font-weight: 400;
-}
-
-.editor-title:focus {
-    border-bottom-color: var(--border-soft);
-}
+/* The editor column: ItemDetail shows an entry and edits it in place. */
 
 .editor-hint {
     margin-bottom: var(--s2);
@@ -109,6 +25,8 @@
     min-width: 0;
 }
 
+/* Every control of a meta field, except a label (the fields carry none at
+   the moment; the selector keeps its weight against the picker styles). */
 .editor-meta-field > :not(.editor-meta-label) {
     grid-column: 2;
     min-width: 0;
@@ -120,17 +38,6 @@
 
 .editor-meta-field .dropdown {
     width: 100%;
-}
-
-.editor-meta-label {
-    grid-column: 1;
-    color: var(--text-faint);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--ls-label-sm);
-    white-space: nowrap;
-    text-align: right;
 }
 
 .editor-meta-field :where(input:not([type="checkbox"])) {
@@ -183,35 +90,12 @@
     color: var(--text);
 }
 
-.editor-meta-check {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-}
-
-.editor-meta-check .editor-meta-label {
-    grid-column: auto;
-    text-align: left;
-}
-
-.editor-meta-check input {
-    accent-color: var(--accent-strong);
-}
-
 .editor-notes {
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: var(--s2);
     padding-top: var(--gutter);
-}
-
-.editor-label {
-    color: var(--text-faint);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--ls-label-sm);
 }
 
 .editor-notes textarea {
@@ -230,23 +114,6 @@
 
 .editor-notes textarea:focus {
     border-color: transparent;
-}
-
-/* The editor for new entries also works without borders — the border
-   only appears when the field is clicked. */
-.editor-panel .editor-notes textarea {
-    background: transparent;
-    border-color: transparent;
-}
-
-.editor-panel .editor-notes textarea:hover {
-    background: var(--hover-editor);
-    border-color: transparent;
-}
-
-.editor-panel .editor-notes textarea:focus {
-    background: var(--bg);
-    border-color: var(--border);
 }
 
 /* The read-only counterpart of the inline editor — same tile, same
@@ -272,6 +139,16 @@
     gap: var(--gutter);
     min-width: 0;
     position: relative;
+}
+
+/* One date of a series is being edited: a line above the title says so. */
+.item-detail.has-hint {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "hint" "title" "meta" "text" "foot";
+}
+
+.item-detail .editor-hint {
+    grid-area: hint;
 }
 
 /* Heading, priority and action in one row. */
@@ -370,10 +247,8 @@
     margin-bottom: -4%;
 }
 
-/* The plus button floats above the tile — the actions therefore need
-   room to the right. There is no divider above here. */
+/* No divider above the actions here. */
 .item-detail .item-detail-actions-row {
-    padding-right: calc(var(--fab-size) + var(--s8) + var(--s2));
     border-top: 0;
     padding-top: 0;
 }
@@ -403,8 +278,7 @@
 
 /* The buttons of the right column also stay calmer than the hover of
    the list. */
-.item-detail :is(.btn:not(.primary), .icon-btn):hover,
-.editor-panel :is(.btn:not(.primary), .icon-btn):hover {
+.item-detail :is(.btn:not(.primary), .icon-btn):hover {
     background: var(--hover-editor);
 }
 
@@ -531,7 +405,6 @@
     padding: 0;
 }
 
-.editor-tile-body > .item-editor,
 .editor-tile-body > .item-detail {
     min-width: 0;
     width: 100%;

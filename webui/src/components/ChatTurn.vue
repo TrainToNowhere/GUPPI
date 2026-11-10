@@ -15,6 +15,23 @@ const meetingMeta = computed(() => {
   const tags = Array.isArray(meeting.tags) ? meeting.tags : []
   return [meeting.category, ...tags.map(tag => `#${tag}`)].filter(Boolean).join(' · ')
 })
+// The entries of this answer that no category fit: they stand under
+// "Unsortiert", and the bubble says so in its last sentence. A meeting page is
+// a new entry too.
+const uncategorised = computed(() => {
+  if (summary.value.undone) return []
+  const titles = (summary.value.uncategorised || []).map(entry => entry.title)
+  const meeting = summary.value.meeting
+  if (meeting?.text && !meeting.category) titles.push(meeting.title)
+  return titles.filter(Boolean)
+})
+const uncategorisedText = computed(() => {
+  const titles = uncategorised.value
+  if (!titles.length) return ''
+  return titles.length === 1
+      ? t('chat.uncategorised.one', {title: titles[0]})
+      : t('chat.uncategorised.many', {titles: titles.map(title => t('chat.uncategorised.quote', {title})).join(', ')})
+})
 const canUndo = computed(() => Boolean(
     message.value &&
     !summary.value.undone &&
@@ -51,6 +68,7 @@ function summaryText() {
   if (summary.value.created?.length) parts.push(summary.value.created.map(entry => `• ${t(`item.type.${entry.type}`)}: ${entry.title}`).join('\n'))
   if (summary.value.applied?.length) parts.push(summary.value.applied.map(change => `• ${change.reason || change.action}`).join('\n'))
   if (summary.value.research?.answer) parts.push(summary.value.research.answer)
+  if (uncategorisedText.value) parts.push(uncategorisedText.value)
   return parts.join('\n\n')
 }
 
@@ -181,6 +199,7 @@ function copyText() {
             v-if="!summary.answer && !summary.tasks && !summary.created?.length && !summary.applied?.length && !summary.unresolved?.length && !summary.research"
             class="muted">{{ t('chat.noop') }}
         </div>
+        <div v-if="uncategorisedText" class="chat-uncategorised">{{ uncategorisedText }}</div>
       </template>
       <div class="bubble-footer">
         <button v-if="canUndo" class="btn ghost small bubble-undo" @click="emit('undo', message.id)">

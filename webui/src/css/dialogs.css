@@ -33,87 +33,6 @@
     z-index: 1;
 }
 
-.modal .form-grid {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gutter);
-}
-
-/* Item editor layout: priority and type sit left of the title, the notes field
-   starts below the title and spans the full width, every other field sits
-   below the notes. The columns are set as fractions, not pixels. */
-.modal .editor-main {
-    display: grid;
-    grid-template-columns: var(--size-15) var(--size-20) minmax(0, 1fr);
-    grid-template-rows: auto minmax(8.75rem, 1fr);
-    gap: var(--gutter) var(--grid-gap-sm);
-}
-
-.modal .editor-main .priority-field {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: start;
-}
-
-.modal .editor-main .type-field {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-}
-
-.modal .editor-main .title-field {
-    grid-column: 3;
-    grid-row: 1;
-}
-
-.modal .editor-main .notes-field {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    margin-top: var(--s1);
-}
-
-.modal .editor-main .notes-field textarea {
-    flex: 1;
-    min-height: 7.5rem;
-    resize: vertical;
-}
-
-.modal .editor-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--gutter) var(--grid-gap-sm);
-}
-
-/* In the dialog too, the meta labels sit left of the field.
-   Title and notes keep their label on top — they are not
-   short meta fields. */
-.modal .editor-main .setting:not(.title-field):not(.notes-field),
-.modal .editor-fields .setting {
-    display: grid;
-    grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr);
-    align-items: center;
-    gap: var(--s2);
-}
-
-.modal .editor-main .setting:not(.title-field):not(.notes-field) > label,
-.modal .editor-fields .setting > label {
-    text-align: right;
-    white-space: nowrap;
-}
-
-.modal .editor-fields .span {
-    grid-column: 1 / -1;
-}
-
-@media (max-width: 760px) { /* bp-window-narrow */
-    .modal .editor-fields {
-        grid-template-columns: 1fr;
-    }
-}
-
 .modal textarea {
     min-height: 11.25rem;
     resize: vertical;
@@ -234,38 +153,6 @@
     font-size: var(--fs-base);
 }
 
-@container main (max-width: 900px) { /* bp-main-narrow */
-    .modal.item-editor-panel {
-        height: auto;
-        max-height: none;
-        overflow: visible;
-        display: block;
-    }
-
-    .modal.item-editor-panel .modal-actions {
-        margin-top: var(--grid-gap);
-    }
-}
-
-@container main (max-width: 600px) { /* bp-main-compact */
-    .modal .editor-main {
-        grid-template-columns: 1fr;
-        grid-template-rows: none;
-    }
-
-    .modal .editor-main .priority-field,
-    .modal .editor-main .type-field,
-    .modal .editor-main .title-field,
-    .modal .editor-main .notes-field {
-        grid-column: 1;
-        grid-row: auto;
-    }
-
-    .modal .editor-fields {
-        grid-template-columns: 1fr;
-    }
-}
-
 /* --- Recurrence: choose occurrence or series --- */
 .scope-modal .scope-item-title {
     margin-bottom: .375rem;
@@ -277,13 +164,4 @@
 
 .scope-modal .scope-options {
     gap: var(--s2);
-}
-
-/* --- Appointment dialog --- */
-.modal .occurrence-hint {
-    margin-bottom: var(--s4);
-}
-
-.keep-field input[type="checkbox"] {
-    accent-color: var(--accent-strong);
 }

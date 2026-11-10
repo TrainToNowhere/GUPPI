@@ -11,18 +11,20 @@ export const store = reactive({
     counts: {},
     currentKey: 'nav.today',
     facet: {category: '', tag: ''},
-    page: {title: '', subtitle: '', action: null, count: null},
+    page: {title: '', subtitle: '', count: null},
     filters: {TASK: 'open', IDEA: 'open', GOAL: 'open', NOTE: 'open', SHOPPING_ITEM: 'open'},
     expanded: new Set(),
-    shoppingCollapsed: new Set(),
+    // Collapsed category groups per list view: {TASK: Set(['Arbeit']), ...}.
+    collapsed: {},
+    // The category list tasks, ideas, goals and notes are filed under.
+    categories: [],
     chatOpen: false,
     chatWidth: 0,
     searchOpen: false,
     focusItemId: null,
     // The editor has its own window, like the chat and the search: the list
-    // stays a list, the entry is shown next to it. `editor.mode` is "detail"
-    // for an entry that exists and "new" for one that is being written.
-    editor: {open: false, item: null, mode: 'detail', type: 'TASK'},
+    // stays a list, the entry is shown next to it.
+    editor: {open: false, item: null, occurrence: null},
     briefingOpen: false,
     planOpen: false,
     historyOpen: false,
@@ -33,7 +35,6 @@ export const store = reactive({
     notices: [],
     lastEvent: 0,
     settings: null,
-    dialog: null,
     liveText: '',
     viewTick: 0,
     dataTick: 0,
@@ -60,6 +61,37 @@ export async function loadBootstrap() {
     document.title = data.title
 }
 
+// Category groups a list view has folded away, kept per view: folding
+// "Arbeit" in the tasks leaves "Arbeit" in the ideas open.
+export function isCollapsed(kind, name) {
+    return store.collapsed[kind]?.has(name) ?? false
+}
+
+export function toggleCollapsed(kind, name) {
+    if (!store.collapsed[kind]) store.collapsed[kind] = new Set()
+    const groups = store.collapsed[kind]
+    if (groups.has(name)) groups.delete(name)
+    else groups.add(name)
+}
+
+// Unfold every group of a view — an entry jumped to must not sit in a
+// folded one.
+export function expandGroups(kind) {
+    store.collapsed[kind]?.clear()
+}
+
+export async function loadCategories() {
+    store.categories = (await api('/api/categories')).categories
+}
+
+// Put a category on the list; resolves to its spelling there (an existing
+// one when only the case differs).
+export async function addCategory(name) {
+    const {category} = await api('/api/categories', {method: 'POST', body: JSON.stringify({name})})
+    await loadCategories()
+    return category
+}
+
 export async function updateCounts() {
     try {
         store.counts = await api('/api/counts')
@@ -71,39 +103,29 @@ export function navigate(key) {
     store.facet = {category: '', tag: ''}
     store.currentKey = key
     store.focusItemId = null
-    store.dialog = null
     // The editor window belongs to one view as well.
-    store.editor = {open: false, item: null, mode: 'detail', type: 'TASK'}
+    store.editor = {open: false, item: null, occurrence: null}
     store.viewTick += 1
     updateCounts()
 }
 
-// The editor window. It is opened from the list (an entry) or from the
-// overview (a new entry) and closed by clicking the same entry again, by
+// The editor window. It is opened from a list, the overview, the calendar,
+// the chat or the search, and closed by clicking the same entry again, by
 // Escape or by opening another one. It has no X button: it belongs to the
-// list, not to the window.
+// list, not to the window. ItemDetail shows the entry and edits it in place.
+// `occurrence` is one date of a series, edited on its own: the calendar entry
+// as the week shows it (occurrence_at, due_at, end_at).
 export async function openEditor(item, options = {}) {
-    if (!item) {
-        // A new entry shares the same dialog data the inline editor uses, so the
-        // AppointmentDialog / ItemDialog can read it unchanged. The editor tile
-        // is just another place that opens that dialog in inline mode.
-        store.dialog = {item: null, defaultType: options.type || 'TASK', inline: true}
-        store.editor = {open: true, item: null, mode: 'new', type: options.type || 'TASK'}
-        return
-    }
-    // An existing entry goes through ItemDetail, which reads the item from its
-    // own prop — clear any leftover dialog data from a previous "new" entry.
-    store.dialog = null
+    const occurrence = options.occurrence || null
     try {
-        store.editor = {open: true, item: await api(`/api/items/${item.id}`), mode: 'detail', type: item.type}
+        store.editor = {open: true, item: await api(`/api/items/${item.id}`), occurrence}
     } catch (_) {
-        store.editor = {open: true, item, mode: 'detail', type: item.type}
+        store.editor = {open: true, item, occurrence}
     }
 }
 
 export function closeEditor() {
-    store.editor = {open: false, item: null, mode: 'detail', type: 'TASK'}
-    store.dialog = null
+    store.editor = {open: false, item: null, occurrence: null}
 }
 
 // Where an entry of this type lives. A changed type moves the entry there.
@@ -128,7 +150,7 @@ export function showItemIn(type, id) {
 }
 
 export function setPage(page) {
-    store.page = {title: '', subtitle: '', action: null, count: null, ...page}
+    store.page = {title: '', subtitle: '', count: null, ...page}
 }
 
 export function refreshCurrent() {
@@ -165,13 +187,3 @@ export function dismissNotice(id) {
     store.notices = store.notices.filter((item) => item.id !== id)
 }
 
-export function openItemDialog(item = null, defaultType = 'TASK', options = {}) {
-    store.dialog = {item, defaultType, ...options}
-}
-
-export function closeDialog() {
-    store.dialog = null
-    // The new entry lives in the editor window — the window goes away
-    // together with the dialog.
-    if (store.editor?.mode === 'new') store.editor = {open: false, item: null, mode: 'detail', type: 'TASK'}
-}

@@ -1,9 +1,9 @@
-"""A meeting that was recorded in an appointment is filed under its name.
+"""A meeting that was recorded in an appointment is tagged with its name.
 
 The calendar knows something the transcript does not: what this meeting *was*.
-A recording that falls into the "Refinement" block is a Refinement, and its wiki
-page belongs under that name — not under whatever topic a model guessed. When the
-calendar has nothing for that time, the category stays free.
+A recording that falls into the "Refinement" block is a Refinement, so its wiki
+page carries that name as a tag — every Refinement is one filter away. The
+category is a general area from the category list, or none.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from guppi.db.models import Capture, CaptureMode, ChatMessage, ItemType
 from guppi.services import capture as capture_service
 from guppi.services import items as items_service
 from guppi.services import meeting as meeting_service
+from guppi.services import taxonomy
 
 START = datetime(2026, 11, 3, 9, 0)
 END = START + timedelta(minutes=60)
@@ -159,24 +160,26 @@ def test_a_recording_without_a_length_has_no_window():
 # --- what the wiki entry ends up with ------------------------------------
 
 
-def test_the_page_takes_the_name_of_the_appointment_it_was_recorded_in():
+def test_the_appointment_name_becomes_a_tag_not_the_category():
     _appointment("Refinement", START)
-    message_id = _draft(START, minutes=60)
+    work = taxonomy.categories()[0]
+    message_id = _draft(START, minutes=60, category=work)
 
     item = meeting_service.accept(message_id)
 
-    assert item.category == "Refinement"
+    assert item.category == work
+    assert "refinement" in item.tags
 
 
-def test_without_an_appointment_the_category_stays_free():
+def test_an_unlisted_category_is_no_category():
     message_id = _draft(START, minutes=60, category="Projekt Polaris")
 
     item = meeting_service.accept(message_id)
 
-    assert item.category == "Projekt Polaris"
+    assert item.category is None
 
 
-def test_a_capture_without_a_length_is_not_filed_under_an_appointment():
+def test_a_capture_without_a_length_is_not_tagged_with_an_appointment():
     """No window, no calendar question — a capture without audio is not a
     recording of anything."""
     _appointment("Refinement", START)
@@ -185,26 +188,27 @@ def test_a_capture_without_a_length_is_not_filed_under_an_appointment():
 
     meeting_service.apply_filing(summary, capture)
 
-    assert summary["meeting"]["category"] == "Notizen"
+    assert "refinement" not in summary["meeting"]["tags"]
+    assert summary["meeting"]["category"] is None
 
 
-def test_the_draft_carries_the_appointment_category_before_it_is_accepted():
+def test_the_draft_carries_the_appointment_tag_before_it_is_accepted():
     """What the editor shows is what the page will get."""
     _appointment("Refinement", START)
     message_id = _draft(START, minutes=60)
 
-    assert meeting_service.draft(message_id)["category"] == "Refinement"
+    assert "refinement" in meeting_service.draft(message_id)["tags"]
 
 
-def test_accepting_twice_keeps_the_appointment_category():
+def test_accepting_twice_keeps_the_appointment_tag():
     _appointment("Code-Review", START)
     message_id = _draft(START, minutes=60)
 
     first = meeting_service.accept(message_id)
     second = meeting_service.accept(message_id)
 
-    assert first.category == "Code-Review"
-    assert second.category == "Code-Review"
+    assert "code-review" in first.tags
+    assert second.tags == first.tags
 
 
 def test_the_tags_of_the_page_are_not_touched_by_the_calendar():

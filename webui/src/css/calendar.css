@@ -266,9 +266,17 @@
         min-height: 0;
     }
 
+    /* The time column is as wide as "06:00 – 10:00", never narrower: a fixed
+       share of a narrow column let the time run into the title. */
     .agenda-item {
-        grid-template-columns: var(--size-20) minmax(0, 1fr);
+        grid-template-columns: max-content minmax(0, 1fr);
         padding: .625rem 2.125rem .625rem .875rem;
+    }
+
+    /* The week navigation and its date range move below the title instead of
+       pushing past the edge. */
+    .week-toolbar {
+        flex-wrap: wrap;
     }
 
     .agenda-item > div {

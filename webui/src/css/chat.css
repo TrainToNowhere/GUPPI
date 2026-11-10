@@ -217,23 +217,6 @@
     width: 100%;
 }
 
-.meeting-save-banner {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    margin: 0 0 var(--gutter);
-    padding: .375rem var(--s2) .375rem .625rem;
-    border: var(--border-w) solid var(--accent-border);
-    border-radius: var(--r-sm);
-    background: var(--accent-soft);
-    color: var(--accent-200);
-    font-size: var(--fs-base);
-}
-
-.meeting-save-banner .btn {
-    margin-left: auto;
-}
-
 .meeting-title {
     margin: 0 0 2px;
     line-height: var(--lh-tight);
@@ -266,6 +249,13 @@
 /* Muted instead of the accent color of a kicker: open questions are a
    note, not a highlight. */
 .bubble .chat-unresolved {
+    color: var(--text-muted);
+}
+
+/* The last sentence of a capture answer when no category fit: a hint where
+   to file the entry, set off from the list above it. */
+.bubble .chat-uncategorised {
+    margin-top: var(--s2);
     color: var(--text-muted);
 }
 

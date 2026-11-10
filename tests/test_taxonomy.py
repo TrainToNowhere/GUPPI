@@ -25,6 +25,7 @@ from guppi.pipeline import Pipeline
 from guppi.services import capture as capture_service
 from guppi.services import items as items_service
 from guppi.services import meeting as meeting_service
+from guppi.services import settings
 from guppi.services import taxonomy
 
 
@@ -38,6 +39,37 @@ def _created(text: str) -> Item:
     )
     Pipeline(client).process(text, now=datetime.now())
     return items_service.list_active(ItemType.TASK)[-1]
+
+
+# --- the fixed list of categories -------------------------------------------
+
+
+def test_the_default_list_holds_until_something_is_stored():
+    assert len(taxonomy.categories()) == 10
+    assert all(name == name.strip() and name for name in taxonomy.categories())
+
+
+def test_a_category_resolves_by_slug_and_an_unknown_one_not_at_all():
+    first = taxonomy.categories()[0]
+    assert taxonomy.resolve_category(first.upper()) == first
+    assert taxonomy.resolve_category("Stadtwerke") is None
+    assert taxonomy.resolve_category(None) is None
+    assert taxonomy.resolve_category("") is None
+
+
+def test_adding_a_category_keeps_the_defaults_and_never_doubles():
+    before = taxonomy.categories()
+    assert taxonomy.add_category("  Garten ") == "Garten"
+    assert taxonomy.categories() == [*before, "Garten"]
+    assert taxonomy.add_category("garten") == "Garten"
+    assert taxonomy.categories().count("Garten") == 1
+    assert "Garten" in (settings.get("categories") or "")
+
+
+@pytest.mark.parametrize("bad", ["", "  ", "###", "x" * 201])
+def test_an_empty_or_overlong_category_is_refused(bad):
+    with pytest.raises(ValueError):
+        taxonomy.add_category(bad)
 
 
 # --- the words themselves -------------------------------------------------
@@ -111,18 +143,18 @@ def test_an_entry_does_not_collect_tags_without_end():
 # --- what the two modes actually write ------------------------------------
 
 
-def test_a_captured_entry_always_has_a_category_and_a_tag():
+def test_a_captured_entry_always_has_a_tag():
     item = _created("Kickoff Stadtwerke am Donnerstag")
 
-    assert item.category
     assert item.tags
 
 
-def test_a_capture_the_model_labelled_nothing_for_is_filled_in():
-    """The guarantee, not the model, is what a filter can rely on."""
+def test_a_capture_the_model_filed_nowhere_stays_unsorted_but_tagged():
+    """No category is made up for it — that is the user's call — but the tags,
+    the guarantee a filter relies on, are still filled in."""
     item = _created("Angebot für Stadtwerke kalkulieren")
 
-    assert item.category  # derived from the entry's topic
+    assert item.category is None
     assert item.tags
 
 
@@ -156,29 +188,28 @@ def test_an_accepted_meeting_page_carries_its_topics_as_tags():
 
     item = meeting_service.accept(message_id)
 
-    assert item.category
     assert {"budget", "personal"} <= set(item.tags)
 
 
 def test_an_accepted_meeting_page_keeps_what_the_metadata_call_said():
     message_id = _drafted(
-        "## Budget\n40k", MeetingMeta(category="Polaris", tags=["budget", "einkauf"])
+        "## Budget\n40k", MeetingMeta(category="Arbeit", tags=["budget", "einkauf"])
     )
 
     item = meeting_service.accept(message_id)
 
-    assert item.category == "Polaris"
+    assert item.category == "Arbeit"
     assert {"budget", "einkauf"} <= set(item.tags)
 
 
-def test_a_page_without_metadata_still_gets_a_category():
+def test_a_page_without_metadata_is_unsorted_but_tagged():
     """The metadata call is a second call that may fail; the filing is not."""
     message_id = _drafted("## Budget\n40k")
 
     item = meeting_service.accept(message_id)
 
-    assert item.category == "Budget"  # from its own topic, not a placeholder
-    assert item.tags
+    assert item.category is None  # "Unsortiert", not a made-up area
+    assert "budget" in item.tags
 
 
 def test_accepting_twice_updates_the_same_entry_with_the_same_filing():
@@ -213,3 +244,15 @@ def test_a_failed_metadata_call_does_not_cost_the_page():
 
     assert summary["meeting"]["text"]
     assert summary["meeting"]["category"] == ""  # left to the app to fill in
+
+
+def test_the_metadata_call_is_shown_the_category_list():
+    meta = MeetingMeta(category="Arbeit", tags=["budget"])
+    client = FakeLlmClient(
+        {"meeting_notes": ["# Projektupdate\n\n## Budget\n40k"], "meeting_meta": [meta]}
+    )
+
+    Pipeline(client).process_meeting("budget bleibt bei 40k")
+
+    meta_user = next(user for feature, user in client.calls if feature == "meeting_meta")
+    assert all(name in meta_user for name in taxonomy.categories())

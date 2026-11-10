@@ -31,8 +31,7 @@
    bp-main-wide       @container main (max-width: 1100px)     settings: one column per setting
    bp-main-narrow     @container main (max-width: 900px)      views stack: calendar, overview, lists,
                                                               settings, stats, page header, editor dialog
-   bp-main-compact    @container main (max-width: 600px)      dialog fields in one column
-   bp-window-narrow   @media (max-width: 760px)               workspace columns stack; dialog fields
+   bp-window-narrow   @media (max-width: 760px)               workspace columns stack
    bp-day-narrow      @container agenda-day (max-width: 200px) calendar: time above the title
    ------------------------------------------------------------------------- */
 
@@ -300,7 +299,6 @@
     --control-h: 1.875rem; /* input fields, select fields */
     --control-h-sm: 1.5rem; /* small select fields (meta row) */
     --control-h-lg: 2.125rem; /* large fields (form) */
-    --fab-size: 3.25rem; /* the floating plus button */
     --btn-pad-y: .4375rem;
     --btn-pad-x: .8125rem;
     --checkbox-size: 1.0625rem;
@@ -315,7 +313,6 @@
     --ease-out: ease-out;
 
     /* --- Layers -------------------------------------------------------------- */
-    --z-fab: 6;
     --z-modal: 50;
     --z-toast: 70;
     --z-menu: 90;
