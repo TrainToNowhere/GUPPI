@@ -8,6 +8,16 @@
    its card, so the second row never slides below the edge. */
 .today-cards {
     --tile-cols: 12;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: 100%;
+}
+
+/* The two rows share the height of the page 50:50; the page scrolls no
+   more, a long list scrolls inside its card. */
+.content-scroll.fill-scroll {
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    overflow: hidden;
 }
 
 .today-cards > * {
@@ -17,6 +27,8 @@
 .today-card {
     display: flex;
     flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
 }
 
 /* The body holds the content and fills the tile so the lists in one row
@@ -42,7 +54,6 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    max-height: min(34vh, 22.5rem);
     overflow-y: auto;
 }
 
@@ -110,6 +121,17 @@
 }
 
 @container main (max-width: 900px) { /* bp-main-narrow */
+    /* One card per row: the cards keep their natural height and the page
+       scrolls again. */
+    .today-cards {
+        grid-template-rows: none;
+        height: auto;
+    }
+
+    .content-scroll.fill-scroll {
+        overflow-y: auto;
+    }
+
     .today-cards > * {
         --tile-span: 12;
     }

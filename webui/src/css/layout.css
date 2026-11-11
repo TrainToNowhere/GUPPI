@@ -214,6 +214,29 @@
     overflow: hidden;
 }
 
+/* Overview and calendar: the tiles stand on the workspace itself. The
+   variables stay as they are, because the tiles inside inherit them; only
+   the main tile's own surface goes. */
+.main.main--bare {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+/* The header becomes a tile of its own above the others. */
+.main--bare > .page-header {
+    background: var(--tile-bg);
+    border-bottom: 0;
+    border-radius: var(--tile-radius);
+}
+
+/* Without the main tile there is no frame to keep the content off: the
+   tiles run to the edges of the main area like the editor and the chat
+   next to it, one tile gap below the header. */
+.main--bare > .content-scroll.bare-scroll {
+    padding: var(--tile-gap) 0 0;
+}
+
 .chat-panel {
     min-width: 0;
     min-height: 0;

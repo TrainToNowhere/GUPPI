@@ -34,6 +34,11 @@ const current = computed(() => viewByName[store.currentKey] || viewByName['nav.t
 // editor, the two belong together.
 const listViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
 const isListView = computed(() => listViews.has(store.currentKey))
+// Overview and calendar are made of tiles of their own: they sit straight on
+// the workspace, without the main tile around them. The overview's two rows
+// of cards share the height.
+const barePages = new Set(['nav.today', 'nav.calendar'])
+const isBarePage = computed(() => barePages.has(store.currentKey))
 // The workspace between the sidebars: the list, the editor and
 // either the chat or the search. With the list the editor stands — without
 // a list (overview, settings) only when an entry is open.
@@ -112,9 +117,11 @@ onUnmounted(() => {
       <div :class="workspaceClasses"
            :style="workspaceStyle"
            class="workspace">
-        <main class="tile tile--shell main">
+        <main :class="{ 'main--bare': isBarePage }" class="tile tile--shell main">
           <PageHeader/>
-          <div :class="{ 'list-scroll': isListView }" class="content-scroll">
+          <div
+              :class="{ 'list-scroll': isListView, 'fill-scroll': store.currentKey === 'nav.today', 'bare-scroll': isBarePage }"
+              class="content-scroll">
             <component :is="current.component" :key="store.currentKey + ':' + store.viewTick" v-bind="current.props"/>
           </div>
         </main>
