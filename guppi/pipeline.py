@@ -1093,9 +1093,15 @@ class Pipeline:
             if categorised:
                 # A category from the list or none — never one made up here.
                 category = taxonomy.resolve_category(parsed_item.category)
+            elif parsed_item.type == ItemType.SHOPPING_ITEM.value:
+                # The model can only name a general area, and "Haushalt &
+                # Wohnen" is no shopping list: a capture goes on the default
+                # list, and the editor moves it to another one.
+                category = t("shopping.default_list")
             else:
-                # Shopping lists and appointments keep their free category.
-                category = taxonomy.ensure_category(parsed_item.category, known_categories, tags)
+                # Appointments are filed as before a list existed: by their
+                # own topic. The model's general area is not theirs.
+                category = taxonomy.ensure_category(None, known_categories, tags)
             item = items_service.create(
                 type=ItemType(parsed_item.type),
                 title=parsed_item.title,

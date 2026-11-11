@@ -241,8 +241,12 @@ def _category(item_type: ItemType, value: str | None, current: str | None = None
     none — a new category is added through /api/categories first, so a typo
     cannot start a group of its own. A category the entry already had stays
     when the field was not changed (an Android import may bring one that is
-    not on the list). Shopping lists and appointments are free text.
+    not on the list). Shopping lists and appointments are free text — but
+    no type stores control characters (the editor's marker for "new
+    category" is one).
     """
+    if taxonomy.has_control_characters(value):
+        raise HTTPException(422, "a category name has no control characters")
     if item_type.value not in taxonomy.CATEGORISED_TYPES:
         return value
     if value is None or not value.strip():

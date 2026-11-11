@@ -29,7 +29,6 @@ from guppi.db.engine import init_db
 from guppi.llm import prompts
 from guppi.llm.client import OllamaClient, SchemaValidationFailed
 from guppi.llm.schemas import ParsedCommands, RouterResult, parsed_items_schema
-from guppi.services import taxonomy
 from guppi.services import settings
 
 DEFAULT_MODELS = ["qwen3:8b", "qwen3:14b", "gemma3:12b"]
@@ -166,10 +165,19 @@ def _check_quick(case: QuickCase, now: datetime, route, parsed, commands) -> lis
     return results
 
 
+# The cases expect the German default list (i18n taxonomy.categories.default).
+# Pinned here, so a changed list or interface language cannot fail a case the
+# model got right.
+BENCH_CATEGORIES = (
+    "Arbeit", "Software & IT", "KI", "Gesundheit", "Wissen", "Politik & Gesellschaft",
+    "Finanzen & Recht", "Haushalt & Wohnen", "Freizeit", "Persönliches",
+)
+
+
 def _parse_items(client: OllamaClient, user: str, model: str):
     """The parse call as the pipeline makes it: the category list in the
     message, the schema restricted to it (pipeline.Pipeline._parse_items)."""
-    categories = taxonomy.categories()
+    categories = list(BENCH_CATEGORIES)
     user = "Categories: " + ", ".join(categories) + "\n" + user
     return client.structured(
         "bench_parse_items", prompts.load("parse_items"), user, parsed_items_schema(categories), model

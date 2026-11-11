@@ -1,6 +1,6 @@
 <script setup>
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
-import {expandGroups, navigate, openEditor, store, t} from '../store.js'
+import {openEditor, revealItem, store, t} from '../store.js'
 import {api} from '../api.js'
 import {appointmentSpan, hasTextSelection, isLinkClick, itemMeta} from '../format.js'
 import Icon from '../components/Icon.vue'
@@ -22,14 +22,6 @@ const filters = [
 ]
 
 const typeOrder = ['APPOINTMENT', 'TASK', 'SHOPPING_ITEM', 'IDEA', 'GOAL', 'NOTE']
-const navFor = {
-  TASK: 'nav.tasks',
-  IDEA: 'nav.ideas',
-  GOAL: 'nav.goals',
-  NOTE: 'nav.wiki',
-  SHOPPING_ITEM: 'nav.shopping',
-  APPOINTMENT: 'nav.today',
-}
 const groups = computed(() => typeOrder
     .map(type => ({type, items: results.value.filter(item => item.type === type)}))
     .filter(group => group.items.length))
@@ -79,25 +71,7 @@ function choose(item, event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
   // The entry is shown with its text: the editor opens next to the list, so
   // the search leads to the entry itself and not only to its title.
-  if (item.type === 'APPOINTMENT' && item.due_at) {
-    const due = new Date(item.due_at)
-    if (!Number.isNaN(due.getTime())) {
-      const monday = new Date(due.getFullYear(), due.getMonth(), due.getDate())
-      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-      store.weekStart = monday
-    }
-  } else if (item.type === 'NOTE') {
-    expandGroups('NOTE')
-    store.expanded.add(item.id)
-  } else if (item.type === 'SHOPPING_ITEM') {
-    expandGroups('SHOPPING_ITEM')
-    store.filters.SHOPPING_ITEM = item.done ? 'done' : 'open'
-  } else if (store.filters[item.type] !== undefined) {
-    expandGroups(item.type)
-    store.filters[item.type] = item.done ? 'done' : 'open'
-  }
-  navigate(navFor[item.type] || 'nav.today')
-  store.focusItemId = item.id
+  revealItem(item)
   openEditor(item)
 }
 

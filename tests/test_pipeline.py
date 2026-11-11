@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
+from guppi.i18n import t
 from guppi.llm.schemas import (
     AskQuery,
     ParsedCommand,
@@ -650,10 +651,6 @@ def test_no_or_an_unlisted_category_lands_unsorted_and_is_reported(given):
     assert summary["uncategorised"] == [{"id": item.id, "title": "Quanten"}]
 
 
-def test_a_shopping_item_keeps_its_list_name():
-    summary, _ = _capture(ParsedItem(type="SHOPPING_ITEM", title="Milch", category="Edeka", tags=["milch"]))
-    assert items_service.get(summary["created"][0]["id"]).category == "Edeka"
-    assert summary["uncategorised"] == []
 
 
 def test_the_model_is_shown_the_category_list():
@@ -669,3 +666,31 @@ def test_the_schema_restricts_the_category_to_the_list():
     assert schema.model_validate({"items": [{"type": "TASK", "title": "a", "category": None}]})
     with pytest.raises(ValidationError):
         schema.model_validate({"items": [{"type": "TASK", "title": "a", "category": "Stadtwerke"}]})
+
+
+def _capture_through_schema(item: dict):
+    """The parsed result as the real, restricted schema validates it."""
+    parsed = schemas.parsed_items_schema(taxonomy.categories()).model_validate({"items": [item]})
+    client = FakeLlmClient({"router": [route(new_items=True)], "parse_items": [parsed]})
+    return Pipeline(client).process("x", now=datetime(2026, 11, 10, 9, 0))
+
+
+def test_a_shopping_item_does_not_take_a_general_category_as_its_list():
+    """The schema only lets the model pick from the general list — "Haushalt &
+    Wohnen" is no shopping list. Without a list named, it goes on the default one."""
+    summary = _capture_through_schema(
+        {"type": "SHOPPING_ITEM", "title": "Milch", "category": "Haushalt & Wohnen", "tags": ["milch"]}
+    )
+    item = items_service.get(summary["created"][0]["id"])
+    assert item.category == t("shopping.default_list")
+    assert summary["uncategorised"] == []
+
+
+def test_an_appointment_does_not_take_a_general_category():
+    summary = _capture_through_schema(
+        {"type": "APPOINTMENT", "title": "Zahnarzt", "category": "Gesundheit", "tags": ["zahnarzt"],
+         "due_date": "2026-11-12", "due_time": "10:00"}
+    )
+    item = items_service.get(summary["created"][0]["id"])
+    assert item.category != "Gesundheit"
+    assert item.category  # filed as before: the entry's own topic

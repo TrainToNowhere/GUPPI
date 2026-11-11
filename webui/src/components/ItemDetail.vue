@@ -93,6 +93,11 @@ const CATEGORISED = ['TASK', 'IDEA', 'GOAL', 'NOTE']
 const NEW_CATEGORY = '\u0000new'
 const formIsCategorised = computed(() => CATEGORISED.includes(form.type))
 const newCategory = ref('')
+// Switching to a type with a free category must not carry the "new
+// category" marker along into the text field.
+watch(() => form.type, () => {
+  if (!formIsCategorised.value && form.category === NEW_CATEGORY) form.category = ''
+})
 const categoryOptions = computed(() => {
   const names = [...store.categories]
   // A category from elsewhere (an Android import) stays selectable, so
@@ -162,7 +167,10 @@ onMounted(async () => {
   })  // without the list the field still shows the entry's own category
 })
 watch(() => store.dataTick, refresh)
-watch(() => [props.item?.id, occurrence.value?.occurrence_at], async () => {
+// Two sources, compared one by one: a getter returning a fresh array would
+// count as changed on every new copy of the item — and refresh() delivers one,
+// which ended the edit mode and refetched in an endless loop.
+watch([() => props.item?.id, () => occurrence.value?.occurrence_at], async () => {
   editing.value = false
   notesEditing.value = false
   fillForm(props.item)

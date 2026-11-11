@@ -44,7 +44,12 @@ DEFAULT_CATEGORIES = (
 
 # Categories that name the kind of entry or where it was filed, not a topic.
 # As tags they would separate nothing ("wiki" on every note), so they go.
-NO_TOPIC = {"wiki", "aufgabe", "termine", "terminplanung", "organizer", "checkliste", "gutes"}
+# "Allgemein"/"General" was the app's own placeholder for "nobody said".
+NO_TOPIC = {
+    "wiki", "aufgabe", "termine", "terminplanung", "organizer", "checkliste", "gutes", "allgemein", "general",
+}
+# services/taxonomy.MAX_TAG_LENGTH as of this revision.
+MAX_TAG_LENGTH = 40
 
 _CLEAN = re.compile(r"[^\w\s+-]")
 
@@ -84,13 +89,17 @@ def upgrade() -> None:
         if not wanted:
             category, tags = None, _tags(row.tags)
         elif wanted in _LISTED:
-            continue  # already one of the general areas
+            if row.category == _LISTED[wanted]:
+                continue  # already one of the general areas
+            # The same area in another spelling would form a group of its own.
+            category, tags = _LISTED[wanted], _tags(row.tags)
         elif wanted in NO_TOPIC:
             category, tags = None, _tags(row.tags)
         else:
             tags = _tags(row.tags)
-            if wanted not in {_slug(tag) for tag in tags}:
-                tags.append(wanted)
+            tag = wanted[:MAX_TAG_LENGTH].strip("-")
+            if tag not in {_slug(existing) for existing in tags}:
+                tags.append(tag)
             category = None
         connection.execute(
             items.update().where(items.c.id == row.id).values(category=category, tags=tags)

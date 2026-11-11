@@ -138,6 +138,28 @@ export const NAV_BY_TYPE = {
     APPOINTMENT: 'nav.today',
 }
 
+// Go to the place an entry lives and make it visible there: the week of an
+// appointment, the unfolded group and the matching filter of a list entry,
+// the opened page of a note. Used by the search and the overview alike.
+export function revealItem(item) {
+    if (item.type === 'APPOINTMENT' && item.due_at) {
+        const due = new Date(item.due_at)
+        if (!Number.isNaN(due.getTime())) {
+            const monday = new Date(due.getFullYear(), due.getMonth(), due.getDate())
+            monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+            store.weekStart = monday
+        }
+    } else if (item.type === 'NOTE') {
+        expandGroups('NOTE')
+        store.expanded.add(item.id)
+    } else if (store.filters[item.type] !== undefined) {
+        expandGroups(item.type)
+        store.filters[item.type] = item.done ? 'done' : 'open'
+    }
+    navigate(NAV_BY_TYPE[item.type] || 'nav.today')
+    store.focusItemId = item.id
+}
+
 // Show the entry at the place its type belongs to and mark it in the list.
 export function showItemIn(type, id) {
     const key = NAV_BY_TYPE[type]

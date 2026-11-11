@@ -18,7 +18,11 @@ from guppi import paths
 ROWS = [
     # (type, category, tags, archived) before → (category, tags) after
     (("TASK", "Gesundheit", ["arzt"], False), ("Gesundheit", ["arzt"])),
-    (("TASK", "gesundheit", ["arzt"], False), ("gesundheit", ["arzt"])),  # on the list by slug: untouched
+    (("TASK", "gesundheit", ["arzt"], False), ("Gesundheit", ["arzt"])),  # on the list by slug: its spelling
+    (("NOTE", "Allgemein", ["x"], False), (None, ["x"])),  # the old placeholder names no topic
+    (("NOTE", "General", ["x"], False), (None, ["x"])),
+    (("IDEA", "Ein sehr langer Kategoriename der weit über vierzig Zeichen hinausgeht", [], False),
+     (None, ["ein-sehr-langer-kategoriename-der-weit-ü"])),  # a tag is at most 40 characters
     (("NOTE", "Wiki", ["physik"], False), (None, ["physik"])),
     (("TASK", "Aufgabe", [], False), (None, [])),
     (("IDEA", "Steuerreform", ["steuer"], False), (None, ["steuer", "steuerreform"])),

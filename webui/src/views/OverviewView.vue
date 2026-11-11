@@ -1,6 +1,6 @@
 <script setup>
 import {computed, onMounted, ref, watch} from 'vue'
-import {expandGroups, navigate, notify, openEditor, setPage, showItemIn, store, t, updateCounts} from '../store'
+import {notify, openEditor, revealItem, setPage, showItemIn, store, t, updateCounts} from '../store'
 import {api} from '../api'
 import {dateOnly, hasTextSelection, isLinkClick, localIso, longDate, timeOnly, weekdayLong} from '../format'
 import Icon from '../components/Icon.vue'
@@ -32,10 +32,6 @@ async function load() {
 }
 
 const todayKey = localIso(new Date()).slice(0, 10)
-const navFor = {
-  TASK: 'nav.tasks', IDEA: 'nav.ideas', GOAL: 'nav.goals', NOTE: 'nav.wiki',
-  SHOPPING_ITEM: 'nav.shopping', APPOINTMENT: 'nav.today',
-}
 // Everything that is due today and still open.
 const dueTodayTasks = computed(() => (data.value.tasks || []).filter(item => {
   if (item.done || !item.due_at) return false
@@ -220,25 +216,7 @@ async function jumpToEntry(entry) {
     }
   }
   if (!item?.type) return
-  if (item.type === 'APPOINTMENT' && item.due_at) {
-    const due = new Date(item.due_at)
-    if (!Number.isNaN(due.getTime())) {
-      const monday = new Date(due.getFullYear(), due.getMonth(), due.getDate())
-      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-      store.weekStart = monday
-    }
-  } else if (item.type === 'NOTE') {
-    expandGroups('NOTE')
-    store.expanded.add(item.id)
-  } else if (item.type === 'SHOPPING_ITEM') {
-    expandGroups('SHOPPING_ITEM')
-    store.filters.SHOPPING_ITEM = item.done ? 'done' : 'open'
-  } else if (store.filters[item.type] !== undefined) {
-    expandGroups(item.type)
-    store.filters[item.type] = item.done ? 'done' : 'open'
-  }
-  navigate(navFor[item.type] || 'nav.today')
-  store.focusItemId = item.id
+  revealItem(item)
 }
 
 onMounted(load)

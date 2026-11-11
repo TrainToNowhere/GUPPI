@@ -256,3 +256,22 @@ def test_the_metadata_call_is_shown_the_category_list():
 
     meta_user = next(user for feature, user in client.calls if feature == "meeting_meta")
     assert all(name in meta_user for name in taxonomy.categories())
+
+
+def test_the_list_has_an_upper_bound():
+    """Every category lengthens the prompt and the grammar of each capture."""
+    for index in range(taxonomy.MAX_CATEGORIES - len(taxonomy.categories())):
+        taxonomy.add_category(f"Bereich {index}")
+    with pytest.raises(ValueError):
+        taxonomy.add_category("Einer zu viel")
+    assert taxonomy.add_category("Arbeit") == "Arbeit"  # an existing one is still found
+
+
+def test_the_meeting_schema_restricts_the_category_to_the_list():
+    from pydantic import ValidationError
+    from guppi.llm import schemas
+
+    schema = schemas.meeting_meta_schema(["Arbeit", "KI"])
+    assert schema.model_validate({"category": None, "tags": []})
+    with pytest.raises(ValidationError):
+        schema.model_validate({"category": "Polaris", "tags": []})

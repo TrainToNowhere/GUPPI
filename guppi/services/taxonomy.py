@@ -30,6 +30,8 @@ from guppi.services import settings
 CATEGORISED_TYPES = frozenset({"TASK", "IDEA", "GOAL", "NOTE"})
 # Item.category is a String(200).
 MAX_CATEGORY_LENGTH = 200
+# Every category lengthens the prompt and the output grammar of each capture.
+MAX_CATEGORIES = 50
 
 # An entry with twenty tags is a tag soup, not an entry.
 MAX_TAGS = 6
@@ -86,6 +88,11 @@ def resolve_category(value: str | None) -> str | None:
     return None
 
 
+def has_control_characters(value: str | None) -> bool:
+    """A NUL, a bell, an escape — nothing a category name is typed with."""
+    return any(ord(char) < 32 or ord(char) == 127 for char in value or "")
+
+
 def add_category(name: str) -> str:
     """Put a category on the list and return how it is spelled there.
 
@@ -93,6 +100,8 @@ def add_category(name: str) -> str:
     second spelling would split a group in two. The whole list is stored, the
     defaults included, so adding one never drops the others.
     """
+    if has_control_characters(name):
+        raise ValueError("a category name has no control characters")
     cleaned = " ".join((name or "").split())
     if not slug(cleaned):
         raise ValueError("a category needs a name")
@@ -101,6 +110,8 @@ def add_category(name: str) -> str:
     existing = resolve_category(cleaned)
     if existing is not None:
         return existing
+    if len(categories()) >= MAX_CATEGORIES:
+        raise ValueError(f"the list holds at most {MAX_CATEGORIES} categories")
     settings.set("categories", "\n".join([*categories(), cleaned]))
     return cleaned
 

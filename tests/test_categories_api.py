@@ -91,3 +91,26 @@ def test_a_meeting_draft_is_checked_like_a_note():
     assert client.post(f"/api/chat/message/{message_id}/draft", json={"category": "arbeit"}).status_code == 200
     accepted = client.post(f"/api/chat/message/{message_id}/accept", json={}).json()
     assert accepted["item"]["category"] == "Arbeit"
+
+
+def test_a_category_with_control_characters_is_refused_everywhere():
+    """The editor's internal "new category" marker starts with a NUL; whatever
+    path it takes, it must never end up stored as a category."""
+    client = _client()
+    assert client.post("/api/categories", json={"name": "\u0000new"}).status_code == 422
+    item = items_service.create(type=ItemType.SHOPPING_ITEM, title="Milch", category="Edeka", tags=["milch"])
+    assert client.patch(f"/api/items/{item.id}", json={"category": "\u0000new"}).status_code == 422
+    assert items_service.get(item.id).category == "Edeka"
+    assert client.post("/api/items", json={"type": "APPOINTMENT", "title": "a", "category": "x\u0007"}).status_code == 422
+
+
+def test_changing_type_and_category_together_checks_against_the_new_type():
+    client = _client()
+    item = items_service.create(type=ItemType.SHOPPING_ITEM, title="Nägel", category="Baumarkt", tags=["nägel"])
+
+    refused = client.patch(f"/api/items/{item.id}", json={"type": "TASK", "category": "Stadtwerke"})
+    accepted = client.patch(f"/api/items/{item.id}", json={"type": "TASK", "category": "haushalt & wohnen"})
+
+    assert refused.status_code == 422
+    assert accepted.status_code == 200
+    assert items_service.get(item.id).category == "Haushalt & Wohnen"

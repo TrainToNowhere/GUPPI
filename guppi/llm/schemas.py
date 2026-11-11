@@ -7,6 +7,7 @@ validating them happens in code, never in the model.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, create_model
@@ -56,9 +57,16 @@ def parsed_items_schema(categories: list[str]) -> type[ParsedItems]:
     Built per call because the list belongs to the user and grows. Without a
     list there is nothing to restrict to, and the open schema stands.
     """
+    return _parsed_items_schema(tuple(categories))
+
+
+@lru_cache(maxsize=8)
+def _parsed_items_schema(categories: tuple[str, ...]) -> type[ParsedItems]:
+    # One class per list: the same list yields the same schema, so a call does
+    # not build a model each time and a result can be checked against it.
     if not categories:
         return ParsedItems
-    item = create_model("ParsedItem", __base__=ParsedItem, category=_category_field(categories))
+    item = create_model("ParsedItem", __base__=ParsedItem, category=_category_field(list(categories)))
     return create_model("ParsedItems", __base__=ParsedItems, items=(list[item], ...))
 
 
@@ -148,9 +156,14 @@ class MeetingMeta(BaseModel):
 
 def meeting_meta_schema(categories: list[str]) -> type[MeetingMeta]:
     """MeetingMeta whose `category` can only be one of `categories` or null."""
+    return _meeting_meta_schema(tuple(categories))
+
+
+@lru_cache(maxsize=8)
+def _meeting_meta_schema(categories: tuple[str, ...]) -> type[MeetingMeta]:
     if not categories:
         return MeetingMeta
-    return create_model("MeetingMeta", __base__=MeetingMeta, category=_category_field(categories))
+    return create_model("MeetingMeta", __base__=MeetingMeta, category=_category_field(list(categories)))
 
 
 class Selection(BaseModel):
