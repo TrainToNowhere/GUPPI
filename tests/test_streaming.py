@@ -105,7 +105,7 @@ def test_without_on_token_the_call_is_not_streamed():
     fake = SingleShot([])
     client._client = fake
 
-    assert client.generate("day_plan", "sys", "user", "qwen3:4b") == "Antwort"
+    assert client.generate("ask_answer", "sys", "user", "qwen3:4b") == "Antwort"
     assert "stream" not in fake.kwargs
 
 

@@ -1,6 +1,6 @@
 """Background life of the app: outbox worker, reminders, syncs.
 
-One worker for the capture queue, one minute loop for reminders, the briefing,
+One worker for the capture queue, one minute loop for reminders,
 calendar/mail sync, backups and the day-old media sweep. The worker lock decides
 which process actually works the queue when the app is started twice.
 """
@@ -15,7 +15,7 @@ from datetime import date, datetime
 from guppi import worker
 from guppi.i18n import t
 from guppi.llm.client import LlmClient
-from guppi.services import assist, housekeeping, ics_sync, mail_sync, recurrence, reminders, research, transfer
+from guppi.services import housekeeping, ics_sync, mail_sync, recurrence, reminders, research, transfer
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,6 @@ class Runtime:
         self.client = client
         self.events = EventBus()
         self._tasks: list[asyncio.Task] = []
-        self._briefing_attempts: tuple[date, int] | None = None
         self._last_research_message: int | None = None
 
     def start(self) -> None:
@@ -121,7 +120,6 @@ class Runtime:
                     last_roll = date.today()
                 if fired:
                     self.events.push(f"{fired} reminders", "ok")
-                await self._maybe_brief()
                 await self._maybe_sync_calendar()
                 await self._maybe_sync_mail()
                 self._maybe_auto_export()
@@ -129,20 +127,6 @@ class Runtime:
             except Exception:  # noqa: BLE001 — the loop must survive anything
                 log.exception("reminder loop iteration failed")
             await asyncio.sleep(60)
-
-    async def _maybe_brief(self) -> None:
-        if not assist.briefing_is_due():
-            return
-        today = date.today()
-        day, attempts = self._briefing_attempts or (today, 0)
-        attempts = attempts if day == today else 0
-        if attempts >= 3:
-            return
-        self._briefing_attempts = (today, attempts + 1)
-        text = await asyncio.to_thread(assist.briefing_text, self.client)
-        await reminders.notify(t("chat.kind.briefing"), assist.plain_text(text))
-        assist.store_briefing(text)
-        self.events.push("briefing ready", "ok")
 
     async def _maybe_sync_calendar(self) -> None:
         if not ics_sync.is_due():

@@ -139,19 +139,12 @@ def build() -> dict:
             disabled=not autostart.is_supported(),
         ),
         _field(
-            "briefing_time",
-            "text",
-            t("settings.briefing_time"),
-            values.get("briefing_time") or "",
-            t("settings.briefing.hint"),
-            section=t("settings.section.briefing"),
-        ),
-        _field(
             "reminder_leads",
             "text",
             t("settings.reminder_leads"),
             values.get("reminder_leads") or "",
             t("settings.reminder_leads.hint"),
+            section=t("settings.section.reminders"),
         ),
         sound,
         _field(

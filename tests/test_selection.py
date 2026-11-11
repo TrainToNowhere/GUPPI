@@ -160,3 +160,58 @@ def test_the_api_takes_the_three_answers():
         assert client.post(f"/api/selection/{item.id}/archive").status_code == 200
         assert client.post(f"/api/selection/{item.id}/explode").status_code == 400
         assert client.post("/api/selection/9999/done").status_code == 404
+
+
+# --- old undated entries (the former "still relevant?") ----------------------
+
+def aged(item, days):
+    """Backdate an item — created_at/updated_at default to now on insert."""
+    from guppi.db.engine import session
+    from guppi.db.models import Item
+
+    stamp = datetime.now() - timedelta(days=days)
+    with session() as s:
+        row = s.get(Item, item.id)
+        row.created_at = stamp
+        row.updated_at = stamp
+    return items_service.get(item.id)
+
+
+def test_old_undated_entries_come_first():
+    fresh = [_make(f"Neu {n}") for n in range(12)]
+    old = aged(_make("Alte Idee", ItemType.IDEA), days=35)
+
+    rows = selection.current()
+
+    assert rows[0].id == old.id
+    assert len(rows) == selection.DEFAULT_LIMIT
+    assert len({row.id for row in rows}) == len(rows)
+    assert {row.id for row in rows[1:]} <= {item.id for item in fresh}  # the rest is the daily pick
+
+
+def test_an_old_entry_says_how_long_it_has_been_open():
+    old = aged(_make("Alte Idee", ItemType.IDEA), days=35)
+    _make("Neue Aufgabe")
+
+    with TestClient(create_app()) as client:
+        items = client.get("/api/selection").json()["items"]
+
+    by_id = {item["id"]: item for item in items}
+    assert by_id[old.id]["open_weeks"] == 5
+    assert all(item["open_weeks"] is None for item in items if item["id"] != old.id)
+
+
+def test_the_separate_resurface_endpoint_is_gone():
+    old = aged(_make("Alte Idee", ItemType.IDEA), days=35)
+
+    with TestClient(create_app()) as client:
+        assert client.post(f"/api/resurface/{old.id}/done").status_code in (404, 405)
+
+
+def test_the_reminders_say_which_entries_are_old():
+    old = aged(_make("Alte Idee", ItemType.IDEA), days=35)
+    fresh = _make("Neue Aufgabe")
+
+    ages = {item.id: weeks for item, weeks in selection.current_with_age()}
+
+    assert ages == {old.id: 5, fresh.id: None}

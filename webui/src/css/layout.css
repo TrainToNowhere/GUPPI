@@ -456,3 +456,14 @@ body.resizing-chat * {
 .page-header .page-subtitle {
     margin-left: 0;
 }
+
+/* Controls a view puts into its header (the calendar's month paging). */
+.page-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+}
+
+.page-actions:empty {
+    display: none;
+}

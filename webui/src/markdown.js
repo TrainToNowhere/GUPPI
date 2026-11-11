@@ -1,4 +1,4 @@
-// Runtime markdown for notes, chat answers, briefings and the guide.
+// Runtime markdown for notes, chat answers and the guide.
 //
 // The renderer is markdown-it. Its configuration lives in markdown-config.js
 // and is shared with unplugin-vue-markdown, so static .md files and dynamic

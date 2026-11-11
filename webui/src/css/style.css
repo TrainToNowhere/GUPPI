@@ -7,14 +7,14 @@
    fonts      font faces
    tokens     design tokens (:root) — every recurring value lives here
    base       element resets, typography, selection, scrollbars
-   layout     window frame, sidebars, workspace grid, main area, page header
+   layout     app frame, sidebars, workspace grid, main area, page header
    editor     inline editor, item detail, editor tile
    buttons    buttons, icon buttons, pill buttons
    tiles      tile primitives and the 20-column tile grid
    utilities  text styles, helper classes, spinner
-   lists      row lists (tasks, shopping), plan, history, chips, filters
-   overview   overview page (dashboard cards, briefing, reminders)
-   calendar   week calendar
+   lists      row lists (tasks, shopping), chips, filters
+   overview   overview page (six day cards, reminders)
+   calendar   calendar page (month of week rows)
    chat       chat view and composer
    pickers    dropdown, time and date pickers
    markdown   rendered markdown

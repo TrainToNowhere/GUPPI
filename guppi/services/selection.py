@@ -1,14 +1,13 @@
-"""The selection on the overview: a few open entries, and three answers.
+"""The reminders on the overview: a few open entries, and three answers.
 
-Not the resurfacing of old entries (services/resurface.py): that asks about one
-entry at a time, weeks old. This is the day's own selection — a handful of open
-tasks, ideas and goals — and the three answers that move them on: done, later,
-archived.
+Two sources, one list. First the entries that have been sitting undated and
+undone for weeks (services/resurface.py) — they ask "still relevant?". Then the
+day's own pick: a handful of open tasks, ideas and goals, so the overview
+offers something new without the user having to ask for it. Three answers move
+them on: done, later, archived.
 
-The selection turns once a day: every day another set of up to ten entries
-comes up, so the overview offers something new without the user having to ask
-for it. The turn is computed from the clock, not from a counter, so it is the
-same set in every window of the app and after a restart.
+The pick turns once a day, computed from the clock, not from a counter, so it
+is the same set in every tab and after a restart.
 """
 
 from __future__ import annotations
@@ -21,6 +20,7 @@ from sqlalchemy import or_, select
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType
 from guppi.services import items as items_service
+from guppi.services import resurface
 
 # How often the selection changes: once a day, at midnight.
 ROTATION_MINUTES = 24 * 60
@@ -56,29 +56,45 @@ def candidates(now: datetime | None = None) -> list[Item]:
     return rows
 
 
-def current(now: datetime | None = None, limit: int = DEFAULT_LIMIT) -> list[Item]:
-    """The entries of this day — the same ones for the whole day.
+def current_with_age(now: datetime | None = None, limit: int = DEFAULT_LIMIT) -> list[tuple[Item, int | None]]:
+    """The reminders of this day, each with the weeks it has been open — or
+    None for an entry of the daily pick, which has no age to show.
 
-    Each entry gets a stable daily rank, so the set does not reshuffle when
-    one of its entries is ticked off. The next candidate takes the empty slot;
-    the other nine stay exactly where they were.
+    Old undated entries come first, then the pick. Each picked entry gets a
+    stable daily rank, so the set does not reshuffle when one of its entries
+    is ticked off. The next candidate takes the empty slot; the others stay
+    exactly where they were.
     """
     now = now or datetime.now()
-    rows = candidates(now)
-    if not rows:
-        return []
-    if len(rows) <= limit:
-        return rows
-    seed = now.toordinal()
+    old = resurface.due(now, limit=limit)
+    aged = [(item, open_weeks(item, now)) for item in old]
+    taken = {item.id for item in old}
+    rows = [item for item in candidates(now) if item.id not in taken]
+    room = limit - len(old)
+    if room <= 0 or not rows:
+        return aged
+    if len(rows) > room:
+        seed = now.toordinal()
 
-    def daily_rank(item: Item) -> bytes:
-        return hashlib.blake2b(f"{seed}:{item.id}".encode(), digest_size=8).digest()
+        def daily_rank(item: Item) -> bytes:
+            return hashlib.blake2b(f"{seed}:{item.id}".encode(), digest_size=8).digest()
 
-    picked = sorted(rows, key=daily_rank)[:limit]
-    # Keep the order of the list (dated first) — the day picks, it does not
-    # shuffle the visible order.
-    order = {item.id: index for index, item in enumerate(rows)}
-    return sorted(picked, key=lambda item: order[item.id])
+        picked = {item.id for item in sorted(rows, key=daily_rank)[:room]}
+        # Keep the order of the list (dated first) — the day picks, it does
+        # not shuffle the visible order.
+        rows = [item for item in rows if item.id in picked]
+    return aged + [(item, None) for item in rows]
+
+
+def current(now: datetime | None = None, limit: int = DEFAULT_LIMIT) -> list[Item]:
+    """The reminders of this day: old undated entries first, then the pick."""
+    return [item for item, _weeks in current_with_age(now, limit)]
+
+
+def open_weeks(item: Item, now: datetime | None = None) -> int:
+    """Whole weeks an entry has been open — shown next to an old entry."""
+    now = now or datetime.now()
+    return max(0, (now - item.created_at).days // 7)
 
 
 def done(item_id: int) -> None:

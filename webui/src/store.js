@@ -25,10 +25,8 @@ export const store = reactive({
     // The editor has its own window, like the chat and the search: the list
     // stays a list, the entry is shown next to it.
     editor: {open: false, item: null, occurrence: null},
-    briefingOpen: false,
-    planOpen: false,
-    historyOpen: false,
-    weekStart: null,
+    // The month the calendar page shows (its 1st); null means this month.
+    monthStart: null,
     chatMode: 'CAPTURE',
     screenAuto: 60,
     autoScreenSeconds: 60,
@@ -132,20 +130,16 @@ export const NAV_BY_TYPE = {
     GOAL: 'nav.goals',
     NOTE: 'nav.wiki',
     SHOPPING_ITEM: 'nav.shopping',
-    APPOINTMENT: 'nav.today',
+    APPOINTMENT: 'nav.calendar',
 }
 
-// Go to the place an entry lives and make it visible there: the week of an
+// Go to the place an entry lives and make it visible there: the month of an
 // appointment, the matching filter of a list entry (its view opens the group),
 // the opened page of a note. Used by the search and the overview alike.
 export function revealItem(item) {
     if (item.type === 'APPOINTMENT' && item.due_at) {
         const due = new Date(item.due_at)
-        if (!Number.isNaN(due.getTime())) {
-            const monday = new Date(due.getFullYear(), due.getMonth(), due.getDate())
-            monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-            store.weekStart = monday
-        }
+        if (!Number.isNaN(due.getTime())) store.monthStart = new Date(due.getFullYear(), due.getMonth(), 1)
     } else if (item.type === 'NOTE') {
         // The list opens the group of the focused entry itself (focusItemId).
         store.expanded.add(item.id)

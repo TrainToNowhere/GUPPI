@@ -1,4 +1,4 @@
-/* Calendar week view. */
+/* Calendar page: one month, one row of seven days per week. */
 .week-toolbar {
     display: flex;
     align-items: center;
@@ -6,26 +6,9 @@
     margin-left: auto;
 }
 
-.calendar-head {
-    flex-wrap: wrap;
-    border: transparent;
-    padding: 1% 0 0;
-}
-
-.calendar-head .count-badge {
-    margin-left: 0;
-}
-
 .week-nav {
     display: flex;
     gap: var(--grid-gap-xs);
-}
-
-.week-title {
-    flex: 0 0 auto;
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-xl);
-    white-space: nowrap;
 }
 
 /* Seven equal columns: each gets the same share of the week. */
@@ -37,11 +20,29 @@
     width: 100%;
 }
 
-/* The week grid runs to the same edges as the header rule. The tile body
-   keeps its vertical padding but drops the horizontal one for this grid. */
-.week-agenda > .tile-body {
+/* The weeks run to the same edges as the header rule. The tile body keeps
+   its vertical padding but drops the horizontal one for this grid. Each row
+   grows with its busiest day; the page scrolls. */
+.calendar-month > .tile-body {
     padding-left: 0;
     padding-right: 0;
+}
+
+.month-weeks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
+}
+
+/* Days of the months around the shown one step back by their header only;
+   their appointments keep full contrast and stay readable. */
+.agenda-day.outside {
+    --tile-shadow: none;
+    border-style: dashed;
+}
+
+.agenda-day.outside .agenda-day-head {
+    opacity: .5;
 }
 
 .agenda-day {

@@ -1,4 +1,4 @@
-"""Data access for ASK/REVIEW/briefing: period queries, search, backlog.
+"""Data access for ASK/REVIEW: period queries, search, backlog.
 
 Questions about a period get REAL data over that period (lesson learned #2).
 All data handed to the model carries weekdays (lesson learned #3) — formatted
@@ -219,8 +219,7 @@ def open_items(
     """Open (undone, unarchived, unsnoozed) entries of the given types.
 
     Ordered dated-first by due date, so overdue entries lead the list. A
-    ``limit`` of None returns every entry — the morning briefing must not hide
-    an open task just because the day is busy.
+    ``limit`` of None returns every entry.
     """
     now = now or datetime.now()
     with session() as s:
@@ -330,6 +329,22 @@ def format_items(
 
 # How many days the "Verlauf" on the dashboard shows. A week is the span people
 # actually look back over; further than that the review mode is the right tool.
+def today_entries(now: datetime | None = None) -> dict[str, list[Item]]:
+    """What came in today and what was finished today — the overview's cards.
+
+    Only these two lists, not the day's changes the history also collects.
+    Appointments a calendar subscription delivered do not count as new, for
+    the same reason as in the history below.
+    """
+    now = now or datetime.now()
+    start = datetime.combine(now.date(), time(0, 0))
+    end = datetime.combine(now.date(), time(23, 59, 59))
+    return {
+        "created": [i for i in created_between(start, end) if not i.external_source],
+        "done": done_between(start, end),
+    }
+
+
 HISTORY_DAYS = 7
 
 

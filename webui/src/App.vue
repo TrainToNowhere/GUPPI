@@ -11,6 +11,7 @@ import EditorPanel from './components/EditorPanel.vue'
 import ToastStack from './components/ToastStack.vue'
 import PageHeader from './components/PageHeader.vue'
 import OverviewView from './views/OverviewView.vue'
+import CalendarView from './views/CalendarView.vue'
 import ItemsView from './views/ItemsView.vue'
 import ShoppingView from './views/ShoppingView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -18,6 +19,7 @@ import StatsView from './views/StatsView.vue'
 
 const viewByName = {
   'nav.today': {component: OverviewView, props: {}},
+  'nav.calendar': {component: CalendarView, props: {}},
   'nav.tasks': {component: ItemsView, props: {kind: 'TASK'}},
   'nav.ideas': {component: ItemsView, props: {kind: 'IDEA'}},
   'nav.goals': {component: ItemsView, props: {kind: 'GOAL'}},

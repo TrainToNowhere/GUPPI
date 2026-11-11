@@ -1,8 +1,8 @@
 """Resurfacing (M5): occasionally float up old, undated, unfinished entries.
 
 Pure DB logic, no AI (plan §2 Phase 3). Entries that have been sitting undated
-and undone for weeks get one question — "still relevant?" — with three answers:
-done, later (snooze), discard (archive).
+and undone for weeks lead the reminders on the overview (services/selection.py),
+which also answer them: done, later, archived.
 """
 
 from __future__ import annotations
@@ -13,10 +13,8 @@ from sqlalchemy import or_, select
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType
-from guppi.services import items as items_service
 
 MIN_AGE_DAYS = 21
-SNOOZE_DAYS = 14
 DEFAULT_LIMIT = 3
 
 
@@ -39,17 +37,3 @@ def due(now: datetime | None = None, limit: int = DEFAULT_LIMIT) -> list[Item]:
                 .limit(limit)
             ).all()
         )
-
-
-def mark_done(item_id: int) -> None:
-    items_service.set_done(item_id, True)
-
-
-def later(item_id: int, now: datetime | None = None) -> None:
-    """Snooze: out of resurfacing and the active dashboards for a while."""
-    now = now or datetime.now()
-    items_service.update(item_id, snoozed_until=now + timedelta(days=SNOOZE_DAYS))
-
-
-def discard(item_id: int) -> None:
-    items_service.archive(item_id)

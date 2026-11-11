@@ -4,7 +4,7 @@ from conftest import FakeLlmClient
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType
-from guppi.services import inference, resurface
+from guppi.services import inference, resurface, selection
 from guppi.services import items as items_service
 from guppi.services import settings
 
@@ -33,18 +33,18 @@ def test_resurface_only_old_undated_open_items():
     assert [i.id for i in resurface.due()] == [old.id]
 
 
-def test_resurface_later_snoozes_out_of_the_list():
+def test_later_on_a_reminder_snoozes_an_old_entry_too():
     old = aged(items_service.create(ItemType.TASK, "Alt"), days=30)
-    resurface.later(old.id)
+    selection.later(old.id)
     assert resurface.due() == []
     assert items_service.get(old.id).snoozed_until > datetime.now()
 
 
-def test_resurface_done_and_discard():
+def test_done_and_archive_on_a_reminder_settle_an_old_entry():
     first = aged(items_service.create(ItemType.TASK, "A"), days=30)
     second = aged(items_service.create(ItemType.TASK, "B"), days=30)
-    resurface.mark_done(first.id)
-    resurface.discard(second.id)
+    selection.done(first.id)
+    selection.archive(second.id)
     assert items_service.get(first.id).done is True
     assert items_service.get(second.id).archived_at is not None
     assert resurface.due() == []

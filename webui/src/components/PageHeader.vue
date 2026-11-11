@@ -18,5 +18,7 @@ const count = computed(() => store.page.count)
       <span v-if="count != null" :title="String(count)" class="count-badge page-count-badge">{{ count }}</span>
     </div>
     <div id="page-subtitle" class="page-subtitle">{{ store.page.subtitle }}</div>
+    <!-- A view can put its own controls here (Teleport to #page-actions). -->
+    <div id="page-actions" class="page-actions"></div>
   </div>
 </template>

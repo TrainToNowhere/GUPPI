@@ -1,10 +1,10 @@
 """Start GUPPI with the desktop session (Linux XDG autostart).
 
-The app is a background companion: reminders and the morning briefing only
-work when it is running. Waiting for the user to click an icon in the morning
-is exactly the kind of friction this app is meant to remove, so it registers
-itself once under ``~/.config/autostart`` and is then started by the desktop
-session like any other login application.
+The app is a background companion: reminders only work when it is running.
+Waiting for the user to click an icon in the morning is exactly the kind of
+friction this app is meant to remove, so it registers itself once under
+``~/.config/autostart`` and is then started by the desktop session like any
+other login application.
 
 The file is an ordinary ``.desktop`` entry, not a systemd unit: it works in
 GNOME, KDE, XFCE and the other freedesktop desktops without root, and it can be

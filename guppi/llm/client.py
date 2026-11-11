@@ -208,8 +208,8 @@ class OllamaClient(LlmClient):
         )
         if think and not (content or "").strip():
             # A thinking model can spend the whole window on its reasoning and
-            # hand back an empty answer — measured on qwen3.5:4b with the
-            # briefing prompt: 493 s, then nothing. Asking again without
+            # hand back an empty answer — measured on qwen3.5:4b with a
+            # long prompt: 493 s, then nothing. Asking again without
             # thinking is the cheap way out; thinking is a bonus, not the task.
             log.warning("%s: empty answer with think=True — asking again without", feature)
             content, second = self._chat(

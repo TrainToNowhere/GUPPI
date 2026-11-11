@@ -226,7 +226,7 @@ def history(
     limit: int = 50, mode: CaptureMode | None = None
 ) -> list[tuple[Capture, ChatMessage | None]]:
     """Chat history, oldest first: captures (user bubbles) with their result
-    message. The morning briefing lives on the Today dashboard, not here.
+    message.
 
     With a mode, only that mode's conversation — the four modes are four
     different conversations (a captured entry, a question, a review, a

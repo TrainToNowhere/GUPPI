@@ -41,7 +41,7 @@ def test_spoken_text_is_plain_and_bounded():
     assert "*" not in text and "#" not in text and "`" not in text
     assert text.startswith("Termin. 15:00: Kickoff")
 
-    long = announce.spoken_text("Briefing", "wort " * 400)
+    long = announce.spoken_text("Termin", "wort " * 400)
     assert len(long) <= announce.MAX_SPOKEN_CHARS + 2  # room for the ellipsis
     assert long.endswith("…")
 

@@ -28,9 +28,9 @@ from guppi.db.models import CaptureMode, ItemType, Priority
 from guppi.i18n import get_language, t
 from guppi.llm import openrouter
 from guppi.llm.client import LlmClient, default_client
-from guppi.services import agenda, assist, autostart, capture as capture_service, ics_sync, items as items_service
+from guppi.services import agenda, autostart, capture as capture_service, ics_sync, items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, recurrence
-from guppi.services import resurface, selection, settings as settings_service, stats as stats_service
+from guppi.services import selection, settings as settings_service, stats as stats_service
 from guppi.services import stream, tasklist, taxonomy, transfer, voice
 from guppi.web import serializers, settings_schema
 from guppi.web.runtime import Runtime
@@ -39,6 +39,7 @@ from guppi.web.runtime import Runtime
 # maps to an inline SVG. The groups are translated server-side.
 NAV = (
     ("nav.today", "nav.group.plan", "overview"),
+    ("nav.calendar", "nav.group.plan", "calendar"),
     ("nav.tasks", "nav.group.plan", "tasks"),
     ("nav.shopping", "nav.group.plan", "shopping"),
     ("nav.ideas", "nav.group.think", "ideas"),
@@ -306,23 +307,14 @@ def _model_label() -> str:
     return t("shell.model.local", model=model) if model else t("shell.model.none")
 
 
-def _history(query: str = "") -> list[dict]:
-    days = agenda.history(agenda.HISTORY_DAYS)
+def _today_entries(query: str = "") -> tuple[list, list]:
+    """What came in today and what was finished today, for the overview."""
+    day = agenda.today_entries()
+    created, done = day["created"], day["done"]
     if query:
-        needle = query.strip()
-        days = [
-            {
-                "day": day["day"],
-                "created": [item for item in day["created"] if items_service.matches(item, needle)],
-                "done": [item for item in day["done"] if items_service.matches(item, needle)],
-                "changed": [
-                    event for event in day["changed"]
-                    if needle.casefold() in event.title.casefold()
-                ],
-            }
-            for day in days
-        ]
-    return [serializers.history_day(day) for day in days if day["created"] or day["done"] or day["changed"]]
+        created = [item for item in created if items_service.matches(item, query)]
+        done = [item for item in done if items_service.matches(item, query)]
+    return created, done
 
 
 def _chat_turn(capture, message) -> dict:
@@ -622,69 +614,22 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
                 key: [item for item in rows if items_service.matches(item, query)]
                 for key, rows in data.items()
             }
-        briefing = assist.latest_briefing()
-        day_plan = assist.latest_day_plan()
+        created, done = _today_entries(query)
         return {
             "appointments": [serializers.item(item) for item in data["appointments"]],
             "tasks": [serializers.item(item) for item in data["tasks"]],
             "counts": {"appointments": len(data["appointments"]), "tasks": len(data["tasks"])},
-            "briefing": (
-                {"text": briefing[0], "created_at": briefing[1].isoformat(timespec="minutes")}
-                if briefing is not None
-                else None
-            ),
-            "plan": (
-                {"text": day_plan[0], "created_at": day_plan[1].isoformat(timespec="minutes")}
-                if day_plan is not None
-                else None
-            ),
-            "history": _history(query),
-            "resurface": [serializers.item(item) for item in resurface.due()],
+            "created_today": [serializers.item(item) for item in created],
+            "done_today": [serializers.item(item) for item in done],
         }
-
-    @app.post("/api/today/plan")
-    def day_plan():
-        try:
-            text = assist.day_plan_text(client)
-            created_at = assist.store_day_plan(text)
-            return {"text": text, "created_at": created_at.isoformat(timespec="minutes")}
-        except Exception as error:  # noqa: BLE001 — the view shows the reason
-            raise HTTPException(500, f"{type(error).__name__}: {error}") from error
-
-    @app.post("/api/today/briefing")
-    def regenerate_briefing():
-        try:
-            text = assist.briefing_text(client)
-        except Exception as error:  # noqa: BLE001
-            raise HTTPException(500, f"{type(error).__name__}: {error}") from error
-        assist.store_briefing(text)
-        return {"text": text}
-
-    @app.post("/api/resurface/{item_id}/{action}")
-    def resurface_action(item_id: int, action: str):
-        handlers = {
-            "done": resurface.mark_done,
-            "later": resurface.later,
-            "discard": resurface.discard,
-        }
-        handler = handlers.get(action)
-        if handler is None:
-            raise HTTPException(400, "unknown action")
-        handler(item_id)
-        return {"ok": True}
-
-    # --- the selection on the overview -------------------------------------
 
     @app.get("/api/selection")
     def current_selection():
-        """The entries the overview offers: open tasks, ideas and goals.
-
-        The set turns every few minutes, so the overview shows something new
-        now and then without anyone asking for it.
-        """
-        rows = selection.current()
+        """The reminders on the overview: old undated entries first, then the
+        day's pick of open tasks, ideas and goals, which turns once a day."""
+        rows = selection.current_with_age()
         return {
-            "items": [serializers.item(item) for item in rows],
+            "items": [{**serializers.item(item), "open_weeks": weeks} for item, weeks in rows],
             "rotates_in": selection.ROTATION_MINUTES,
         }
 

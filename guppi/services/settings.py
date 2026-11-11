@@ -19,8 +19,8 @@ DEFAULTS: dict[str, str] = {
     # the whole list.
     "categories": "",
     # Start with the desktop session (see services/autostart.py). On by default:
-    # reminders and the morning briefing are useless if the app only starts when
-    # the user remembers to click it.
+    # reminders are useless if the app only starts when the user remembers to
+    # click it.
     "autostart": "1",
     "ollama_base_url": "http://localhost:11434",
     # Stage 1 of the parse pipeline is a 3-bool classification (§5) — a small
@@ -38,7 +38,6 @@ DEFAULTS: dict[str, str] = {
     # voice.DEFAULT_WHISPER_MODEL, so an untouched install and the default the
     # settings show are the same model.
     "whisper_model": "large-v3-turbo",
-    "briefing_time": "08:30",
     # Recording devices, by name (see services/voice.py). Empty microphone =
     # the system default; empty system sound = a meeting records the microphone
     # only, which is what a machine without a loopback source can do.

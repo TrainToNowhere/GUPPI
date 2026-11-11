@@ -8,10 +8,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app.title": "GUPPI",
         "nav.today": "Overview",
+        "nav.calendar": "Calendar",
         "nav.tasks": "Tasks",
         "nav.shopping": "Shopping",
         "nav.appointments": "Appointments",
-        "overview.calendar": "Calendar",
         "nav.ideas": "Ideas",
         "nav.goals": "Goals",
         "nav.wiki": "Wiki",
@@ -147,14 +147,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "recurrence.scope.series_hint": "All repetitions keep their shared settings.",
         "recurrence.edit.single": "Only this appointment changes; the rest of the series stays untouched.",
         "recurrence.occurrence.deleted": "This occurrence was removed from the series.",
-        "today.history.show": "Show recent history",
-        "today.history.hide": "Hide history",
-        "week.this": "This week",
+        "month.this": "This month",
+        "month.previous": "Previous month",
+        "month.next": "Next month",
         "week.count": "{n} appointments",
-        "settings.briefing.hint": "generated when you first open the app that day",
         "settings.model_router.hint": "decides which model handles a request",
         "settings.model_standard.hint": "capture, categories, rewriting — always local",
-        "settings.model_quality.hint": "review and briefing — the slow, careful one",
+        "settings.model_quality.hint": "review — the slow, careful one",
         "tasks.new": "New task",
         "tasks.subtitle": "What is open, what is due today",
         "ideas.subtitle": "Quickly captured, later sorted",
@@ -203,14 +202,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "shell.model.local": "{model} · local",
         "shell.model.none": "no model",
         "today.subtitle": "{date} · {appointments} appointments, {tasks} tasks due",
-        "today.briefing.new": "New",
-        "today.briefing.ready": "Briefing is ready.",
-        "today.briefing.expand": "Show details",
-        "today.briefing.collapse": "Collapse",
-        "today.briefing.preview": "Tap to read the full briefing.",
-        "today.briefing.running": "Writing the briefing…",
-        "today.briefing.empty": "No briefing yet.",
         "today.card.empty": "Nothing scheduled.",
+        "today.card.none": "Nothing yet.",
+        "today.created": "New today",
+        "today.done": "Done today",
         "shopping.subtitle": "{lists} lists · {open} open",
         "shopping.new": "New purchase",
         "shopping.empty": "No pending purchases.",
@@ -233,7 +228,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.group.mail": "Email & chat sync",
         "settings.categories": "Categories",
         "settings.section.general": "System & language",
-        "settings.section.briefing": "Briefing & reminders",
+        "settings.section.reminders": "Reminders",
         "settings.section.audio": "Audio & video",
         "settings.section.local_models": "Local models (Ollama)",
         "settings.section.speech": "Speech recognition",
@@ -287,35 +282,15 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cloud.failed": "OpenRouter did not answer ({reason}) — the local model answered instead.",
         "guide.models.cloud": "The local model fits in a graphics card and that is why it is fast for a sentence and slow for a wiki entry: a very long input is processed in parts (map-reduce), and that takes minutes. For these, a remote model can answer instead. Three conditions have to hold at once: the switch is on, a key is stored, and the input is longer than the set length. Then the prompt — the same text the local model would have received — is sent to openrouter.ai and the answer is logged with the provider in its model name. If the call fails (no network, no credit, wrong model id), the local model answers as before, so nothing is lost; only the waiting is back. The “Test the connection” button says within a second whether key and model are right — and corrects a model id that is one letter off, which otherwise looks exactly like the slowness this is for.",
         "settings.data.hint": "Everything lives in one local SQLite file: {path}",
-        "resurface.title": "Still relevant?",
-        "resurface.question": "This entry has been sitting here for a while.",
-        "resurface.done": "Done",
-        "resurface.later": "Later",
-        "resurface.discard": "Discard",
-        "selection.title": "Reminder",
+        "selection.title": "Reminders",
         "selection.empty": "Nothing to remember.",
         "selection.done": "Done",
         "selection.later": "Later",
         "selection.archive": "Archive",
+        "selection.open_weeks": "open for {n} weeks",
         "today.appointments": "Today's appointments",
         "today.tasks": "Tasks",
         "today.empty": "Nothing scheduled for today.",
-        "today.history": "History",
-        "today.history.added": "added",
-        "today.history.done": "done",
-        "today.history.changed": "changed",
-        "today.history.automatic": "automatic",
-        "today.history.today": "Today",
-        "today.history.yesterday": "Yesterday",
-        "today.history.more": "{shown} and {n} more",
-        "today.plan": "Day plan",
-        "today.plan.subtitle": "built by the AI from appointments and tasks",
-        "today.plan.empty": "No day plan yet.",
-        "today.plan.create": "Generate",
-        "today.plan.ready": "Day plan is ready.",
-        "today.plan.running": "Generating day plan…",
-        "today.plan.failed": "Day plan failed: {error}",
-        "today.plan.hint": "Press p to generate a day plan.",
         "today.next": "Next up",
         "today.overdue": "Overdue",
         "today.next.empty": "Nothing else coming up.",
@@ -484,13 +459,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "sync.imported": "from the calendar",
         "sync.imported.hint": "Imported from the calendar subscription — it stays in the calendar, deleting it here only hides it.",
         "research.none": "No web results found for “{query}”.",
-        "chat.kind.briefing": "Morning briefing",
         "settings.language": "Language",
         "settings.language.de": "German",
         "settings.language.en": "English",
         "settings.language.restart": "Language changes apply after restart.",
         "settings.autostart": "Start with the system",
-        "settings.autostart.hint": "Opens the app automatically when you log in, so reminders and the briefing are on time.",
+        "settings.autostart.hint": "Opens the app automatically when you log in, so reminders are on time.",
         "settings.autostart.unsupported": "Automatic start is available on Linux desktops.",
         "settings.autostart.action": "Write the login entry",
         "settings.autostart.enable": "Start with the session",
@@ -502,7 +476,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.ollama_base_url": "Ollama URL",
         "settings.model_router": "Router model (classification)",
         "settings.model_router.empty": "— use standard model —",
-        "settings.models.hint": "Which model does what: the router decides, the standard model captures and answers, the quality model reviews and writes the briefing.",
+        "settings.models.hint": "Which model does what: the router decides, the standard model captures and answers, the quality model reviews.",
         "settings.models.unreachable": "Ollama not reachable — showing the configured models only.",
         "settings.num_ctx": "Context window",
         "settings.num_ctx.hint": "A smaller window leaves more of the model on the graphics card, but cuts a long input off sooner.",
@@ -511,7 +485,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.model_quality": "Quality model",
         "settings.whisper_model": "Speech recognition model",
         "settings.whisper_model.hint": "A local Whisper model for voice input and transcripts, loaded on first use.",
-        "settings.briefing_time": "Briefing time (HH:MM)",
         "settings.reminder_leads": "Reminder times (minutes before)",
         "settings.reminder_leads.hint": "One or more, comma-separated — “60, 15, 0” warns an hour before, a quarter of an hour before and at the time itself.",
         "settings.audio_input_device": "Microphone",
@@ -714,9 +687,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "again or pressing Escape closes it. Its header spreads its fields evenly, so type, priority, "
             "date, category and tags always have the same width.\n\n"
             "The plus button belongs to the overview alone. There it opens a new entry in the same window.\n\n"
-            "Below the day's tasks the overview shows a selection: a rotating choice of open tasks, ideas and "
-            "goals with three answers — done, later (a week) and archived. The selection turns every fifteen "
-            "minutes, so the overview shows something new now and then without anyone asking for it."
+            "The overview shows today in six cards: appointments, tasks due today, overdue tasks, reminders, "
+            "what came in today and what was finished today. The reminders put entries first that have sat "
+            "undated and undone for three weeks, then a daily pick of open tasks, ideas and goals — each with "
+            "three answers: done, later (a week) and archived."
         ),
         "guide.meeting.title": "Meetings",
         "guide.meeting.body": (
@@ -750,7 +724,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.mail.body": "Every finished chat entry becomes one mail to the configured mailbox, encrypted with AES-256-GCM; the key is derived from the shared secret with PBKDF2-HMAC-SHA256. This computer and the Android app use the same envelope, so they can share one mailbox. The mailbox is scanned every fifteen minutes; imported entries are stamped so they are never sent back. Only text (and already transcribed recordings) travels — the audio itself stays on the machine that made it. A lost secret cannot be recovered: every instance needs the same value, and changing it makes the older mails unreadable.",
         "guide.calendar.title": "Calendar",
         "guide.calendar.body": (
-            "Appointments live in the week and on Heute. A subscription comes in over an .ics address and is "
+            "Appointments live in the calendar — one month, a row per week — and on the overview. "
+            "A subscription comes in over an .ics address and is "
             "fetched every 15 minutes: read, never written back. Imported appointments carry “· from the "
             "calendar” and disappear again when they disappear from the subscription; anything you create "
             "yourself stays local.\n\n"
@@ -761,8 +736,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.models.title": "Models",
         "guide.models.body": (
             "Three roles, three models: the router decides as fast as it can what a request is (small is "
-            "enough), the standard model captures and answers, the quality model reviews and writes the "
-            "briefing. All of them run through Ollama on this machine.\n\n"
+            "enough), the standard model captures and answers, the quality model reviews. All of them run "
+            "through Ollama on this machine.\n\n"
             "A model that does not fit the graphics card runs partly on the CPU, and then the answer crawls — "
             "the inference view shows, for every model in memory, how much of it is really on the card.\n\n"
             "One exception, and it is off by default: the last card in the settings can send very long inputs "
@@ -772,7 +747,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.models.whisper": "Voice input and meeting transcripts run on a local Whisper model, not an Ollama one. “large-v3-turbo” is the best fit for 4 GB of VRAM and stays accurate in German; it is loaded on first use and works offline from then on.",
         "guide.sound.title": "Announcements",
         "guide.sound.body": (
-            "Reminders and the briefing can be read aloud or announced with a bell — one of the two, switching "
+            "Reminders can be read aloud or announced with a bell — one of the two, switching "
             "one on switches the other off. Both stay on this machine: the speech is the Piper voice from the "
             "“piper” folder in the data dir and falls back to the system voice without one; the bell needs "
             "sounddevice from the extras."
@@ -835,10 +810,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "de": {
         "app.title": "GUPPI",
         "nav.today": "Übersicht",
+        "nav.calendar": "Kalender",
         "nav.tasks": "Aufgaben",
         "nav.shopping": "Einkäufe",
         "nav.appointments": "Termine",
-        "overview.calendar": "Terminkalender",
         "nav.ideas": "Ideen",
         "nav.goals": "Ziele",
         "nav.wiki": "Wiki",
@@ -975,14 +950,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "recurrence.scope.series_hint": "Alle Wiederholungen behalten die gemeinsamen Einstellungen.",
         "recurrence.edit.single": "Nur dieser Termin ändert sich; die übrige Serie bleibt unverändert.",
         "recurrence.occurrence.deleted": "Dieser Termin wurde aus der Serie entfernt.",
-        "today.history.show": "Letzten Verlauf anzeigen",
-        "today.history.hide": "Verlauf ausblenden",
-        "week.this": "Diese Woche",
+        "month.this": "Dieser Monat",
+        "month.previous": "Voriger Monat",
+        "month.next": "Nächster Monat",
         "week.count": "{n} Termine",
-        "settings.briefing.hint": "wird beim ersten Öffnen des Tages erzeugt",
         "settings.model_router.hint": "entscheidet, welches Modell eine Anfrage bearbeitet",
         "settings.model_standard.hint": "Erfassen, Kategorien, Umformulieren — läuft immer lokal",
-        "settings.model_quality.hint": "Rückblick und Briefing — das langsame, sorgfältige",
+        "settings.model_quality.hint": "Rückblick — das langsame, sorgfältige",
         "tasks.new": "Neue Aufgabe",
         "tasks.subtitle": "Was offen ist, was heute fällig ist",
         "ideas.subtitle": "Schnell erfasst, später sortiert",
@@ -1031,14 +1005,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "shell.model.local": "{model} · lokal",
         "shell.model.none": "kein Modell",
         "today.subtitle": "{date} · {appointments} Termine, {tasks} Aufgaben fällig",
-        "today.briefing.new": "Neu",
-        "today.briefing.ready": "Briefing ist fertig.",
-        "today.briefing.expand": "Details anzeigen",
-        "today.briefing.collapse": "Zuklappen",
-        "today.briefing.preview": "Tippen, um das ganze Briefing zu lesen.",
-        "today.briefing.running": "Briefing wird geschrieben…",
-        "today.briefing.empty": "Noch kein Briefing.",
         "today.card.empty": "Nichts anstehend.",
+        "today.card.none": "Noch nichts.",
+        "today.created": "Heute neu",
+        "today.done": "Heute erledigt",
         "shopping.subtitle": "{lists} Listen · {open} offen",
         "shopping.new": "Einkauf hinzufügen",
         "shopping.empty": "Keine anstehenden Einkäufe.",
@@ -1061,7 +1031,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.group.mail": "E-Mail- & Chat-Synchronisation",
         "settings.categories": "Kategorien",
         "settings.section.general": "System & Sprache",
-        "settings.section.briefing": "Briefing & Erinnerungen",
+        "settings.section.reminders": "Erinnerungen",
         "settings.section.audio": "Audio & Video",
         "settings.section.local_models": "Lokale Modelle (Ollama)",
         "settings.section.speech": "Spracherkennung",
@@ -1115,35 +1085,15 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cloud.failed": "OpenRouter hat nicht geantwortet ({reason}) — das lokale Modell hat stattdessen geantwortet.",
         "guide.models.cloud": "Das lokale Modell passt in eine Grafikkarte, und deshalb ist es für einen Satz schnell und für einen Wiki-Eintrag langsam: eine sehr lange Eingabe wird in Teilen verarbeitet (Map-Reduce), und das dauert Minuten. Für solche Fälle kann ein entferntes Modell antworten. Drei Bedingungen müssen gleichzeitig gelten: der Schalter ist an, ein Schlüssel ist hinterlegt, und die Eingabe ist länger als die eingestellte Länge. Dann geht der Prompt — derselbe Text, den das lokale Modell bekommen hätte — an openrouter.ai, und die Antwort landet mit dem Anbieter im Modellnamen im Inferenz-Log. Schlägt der Aufruf fehl (kein Netz, kein Guthaben, falsche Modell-Kennung), antwortet das lokale Modell wie bisher — es geht nichts verloren, nur das Warten ist zurück. Der Knopf „Verbindung testen“ sagt innerhalb einer Sekunde, ob Schlüssel und Modell stimmen — und korrigiert eine Modell-Kennung, die nur einen Buchstaben daneben liegt; sonst sieht genau das aus wie die Langsamkeit, gegen die das hier gedacht ist.",
         "settings.data.hint": "Alles liegt in einer lokalen SQLite-Datei: {path}",
-        "resurface.title": "Noch relevant?",
-        "resurface.question": "Dieser Eintrag liegt schon eine Weile hier.",
-        "resurface.done": "Erledigt",
-        "resurface.later": "Später",
-        "resurface.discard": "Verwerfen",
-        "selection.title": "Erinnerung",
+        "selection.title": "Erinnerungen",
         "selection.empty": "Keine Erinnerungen.",
         "selection.done": "Erledigt",
         "selection.later": "Später",
         "selection.archive": "Archivieren",
+        "selection.open_weeks": "seit {n} Wochen offen",
         "today.appointments": "Heutige Termine",
         "today.tasks": "Aufgaben",
         "today.empty": "Für heute steht nichts an.",
-        "today.history": "Verlauf",
-        "today.history.added": "dazu",
-        "today.history.done": "erledigt",
-        "today.history.changed": "geändert",
-        "today.history.automatic": "automatisch",
-        "today.history.today": "Heute",
-        "today.history.yesterday": "Gestern",
-        "today.history.more": "{shown} und {n} weitere",
-        "today.plan": "Tagesplan",
-        "today.plan.subtitle": "von der KI aus Terminen und Aufgaben gebaut",
-        "today.plan.empty": "Noch kein Tagesplan erstellt.",
-        "today.plan.create": "Erstellen",
-        "today.plan.ready": "Tagesplan ist fertig.",
-        "today.plan.running": "Tagesplan wird erstellt…",
-        "today.plan.failed": "Tagesplan fehlgeschlagen: {error}",
-        "today.plan.hint": "Mit p einen Tagesplan erzeugen.",
         "today.next": "Als Nächstes",
         "today.overdue": "Überfällig",
         "today.next.empty": "Nichts weiter geplant.",
@@ -1312,13 +1262,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "sync.imported": "aus dem Kalender",
         "sync.imported.hint": "Aus dem Kalender-Abo übernommen — dort bleibt der Termin; Löschen hier blendet ihn nur aus.",
         "research.none": "Keine Web-Ergebnisse für „{query}“ gefunden.",
-        "chat.kind.briefing": "Morgen-Briefing",
         "settings.language": "Sprache",
         "settings.language.de": "Deutsch",
         "settings.language.en": "Englisch",
         "settings.language.restart": "Sprachänderung gilt nach Neustart.",
         "settings.autostart": "Mit dem System starten",
-        "settings.autostart.hint": "Öffnet die App automatisch beim Anmelden, damit Erinnerungen und das Briefing pünktlich sind.",
+        "settings.autostart.hint": "Öffnet die App automatisch beim Anmelden, damit Erinnerungen pünktlich sind.",
         "settings.autostart.unsupported": "Der automatische Start ist auf Linux-Desktops verfügbar.",
         "settings.autostart.action": "Start-Eintrag schreiben",
         "settings.autostart.enable": "Mit der Sitzung starten",
@@ -1330,7 +1279,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.ollama_base_url": "Ollama-URL",
         "settings.model_router": "Router-Modell (Klassifikation)",
         "settings.model_router.empty": "— Standardmodell verwenden —",
-        "settings.models.hint": "Welches Modell was tut: der Router entscheidet, das Standardmodell erfasst und antwortet, das Qualitätsmodell prüft und schreibt das Briefing.",
+        "settings.models.hint": "Welches Modell was tut: der Router entscheidet, das Standardmodell erfasst und antwortet, das Qualitätsmodell prüft.",
         "settings.models.unreachable": "Ollama nicht erreichbar — es werden nur die konfigurierten Modelle angezeigt.",
         "settings.num_ctx": "Kontextfenster",
         "settings.num_ctx.hint": "Ein kleineres Fenster lässt mehr Modell auf der Grafikkarte, schneidet lange Eingaben aber früher ab.",
@@ -1339,7 +1288,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.model_quality": "Qualitätsmodell",
         "settings.whisper_model": "Spracherkennungsmodell",
         "settings.whisper_model.hint": "Ein lokales Whisper-Modell für Spracheingabe und Transkripte, wird beim ersten Gebrauch geladen.",
-        "settings.briefing_time": "Briefing-Zeit (HH:MM)",
         "settings.reminder_leads": "Erinnerungen (Minuten vorher)",
         "settings.reminder_leads.hint": "Eine oder mehrere, mit Komma getrennt — „60, 15, 0“ meldet eine Stunde vorher, eine Viertelstunde vorher und zum Termin selbst.",
         "settings.audio_input_device": "Mikrofon",
@@ -1549,10 +1497,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "auf denselben Eintrag oder Escape schließt ihn. Sein Kopf verteilt die Felder gleichmäßig, damit "
             "Typ, Priorität, Datum, Kategorie und Tags immer dieselbe Breite haben.\n\n"
             "Der Plus-Knopf gehört allein der Übersicht. Dort öffnet er einen neuen Eintrag im selben Fenster.\n\n"
-            "Unter den Aufgaben des Tages zeigt die Übersicht eine Auswahl: eine wechselnde Auswahl offener "
-            "Aufgaben, Ideen und Ziele mit drei Antworten — erledigt, später (eine Woche) und archivieren. Die "
-            "Auswahl dreht sich alle fünfzehn Minuten, so dass die Übersicht von Zeit zu Zeit etwas Neues zeigt, "
-            "ohne dass jemand danach fragen muss."
+            "Die Übersicht zeigt den Tag in sechs Karten: Termine, heute fällige und überfällige Aufgaben, "
+            "Erinnerungen, was heute dazukam und was heute erledigt wurde. Die Erinnerungen stellen Einträge "
+            "voran, die seit drei Wochen ohne Datum offen sind, danach eine tägliche Auswahl offener Aufgaben, "
+            "Ideen und Ziele — jeweils mit drei Antworten: erledigt, später (eine Woche) und archivieren."
         ),
         "guide.meeting.title": "Meetings",
         "guide.meeting.body": (
@@ -1589,7 +1537,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.mail.body": "Jeder fertige Chat-Eintrag wird eine Mail an das eingestellte Postfach, verschlüsselt mit AES-256-GCM; der Schlüssel entsteht per PBKDF2-HMAC-SHA256 aus dem gemeinsamen Geheimnis. Dieser Rechner und die Android-App benutzen denselben Umschlag und können sich ein Postfach teilen. Das Postfach wird alle fünfzehn Minuten gelesen; übernommene Einträge werden markiert und nie zurückgeschickt. Nur Text (und bereits transkribierte Aufnahmen) reist — die Audiodatei bleibt auf dem Gerät, das sie erzeugt hat. Ein verlorenes Geheimnis lässt sich nicht wiederherstellen: Alle Instanzen brauchen denselben Wert, und ein Wechsel macht die älteren Mails unlesbar.",
         "guide.calendar.title": "Kalender",
         "guide.calendar.body": (
-            "Termine leben in der Woche und auf „Heute“. Ein Abo kommt über eine .ics-Adresse herein und wird "
+            "Termine leben im Kalender — ein Monat, eine Zeile je Woche — und auf der Übersicht. "
+            "Ein Abo kommt über eine .ics-Adresse herein und wird "
             "alle 15 Minuten geholt: lesen ja, zurückschreiben nein. Importierte Termine tragen „· aus dem "
             "Kalender“ und verschwinden wieder, wenn sie im Abo verschwinden; was du selbst anlegst, bleibt "
             "lokal.\n\n"
@@ -1600,8 +1549,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.models.title": "Modelle",
         "guide.models.body": (
             "Drei Rollen, drei Modelle: der Router entscheidet so schnell er kann, was eine Anfrage ist (klein "
-            "reicht), das Standardmodell erfasst und antwortet, das Qualitätsmodell prüft und schreibt das "
-            "Briefing. Alle laufen über Ollama auf dieser Maschine.\n\n"
+            "reicht), das Standardmodell erfasst und antwortet, das Qualitätsmodell prüft. Alle laufen über "
+            "Ollama auf dieser Maschine.\n\n"
             "Passt ein Modell nicht in den Grafikspeicher, läuft ein Teil davon auf der CPU, und dann kriecht die "
             "Antwort — die Inferenz-Ansicht zeigt für jedes Modell im Speicher, wie viel davon wirklich auf der "
             "Karte liegt.\n\n"
@@ -1612,7 +1561,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.models.whisper": "Spracheingabe und Meeting-Transkripte laufen über ein lokales Whisper-Modell, nicht über Ollama. „large-v3-turbo“ passt am besten zu 4 GB VRAM und bleibt im Deutschen genau; es wird beim ersten Gebrauch geladen und arbeitet danach offline.",
         "guide.sound.title": "Ansagen",
         "guide.sound.body": (
-            "Erinnerungen und das Briefing können vorgelesen oder mit einem Glöckchen angekündigt werden — eines "
+            "Erinnerungen können vorgelesen oder mit einem Glöckchen angekündigt werden — eines "
             "von beidem, denn das eine schaltet das andere ab. Beides bleibt auf dieser Maschine: die "
             "Sprachausgabe nimmt die Piper-Stimme aus dem Ordner „piper“ im Datenverzeichnis und fällt ohne sie "
             "auf die Systemstimme zurück; das Glöckchen braucht sounddevice aus den Extras."

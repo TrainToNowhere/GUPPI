@@ -10,7 +10,7 @@ import pytest
 from guppi import paths
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
-from guppi.services import activity, assist, capture as capture_service, items as items_service, ollama_check, settings as settings_service, voice
+from guppi.services import capture as capture_service, items as items_service, ollama_check, settings as settings_service, voice
 from guppi.web.app import create_app
 
 
@@ -138,7 +138,7 @@ def test_today_and_appointments_return_the_dashboard_data(client):
     assert [item["title"] for item in week["items"]] == ["Kickoff"]
 
     today = client.get("/api/today").json()
-    assert "tasks" in today and "appointments" in today and "history" in today
+    assert "tasks" in today and "appointments" in today and "created_today" in today
 
 
 def test_recurring_appointments_are_projected_into_future_weeks(client):
@@ -265,16 +265,6 @@ def test_chat_enqueue_and_read(client):
     assert client.delete(f"/api/chat/{capture['id']}").status_code == 409  # still queued
 
 
-def test_automatic_syncs_appear_in_todays_history(client):
-    activity.record("sync_ics", "Kalender abgeglichen: 3 neu")
-    activity.record("sync_mail", "Chat-Sync: 2 gesendet, 1 empfangen")
-
-    days = client.get("/api/today").json()["history"]
-    changed = [entry for day in days for entry in day["changed"]]
-    kinds = {entry["kind"] for entry in changed}
-    assert {"sync_ics", "sync_mail"} <= kinds
-
-
 def test_mail_status_shows_the_last_sync_time(client):
     for key, value in {
         "mail_sync_enabled": "1",
@@ -296,27 +286,8 @@ def test_settings_are_read_and_written_as_one_key(client):
     assert any(group["key"] == "general" for group in data["groups"])
     assert data["db_path"]
 
-    client.patch("/api/settings", json={"key": "briefing_time", "value": "07:15"})
-    assert settings_service.get("briefing_time") == "07:15"
-
-
-def test_day_plan_is_stored_and_reloaded_without_hiding_the_briefing(client, monkeypatch):
-    assist.store_briefing("Briefing A")
-    monkeypatch.setattr(assist, "day_plan_text", lambda client: "Plan A")
-
-    created = client.post("/api/today/plan")
-    assert created.status_code == 200
-    assert created.json()["text"] == "Plan A"
-
-    today = client.get("/api/today").json()
-    assert today["plan"]["text"] == "Plan A"
-    assert today["plan"]["created_at"]
-    assert today["briefing"]["text"] == "Briefing A"
-
-    monkeypatch.setattr(assist, "day_plan_text", lambda client: "Plan B")
-    client.post("/api/today/plan")
-    today = client.get("/api/today").json()
-    assert today["plan"]["text"] == "Plan B"
+    client.patch("/api/settings", json={"key": "reminder_leads", "value": "10,60"})
+    assert settings_service.get("reminder_leads") == "10,60"
 
 
 def test_json_export_and_import_cross_the_web_boundary(client):
@@ -484,3 +455,9 @@ def test_openrouter_model_endpoint_keeps_the_current_model(client, monkeypatch):
     data = client.get("/api/openrouter/models").json()
 
     assert any(option["value"] == "custom/model" for option in data["options"])
+
+
+def test_the_calendar_has_its_own_nav_entry(client):
+    keys = [entry["key"] for entry in client.get("/api/bootstrap").json()["nav"]]
+
+    assert keys.index("nav.calendar") == keys.index("nav.today") + 1

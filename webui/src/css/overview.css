@@ -1,30 +1,17 @@
-/* Overview (dashboard): appointment calendar tile, list tiles and the
-   reminder tile. */
+/* Overview: six cards in two rows of three — what today holds. */
 .today-page {
     width: 100%;
 }
 
-/* The appointment calendar is the first tile, spanning the full width, with
-   the lists below. Two tiles share a row 50/50; with the reminder it is
-   30/30/40 (6/6/8 of 20 columns). */
+/* Three equal columns (4 of 12 each); the second row starts by itself. Every
+   card of a row is as tall as the tallest, and a long list scrolls inside
+   its card, so the second row never slides below the edge. */
 .today-cards {
-    --tile-cols: 20;
+    --tile-cols: 12;
 }
 
 .today-cards > * {
-    --tile-span: 10;
-}
-
-.today-cards.with-reminder > * {
-    --tile-span: 6;
-}
-
-.today-cards.with-reminder > *:last-child {
-    --tile-span: 8;
-}
-
-.overview-calendar {
-    margin-bottom: var(--tile-gap);
+    --tile-span: 4;
 }
 
 .today-card {
@@ -34,22 +21,20 @@
 
 /* The body holds the content and fills the tile so the lists in one row
    keep the same height. */
-.today-card > .tile-body,
-.today-panel > .tile-body {
+.today-card > .tile-body {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
 }
 
-/* The error state is just a different border color. */
 .today-card-head .count-badge {
     margin-left: auto;
 }
 
+/* The first row sits right under the card's header. */
 .today-card > .tile-body {
-    padding-left: 0;
-    padding-right: 0;
+    padding: 0;
 }
 
 .today-card-list {
@@ -118,110 +103,22 @@
     padding: var(--row-pad-y-compact) var(--tile-pad-x);
 }
 
-/* Two tiles side by side: 50 % each (10 of 20 columns). */
-.today-panels {
-    --tile-cols: 20;
-    margin-top: var(--tile-gap);
-}
-
-.today-panels > * {
-    --tile-span: 10;
-}
-
-.today-panel {
-    display: flex;
-    flex-direction: column;
-}
-
-.today-panel-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    margin-left: auto;
-    flex: 0 0 auto;
-}
-
-.today-panel-actions .today-panel-sub {
-    white-space: nowrap;
-}
-
-.today-panel-sub {
-    color: var(--text-faint);
-    font-size: var(--fs-md);
-}
-
-.briefing-card {
-    display: flex;
-    flex-direction: column;
-}
-
-.briefing-toggle {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    flex: 1;
-    cursor: pointer;
-    min-width: 0;
-}
-
 .chevron {
     color: var(--text-faint);
     transition: transform var(--dur-mid) var(--ease);
     display: inline-flex;
 }
 
-.is-open .chevron {
-    transform: rotate(180deg);
-    color: var(--accent-300);
-}
-
-.history-toggle {
-    cursor: pointer;
-    user-select: none;
-}
-
-.history-card {
-    margin-top: var(--tile-gap);
-}
-
-.history-body {
-    padding-left: var(--tile-pad-x);
-    padding-right: var(--tile-pad-x);
-}
-
-.history-card .today-card-head {
-    cursor: pointer;
-}
-
-.history-card .today-card-head .count-badge {
-    margin-left: 0;
-}
-
-.history-card .today-card-head .btn {
-    margin-left: auto;
-}
-
 @container main (max-width: 900px) { /* bp-main-narrow */
-    .today-cards > *,
-    .today-cards.with-reminder > *,
-    .today-cards.with-reminder > *:last-child,
-    .today-panels > * {
-        --tile-span: 20;
+    .today-cards > * {
+        --tile-span: 12;
     }
 }
 
-/* The reminder on the overview: a few open entries with the three
-   responses: done, later, archive. */
-.selection-card {
-    margin-top: 0;
-}
-
+/* The reminders on the overview: open entries with the three answers:
+   done, later, archive. */
 .selection-item {
     align-items: center;
-}
-
-.selection-title {
-    cursor: pointer;
 }
 
 .selection-actions {
@@ -230,7 +127,10 @@
     flex: 0 0 auto;
 }
 
-/* Resurfaced entries are not opened by a click: only their buttons act. */
-.linear-row.resurface-row {
-    cursor: default;
+/* Today's appointments use the calendar's rows. A card is much wider than a
+   day column, so the time column keeps the width it has in the calendar
+   instead of a share of the card. */
+.today-card .agenda-item {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    padding-left: var(--tile-pad-x);
 }

@@ -1,7 +1,7 @@
 """How a notification announces itself: silent, spoken, or a short chime.
 
-Every reminder and every briefing goes through `reminders.notify()`,
-which calls `announce()` here. Three modes, and exactly one of them at a time —
+Every reminder goes through `reminders.notify()`, which calls `announce()`
+here. Three modes, and exactly one of them at a time —
 speech and chime are two switches in the settings, but they share one stored
 value, so switching one on switches the other off. Two voices talking over each
 other is not a state the app should be able to reach.
@@ -39,8 +39,8 @@ SPEECH = "speech"
 CHIME = "chime"
 MODES = (OFF, SPEECH, CHIME)
 
-# A briefing is several paragraphs; speaking all of it would hold the floor for
-# minutes. The notification is a pointer to the app, so it stays a headline.
+# A long notification body spoken in full would hold the floor for minutes.
+# The notification is a pointer to the app, so it stays a headline.
 MAX_SPOKEN_CHARS = 320
 
 # Spoken text of that length takes well under half a minute; anything longer

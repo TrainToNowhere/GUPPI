@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from guppi.db.models import Capture, ChatMessage, Item, ItemEvent
+from guppi.db.models import Capture, ChatMessage, Item
 from guppi.services import capture as capture_service
 
 
@@ -44,16 +44,6 @@ def item(item: Item) -> dict:
     }
 
 
-def item_event(event: ItemEvent) -> dict:
-    return {
-        "id": event.id,
-        "kind": event.kind,
-        "title": event.title,
-        "item_id": event.item_id,
-        "at": _iso(event.at),
-    }
-
-
 def capture(row: Capture) -> dict:
     attached = row.context_items or []
     live = {item.id for item in capture_service.context_entries(row)} if attached else set()
@@ -80,13 +70,4 @@ def message(row: ChatMessage | None) -> dict | None:
         "capture_id": row.capture_id,
         "summary": row.summary_json or {},
         "created_at": _iso(row.created_at),
-    }
-
-
-def history_day(day: dict) -> dict:
-    return {
-        "day": _iso(day["day"]),
-        "created": [item(row) for row in day["created"]],
-        "done": [item(row) for row in day["done"]],
-        "changed": [item_event(row) for row in day["changed"]],
     }

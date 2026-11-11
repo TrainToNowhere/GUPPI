@@ -186,7 +186,7 @@ def test_the_data_block_carries_the_entry_s_own_text():
 
 
 def test_the_notes_are_optional():
-    """The briefing and the review keep their short form."""
+    """The review keeps the short form, without the notes."""
     _note("Sprint 42", "Das Budget bleibt bei 40k.")
 
     block = agenda.format_items(items_service.list_active(ItemType.NOTE))

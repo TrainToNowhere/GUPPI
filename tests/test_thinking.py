@@ -1,7 +1,7 @@
 """Thinking is a bonus, not the task.
 
-Some models (qwen3.5 among them) think before answering when asked to. On the
-briefing prompt that went wrong in the worst way: 493 seconds, then an empty
+Some models (qwen3.5 among them) think before answering when asked to. On a
+long prompt that went wrong in the worst way: 493 seconds, then an empty
 answer — the reasoning had used up the window and the answer never started. The
 client asks once more without thinking, which is the cheap way out.
 """
@@ -28,14 +28,14 @@ class Thinking(OllamaClient):
 def test_an_empty_answer_after_thinking_is_asked_for_again():
     client = Thinking("")
 
-    assert client.generate("briefing", "s", "u", "m", think=True) == "Die Antwort"
+    assert client.generate("ask_answer", "s", "u", "m", think=True) == "Die Antwort"
     assert client.calls == [True, False]
 
 
 def test_an_answer_that_came_back_is_not_asked_twice():
     client = Thinking("Alles da")
 
-    assert client.generate("briefing", "s", "u", "m", think=True) == "Alles da"
+    assert client.generate("ask_answer", "s", "u", "m", think=True) == "Alles da"
     assert client.calls == [True]
 
 
@@ -48,5 +48,5 @@ def test_without_thinking_nothing_is_retried():
         client.calls.append(options.get("think")) or ("", {"prompt_tokens": 1, "output_tokens": 0})
     )
 
-    assert client.generate("briefing", "s", "u", "m") == ""
+    assert client.generate("ask_answer", "s", "u", "m") == ""
     assert client.calls == [False]

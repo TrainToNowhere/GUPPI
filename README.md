@@ -64,11 +64,13 @@ next to them.
   mailbox. Configured under Settings → Chat sync via email; off by default. A sync reports in the sidebar when it moved
   entries or failed — a manual one always, an automatic one only when there is something to say.
 - **Review** — a Markdown report of what happened, for a status meeting or a standup.
-- **Heute** — the day as one timeline of appointments and due tasks, a day plan on request, and a morning briefing that
-  arrives as a desktop notification. The briefing is structured Markdown, folds open and shut on the dashboard, and is
-  deliberately not shortened: one bullet per appointment, due task and open entry, with no token or sentence cap. It
-  looks both ways — yesterday's finished work, new entries and conversations, then today's appointments, what is due,
-  and which goal the day pays into. The notification carries the same text as plain text.
+- **Overview** — today at a glance, in six cards: today's appointments, tasks due today, overdue tasks, reminders, what
+  came in today and what was finished today. An empty card keeps its place, and a long list scrolls inside its card. The
+  reminders put entries that have sat undated and undone for three weeks first ("open for 5 weeks"), then a daily pick
+  of open tasks, ideas and goals; each answers with done, later (seven days) or archive.
+- **Calendar** — its own page in the sidebar, one calendar month with a row per week. ‹ › turn a month, *This month*
+  comes back; the days of the neighbouring months are dimmed. An appointment opened from the search or a chat badge
+  lands in its month.
 - **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
   bell. One of the two, switched on in the settings. When they fire is yours to set, and it can be more than once:
   "60, 15, 0" warns an hour before, a quarter of an hour before, and at the time itself. Thresholds you missed while the
@@ -100,10 +102,11 @@ next to them.
   Spülmittel" become shopping items, and the Android app's shopping entries now sync over instead of being folded onto
   notes.
 - **Search that finds things** — the box in the header filters whatever list is on screen, notes included, so the Wiki
-  is searchable by its content and not just its titles; the day on Heute filters too. A query belongs to the view it was
+  is searchable by its content and not just its titles; the overview filters too. A query belongs to the view it was
   typed in and goes away with it, and a background refresh never empties the box under your cursor.
 - **Calendar subscription** — point it at an `.ics` address (Outlook, Nextcloud, Google, iCloud and others publish
-  calendars that way) and its appointments show up in the week and on Heute, refreshed every fifteen minutes, and a pull
+  calendars that way) and its appointments show up in the calendar and on the overview, refreshed every fifteen minutes,
+  and a pull
   that changed the week says so in the sidebar. Series are expanded on arrival, so a moved occurrence is its own
   appointment; cancellations and deletions follow along. One-way by nature: nothing is written back, and an appointment
   deleted here stays deleted.
@@ -126,13 +129,6 @@ next to them.
   machine that folder had grown to 652 MB of files nobody would open twice. The chat keeps reading the recording as a
   recording ("Recording deleted after a day — the transcript stays"); a file that is still being transcribed is never
   touched, and the sweep only ever looks at files this app wrote itself.
-- **A history on the dashboard** — below the day, the last seven days with a hairline between them. "Dazu" and
-  "Erledigt" lead in the accent, every entry carries a timestamp with date and time, and there is room between rows.
-
-  Tasks keep type, category, due date, tags, priority badge and notes; an appointment shows its title and its start–end
-  span, a wiki entry only its title — no "and N more". Appointments from a calendar subscription are left out of "came
-  in" — a first sync would otherwise report two hundred entries as yesterday's work. The search box narrows the history
-  along with the day.
 - **No more linked entries** — the model used to connect entries from one capture ("related", "depends on"), and the
   item dialog showed the result. It was a relation nobody asked for; entries that belong together share a category or a
   tag, and both are searchable. The prompt, the LINK command, the table and the export field are gone.
@@ -184,7 +180,7 @@ Install [Ollama](https://ollama.com) and pull the models the app is configured f
 
 ```bash
 ollama pull qwen3.5:4b           # standard: capture, questions
-ollama pull qwen3:14b            # quality: review and briefing
+ollama pull qwen3:14b            # quality: review
 ```
 
 The app checks both at startup and says so in a banner if something is missing; manual entry works without Ollama. Both
@@ -429,7 +425,7 @@ Starting the app twice is fine: both poll the same capture queue, and a file loc
 other one says so in a banner and takes over within five seconds of the holder exiting.
 
 On a Linux desktop the app registers itself for automatic start at login (`~/.config/autostart/guppi.desktop`) the first
-time it runs. That is what makes reminders and the morning briefing arrive without opening the app first; the login
+time it runs. That is what makes reminders arrive without opening the app first; the login
 start opens the app in a browser tab like any other start. The
 switch is under Settings → Interface → *Mit dem System starten*; turning it off removes exactly the file the app wrote.
 
