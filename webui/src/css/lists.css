@@ -459,7 +459,7 @@
     display: flex;
     align-items: center;
     gap: var(--s2);
-    margin: 0 calc(-1 * (var(--content-pad-x) - var(--scrollbar-w))) 0 calc(-1 * var(--content-pad-x));
+    margin: var(--s1) calc(-1 * (var(--content-pad-x) - var(--scrollbar-w))) var(--s1) calc(-1 * var(--content-pad-x));
     padding: .625rem calc(var(--content-pad-x) - var(--scrollbar-w) + .375rem) .625rem calc(var(--content-pad-x) + .375rem);
     cursor: pointer;
 }
@@ -471,6 +471,21 @@
 
 .group-head h3 {
     flex: 1;
+}
+
+/* The counter of a group: one fixed width for every group, wide enough for
+   "999+" (format.badgeCount caps it there), so the badges line up. */
+.group-badge {
+    flex: 0 0 auto;
+    width: 2.75rem;
+    background: var(--accent-strong);
+    color: var(--text-on-accent);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--lh-badge);
+    text-align: center;
 }
 
 .group-items {

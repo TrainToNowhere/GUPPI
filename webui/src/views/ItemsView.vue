@@ -12,7 +12,7 @@ import {
   updateCounts
 } from '../store'
 import {api} from '../api'
-import {hasTextSelection, isLinkClick, itemFacts, itemTags, itemTime} from '../format'
+import {badgeCount, hasTextSelection, isLinkClick, itemFacts, itemTags, itemTime} from '../format'
 import Icon from '../components/Icon.vue'
 
 const props = defineProps({kind: {type: String, required: true}})
@@ -51,9 +51,7 @@ function groupLabel(name) {
 
 function groupCount(list) {
   // Notes are never done, so their groups count entries rather than open ones.
-  return props.kind === 'NOTE'
-      ? t('list.group.count', {n: list.length})
-      : t('list.group.open_count', {n: list.filter(item => !item.done).length})
+  return badgeCount(props.kind === 'NOTE' ? list.length : list.filter(item => !item.done).length)
 }
 
 async function load() {
@@ -120,7 +118,7 @@ watch(() => store.dataTick, load)
       <div v-else class="category-groups">
         <div v-for="[name, list] in groups" :key="name" class="group-list">
           <div :class="{ open: !isCollapsed(kind, name) }" class="group-head" @click="toggleCollapsed(kind, name)">
-            <h3>{{ groupLabel(name) }}</h3><span class="muted">{{ groupCount(list) }}</span>
+            <h3>{{ groupLabel(name) }}</h3><span class="group-badge">{{ groupCount(list) }}</span>
             <span :style="{ transform: isCollapsed(kind, name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
                 :size="18" name="chevron"/></span>
           </div>

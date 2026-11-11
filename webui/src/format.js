@@ -241,6 +241,12 @@ export function numberShort(value) {
     return `${new Intl.NumberFormat(locale(), {maximumFractionDigits: 1}).format(n / 1000000)}M`
 }
 
+// A group badge has one fixed width, so it holds at most "999+".
+export function badgeCount(value) {
+    const n = Number(value) || 0
+    return n > 999 ? '999+' : String(n)
+}
+
 export function formatMs(value) {
     if (!value) return '–'
     return value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`

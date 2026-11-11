@@ -12,7 +12,7 @@ import {
   updateCounts
 } from '../store'
 import {api} from '../api'
-import {dateTime, hasTextSelection, isLinkClick} from '../format'
+import {badgeCount, dateTime, hasTextSelection, isLinkClick} from '../format'
 import Icon from '../components/Icon.vue'
 
 const items = ref([])
@@ -98,9 +98,7 @@ watch(() => store.dataTick, load)
       <div v-else class="category-groups">
         <div v-for="[name, list] in groups" :key="name" class="group-list">
           <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="group-head" @click="toggleGroup(name)">
-            <h3>{{ name }}</h3><span class="muted">{{
-              t('shopping.open_count', {n: list.filter(i => !i.done).length})
-            }}</span>
+            <h3>{{ name }}</h3><span class="group-badge">{{ badgeCount(list.filter(i => !i.done).length) }}</span>
             <span :style="{ transform: isCollapsed('SHOPPING_ITEM', name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
                 :size="18" name="chevron"/></span>
           </div>
