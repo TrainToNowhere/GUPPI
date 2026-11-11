@@ -325,10 +325,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "appointments.search": "{n} appointments found",
         "settings.subtitle": "Four areas — everything stays local; the long explanations live in the guide",
         "list.empty": "No entries yet.",
-        "list.empty.filter": "Nothing matches this filter.",
-        "list.filter.label": "Filter",
-        "list.filter.categories": "Categories",
-        "list.filter.tags": "Tags",
         "list.group.count": "{n} entries",
         "list.group.open_count": "{n} open",
         "list.empty.search": "Nothing found for “{query}”.",
@@ -662,7 +658,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Capturing also cleans up what it stores: filler words, false starts and repetitions out, punctuation "
             "and case fixed, and material with several points gets headings and bullets. The content itself does "
             "not move — every figure stays where it was said, and the app counts them: a capture whose notes lost "
-            "a number goes back to the model once.\n\n"
+            "a number goes back to the model once. A link the notes lost is added back by the app, and a link "
+            "to an image file shows the image.\n\n"
             "The modes above the input say what happens to the text: Capture files it, Ask answers from your own "
             "entries only, Meeting turns a conversation into a page. Reading aloud and searching need no model."
         ),
@@ -1152,10 +1149,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "appointments.search": "{n} Termine gefunden",
         "settings.subtitle": "Vier Bereiche — alles bleibt lokal, die langen Erklärungen stehen in der Anleitung",
         "list.empty": "Noch keine Einträge.",
-        "list.empty.filter": "Keine Einträge für diesen Filter.",
-        "list.filter.label": "Filter",
-        "list.filter.categories": "Kategorien",
-        "list.filter.tags": "Tags",
         "list.group.count": "{n} Einträge",
         "list.group.open_count": "{n} offen",
         "list.empty.search": "Nichts gefunden für „{query}“.",
@@ -1490,7 +1483,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Wiederholungen fallen weg, Zeichensetzung und Groß-/Kleinschreibung werden korrigiert, und Material "
             "mit mehreren Punkten bekommt Überschriften und Aufzählungen. Der Inhalt selbst verschiebt sich "
             "nicht — jede Zahl bleibt, wo sie gesagt wurde, und die App zählt sie nach: Fehlt einer Notiz eine "
-            "Zahl, geht die Erfassung einmal zurück ans Modell.\n\n"
+            "Zahl, geht die Erfassung einmal zurück ans Modell. Einen Link, der in der Notiz fehlt, ergänzt die "
+            "App selbst, und ein Link auf eine Bilddatei zeigt das Bild.\n\n"
             "Die Modi über dem Eingabefeld sagen, was mit dem Text passiert: Erfassen legt an, Fragen antwortet "
             "nur aus deinen Einträgen, Meeting macht aus einem Gespräch eine Seite. Vorlesen und Suchen brauchen "
             "kein Modell."

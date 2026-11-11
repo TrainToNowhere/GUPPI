@@ -1,15 +1,23 @@
 <script setup>
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
-import {closeEditor, isCollapsed, openEditor, setPage, store, t, toggleCollapsed, updateCounts} from '../store'
+import {
+  closeEditor,
+  isCollapsed,
+  openEditor,
+  openGroup,
+  setPage,
+  store,
+  t,
+  toggleCollapsed,
+  updateCounts
+} from '../store'
 import {api} from '../api'
 import {hasTextSelection, isLinkClick, itemFacts, itemTags, itemTime} from '../format'
 import Icon from '../components/Icon.vue'
-import FacetSelect from '../components/FacetSelect.vue'
 
 const props = defineProps({kind: {type: String, required: true}})
 const items = ref([])
 const counts = ref({open: 0, today: 0, done: 0, all: 0})
-const facets = ref({categories: [], tags: []})
 const info = computed(() => ({
   TASK: {subtitle: 'tasks.subtitle', newKey: 'tasks.new', nav: 'nav.tasks'},
   IDEA: {subtitle: 'ideas.subtitle', newKey: 'ideas.new', nav: 'nav.ideas'},
@@ -50,12 +58,9 @@ function groupCount(list) {
 
 async function load() {
   const params = new URLSearchParams({type: props.kind, filter: filter.value})
-  if (store.facet.category) params.set('category', store.facet.category)
-  if (store.facet.tag) params.set('tag', store.facet.tag)
   const data = await api(`/api/items?${params}`)
   items.value = data.items
   counts.value = data.counts
-  facets.value = data.facets || {categories: [], tags: []}
   setPage({
     title: t(info.value.nav),
     subtitle: t(info.value.subtitle),
@@ -64,7 +69,7 @@ async function load() {
   if (store.focusItemId) {
     // An entry jumped to must not sit in a folded group.
     const focused = items.value.find(item => item.id === store.focusItemId)
-    if (focused) store.collapsed[props.kind]?.delete((focused.category || '').trim())
+    if (focused) openGroup(props.kind, (focused.category || '').trim())
     await nextTick()
     document.querySelector(`.linear-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
       block: 'center',
@@ -75,11 +80,6 @@ async function load() {
 
 function setFilter(key) {
   store.filters[props.kind] = key;
-  load()
-}
-
-function setFacet(facet) {
-  store.facet = facet
   load()
 }
 
@@ -107,20 +107,19 @@ watch(() => store.dataTick, load)
 
 <template>
   <div class="page-fill list-page">
-    <div v-if="filterKeys.length || facets.categories.length || facets.tags.length" class="filters">
+    <div v-if="filterKeys.length" class="filters">
       <button v-for="key in filterKeys" :key="key" :class="{ active: filter === key }" class="chip"
               @click="setFilter(key)">{{ t(`tasks.filter.${key}`, {n: counts[key] ?? 0}) }}
       </button>
-      <FacetSelect :facets="facets" :model-value="store.facet" @update:model-value="setFacet"/>
     </div>
     <section class="list-pane">
       <div v-if="!items.length" class="empty">
         <div class="empty-illust">○</div>
-        {{ store.facet.category || store.facet.tag ? t('list.empty.filter') : t('list.empty') }}
+        {{ t('list.empty') }}
       </div>
       <div v-else class="category-groups">
         <div v-for="[name, list] in groups" :key="name" class="group-list">
-          <div class="group-head" @click="toggleCollapsed(kind, name)">
+          <div :class="{ open: !isCollapsed(kind, name) }" class="group-head" @click="toggleCollapsed(kind, name)">
             <h3>{{ groupLabel(name) }}</h3><span class="muted">{{ groupCount(list) }}</span>
             <span :style="{ transform: isCollapsed(kind, name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
                 :size="18" name="chevron"/></span>

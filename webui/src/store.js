@@ -10,12 +10,12 @@ export const store = reactive({
     nav: [],
     counts: {},
     currentKey: 'nav.today',
-    facet: {category: '', tag: ''},
     page: {title: '', subtitle: '', count: null},
     filters: {TASK: 'open', IDEA: 'open', GOAL: 'open', NOTE: 'open', SHOPPING_ITEM: 'open'},
     expanded: new Set(),
-    // Collapsed category groups per list view: {TASK: Set(['Arbeit']), ...}.
-    collapsed: {},
+    // Opened category groups per list view: {TASK: Set(['Arbeit']), ...}.
+    // Every group starts folded; only the ones opened are listed here.
+    openGroups: {},
     // The category list tasks, ideas, goals and notes are filed under.
     categories: [],
     chatOpen: false,
@@ -61,23 +61,21 @@ export async function loadBootstrap() {
     document.title = data.title
 }
 
-// Category groups a list view has folded away, kept per view: folding
-// "Arbeit" in the tasks leaves "Arbeit" in the ideas open.
+// Category groups start folded, per view: opening "Arbeit" in the tasks
+// leaves "Arbeit" in the ideas folded.
 export function isCollapsed(kind, name) {
-    return store.collapsed[kind]?.has(name) ?? false
+    return !store.openGroups[kind]?.has(name)
 }
 
 export function toggleCollapsed(kind, name) {
-    if (!store.collapsed[kind]) store.collapsed[kind] = new Set()
-    const groups = store.collapsed[kind]
-    if (groups.has(name)) groups.delete(name)
-    else groups.add(name)
+    if (isCollapsed(kind, name)) openGroup(kind, name)
+    else store.openGroups[kind].delete(name)
 }
 
-// Unfold every group of a view — an entry jumped to must not sit in a
-// folded one.
-export function expandGroups(kind) {
-    store.collapsed[kind]?.clear()
+// Open one group — an entry jumped to must not sit in a folded one.
+export function openGroup(kind, name) {
+    if (!store.openGroups[kind]) store.openGroups[kind] = new Set()
+    store.openGroups[kind].add(name)
 }
 
 export async function loadCategories() {
@@ -100,7 +98,6 @@ export async function updateCounts() {
 }
 
 export function navigate(key) {
-    store.facet = {category: '', tag: ''}
     store.currentKey = key
     store.focusItemId = null
     // The editor window belongs to one view as well.
@@ -139,7 +136,7 @@ export const NAV_BY_TYPE = {
 }
 
 // Go to the place an entry lives and make it visible there: the week of an
-// appointment, the unfolded group and the matching filter of a list entry,
+// appointment, the matching filter of a list entry (its view opens the group),
 // the opened page of a note. Used by the search and the overview alike.
 export function revealItem(item) {
     if (item.type === 'APPOINTMENT' && item.due_at) {
@@ -150,10 +147,9 @@ export function revealItem(item) {
             store.weekStart = monday
         }
     } else if (item.type === 'NOTE') {
-        expandGroups('NOTE')
+        // The list opens the group of the focused entry itself (focusItemId).
         store.expanded.add(item.id)
     } else if (store.filters[item.type] !== undefined) {
-        expandGroups(item.type)
         store.filters[item.type] = item.done ? 'done' : 'open'
     }
     navigate(NAV_BY_TYPE[item.type] || 'nav.today')

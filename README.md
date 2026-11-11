@@ -20,14 +20,17 @@ next to them.
   `categories` setting, one per line, extendable from the editor with "Neue Kategorie …"). The model's output is
   restricted to that list or null (llm/schemas.parsed_items_schema); an entry no category fits stands under
   "Unsortiert", and the last sentence of the chat answer names it. Every list view groups its entries by category in
-  folding sections, like the shopping lists; the finer distinction lives in the tags. Shopping items keep their list
+  folding sections, like the shopping lists — folded at first, an opened one marked across the whole tile; the finer
+  distinction lives in the tags. Shopping items keep their list
   name — a captured one goes on the default list "Einkauf", since the model can only name general areas — and
   appointments their category (`Kalender` included). Migration 0012 moved the old free-text categories of these
   four types into their tags. **What is stored is written, not dictated**: filler words, false starts and repetitions
   are taken out, punctuation and case fixed, and material with several points comes back as headings and bullets — while
   the content itself stays put. Numbers are counted afterwards, and a capture whose notes lost a figure goes back to the
   model once (measured on a dictation: "also ähm das angebot muss bis freitag raus ja und dann…" became two clean
-  entries, 8 % and 4488 intact). Every capture can be undone.
+  entries, 8 % and 4488 intact). A URL the model dropped is appended to the notes by the app itself, without a second
+  call, and a bare link to an image file (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`) is shown as the image wherever
+  markdown is rendered. Every capture can be undone.
 - **Ask** — questions answered from your own entries, **including their notes**: a wiki page *is* its text, so a
   question about a decision, a number or a name is answered from there and not from the heading. Read-only: asking can
   never create or change anything. A period in a question means one of two dates, and both work: when an entry is due (

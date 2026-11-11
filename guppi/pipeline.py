@@ -133,6 +133,47 @@ def lost_numbers(raw_text: str, output: str) -> list[str]:
     return lost
 
 
+# A URL has no smoother form: the model copies it or drops it, and it drops it
+# often ("siehe Bild" instead of the address). Unlike a number, a lost URL needs
+# no second model call — the address is known, so it is put back in code.
+URL = re.compile(r"https?://\S+")
+_URL_TRAIL = ".,;:!?'\"]}>"
+
+
+def _urls(text: str) -> list[str]:
+    """The URLs of a text, without the punctuation of the sentence around them."""
+    found = []
+    for match in URL.findall(text or ""):
+        url = match
+        while url and (url[-1] in _URL_TRAIL or (url[-1] == ")" and url.count(")") > url.count("("))):
+            url = url[:-1]
+        if url not in found:
+            found.append(url)
+    return found
+
+
+def lost_urls(raw_text: str, output: str) -> list[str]:
+    """URLs of the input that stand nowhere in the output, each once."""
+    return [url for url in _urls(raw_text) if url not in (output or "")]
+
+
+def _keep_urls(raw_text: str, parsed: ParsedItems) -> None:
+    """Append the URLs the extraction dropped to the notes, one per line.
+
+    They go to the first entry: which of several entries a link belonged to is
+    exactly what the model did not say, and the first is where a capture's main
+    subject stands. Image URLs need nothing extra — the markdown rendering shows
+    a bare link to an image file as the image.
+    """
+    if not parsed.items:
+        return
+    missing = lost_urls(raw_text, _fields_of(parsed))
+    if not missing:
+        return
+    first = parsed.items[0]
+    first.notes = "\n\n".join(part for part in (first.notes or "", *missing) if part.strip())
+
+
 def _fields_of(parsed: ParsedItems) -> str:
     """Everything the extraction produced that a number could have ended up in."""
     parts: list[str] = []
@@ -1015,6 +1056,9 @@ class Pipeline:
             )
             parsed = self.client.structured("parse_items_repair", system, user, schema, _model())
 
+        # Before the numbers are counted: the digits of a restored URL are then
+        # present and do not cost a repair round.
+        _keep_urls(raw_text, parsed)
         missing = lost_numbers(raw_text, _fields_of(parsed))
         if missing:
             # The other repair retry, for the other thing smoothing eats: the
@@ -1030,6 +1074,7 @@ class Pipeline:
             repaired = self.client.structured(
                 "parse_items_repair", system, user, schema, _model()
             )
+            _keep_urls(raw_text, repaired)
             still = lost_numbers(raw_text, _fields_of(repaired))
             if still:
                 logging.getLogger(__name__).warning(

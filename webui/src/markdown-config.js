@@ -71,12 +71,47 @@ function calloutType(tokens, openIndex) {
     return null
 }
 
+// A bare link to an image file is shown as the image: a captured note keeps an
+// image URL as plain text, and the address alone tells nobody what it shows.
+// Only bare links (linkify, <autolink>) — a written [text](url) stays a link.
+const IMAGE_PATH = /\.(png|jpe?g|gif|webp|svg)$/i
+
+function isImageUrl(href) {
+    try {
+        return IMAGE_PATH.test(new URL(href).pathname)
+    } catch (_) {
+        return false
+    }
+}
+
+function imageLinkRule(md) {
+    md.core.ruler.push('app_image_links', (state) => {
+        for (const block of state.tokens) {
+            const children = block.type === 'inline' ? block.children : null
+            if (!children) continue
+            for (let index = 0; index + 2 < children.length; index++) {
+                const open = children[index]
+                if (open.type !== 'link_open' || !['linkify', 'autolink'].includes(open.markup)) continue
+                if (children[index + 2].type !== 'link_close') continue
+                const href = open.attrGet('href')
+                if (!isImageUrl(href)) continue
+                const image = new state.Token('image', 'img', 0)
+                image.attrs = [['src', href], ['alt', '']]
+                image.children = []
+                image.content = ''
+                children.splice(index, 3, image)
+            }
+        }
+    })
+}
+
 export function configureMarkdown(md, options = {}) {
     const translate = options.translate || ((key) => CALLOUT_FALLBACK[key] || key)
 
     md.use(mark)
     md.use(taskLists, {enabled: true, label: false, labelAfter: true})
     calloutRule(md, translate)
+    imageLinkRule(md)
 
     // Fences: normal code gets the app's code block wrapper; a mermaid fence
     // stays a text block until MarkdownContent.vue hands it to mermaid.

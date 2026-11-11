@@ -30,6 +30,10 @@
     overflow-y: auto;
     margin-right: calc(-1 * var(--content-pad-x));
     padding-right: calc(var(--content-pad-x) - var(--scrollbar-w));
+    /* The left padding too, so a group head can run edge to edge of the
+       tile: a scrolling pane clips whatever leaves it sideways. */
+    margin-left: calc(-1 * var(--content-pad-x));
+    padding-left: var(--content-pad-x);
 }
 
 .page-fill > .empty {
@@ -414,34 +418,6 @@
     color: var(--text-on-accent);
 }
 
-/* The facet filter sits in the same bar as the chips. It is a compact
-   dropdown trigger, not an input field. */
-.facet-select {
-    display: inline-flex;
-    flex: 0 0 auto;
-    margin-left: var(--s1);
-}
-
-.facet-select .dropdown-trigger {
-    height: 1.75rem;
-    padding: 0 var(--s2);
-    background: transparent;
-    border-color: transparent;
-    color: var(--text-muted);
-    font-size: var(--fs-body);
-}
-
-.facet-select .dropdown-trigger:hover:not(:disabled),
-.facet-select.open .dropdown-trigger {
-    background: var(--hover);
-    border-color: transparent;
-    color: var(--accent-strong);
-}
-
-.facet-select .dropdown-label {
-    max-width: 11.25rem;
-}
-
 .item-title {
     font-weight: var(--fw-medium);
     font-size: var(--fs-lg);
@@ -476,16 +452,20 @@
     padding: 0;
 }
 
+/* A group head spans the whole tile, out over the padding of the list pane
+   to the tile's edges (the scrollbar on the right); its text stays aligned
+   with the rows. An opened group keeps the hover veil as its mark. */
 .group-head {
     display: flex;
     align-items: center;
     gap: var(--s2);
-    padding: .625rem .375rem;
+    margin: 0 calc(-1 * (var(--content-pad-x) - var(--scrollbar-w))) 0 calc(-1 * var(--content-pad-x));
+    padding: .625rem calc(var(--content-pad-x) - var(--scrollbar-w) + .375rem) .625rem calc(var(--content-pad-x) + .375rem);
     cursor: pointer;
-    border-radius: var(--r-md);
 }
 
-.group-head:hover {
+.group-head:hover,
+.group-head.open {
     background: var(--hover);
 }
 

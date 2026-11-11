@@ -459,7 +459,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             raise HTTPException(422, str(error)) from error
 
     @app.get("/api/items")
-    def list_items(type: str, filter: str = "open", query: str = "", category: str = "", tag: str = ""):
+    def list_items(type: str, filter: str = "open", query: str = ""):
         kind = _item_type(type)
         rows = _sorted(items_service.list_active(kind, keep_done=True))
         # The chips describe the whole list, not the current query: searching
@@ -468,34 +468,12 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             key: len(_filter(rows, key))
             for key in ("open", "today", "done", "all")
         }
-        # The facet menu offers every category and tag that exists in this
-        # list, independent of the active chip or the selected facet.
-        facets = {
-            "categories": sorted(
-                {(item.category or "").strip() for item in rows if (item.category or "").strip()},
-                key=str.casefold,
-            ),
-            "tags": sorted(
-                {
-                    entry_tag.strip()
-                    for item in rows
-                    for entry_tag in (item.tags or [])
-                    if entry_tag and entry_tag.strip()
-                },
-                key=str.casefold,
-            ),
-        }
         rows = _filter(rows, filter)
-        if category:
-            rows = [item for item in rows if (item.category or "") == category]
-        if tag:
-            rows = [item for item in rows if tag in (item.tags or [])]
         if query:
             rows = [item for item in rows if items_service.matches(item, query)]
         return {
             "items": [serializers.item(item) for item in rows],
             "counts": counts,
-            "facets": facets,
             "subtitle": t(
                 {
                     ItemType.TASK: "tasks.subtitle",

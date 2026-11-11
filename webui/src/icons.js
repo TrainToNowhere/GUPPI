@@ -34,7 +34,6 @@ export const ICONS = {
     send: '<path d="m4 20 17-8L4 4l3 8-3 8z"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',
-    filter: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
     tag: '<path d="M20 13 13 20 4 11V4h7z"/><circle cx="8.5" cy="8.5" r="1.5"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',

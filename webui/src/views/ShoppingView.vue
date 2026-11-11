@@ -1,14 +1,22 @@
 <script setup>
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
-import {closeEditor, isCollapsed, openEditor, setPage, store, t, toggleCollapsed, updateCounts} from '../store'
+import {
+  closeEditor,
+  isCollapsed,
+  openEditor,
+  openGroup,
+  setPage,
+  store,
+  t,
+  toggleCollapsed,
+  updateCounts
+} from '../store'
 import {api} from '../api'
 import {dateTime, hasTextSelection, isLinkClick} from '../format'
 import Icon from '../components/Icon.vue'
-import FacetSelect from '../components/FacetSelect.vue'
 
 const items = ref([])
 const counts = ref({open: 0, today: 0, done: 0, all: 0})
-const facets = ref({categories: [], tags: []})
 const filter = computed(() => store.filters.SHOPPING_ITEM || 'open')
 // The header badge counts the open purchases — what's left to buy.
 const openCount = computed(() => counts.value.open)
@@ -25,18 +33,18 @@ const groups = computed(() => {
 
 async function load() {
   const params = new URLSearchParams({type: 'SHOPPING_ITEM', filter: 'all'})
-  if (store.facet.category) params.set('category', store.facet.category)
-  if (store.facet.tag) params.set('tag', store.facet.tag)
   const data = await api(`/api/items?${params}`)
   items.value = data.items
   counts.value = data.counts
-  facets.value = data.facets || {categories: [], tags: []}
   setPage({
     title: t('nav.shopping'),
     subtitle: t('shopping.subtitle', {lists: groups.value.length, open: counts.value.open}),
     count: openCount.value,
   })
   if (store.focusItemId) {
+    // An entry jumped to must not sit in a folded list.
+    const focused = items.value.find(item => item.id === store.focusItemId)
+    if (focused) openGroup('SHOPPING_ITEM', (focused.category || '').trim() || t('shopping.default_list'))
     await nextTick()
     document.querySelector(`.shopping-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
       block: 'center',
@@ -47,11 +55,6 @@ async function load() {
 
 function setFilter(key) {
   store.filters.SHOPPING_ITEM = key
-}
-
-function setFacet(facet) {
-  store.facet = facet
-  load()
 }
 
 function toggleGroup(name) {
@@ -87,15 +90,14 @@ watch(() => store.dataTick, load)
         <button v-for="key in ['open','done','all']" :key="key" :class="{ active: filter === key }" class="chip"
                 @click="setFilter(key)">{{ t(`shopping.filter.${key}`, {n: counts[key]}) }}
         </button>
-        <FacetSelect :facets="facets" :model-value="store.facet" @update:model-value="setFacet"/>
       </div>
       <div v-if="!groups.length" class="empty">
         <div class="empty-illust">○</div>
-        {{ store.facet.category || store.facet.tag ? t('list.empty.filter') : t('shopping.empty') }}
+        {{ t('shopping.empty') }}
       </div>
       <div v-else class="category-groups">
         <div v-for="[name, list] in groups" :key="name" class="group-list">
-          <div class="group-head" @click="toggleGroup(name)">
+          <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="group-head" @click="toggleGroup(name)">
             <h3>{{ name }}</h3><span class="muted">{{
               t('shopping.open_count', {n: list.filter(i => !i.done).length})
             }}</span>
