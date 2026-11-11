@@ -163,6 +163,81 @@
     box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* A list entry dragged over the input (ChatView: attachments). */
+.chat-composer.drop-active {
+    border-color: var(--accent-strong);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Entries attached to a message, in the input and in the sent bubble
+   (ContextBadge.vue). Small pills; a long title is cut, the tooltip of the
+   list row is not needed — clicking opens the entry. */
+.context-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+    min-width: 0;
+}
+
+.bubble .context-badges {
+    margin-top: var(--s2);
+}
+
+.context-badge {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+    background: var(--hover);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-badge);
+}
+
+.context-badge-name {
+    overflow: hidden;
+    min-width: 0;
+    max-width: 15rem;
+    padding: 0 var(--s2);
+    background: transparent;
+    border: 0;
+    color: var(--text);
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+button.context-badge-name {
+    cursor: pointer;
+}
+
+button.context-badge-name:hover {
+    color: var(--accent-strong);
+}
+
+.context-badge.gone .context-badge-name {
+    color: var(--text-faint);
+    text-decoration: line-through;
+}
+
+.context-badge-remove {
+    display: inline-flex;
+    align-items: center;
+    margin-right: .125rem;
+    padding: .125rem;
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-pill);
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.context-badge-remove:hover {
+    background: var(--surface);
+    color: var(--accent-strong);
+}
+
 .chat-input {
     display: block;
     width: 100%;

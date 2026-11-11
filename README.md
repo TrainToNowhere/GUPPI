@@ -38,6 +38,12 @@ next to them.
   "what is on next week") or when it was added ("what did I capture today") — a freshly captured entry usually has no
   due date at all. Categories and tags are filters, not search words: "was ist in der Kategorie Arbeit offen?" and
   "was habe ich mit #kunde?" cross the period with the category or tag instead of mixing everything together.
+- **Entries as context** — drag up to five list entries into the chat input; each becomes a small badge (✕ removes it, a
+  click opens the entry in its list and in the editor) and travels with the message (`captures.context_items`, migration
+  0013). Ask answers with them in a section of their own, Capture applies a change to an attached entry instead of
+  searching for it by its words, Research takes them as background — and sends them along with the search request, to a
+  cloud model too if one is set for research. Review and Meeting take none. A sent bubble keeps the badges; one whose
+  entry was deleted since is struck through.
 - **Open tasks, ready to hand over** — "which tasks are still open" is answered from the database, not guessed by a
   model, so it is exact and works with Ollama switched off. "offene Aufgaben zu stadtwerke" narrows it to one topic. The
   answer carries the whole list as one prompt — numbered, with weekday and due time, priority, category, tags and

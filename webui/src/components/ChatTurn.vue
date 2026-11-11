@@ -2,11 +2,12 @@
 import {computed} from 'vue'
 import {store, t} from '../store'
 import {dateTime, dueLabel, hasTextSelection, richText, timeOnly} from '../format'
+import ContextBadge from './ContextBadge.vue'
 import Icon from './Icon.vue'
 import MarkdownContent from './MarkdownContent.vue'
 
 const props = defineProps({turn: {type: Object, required: true}})
-const emit = defineEmits(['copy', 'delete', 'retry', 'undo', 'prompt', 'open'])
+const emit = defineEmits(['copy', 'delete', 'retry', 'undo', 'prompt', 'open', 'open-context'])
 const capture = computed(() => props.turn.capture)
 const message = computed(() => props.turn.message)
 const summary = computed(() => message.value?.summary || {})
@@ -89,6 +90,10 @@ function copyText() {
         </details>
       </div>
       <div v-else class="bubble-copy" v-html="richText(capture.raw_text)"></div>
+      <div v-if="capture.context?.length" class="context-badges">
+        <ContextBadge v-for="entry in capture.context" :key="entry.id" :entry="entry"
+                      @open="emit('open-context', $event)"/>
+      </div>
       <div class="bubble-footer">
         <div class="bubble-actions">
           <button v-if="capture.raw_text.trim()" :title="t('chat.copy')" class="icon-btn"

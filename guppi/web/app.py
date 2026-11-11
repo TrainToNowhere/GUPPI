@@ -72,6 +72,7 @@ GUIDE_SECTIONS = (
 class ChatIn(BaseModel):
     text: str
     mode: str = CaptureMode.CAPTURE.value
+    context: list[int] = []
 
 
 class ItemIn(BaseModel):
@@ -810,7 +811,12 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     def send_chat(payload: ChatIn):
         if not payload.text.strip():
             raise HTTPException(400, "empty input")
-        capture = capture_service.enqueue(payload.text, _mode(payload.mode))
+        mode = _mode(payload.mode)
+        try:
+            context = capture_service.context_snapshot(payload.context, mode)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        capture = capture_service.enqueue(payload.text, mode, context_items=context)
         return {"capture": serializers.capture(capture)}
 
     @app.get("/api/chat/live")

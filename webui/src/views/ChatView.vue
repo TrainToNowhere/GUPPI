@@ -1,9 +1,11 @@
 <script setup>
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
-import {notify, openEditor, setPage, showItemIn, store, t, updateCounts} from '../store'
+import {notify, openEditor, revealItem, setPage, showItemIn, store, t, updateCounts} from '../store'
 import {api} from '../api'
 import Icon from '../components/Icon.vue'
 import ChatTurn from '../components/ChatTurn.vue'
+import ContextBadge from '../components/ContextBadge.vue'
+import {ENTRY_MIME} from '../groupDrag'
 import DropdownSelect from '../components/DropdownSelect.vue'
 
 const props = defineProps({embedded: {type: Boolean, default: false}})
@@ -125,6 +127,69 @@ async function openMeetingEditor(data) {
   }
 }
 
+// Entries dragged from a list into the input go along with the message as
+// context (services/capture.context_snapshot). The backend has the same limits;
+// they are checked here too, so a drop that would be refused is not accepted.
+const MAX_CONTEXT = 5
+const CONTEXT_MODES = ['CAPTURE', 'ASK', 'RESEARCH']
+const attachments = ref([])
+const dropActive = ref(false)
+const takesContext = computed(() => CONTEXT_MODES.includes(mode.value))
+
+function isEntryDrag(event) {
+  return [...(event.dataTransfer?.types || [])].includes(ENTRY_MIME)
+}
+
+function onContextDragOver(event) {
+  if (!isEntryDrag(event) || !takesContext.value) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'copy'
+  dropActive.value = true
+}
+
+function onContextDragLeave(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) dropActive.value = false
+}
+
+function onContextDrop(event) {
+  if (!isEntryDrag(event)) return
+  // Always: over the textarea the browser would otherwise type the id in.
+  event.preventDefault()
+  dropActive.value = false
+  if (!takesContext.value) {
+    notify(t('chat.context.mode'), 'info')
+    return
+  }
+  let entry
+  try {
+    entry = JSON.parse(event.dataTransfer.getData(ENTRY_MIME))
+  } catch (_) {
+    return
+  }
+  if (!entry?.id || attachments.value.some(existing => existing.id === entry.id)) return
+  if (attachments.value.length >= MAX_CONTEXT) {
+    notify(t('chat.context.limit', {n: MAX_CONTEXT}), 'error')
+    return
+  }
+  attachments.value.push({id: entry.id, type: entry.type, title: entry.title})
+}
+
+function removeAttachment(entry) {
+  attachments.value = attachments.value.filter(existing => existing.id !== entry.id)
+}
+
+// An attached entry opens where it lives — its list, its group, the filter
+// that shows it — and in the editor.
+async function openAttached(entry) {
+  try {
+    const item = await api(`/api/items/${entry.id}`)
+    revealItem(item)
+    await openEditor(item)
+  } catch (error) {
+    notify(error.message, 'error')
+  }
+}
+
 async function openEntryFromChat(itemId) {
   if (!itemId) return
   try {
@@ -154,6 +219,8 @@ watch(inputText, () => nextTick(resizeInput))
 
 function changeMode() {
   store.chatMode = mode.value;
+  // A review or a meeting reads no attachment; it would be dropped silently.
+  if (!takesContext.value) attachments.value = []
   load()
 }
 
@@ -178,8 +245,21 @@ async function startPoll() {
 async function send() {
   const text = inputText.value.trim()
   if (!text) return
+  const attached = attachments.value
   inputText.value = ''
-  await api('/api/chat', {method: 'POST', body: JSON.stringify({text, mode: mode.value})})
+  attachments.value = []
+  try {
+    await api('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({text, mode: mode.value, context: attached.map(entry => entry.id)}),
+    })
+  } catch (error) {
+    // Nothing was sent: the input comes back as it was.
+    inputText.value = text
+    attachments.value = attached
+    notify(error.message, 'error')
+    return
+  }
   await load()
 }
 
@@ -572,9 +652,15 @@ onUnmounted(() => {
         {{ t('chat.empty', {mode: t(`chat.mode.${mode}`)}) }}
       </div>
       <ChatTurn v-for="turn in turns" :key="turn.capture.id" :turn="turn" @copy="copy" @delete="deleteTurn"
-                @open="openEntryFromChat" @prompt="showPrompt" @retry="retry" @undo="undo"/>
+                @open="openEntryFromChat" @prompt="showPrompt" @retry="retry" @undo="undo"
+                @open-context="openAttached"/>
     </div>
-    <div class="chat-composer">
+    <div :class="{ 'drop-active': dropActive }" class="chat-composer" @dragleave="onContextDragLeave"
+         @dragover="onContextDragOver" @drop="onContextDrop">
+      <div v-if="attachments.length" class="context-badges">
+        <ContextBadge v-for="entry in attachments" :key="entry.id" :entry="entry" removable
+                      @open="openAttached" @remove="removeAttachment"/>
+      </div>
       <textarea ref="inputEl" v-model="inputText" :placeholder="t('chat.input.hint')" class="chat-input" rows="1"
                 @paste="onPaste" @keydown.enter.exact.prevent="send"></textarea>
       <div class="chat-composer-actions">

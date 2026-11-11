@@ -411,6 +411,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.request.count": "{n} entries match — the request runs against the database, not against a model.",
         "chat.noop": "Nothing applied.",
         "chat.copy": "Copy message",
+        "chat.context.open": "Open the entry",
+        "chat.context.remove": "Remove the attachment",
+        "chat.context.gone": "This entry has been deleted",
+        "chat.context.limit": "At most {n} entries can be attached.",
+        "chat.context.mode": "This mode takes no attached entries.",
         "chat.copied": "Copied to the clipboard.",
         "chat.delete": "Delete message",
         "chat.deleted": "Message removed — the entries it created stay.",
@@ -667,6 +672,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "the model, and sends the question together with the entries that match.\n\n"
             "- A filter by category or tag narrows the same answer: #Meeting finds what is tagged Meeting.\n"
             "- Answers are written in the language the question was asked in.\n"
+            "- Drag an entry from a list into the input to attach it: the question is then about it. Up to five "
+            "entries; the same works in Capture (a change applies to the attached entry) and in Research (the "
+            "entry is the background of the search). Clicking the badge opens the entry.\n"
             "- Nothing is created in this mode; it only reads."
         ),
         "guide.request.title": "The request behind a question",
@@ -1232,6 +1240,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.request.count": "{n} Einträge passen — die Anfrage läuft gegen die Datenbank, nicht gegen ein Modell.",
         "chat.noop": "Nichts angewandt.",
         "chat.copy": "Nachricht kopieren",
+        "chat.context.open": "Eintrag öffnen",
+        "chat.context.remove": "Anhang entfernen",
+        "chat.context.gone": "Dieser Eintrag wurde gelöscht",
+        "chat.context.limit": "Höchstens {n} Einträge lassen sich anhängen.",
+        "chat.context.mode": "Dieser Modus nimmt keine angehängten Einträge.",
         "chat.copied": "In die Zwischenablage kopiert.",
         "chat.delete": "Nachricht löschen",
         "chat.deleted": "Nachricht entfernt — die daraus entstandenen Einträge bleiben.",
@@ -1491,6 +1504,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "- Ein Filter nach Kategorie oder Tag schränkt dieselbe Antwort ein: #Meeting findet, was mit "
             "Meeting getaggt ist.\n"
             "- Geantwortet wird in der Sprache, in der gefragt wurde.\n"
+            "- Ziehst du einen Eintrag aus einer Liste ins Eingabefeld, hängt er an der Nachricht: Die Frage "
+            "bezieht sich dann auf ihn. Bis zu fünf Einträge; das geht auch beim Erfassen (eine Änderung trifft "
+            "den angehängten Eintrag) und bei der Recherche (der Eintrag ist der Hintergrund der Suche). Ein Klick "
+            "auf das Badge öffnet den Eintrag.\n"
             "- In diesem Modus entsteht nichts Neues; er liest nur."
         ),
         "guide.request.title": "Die Anfrage hinter einer Frage",

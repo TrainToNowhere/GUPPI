@@ -16,4 +16,7 @@ it is phrased as an order or starts with a label:
 - "aufgabe: Angebot kalkulieren" -> new_items
 - "verschieb das Backup auf morgen" -> commands (an existing entry)
 - "der Kickoff ist erledigt" -> commands
+
+The message may list attached entries. They exist already: an instruction about
+them ("auf Freitag verschieben", "erledigt", "umbenennen in …") is commands.
 Respond with JSON only.

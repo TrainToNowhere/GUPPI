@@ -25,6 +25,7 @@ from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from guppi.llm.client import LlmClient, SchemaValidationFailed
 from guppi.pipeline import Pipeline
+from guppi.services import capture as capture_service
 from guppi.services import meeting as meeting_service
 from guppi.services import stream
 from guppi.services import tasklist
@@ -92,19 +93,22 @@ def process_one(client: LlmClient) -> bool:
         # and it is the same answer whether the app is on a model or not. The
         # modes that exist to *produce* something (a report, a meeting page, a
         # web answer) are left to their own pipeline.
+        # Entries attached to the message: the message is about them, so the
+        # generic "what is open" lookup does not answer it.
+        context = capture_service.context_entries(capture)
         request = (
             tasklist.parse_request(capture.raw_text)
-            if capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK)
+            if capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK) and not context
             else None
         )
         if request is not None:
             summary = tasklist.summary(request)
         elif capture.mode == CaptureMode.ASK:
-            summary = pipeline.process_ask(capture.raw_text)
+            summary = pipeline.process_ask(capture.raw_text, context=context)
         elif capture.mode == CaptureMode.REVIEW:
             summary = pipeline.process_review(capture.raw_text)
         elif capture.mode == CaptureMode.RESEARCH:
-            summary = pipeline.process_research(capture.raw_text)
+            summary = pipeline.process_research(capture.raw_text, context=context)
         elif capture.mode == CaptureMode.MEETING:
             # The page goes straight into the wiki. There is no draft editor to
             # confirm it any more; the first chat view jumps to the saved entry
@@ -115,7 +119,7 @@ def process_one(client: LlmClient) -> bool:
             # when an appointment covers it.
             meeting_service.apply_filing(summary, capture)
         else:
-            summary = pipeline.process(capture.raw_text, capture_id=capture.id)
+            summary = pipeline.process(capture.raw_text, capture_id=capture.id, context=context)
         message_id = None
         with session() as s:
             message = ChatMessage(capture_id=capture.id, summary_json=summary)

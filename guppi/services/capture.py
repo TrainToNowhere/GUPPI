@@ -27,21 +27,65 @@ from guppi.services import settings
 
 log = logging.getLogger(__name__)
 
+# Entries can be attached to a message as context (dragged from a list into the
+# chat input). A handful at most: every one goes into the prompt with its notes,
+# and a long wiki page fills a local model's window quickly.
+MAX_CONTEXT_ITEMS = 5
+# The modes that read an attachment. A review is about a period and a meeting
+# about a conversation; an entry attached there would be ignored silently.
+CONTEXT_MODES = frozenset({CaptureMode.CAPTURE, CaptureMode.ASK, CaptureMode.RESEARCH})
+
+
+def context_snapshot(item_ids: list[int], mode: CaptureMode) -> list[dict] | None:
+    """The attachment of a message as it is stored: id, type and title of each
+    entry, in the order given, each once. ValueError for a mode that reads no
+    attachment, too many entries, or an entry that is missing or archived."""
+    ids = list(dict.fromkeys(item_ids))
+    if not ids:
+        return None
+    if mode not in CONTEXT_MODES:
+        raise ValueError(f"mode {mode.value} takes no attached entries")
+    if len(ids) > MAX_CONTEXT_ITEMS:
+        raise ValueError(f"at most {MAX_CONTEXT_ITEMS} attached entries")
+    snapshot = []
+    for item_id in ids:
+        item = items_service.get(item_id)
+        if item is None or item.archived_at is not None:
+            raise ValueError(f"entry {item_id} does not exist")
+        snapshot.append({"id": item.id, "type": item.type.value, "title": item.title})
+    return snapshot
+
+
+def context_entries(capture: Capture) -> list[Item]:
+    """The attached entries as they are now, without the ones deleted since."""
+    ids = [entry["id"] for entry in capture.context_items or []]
+    if not ids:
+        return []
+    with session() as s:
+        found = {
+            item.id: item
+            for item in s.scalars(select(Item).where(Item.id.in_(ids), Item.archived_at.is_(None)))
+        }
+    return [found[item_id] for item_id in ids if item_id in found]
+
 
 def enqueue(
     raw_text: str,
     mode: CaptureMode = CaptureMode.CAPTURE,
     audio_path: str | None = None,
     audio_seconds: float | None = None,
+    context_items: list[dict] | None = None,
 ) -> Capture:
     """Put an input into the outbox. A recorded capture also carries its audio,
-    so the chat can play back what was actually said."""
+    so the chat can play back what was actually said; a typed one may carry
+    entries as context (context_snapshot)."""
     capture = Capture(
         raw_text=raw_text.strip(),
         mode=mode,
         status=CaptureStatus.PENDING,
         audio_path=audio_path,
         audio_seconds=audio_seconds,
+        context_items=context_items,
     )
     with session() as s:
         s.add(capture)

@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from guppi.db.models import Capture, ChatMessage, Item, ItemEvent
+from guppi.services import capture as capture_service
 
 
 def _iso(value: datetime | date | None) -> str | None:
@@ -54,6 +55,8 @@ def item_event(event: ItemEvent) -> dict:
 
 
 def capture(row: Capture) -> dict:
+    attached = row.context_items or []
+    live = {item.id for item in capture_service.context_entries(row)} if attached else set()
     return {
         "id": row.id,
         "raw_text": row.raw_text,
@@ -62,6 +65,8 @@ def capture(row: Capture) -> dict:
         "error_message": row.error_message,
         "audio_path": row.audio_path,
         "audio_seconds": row.audio_seconds,
+        # A deleted entry keeps its badge, struck through and no longer a link.
+        "context": [{**entry, "gone": entry["id"] not in live} for entry in attached],
         "created_at": _iso(row.created_at),
         "processed_at": _iso(row.processed_at),
     }

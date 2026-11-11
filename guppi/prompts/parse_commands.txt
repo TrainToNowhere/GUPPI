@@ -12,6 +12,9 @@ Actions:
 - SET_DUE ALWAYS needs due_date (YYYY-MM-DD). For a weekday name take its date
   from the "next occurrence of each weekday" list in the message; "tomorrow" is
   the day after the current date. Never leave due_date null on a SET_DUE.
+- The message may list attached entries. A change that names no other target
+  is about them; the app applies it to the attached entry, so search_terms may
+  then simply repeat words of its title.
 - reason: one short confirmation sentence in the user's language, e.g.
   "Aufgabe 'X' als erledigt markiert."
 

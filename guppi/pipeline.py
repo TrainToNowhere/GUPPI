@@ -201,6 +201,21 @@ def _category_line() -> str:
     return "Categories: " + ", ".join(taxonomy.categories()) + "\n"
 
 
+def _context_block(context: list[Item]) -> str:
+    """The entries the user attached to the message, for the prompt.
+
+    Empty without an attachment, so the prompts of a plain message stay as
+    they were measured.
+    """
+    if not context:
+        return ""
+    return (
+        "\nAttached entries (the user attached these to the message; it is about them):\n"
+        + agenda.format_items(context, include_status=True, include_created=True, include_notes=True)
+        + "\n"
+    )
+
+
 # A date only counts when the user actually wrote one. The model gets the
 # current date and the next date of every weekday to resolve a wording it was
 # given — measured against qwen3.5:4b, it also treated that list as an
@@ -498,12 +513,24 @@ class Pipeline:
         # between produce nothing a user would want to watch.
         self.on_token = on_token
 
-    def process(self, raw_text: str, capture_id: int | None = None, now: datetime | None = None) -> dict:
-        """Run the full capture pipeline; returns the chat summary dict."""
+    def process(
+        self,
+        raw_text: str,
+        capture_id: int | None = None,
+        now: datetime | None = None,
+        context: list[Item] | None = None,
+    ) -> dict:
+        """Run the full capture pipeline; returns the chat summary dict.
+
+        `context` are the entries attached to the message. A command is applied
+        to one of them instead of being searched for by its words; new entries
+        are recorded as without an attachment.
+        """
         now = now or datetime.now()
+        context = context or []
         route = self.client.structured(
             "router", prompts.load("router", with_language_rule=False),
-            _user_message(raw_text, now), RouterResult, _router_model(),
+            _user_message(raw_text, now) + _context_block(context), RouterResult, _router_model(),
         )
         summary: dict = {
             "created": [], "links_created": 0, "applied": [], "unresolved": [], "uncategorised": [],
@@ -519,7 +546,7 @@ class Pipeline:
         if route.commands:
             parsed_commands = self.client.structured(
                 "parse_commands", prompts.load("parse_commands"),
-                _user_message(raw_text, now), ParsedCommands, _model(),
+                _user_message(raw_text, now) + _context_block(context), ParsedCommands, _model(),
             )
             # Commands change EXISTING entries. Anything created by this very
             # capture is off limits: a mixed input made the model invent a
@@ -528,7 +555,7 @@ class Pipeline:
             protected = {entry["id"] for entry in summary["created"]}
             missing_target = False
             for command in parsed_commands.commands:
-                outcome = self._apply_command(command, summary, protected)
+                outcome = self._apply_command(command, summary, protected, context)
                 missing_target = missing_target or (
                     outcome == NO_TARGET and command.action not in RESCUE_EXEMPT_ACTIONS
                 )
@@ -549,7 +576,7 @@ class Pipeline:
         if route.question:
             # A question inside a capture still deserves an answer; the ASK
             # pipeline fetches its own data, so this is independent of the above.
-            summary.update(self.process_ask(raw_text, now))
+            summary.update(self.process_ask(raw_text, now, context))
         return summary
 
     # --- ask / review ------------------------------------------------------
@@ -646,9 +673,16 @@ class Pipeline:
             return sorted(by_id.values(), key=lambda i: i.created_at, reverse=True)
         return sorted(by_id.values(), key=lambda i: (i.due_at is None, i.due_at or i.created_at))
 
-    def process_ask(self, raw_text: str, now: datetime | None = None) -> dict:
-        """Question mode (§5): resolve period/keywords, fetch data, answer from data."""
+    def process_ask(
+        self, raw_text: str, now: datetime | None = None, context: list[Item] | None = None
+    ) -> dict:
+        """Question mode (§5): resolve period/keywords, fetch data, answer from data.
+
+        Attached entries (`context`) stand in a section of their own ahead of
+        the data the question found, and are not repeated in it.
+        """
         now = now or datetime.now()
+        context = context or []
         query, start, end = self._resolve_query(raw_text, now)
         # Two ways a question names a tag without the model being reliable
         # about it: it is written as "#kunde", or the question says "Tag" and
@@ -673,6 +707,8 @@ class Pipeline:
         # an entry of another kind or state is not part of the answer, however
         # well its words match.
         items = [item for item in items if entry_query.holds_kind_and_state(item, request)]
+        attached = {item.id for item in context}
+        items = [item for item in items if item.id not in attached]
         period_line = ""
         if start is not None or end is not None:
             period_line = (
@@ -681,7 +717,8 @@ class Pipeline:
                 f" (the date the entries are {'added' if query.about == 'created' else 'due'})\n"
             )
         user = (
-            f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n\n"
+            f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n"
+            f"{_context_block(context)}\n"
             f"{period_line}Data:\n"
             f"{agenda.format_items(items, include_status=True, include_created=True, include_notes=True)}"
         )
@@ -979,18 +1016,24 @@ class Pipeline:
         chosen = (settings.get("research_model") or "").strip()
         return openrouter.client_for_model(chosen) if chosen else None
 
-    def process_research(self, raw_text: str, now: datetime | None = None) -> dict:
+    def process_research(
+        self, raw_text: str, now: datetime | None = None, context: list[Item] | None = None
+    ) -> dict:
         """Recherche mode: derive a search query, hit the web, answer from results.
 
         This is the only pipeline that leaves the machine. The search query is
         model-generated but the answer is synthesized strictly from the fetched
         snippets, and every source is listed so the user can verify it."""
         now = now or datetime.now()
+        # Attached entries are background for the query and the answer. They
+        # leave the machine with the search request (and with a cloud model,
+        # if one is set for research) — that is what attaching them here asks.
+        background = _context_block(context or [])
         client = self._research_client() or self.client
         try:
             query = client.structured(
                 "research_query", prompts.load("research_query", with_language_rule=False),
-                _user_message(raw_text, now), ResearchQuery, _model(),
+                _user_message(raw_text, now) + background, ResearchQuery, _model(),
             ).query.strip() or raw_text.strip()
         except Exception:  # noqa: BLE001 — a chosen cloud model must not lose RESEARCH
             if client is self.client:
@@ -999,7 +1042,7 @@ class Pipeline:
             client = self.client
             query = client.structured(
                 "research_query", prompts.load("research_query", with_language_rule=False),
-                _user_message(raw_text, now), ResearchQuery, _model(),
+                _user_message(raw_text, now) + background, ResearchQuery, _model(),
             ).query.strip() or raw_text.strip()
 
         results = research.search(query)
@@ -1008,6 +1051,7 @@ class Pipeline:
 
         user = (
             f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n"
+            f"{background}"
             f"Search query used: {query}\n\n"
             f"Search results:\n{research.format_results(results)}"
         )
@@ -1199,6 +1243,10 @@ class Pipeline:
             return None
         if len(candidates) == 1:
             return candidates[0]
+        return self._select_target(command, candidates)
+
+    def _select_target(self, command: ParsedCommand, candidates: list[Item]) -> Item | None:
+        """Let the model pick the entry a command means among several."""
         if len(candidates) > MAX_SELECTION_CANDIDATES:
             candidates = candidates[:MAX_SELECTION_CANDIDATES]
         lines = [
@@ -1219,14 +1267,34 @@ class Pipeline:
             return None
         return next((item for item in candidates if item.id == selection.selected_id), None)
 
+    def _context_target(
+        self, command: ParsedCommand, context: list[Item], protected: set[int] | None = None
+    ) -> Item | None:
+        """The attached entry a command is about. One attachment is the target
+        whatever the command's words; among several the model picks, like
+        between search candidates."""
+        candidates = [item for item in context if item.id not in (protected or set())]
+        if len(candidates) <= 1:
+            return candidates[0] if candidates else None
+        return self._select_target(command, candidates)
+
     def _apply_command(
-        self, command: ParsedCommand, summary: dict, protected: set[int] | None = None
+        self,
+        command: ParsedCommand,
+        summary: dict,
+        protected: set[int] | None = None,
+        context: list[Item] | None = None,
     ) -> str:
         """Apply one command. Returns APPLIED, NO_TARGET (nothing matched the
         search terms) or INVALID (matched, but the command itself was unusable)
         — process() needs the difference to decide whether the input was in
-        truth a new entry."""
-        target = self._resolve_target(command, command.search_terms, protected)
+        truth a new entry. With attached entries the target is one of them,
+        never an entry found by the command's words."""
+        target = (
+            self._context_target(command, context, protected)
+            if context
+            else self._resolve_target(command, command.search_terms, protected)
+        )
         if target is None:
             summary["unresolved"].append(command.reason or " ".join(command.search_terms))
             return NO_TARGET

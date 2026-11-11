@@ -174,6 +174,10 @@ class Capture(Base):
     # without opening the file.
     audio_path: Mapped[str | None] = mapped_column(String(1000))
     audio_seconds: Mapped[float | None] = mapped_column(Float)
+    # Entries dragged into the input as context: [{"id", "type", "title"}].
+    # The title is a snapshot, so the bubble can still name an entry that has
+    # been deleted since.
+    context_items: Mapped[list | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Mail sync: a stable id shared with the instances the entry travels to, and

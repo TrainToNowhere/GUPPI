@@ -8,6 +8,9 @@ import {ref} from 'vue'
 import {api} from './api'
 import {notify, refreshCurrent} from './store'
 
+// The drag format of a list entry; the chat input takes it as an attachment.
+export const ENTRY_MIME = 'application/x-guppi-entry'
+
 export function useGroupDrag({groupOf, accepts, categoryFor = name => name || null}) {
     const dragged = ref(null)
     const target = ref(null)
@@ -18,8 +21,10 @@ export function useGroupDrag({groupOf, accepts, categoryFor = name => name || nu
 
     function start(item, event) {
         dragged.value = item
-        event.dataTransfer.effectAllowed = 'move'
+        // Move onto another group, or copy into the chat input as context.
+        event.dataTransfer.effectAllowed = 'copyMove'
         event.dataTransfer.setData('text/plain', String(item.id))
+        event.dataTransfer.setData(ENTRY_MIME, JSON.stringify({id: item.id, type: item.type, title: item.title}))
     }
 
     function end() {
