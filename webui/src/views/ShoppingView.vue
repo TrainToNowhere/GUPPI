@@ -14,6 +14,7 @@ import {
 import {api} from '../api'
 import {badgeCount, dateTime, hasTextSelection, isLinkClick} from '../format'
 import Icon from '../components/Icon.vue'
+import {useGroupDrag} from '../groupDrag'
 
 const items = ref([])
 const counts = ref({open: 0, today: 0, done: 0, all: 0})
@@ -52,6 +53,12 @@ async function load() {
     })
   }
 }
+
+// The list name is free text, so every list takes a drop.
+const drag = useGroupDrag({
+  groupOf: item => (item.category || '').trim() || t('shopping.default_list'),
+  accepts: () => true,
+})
 
 function setFilter(key) {
   store.filters.SHOPPING_ITEM = key
@@ -96,7 +103,9 @@ watch(() => store.dataTick, load)
         {{ t('shopping.empty') }}
       </div>
       <div v-else class="category-groups">
-        <div v-for="[name, list] in groups" :key="name" class="group-list">
+        <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
+             class="group-list" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
+             @drop="drag.drop(name, $event)">
           <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="group-head" @click="toggleGroup(name)">
             <h3>{{ name }}</h3><span class="group-badge">{{ badgeCount(list.filter(i => !i.done).length) }}</span>
             <span :style="{ transform: isCollapsed('SHOPPING_ITEM', name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
@@ -105,8 +114,8 @@ watch(() => store.dataTick, load)
           <template v-if="!isCollapsed('SHOPPING_ITEM', name)">
             <div class="group-items">
               <div v-for="item in list" :key="item.id" :class="{ focused: store.focusItemId === item.id, selected: store.editor?.open && store.editor.item?.id === item.id }"
-                   :data-item-id="item.id"
-                   class="shopping-row" @click="open(item, $event)">
+                   :data-item-id="item.id" class="shopping-row" draggable="true" @click="open(item, $event)"
+                   @dragend="drag.end" @dragstart="drag.start(item, $event)">
                 <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox" @change="toggleDone(item, $event.target.checked)"
                        @click.stop>
                 <div class="shopping-row-body">

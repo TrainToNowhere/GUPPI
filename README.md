@@ -21,7 +21,8 @@ next to them.
   restricted to that list or null (llm/schemas.parsed_items_schema); an entry no category fits stands under
   "Unsortiert", and the last sentence of the chat answer names it. Every list view groups its entries by category in
   folding sections, like the shopping lists — folded at first, an opened one marked across the whole tile; the finer
-  distinction lives in the tags. Shopping items keep their list
+  distinction lives in the tags. A row dragged onto another group moves there (shopping items onto another list); a
+  category that is not on the list takes no drop, and dragging the row back is the undo. Shopping items keep their list
   name — a captured one goes on the default list "Einkauf", since the model can only name general areas — and
   appointments their category (`Kalender` included). Migration 0012 moved the old free-text categories of these
   four types into their tags. **What is stored is written, not dictated**: filler words, false starts and repetitions

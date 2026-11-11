@@ -473,6 +473,13 @@
     flex: 1;
 }
 
+/* The group a dragged row would land in (groupDrag.js): its head carries the
+   accent outline, so the target is clear even when the group is folded. */
+.group-list.drop-target .group-head {
+    background: var(--hover);
+    box-shadow: inset 0 0 0 2px var(--accent-strong);
+}
+
 /* The counter of a group: one fixed width for every group, wide enough for
    "999+" (format.badgeCount caps it there), so the badges line up. */
 .group-badge {
