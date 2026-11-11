@@ -1,5 +1,4 @@
 import {store, t} from './store'
-import {api} from './api'
 import {escapeHtml, renderInline, renderMarkdown} from './markdown'
 
 export const locale = () => store.language === 'de' ? 'de-DE' : 'en-GB'
@@ -50,19 +49,10 @@ export function isLinkClick(event) {
     return Boolean(event?.target?.closest?.('a'))
 }
 
-// Links inside the app are opened in the system browser — inside the webview
-// they would replace the app itself. In a normal browser a new tab is used.
-export async function openLink(url) {
-    if (!url) return
-    if (!window.pywebview) {
-        window.open(url, '_blank', 'noopener')
-        return
-    }
-    try {
-        await api('/api/open-url', {method: 'POST', body: JSON.stringify({url})})
-    } catch (_) {
-        window.open(url, '_blank', 'noopener')
-    }
+// Links inside the app open in a new tab — in this tab they would replace the
+// app itself.
+export function openLink(url) {
+    if (url) window.open(url, '_blank', 'noopener')
 }
 
 export function asDate(iso) {

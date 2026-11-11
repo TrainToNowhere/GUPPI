@@ -551,8 +551,8 @@ function startSnapshots(display) {
 }
 
 function recordingMimeType() {
-  // WebKitGTK's default MediaRecorder has no MIME type and emits empty blobs;
-  // naming the format explicitly is what makes audio capture work there.
+  // Name the format explicitly: browsers differ in what they record, and the
+  // upload needs a type the transcription can open.
   const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg']
   return candidates.find(type => window.MediaRecorder.isTypeSupported?.(type)) || ''
 }

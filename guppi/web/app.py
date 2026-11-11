@@ -13,7 +13,6 @@ import shutil
 import subprocess
 import sys
 import uuid
-import webbrowser
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -138,10 +137,6 @@ class ClipboardTextIn(BaseModel):
     text: str = ""
 
 
-class OpenUrlIn(BaseModel):
-    url: str = ""
-
-
 class OpenFolderIn(BaseModel):
     path: str = ""
 
@@ -152,20 +147,6 @@ class PickFolderIn(BaseModel):
 
 class AutostartIn(BaseModel):
     enabled: bool = True
-
-
-def _open_external(url: str) -> bool:
-    """Open a link in the system browser.
-
-    The webview follows links inside the app, so every link from an entry or a
-    chat is handed to the desktop instead. Only http(s) is allowed — a link
-    must never reach the file system or an app handler.
-    """
-    text = str(url or "").strip()
-    if not text.lower().startswith(("http://", "https://")):
-        raise HTTPException(400, "only http and https links can be opened")
-    webbrowser.open(text, new=2)
-    return True
 
 
 def _open_folder(path: str) -> bool:
@@ -398,7 +379,6 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             "language": lang,
             "strings": i18n.TRANSLATIONS.get(lang, i18n.TRANSLATIONS["en"]),
             "title": t("app.title"),
-            "brand": t("app.brand"),
             "model": _model_label(),
             "nav": [
                 {"key": key, "group": group, "group_label": t(group) if group else "", "label": t(key), "icon": icon}
@@ -428,10 +408,6 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     @app.get("/api/counts")
     def counts():
         return _counts()
-
-    @app.post("/api/open-url")
-    def open_url(payload: OpenUrlIn):
-        return {"opened": _open_external(payload.url)}
 
     @app.post("/api/open-folder")
     def open_folder(payload: OpenFolderIn):

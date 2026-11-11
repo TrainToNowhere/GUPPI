@@ -428,14 +428,19 @@ what the app would actually use.
 Starting the app twice is fine: both poll the same capture queue, and a file lock decides which process works it — the
 other one says so in a banner and takes over within five seconds of the holder exiting.
 
-On a Linux desktop the app registers itself for automatic start at login (`~/.config/autostart/guppi.desktop`) the
-first time it runs. That is what makes reminders and the morning briefing arrive without opening the window first. The
+On a Linux desktop the app registers itself for automatic start at login (`~/.config/autostart/guppi.desktop`) the first
+time it runs. That is what makes reminders and the morning briefing arrive without opening the app first; the login
+start opens the app in a browser tab like any other start. The
 switch is under Settings → Interface → *Mit dem System starten*; turning it off removes exactly the file the app wrote.
 
 ## Frontend
 
-The desktop app is **Vue 3 + Vite** inside a **pywebview** window, with a local **FastAPI** API in front of the same
-services and SQLite file. The Vue source is in `webui/`; its build output is committed under `guppi/web/vue_dist`
+The app is **Vue 3 + Vite** in the system browser, with a local **FastAPI** API in front of the same services and SQLite
+file. The API listens on `http://127.0.0.1:8765/` (`--port` changes it), so a bookmark stays valid across restarts;
+every start opens a tab there, and a start while the app is already running only opens the tab. If the port is taken,
+the start stops with a message instead of picking another one. Closing the tab does not stop the app; `Ctrl+C` in the
+terminal or ending the process does. The Vue source is in `webui/`; its build output is committed under
+`guppi/web/vue_dist`
 and served by the local API.
 
 ```bash
@@ -444,18 +449,16 @@ make run            # build the Vue frontend and start the app
 # or by hand
 cd webui && npm install && npm run build && cd ..
 pip install -e ".[extras]"
-python -m guppi.web.main
-python -m guppi.web.main --browser   # same API, system browser
+python -m guppi.web.main             # --port 9000 for another port
 ```
 
-The login entry starts `python -m guppi.web.main`; there is no second frontend to switch to. `make doctor` reports
-whether the GStreamer media plugins for WebKit are present.
+The login entry starts `python -m guppi.web.main`; there is no second frontend to switch to.
 
 ### Development notes
 
 - **Views** live in `webui/src/views/`: Today, Chat, Tasks/Ideas/Goals/Wiki, Shopping, Appointments, Settings,
   Statistics and Guide.
-- **Shell components** (`Sidebar`, `TitleBar`, `PageHeader`, `ItemDialog`) live in
+- **Shell components** (`PageHeader`, `EditorPanel`, `ToastStack`) live in
   `webui/src/components/`.
 - `webui/src/store.js` holds the small reactive app store; `webui/src/api.js` is the one HTTP boundary.
 - The Nocturne tokens and component CSS are in `webui/src/css/base.css`.

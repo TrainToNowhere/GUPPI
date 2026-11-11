@@ -1,11 +1,9 @@
 /* Layout: window frame, sidebars, workspace grid, main area and page header. */
-/* The window is a grid: bar on top, work surface below. */
 .app-shell {
     height: 100%;
     display: grid;
-    grid-template-rows: var(--titlebar) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     background: radial-gradient(75rem 45rem at 78% -10%, var(--app-glow), transparent 60%), var(--bg);
-    border-radius: var(--r-xl);
     overflow: hidden;
 }
 
@@ -15,72 +13,11 @@
     font-family: var(--heading);
 }
 
-.titlebar {
-    height: var(--titlebar);
-    background: var(--chrome);
-    display: flex;
-    align-items: center;
-    padding-right: var(--s2);
-}
-
-.titlebar-drag {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    padding-left: var(--s4);
-    min-width: 0;
-}
-
-.brand {
-    display: flex;
-    align-items: center;
-}
-
-.brand-mark {
-    width: 2.125rem;
-    height: 2.125rem;
-    display: grid;
-    place-items: center;
-    border: var(--border-w) solid var(--accent-border);
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent-300);
-}
-
-.titlebar-right {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-}
-
 .model-dot {
     width: .375rem;
     height: .375rem;
     border-radius: var(--r-pill);
     background: var(--accent);
-}
-
-.window-buttons {
-    display: flex;
-    gap: var(--grid-gap-xs);
-}
-
-.window-btn {
-    width: 1.875rem;
-    height: 1.75rem;
-    border: 0;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--text-muted);
-    display: grid;
-    place-items: center;
-    font-size: var(--fs-3xl);
-}
-
-.window-btn:hover {
-    background: var(--hover);
-    color: var(--accent-strong);
 }
 
 /* Sidebar on the left, workspace in the middle, rail with chat and
@@ -90,6 +27,9 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: stretch;
     min-height: 0;
+    /* Room at the top edge of the browser tab: with the tiles' own margin it
+       matches their bottom margin, and the rails get the same distance. */
+    padding-top: var(--shell-margin-y);
     background: var(--chrome);
     overflow-x: hidden;
 }
@@ -170,6 +110,9 @@
     flex: 1;
     overflow-y: auto;
     min-height: 0;
+    /* The top icon starts on the top edge of the page header: the tile's
+       margin and border, less the icon's own margin. */
+    padding-top: calc(var(--shell-margin-y) + var(--tile-border-w) - var(--s1));
     padding-bottom: var(--s2);
 }
 
@@ -435,22 +378,8 @@ body.resizing-chat * {
     }
 }
 
-.titlebar-drag {
-    -webkit-app-region: drag;
-}
-
-.window-buttons,
-.nav-item,
-button,
-input,
-select,
-textarea {
-    -webkit-app-region: no-drag;
-}
-
 #app {
     height: 100%;
-    border-radius: var(--r-xl);
     overflow: hidden;
 }
 

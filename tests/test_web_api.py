@@ -484,14 +484,3 @@ def test_openrouter_model_endpoint_keeps_the_current_model(client, monkeypatch):
     data = client.get("/api/openrouter/models").json()
 
     assert any(option["value"] == "custom/model" for option in data["options"])
-
-
-def test_the_pywebview_bridge_exposes_only_methods():
-    """pywebview walks public attributes of js_api; a public window would make
-    it introspect GTK objects and log “unable to get the value” on every start."""
-    from guppi.web.main import WindowApi
-
-    api = WindowApi()
-    public = [name for name in dir(api) if not name.startswith("_")]
-    assert public
-    assert all(callable(getattr(api, name)) for name in public)

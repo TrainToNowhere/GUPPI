@@ -4,7 +4,6 @@
 #   make            # set everything up (venv, dependencies, Ollama models) and start the app
 #   make setup      # only set up, without starting
 #   make run        # start the app (assumes a completed setup)
-#   make run-browser # start the app in the system browser
 #   make help       # every target with one line about it
 
 # --- Configuration -----------------------------------------------------------
@@ -94,10 +93,6 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 run: $(STAMP) build-webui   ## Build the Vue frontend and start the app
 	$(PY) -m guppi.web.main
 
-.PHONY: run-browser
-run-browser: $(STAMP) build-webui   ## Build the Vue frontend and start the app in the system browser
-	$(PY) -m guppi.web.main --browser
-
 .PHONY: build-webui
 build-webui:   ## Build the Vue frontend only, without starting the app
 	cd webui && npm install --silent && npm run build
@@ -139,7 +134,6 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- on the gpu  : $$($(PY) -c "from guppi.services import ollama_check as o; m=o.loaded('http://localhost:11434'); print(', '.join(f'{x.name} {x.gpu_share*100:.0f}% GPU' for x in m) or 'no model loaded')" 2>/dev/null || echo 'unknown')"
 	@echo "-- whisper     : $$($(PY) -c "from pathlib import Path; from faster_whisper.utils import _MODELS; print('$(WHISPER_MODEL)' if Path.home().joinpath('.cache/huggingface/hub/models--' + _MODELS['$(WHISPER_MODEL)'].replace('/', '--')).is_dir() else 'not downloaded — run make whisper')" 2>/dev/null || echo 'faster-whisper not installed')"
 	@echo "-- voice       : $$([ -f '$(DATA_DIR)/piper/$(VOICE).onnx' ] && echo '$(VOICE)' || echo 'none — system voice will be used')"
-	@echo "-- web media   : $$(gst-inspect-1.0 fakevideosink >/dev/null 2>&1 && echo 'gstreamer ready' || echo 'missing gstreamer1.0-plugins-bad')"
 	@for c in spd-say espeak-ng espeak say; do \
 		command -v $$c >/dev/null 2>&1 && { echo "-- system voice: $$c"; exit 0; }; \
 	done; echo "-- system voice: none (speech falls back to pyttsx3)"

@@ -153,7 +153,6 @@
     --chat-track: var(--size-30); /* chat panel as tile */
     --search-track: var(--size-30); /* search panel as tile */
     --sidebar: 3.125rem; /* left sidebar */
-    --titlebar: 2.5rem; /* title bar */
 
     /* --- Grid: surface padding ------------------------------ */
     --content-pad-x: 1.75rem;

@@ -3,7 +3,6 @@ import {computed, onMounted, onUnmounted} from 'vue'
 import {loadBootstrap, navigate, pushNotice, refreshData, store, updateCounts} from './store'
 import {api} from './api'
 import {openLink} from './format'
-import TitleBar from './components/TitleBar.vue'
 import SidebarView from './views/LeftSidebarView.vue'
 import RightSidebarView from './views/RightSidebarView.vue'
 import ChatPanelView from './views/ChatPanelView.vue'
@@ -11,7 +10,6 @@ import SearchView from './views/SearchView.vue'
 import EditorPanel from './components/EditorPanel.vue'
 import ToastStack from './components/ToastStack.vue'
 import PageHeader from './components/PageHeader.vue'
-import ContextMenu from './components/ContextMenu.vue'
 import OverviewView from './views/OverviewView.vue'
 import ItemsView from './views/ItemsView.vue'
 import ShoppingView from './views/ShoppingView.vue'
@@ -51,8 +49,8 @@ const workspaceStyle = computed(() => (
 ))
 let poll = null
 
-// Links inside entries and chats belong to the web: they open in the system
-// browser and must not bubble up to a row that opens the editor. The listener
+// Links inside entries and chats belong to the web: they open in a new tab
+// and must not bubble up to a row that opens the editor. The listener
 // runs in the capture phase, so the link wins over every row handler.
 function onDocumentClick(event) {
   const link = event.target?.closest?.('a.ext-link')
@@ -105,7 +103,6 @@ onUnmounted(() => {
 
 <template>
   <div v-if="store.bootstrap" class="app-shell">
-    <TitleBar/>
     <div class="app-body">
       <SidebarView/>
       <!-- The workspace between the sidebars: list, editor and
@@ -126,7 +123,6 @@ onUnmounted(() => {
       <RightSidebarView/>
     </div>
     <ToastStack/>
-    <ContextMenu/>
   </div>
   <div v-else class="loading">GUPPI…</div>
 </template>

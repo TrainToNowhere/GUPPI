@@ -2,10 +2,10 @@
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import Icon from './Icon.vue'
 
-// A dropdown that replaces the native <select>. The native one looked broken
-// in the webview: the popup overlapped the field, cut labels off and had no
-// icons. This one floats above everything, keeps the width of the field and
-// renders groups, icons and counters.
+// A dropdown that replaces the native <select>, whose popup cannot show icons
+// or counters and is drawn differently by every browser. This one floats above
+// everything, keeps the width of the field and renders groups, icons and
+// counters.
 //
 // options: [{ value, label, group?, icon? }]
 const props = defineProps({

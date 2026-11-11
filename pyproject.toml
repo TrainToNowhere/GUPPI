@@ -12,10 +12,9 @@ dependencies = [
     # AES-256-GCM for the encrypted chat sync (services/mail_sync.py). SMTP
     # and IMAP themselves come from the standard library.
     "cryptography>=42",
-    # The desktop shell and the local API behind the Vue frontend.
+    # The local API behind the Vue frontend, opened in the system browser.
     "fastapi>=0.115",
     "uvicorn>=0.30",
-    "pywebview>=5.0",
     "python-multipart>=0.0.9",
     # Web research (Recherche) needs a search backend and an HTTP client.
     "requests>=2.31",
