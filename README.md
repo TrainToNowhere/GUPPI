@@ -70,7 +70,8 @@ next to them.
   of each priority (high, medium, low), reminders, what came in today and what was finished today. An empty card keeps
   its place, and a long list scrolls inside its card. The
   reminders put entries that have sat undated and undone for three weeks first ("open for 5 weeks"), then a daily pick
-  of open tasks, ideas and goals; each answers with done, later (seven days) or archive.
+  of open tasks, ideas and goals; each answers with done, later (seven days) or archive. Later only takes an entry out
+  of the reminders: a task due today or overdue stays in its card.
 - **Calendar** — its own page in the sidebar, one calendar month with a row per week. ‹ › turn a month, *This month*
   comes back; the days of the neighbouring months are dimmed. An appointment opened from the search or a chat badge
   lands in its month.

@@ -157,7 +157,8 @@ def list_today(now: datetime | None = None) -> dict[str, list[Item]]:
                     Item.done.is_(False),
                     Item.due_at.is_not(None),
                     Item.due_at <= end_of_day,
-                    or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),
+                    # No snooze filter: "later" in the reminders answers the
+                    # reminder, it does not move the due date.
                 )
                 .order_by(Item.due_at)
             ).all()

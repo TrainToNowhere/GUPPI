@@ -171,7 +171,7 @@
     --tile-border-w: var(--border-w);
     --tile-border-color: var(--border-soft);
     --tile-radius: var(--r-md);
-    --tile-shadow: none;
+    --tile-shadow: var(--shadow-sm);
     --tile-pad-x: var(--s6);
     --tile-pad-y: var(--s4);
     --tile-gap: var(--s4); /* gap between two tiles */
