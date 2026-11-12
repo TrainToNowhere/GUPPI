@@ -1,23 +1,24 @@
-/* Overview: six cards in two rows of three — what today holds. */
+/* Overview: nine cards in three rows of three — what today holds. */
 .today-page {
     width: 100%;
 }
 
 /* Three equal columns (4 of 12 each); the second row starts by itself. Every
    card of a row is as tall as the tallest, and a long list scrolls inside
-   its card, so the second row never slides below the edge. */
+   its card, so the rows never slide below the edge. */
 .today-cards {
     --tile-cols: 12;
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(15rem, 1fr));
     height: 100%;
 }
 
-/* The two rows share the height of the page 50:50; the page scrolls no
-   more, a long list scrolls inside its card. */
+/* The three rows share the height of the page, but never get smaller than
+   a card can read; below that the page scrolls. A long list scrolls inside
+   its card. */
 .content-scroll.fill-scroll {
     grid-template-rows: minmax(0, 1fr);
     align-content: stretch;
-    overflow: hidden;
+    overflow-y: auto;
 }
 
 .today-cards > * {

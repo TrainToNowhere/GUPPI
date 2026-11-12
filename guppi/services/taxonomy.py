@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import re
 
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType, Setting
 from guppi.i18n import t
 from guppi.services import settings
 
@@ -32,6 +34,10 @@ CATEGORISED_TYPES = frozenset({"TASK", "IDEA", "GOAL", "NOTE"})
 MAX_CATEGORY_LENGTH = 200
 # Every category lengthens the prompt and the output grammar of each capture.
 MAX_CATEGORIES = 50
+# Stored when the last category was deleted: an empty setting means "never
+# customised" and yields the default list, so "no categories" needs a value of
+# its own. No real name can collide with it — its slug is empty.
+NO_CATEGORIES = "-"
 
 # An entry with twenty tags is a tag soup, not an entry.
 MAX_TAGS = 6
@@ -70,6 +76,8 @@ def categories() -> list[str]:
     until then the default list of the interface language.
     """
     stored = settings.get("categories") or t("taxonomy.categories.default")
+    if stored.strip() == NO_CATEGORIES:
+        return []
     return [line.strip() for line in stored.splitlines() if line.strip()]
 
 
@@ -114,6 +122,38 @@ def add_category(name: str) -> str:
         raise ValueError(f"the list holds at most {MAX_CATEGORIES} categories")
     settings.set("categories", "\n".join([*categories(), cleaned]))
     return cleaned
+
+
+def delete_category(name: str) -> list[str]:
+    """Take a category off the list and return the list that remains.
+
+    Entries filed under it lose their category and show up as "Unsortiert" —
+    deleting a name must not leave entries pointing at a group that no longer
+    exists. Only the types filed under the list are touched; a shopping item's
+    list name or an appointment's category with the same text is free text. The
+    remaining list is stored whole (the defaults included, as in `add_category`),
+    in the same transaction as the cleared entries. Raises KeyError when the
+    name is not on the list.
+    """
+    existing = resolve_category(name)
+    if existing is None:
+        raise KeyError(name)
+    remaining = [entry for entry in categories() if slug(entry) != slug(existing)]
+    with session() as s:
+        row = s.get(Setting, "categories")
+        value = "\n".join(remaining) or NO_CATEGORIES
+        if row is None:
+            s.add(Setting(key="categories", value=value))
+        else:
+            row.value = value
+        # Compared by slug like resolve_category, so "arbeit" and "Arbeit" are one.
+        for item in s.query(Item).filter(
+            Item.type.in_([ItemType[kind] for kind in CATEGORISED_TYPES]),
+            Item.category.is_not(None),
+        ):
+            if slug(item.category) == slug(existing):
+                item.category = None
+    return remaining
 
 
 def ensure_category(

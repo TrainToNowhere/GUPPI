@@ -17,7 +17,9 @@ next to them.
   app guarantees them (services/taxonomy.py) and folds a new spelling onto the one already in use, so filtering does not
   fragment. **Tasks, ideas, goals and notes are filed under a short list of general categories** (Arbeit, Software & IT,
   KI, Gesundheit, Wissen, Politik & Gesellschaft, Finanzen & Recht, Haushalt & Wohnen, Freizeit, Persönliches — the
-  `categories` setting, one per line, extendable from the editor with "Neue Kategorie …"). The model's output is
+  `categories` setting, one per line, extendable from the editor with "Neue Kategorie …" and deletable there with the
+  bin next to each name — the entries filed under a deleted category lose it and stand under "Unsortiert"). The model's
+  output is
   restricted to that list or null (llm/schemas.parsed_items_schema); an entry no category fits stands under
   "Unsortiert", and the last sentence of the chat answer names it. Every list view groups its entries by category in
   folding sections, like the shopping lists — folded at first, an opened one marked across the whole tile; the finer
@@ -64,8 +66,9 @@ next to them.
   mailbox. Configured under Settings → Chat sync via email; off by default. A sync reports in the sidebar when it moved
   entries or failed — a manual one always, an automatic one only when there is something to say.
 - **Review** — a Markdown report of what happened, for a status meeting or a standup.
-- **Overview** — today at a glance, in six cards: today's appointments, tasks due today, overdue tasks, reminders, what
-  came in today and what was finished today. An empty card keeps its place, and a long list scrolls inside its card. The
+- **Overview** — today at a glance, in nine cards: today's appointments, tasks due today, overdue tasks, reminders, what
+  came in today, what was finished today, and the open tasks of each priority (high, medium, low). An empty card keeps
+  its place, and a long list scrolls inside its card. The
   reminders put entries that have sat undated and undone for three weeks first ("open for 5 weeks"), then a daily pick
   of open tasks, ideas and goals; each answers with done, later (seven days) or archive.
 - **Calendar** — its own page in the sidebar, one calendar month with a row per week. ‹ › turn a month, *This month*
@@ -89,9 +92,11 @@ next to them.
   diarization model, because the two channels already are the two sides of the call. Over speakers the microphone hears
   the other side too; that copy is subtracted from the microphone track before transcription, so nobody's sentence is
   written down twice — not even half of it under the wrong speaker.
-- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list down to the
-  four filter chips, each carrying its count, and what is ticked off stays under "Erledigt", newest first, until you
-  archive it. A priority is a badge in the accent / warning / neutral tone of its level, so "hoch" is seen before the
+- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list and show the
+  open entries; what is ticked off is found through the search. The five lists (shopping included) share one
+  "Backlog" entry in the sidebar, which opens the list used last; the button on the left of a list's header slides out
+  the five lists to switch between them. A priority is a badge in the accent / warning / neutral tone of its level, so
+  "hoch" is seen before the
   title is read. Appointments get a week grid where entries sharing an hour split the column between them, and every
   block carries the ✕ that deletes that one appointment (with an Undo in the message). Recurring entries roll on their
   own, and a series is projected into the week agenda for a rolling year ahead — one virtual occurrence per matching

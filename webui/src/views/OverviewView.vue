@@ -7,16 +7,27 @@ import AppointmentRow from '../components/AppointmentRow.vue'
 import Icon from '../components/Icon.vue'
 
 // The overview answers at a glance what today holds: appointments, tasks due
-// and overdue, the reminders, and what came in and was finished today. Six
-// cards in two rows; an empty card keeps its place, so the layout stays put.
+// and overdue, the reminders, what came in and was finished today, and the
+// open tasks of each priority (high, medium, low). Nine cards in three rows
+// of three; an empty card keeps its place, so the layout stays put.
 const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: []})
+// All open tasks, grouped by priority in the three priority cards.
+const openTasks = ref([])
+const priorities = [
+  {key: 'HIGH', ring: 5},
+  {key: 'MEDIUM', ring: 3},
+  {key: 'LOW', ring: 1},
+]
 // "Today" is taken on every load: an overview left open past midnight must
 // not keep counting with yesterday.
 const todayKey = ref(localIso(new Date()).slice(0, 10))
 
 async function load() {
   try {
-    const [today, selection] = await Promise.all([api('/api/today'), api('/api/selection')])
+    const [today, selection, tasks] = await Promise.all([
+      api('/api/today'), api('/api/selection'), api('/api/items?type=TASK&filter=open'),
+    ])
+    openTasks.value = tasks.items || []
     todayKey.value = localIso(new Date()).slice(0, 10)
     data.value = {...today, selection: selection.items || []}
     setPage({title: t('nav.today'), subtitle: longDate()})
@@ -33,6 +44,9 @@ const overdue = computed(() => (data.value.tasks || [])
     .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at))))
 const createdToday = computed(() => [...(data.value.created_today || [])]
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))))
+const byPriority = computed(() => Object.fromEntries(priorities.map(({key}) => [
+  key, openTasks.value.filter(item => !item.done && item.priority === key),
+])))
 const doneToday = computed(() => data.value.done_today || [])
 
 function taskTime(item) {
@@ -87,7 +101,7 @@ watch(() => store.dataTick, load)
   <div class="today-page tile-grid today-cards">
     <section class="tile tile--flush today-card">
       <header class="tile-head today-card-head">
-        <span class="tile-icon"><Icon :size="18" name="calendar"/></span>
+        <span class="tile-icon icon-ring icon-ring--2"><Icon :size="16" name="calendar"/></span>
         <span class="tile-title today-card-title">{{ t('today.appointments') }}</span>
         <span class="count-badge">{{ appointments.length }}</span>
       </header>
@@ -102,7 +116,7 @@ watch(() => store.dataTick, load)
 
     <section class="tile tile--flush today-card">
       <header class="tile-head today-card-head">
-        <span class="tile-icon"><Icon :size="18" name="tasks"/></span>
+        <span class="tile-icon icon-ring icon-ring--3"><Icon :size="16" name="tasks"/></span>
         <span class="tile-title today-card-title">{{ t('today.tasks') }}</span>
         <span class="count-badge">{{ dueToday.length }}</span>
       </header>
@@ -124,7 +138,7 @@ watch(() => store.dataTick, load)
 
     <section :class="{ 'tile--alert': overdue.length }" class="tile tile--flush today-card">
       <header class="tile-head today-card-head">
-        <span class="tile-icon"><Icon :size="18" name="warning"/></span>
+        <span class="tile-icon icon-ring icon-ring--5"><Icon :size="16" name="warning"/></span>
         <span class="tile-title today-card-title">{{ t('today.overdue') }}</span>
         <span class="count-badge">{{ overdue.length }}</span>
       </header>
@@ -148,7 +162,7 @@ watch(() => store.dataTick, load)
          open tasks, ideas and goals — with three answers each. -->
     <section class="tile tile--flush today-card">
       <header class="tile-head today-card-head">
-        <span class="tile-icon"><Icon :size="18" name="bell"/></span>
+        <span class="tile-icon icon-ring icon-ring--4"><Icon :size="16" name="bell"/></span>
         <span class="tile-title today-card-title">{{ t('selection.title') }}</span>
         <span class="count-badge">{{ data.selection.length }}</span>
       </header>
@@ -173,7 +187,7 @@ watch(() => store.dataTick, load)
 
     <section class="tile tile--flush today-card">
       <header class="tile-head today-card-head">
-        <span class="tile-icon"><Icon :size="18" name="plus"/></span>
+        <span class="tile-icon icon-ring icon-ring--6"><Icon :size="16" name="plus"/></span>
         <span class="tile-title today-card-title">{{ t('today.created') }}</span>
         <span class="count-badge">{{ createdToday.length }}</span>
       </header>
@@ -193,7 +207,7 @@ watch(() => store.dataTick, load)
 
     <section class="tile tile--flush today-card">
       <header class="tile-head today-card-head">
-        <span class="tile-icon"><Icon :size="18" name="check"/></span>
+        <span class="tile-icon icon-ring icon-ring--1"><Icon :size="16" name="check"/></span>
         <span class="tile-title today-card-title">{{ t('today.done') }}</span>
         <span class="count-badge">{{ doneToday.length }}</span>
       </header>
@@ -207,6 +221,29 @@ watch(() => store.dataTick, load)
           </div>
         </div>
         <div v-else class="today-card-empty">{{ t('today.card.none') }}</div>
+      </div>
+    </section>
+
+    <section v-for="priority in priorities" :key="priority.key" class="tile tile--flush today-card">
+      <header class="tile-head today-card-head">
+        <span :class="`icon-ring--${priority.ring}`" class="tile-icon icon-ring"><Icon :size="16" name="tasks"/></span>
+        <span class="tile-title today-card-title">{{ t(`today.priority.${priority.key}`) }}</span>
+        <span class="count-badge">{{ byPriority[priority.key].length }}</span>
+      </header>
+      <div class="tile-body">
+        <div v-if="byPriority[priority.key].length" class="today-card-list">
+          <div v-for="item in byPriority[priority.key]" :key="item.id" class="today-card-item"
+               @click="open(item, $event)">
+            <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox"
+                   @change="toggleDone(item, $event.target.checked)" @click.stop>
+            <div class="today-card-body">
+              <div class="today-card-item-title">{{ item.title }}</div>
+              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
+            </div>
+            <span class="today-card-time">{{ item.due_at ? dateOnly(item.due_at).slice(0, 5) : '' }}</span>
+          </div>
+        </div>
+        <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>
       </div>
     </section>
   </div>

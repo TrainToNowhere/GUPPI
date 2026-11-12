@@ -321,3 +321,8 @@
         margin-right: var(--s1);
     }
 }
+
+/* The "this month" button in the page header keeps a visible border. */
+.btn.ghost.month-today {
+    border-color: var(--border);
+}

@@ -1,13 +1,12 @@
 /* Tiles: the shared tile primitive, its variants, head/body parts and the
    20-column tile grid. */
 /* All tiles in the app share the same structure. The primitives read
-   surface, border, radius, spacing and title from the --tile-* variables. A
+   surface, radius, spacing and title from the --tile-* variables. A
    variant changes these variables; only the borderless variants set the
    padding to zero themselves. */
 .tile {
     min-width: 0;
     background: var(--tile-bg);
-    border: var(--tile-border-w) solid var(--tile-border-color);
     border-radius: var(--tile-radius);
     box-shadow: var(--tile-shadow);
     padding: var(--tile-pad-y) var(--tile-pad-x);
@@ -27,7 +26,6 @@
 /* Settings and guide: content without surface and without border. */
 .tile--frameless {
     --tile-bg: transparent;
-    --tile-border-w: 0;
     --tile-radius: 0;
     --tile-shadow: none;
     padding: 0;
@@ -41,13 +39,13 @@
     padding: 0;
 }
 
+/* No border: an alert tile shows a faint red tint instead. */
 .tile--alert {
-    --tile-border-color: var(--error-line);
+    --tile-bg: color-mix(in srgb, var(--error) 8%, var(--surface));
 }
 
 .tile--bare {
     --tile-bg: transparent;
-    --tile-border-w: 0;
     --tile-shadow: none;
 }
 
@@ -78,7 +76,54 @@
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    color: var(--accent-300);
+}
+
+/* A colored icon in a round frame: tile heads and page headers. The color
+   comes from one of the data colors via --icon-color (modifiers below), so a
+   page or tile keeps the same color wherever its icon appears. */
+.icon-ring {
+    --icon-color: var(--accent-300);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2em;
+    height: 2em;
+    border: 0.125rem solid var(--icon-color);
+    border-radius: 50%;
+    color: var(--icon-color);
+}
+
+.icon-ring--1 {
+    --icon-color: var(--data-1);
+}
+
+.icon-ring--2 {
+    --icon-color: var(--data-2);
+}
+
+.icon-ring--3 {
+    --icon-color: var(--data-3);
+}
+
+.icon-ring--4 {
+    --icon-color: var(--data-4);
+}
+
+.icon-ring--5 {
+    --icon-color: var(--data-5);
+}
+
+.icon-ring--6 {
+    --icon-color: var(--data-6);
+}
+
+.icon-ring--7 {
+    --icon-color: var(--data-7);
+}
+
+.icon-ring--8 {
+    --icon-color: var(--data-8);
 }
 
 .tile-title {

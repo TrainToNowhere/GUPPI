@@ -88,6 +88,14 @@ export async function addCategory(name) {
     return category
 }
 
+// Take a category off the list. Entries filed under it lose it on the
+// backend, so open lists reload.
+export async function deleteCategory(name) {
+    await api(`/api/categories/${encodeURIComponent(name)}`, {method: 'DELETE'})
+    await loadCategories()
+    refreshCurrent()
+}
+
 export async function updateCounts() {
     try {
         store.counts = await api('/api/counts')

@@ -3,6 +3,7 @@ import {computed, nextTick, onMounted, onUnmounted, reactive, ref, watch} from '
 import {
   addCategory,
   closeEditor,
+  deleteCategory,
   loadCategories,
   notify,
   openEditor,
@@ -106,10 +107,22 @@ const categoryOptions = computed(() => {
   if (current && !names.includes(current)) names.push(current)
   return [
     {value: '', label: t('taxonomy.category.none')},
-    ...names.map(name => ({value: name, label: name})),
+    ...names.map(name => ({value: name, label: name, deletable: store.categories.includes(name)})),
     {value: NEW_CATEGORY, label: t('item.category.new')},
   ]
 })
+
+async function removeCategory(name) {
+  if (!confirm(t('category.delete.confirm', {name}))) return
+  try {
+    await deleteCategory(name)
+  } catch (error) {
+    notify(error.message, 'error')
+    return
+  }
+  if (form.category === name) form.category = ''
+  notify(t('category.deleted', {name}))
+}
 // One date of a series, opened from the calendar with "only this date": the
 // form shows that date, and saving changes it alone, not the series.
 const occurrence = computed(() => store.editor?.occurrence || null)
@@ -370,7 +383,8 @@ async function convert() {
       <div :data-tip="t('item.category')"
            class="tip editor-meta-field item-detail-meta-field item-detail-meta-field-category">
         <template v-if="formIsCategorised">
-          <DropdownSelect v-model="form.category" :aria-label="t('item.category')" :options="categoryOptions"/>
+          <DropdownSelect v-model="form.category" :aria-label="t('item.category')" :delete-label="t('category.delete')"
+                          :options="categoryOptions" @delete="removeCategory"/>
           <input v-if="form.category === NEW_CATEGORY" v-model="newCategory" :aria-label="t('item.category.new')"
                  :placeholder="t('item.category.new.placeholder')" maxlength="200">
         </template>

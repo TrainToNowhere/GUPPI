@@ -114,3 +114,45 @@ def test_changing_type_and_category_together_checks_against_the_new_type():
     assert refused.status_code == 422
     assert accepted.status_code == 200
     assert items_service.get(item.id).category == "Haushalt & Wohnen"
+
+
+def test_deleting_a_category_removes_it_and_clears_the_categorised_entries():
+    client = _client()
+    first = taxonomy.categories()[0]
+    other = taxonomy.categories()[1]
+    kept = items_service.create(type=ItemType.NOTE, title="a", category=other, tags=["a"])
+    ids = [
+        items_service.create(type=kind, title="a", category=first, tags=["a"]).id
+        for kind in (ItemType.TASK, ItemType.IDEA, ItemType.GOAL, ItemType.NOTE)
+    ]
+    shopping = items_service.create(type=ItemType.SHOPPING_ITEM, title="Milch", category=first, tags=["milch"])
+    appointment = items_service.create(type=ItemType.APPOINTMENT, title="Termin", category=first, tags=["termin"])
+
+    response = client.delete(f"/api/categories/{first.lower()}")
+
+    assert response.status_code == 200
+    assert first not in response.json()["categories"]
+    assert response.json()["categories"] == client.get("/api/categories").json()["categories"]
+    assert len(response.json()["categories"]) == 9
+    assert all(items_service.get(item_id).category is None for item_id in ids)
+    assert items_service.get(kept.id).category == other
+    assert items_service.get(shopping.id).category == first
+    assert items_service.get(appointment.id).category == first
+
+
+def test_deleting_an_unknown_category_is_a_404():
+    client = _client()
+    assert client.delete("/api/categories/Stadtwerke").status_code == 404
+    assert len(client.get("/api/categories").json()["categories"]) == 10
+
+
+def test_deleting_the_last_category_leaves_an_empty_list():
+    """An empty setting means "default list", so an empty list is stored as a
+    marker of its own — and adding one afterwards starts a fresh list."""
+    client = _client()
+    for name in taxonomy.categories():
+        assert client.delete(f"/api/categories/{name}").status_code == 200
+
+    assert client.get("/api/categories").json()["categories"] == []
+    assert client.post("/api/categories", json={"name": "Garten"}).json() == {"category": "Garten"}
+    assert client.get("/api/categories").json()["categories"] == ["Garten"]

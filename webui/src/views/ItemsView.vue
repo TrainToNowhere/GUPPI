@@ -27,8 +27,6 @@ const info = computed(() => ({
   NOTE: {subtitle: 'wiki.subtitle', newKey: 'wiki.new', nav: 'nav.wiki'},
 }[props.kind]))
 
-const filterKeys = computed(() => props.kind === 'NOTE' ? [] : ['open', 'today', 'done', 'all'])
-const filter = computed(() => store.filters[props.kind] || 'open')
 // The header badge counts the open entries in this view — the number that
 // still needs attention, not every entry ever created.
 const openCount = computed(() => counts.value.open ?? items.value.filter(item => !item.done).length)
@@ -66,7 +64,7 @@ function groupCount(list) {
 }
 
 async function load() {
-  const params = new URLSearchParams({type: props.kind, filter: filter.value})
+  const params = new URLSearchParams({type: props.kind, filter: 'open'})
   const data = await api(`/api/items?${params}`)
   items.value = data.items
   counts.value = data.counts
@@ -85,11 +83,6 @@ async function load() {
       behavior: 'smooth'
     })
   }
-}
-
-function setFilter(key) {
-  store.filters[props.kind] = key;
-  load()
 }
 
 async function toggleDone(item, done) {
@@ -121,11 +114,6 @@ watch(() => store.dataTick, load)
 
 <template>
   <div class="page-fill list-page">
-    <div v-if="filterKeys.length" class="filters">
-      <button v-for="key in filterKeys" :key="key" :class="{ active: filter === key }" class="chip"
-              @click="setFilter(key)">{{ t(`tasks.filter.${key}`, {n: counts[key] ?? 0}) }}
-      </button>
-    </div>
     <section class="list-pane">
       <div v-if="!items.length" class="empty">
         <div class="empty-illust">○</div>
@@ -145,7 +133,7 @@ watch(() => store.dataTick, load)
                  :class="{ focused: store.focusItemId === item.id, selected: store.editor?.open && store.editor.item?.id === item.id, 'no-checkbox': item.type === 'NOTE' }"
                  :data-item-id="item.id" class="linear-row" draggable="true" @click="open(item, $event)"
                  @dragend="drag.end" @dragstart="drag.start(item, $event)">
-              <input :aria-label="t('item.done')" :checked="item.done" :disabled="item.type === 'NOTE'" class="checkbox"
+              <input v-if="item.type !== 'NOTE'" :aria-label="t('item.done')" :checked="item.done" class="checkbox"
                      type="checkbox" @change="toggleDone(item, $event.target.checked)" @click.stop>
               <div class="linear-row-body">
                 <div class="linear-row-title">

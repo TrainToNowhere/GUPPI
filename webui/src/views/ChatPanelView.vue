@@ -90,7 +90,7 @@ onBeforeUnmount(() => {
   <section ref="chatPanel" class="tile tile--shell chat-panel">
     <div :title="t('chat.panel.resize')" class="chat-resizer" @mousedown="onPointerDown"></div>
     <div class="tile-head chat-panel-head">
-      <span class="page-title-icon"><Icon :size="22" name="chat"/></span>
+      <span class="page-title-icon icon-ring icon-ring--8"><Icon :size="20" name="chat"/></span>
       <h2 class="tile-title tile-title--flex chat-panel-title">{{ t('nav.chat') }}</h2>
       <button :title="t('chat.clear')" class="icon-btn" @click="clear">
         <Icon :size="19" name="trash"/>

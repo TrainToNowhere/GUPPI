@@ -85,10 +85,6 @@
     flex: 0 0 auto;
 }
 
-.linear-row.no-checkbox .checkbox {
-    visibility: hidden;
-}
-
 .linear-row-body {
     flex: 1;
     min-width: 0;

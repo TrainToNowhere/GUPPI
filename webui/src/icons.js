@@ -8,6 +8,8 @@ export const ICONS = {
     ideas: '<path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.8.7-1.5 1.6-1.5 2.5h-4c0-.9-.7-1.8-1.5-2.5Z"/>',
     goals: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     wiki: '<path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1-2-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    // Nested list (Lucide list-tree): the Backlog entry that holds the five lists.
+    backlog: '<path d="M21 12h-8M21 6H8M21 18h-8M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>',
     inference: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 10l2-2 2 3 3-4 3 3"/>',
     // The statistics page: bars of different height — the dashboard the user
     // opens to count things, not to watch a model run.

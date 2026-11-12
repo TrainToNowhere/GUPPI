@@ -165,6 +165,21 @@
     white-space: nowrap;
 }
 
+.dropdown-item-delete {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: .25rem;
+    border-radius: var(--r-sm);
+    color: var(--text-faint);
+    cursor: pointer;
+}
+
+.dropdown-item-delete:hover {
+    background: var(--hover);
+    color: var(--error);
+}
+
 .dropdown-badge {
     flex: 0 0 auto;
     min-width: 1.125rem;

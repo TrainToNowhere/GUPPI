@@ -7,7 +7,9 @@ import Icon from './Icon.vue'
 // everything, keeps the width of the field and renders groups, icons and
 // counters.
 //
-// options: [{ value, label, group?, icon? }]
+// options: [{ value, label, group?, icon?, deletable? }]; a deletable option
+// shows a small delete button that emits `delete` with its value and does not
+// select the option.
 const props = defineProps({
   options: {type: Array, required: true},
   modelValue: {type: [String, Number], default: ''},
@@ -19,8 +21,9 @@ const props = defineProps({
   ariaLabel: {type: String, default: ''},
   title: {type: String, default: ''},
   minWidth: {type: Number, default: 0},
+  deleteLabel: {type: String, default: ''},
 })
-const emit = defineEmits(['update:modelValue', 'change'])
+const emit = defineEmits(['update:modelValue', 'change', 'delete'])
 
 const open = ref(false)
 const triggerEl = ref(null)
@@ -75,6 +78,11 @@ function select(value) {
   if (same(value, props.modelValue)) return
   emit('update:modelValue', value)
   emit('change', value)
+}
+
+function remove(option) {
+  open.value = false
+  emit('delete', option.value)
 }
 
 function onDocumentPointerDown(event) {
@@ -164,6 +172,10 @@ onBeforeUnmount(() => {
             <span class="dropdown-item-label">{{ option.label }}</span>
             <Icon v-if="same(option.value, modelValue)" :size="14" name="check"/>
             <span v-if="counts[option.value]" class="dropdown-badge">{{ counts[option.value] }}</span>
+            <span v-if="option.deletable" :aria-label="deleteLabel || undefined" :title="deleteLabel || undefined"
+                  class="dropdown-item-delete" role="button" @click.stop.prevent="remove(option)">
+              <Icon :size="14" name="trash"/>
+            </span>
           </button>
         </template>
       </div>

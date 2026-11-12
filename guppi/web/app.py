@@ -427,6 +427,13 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
+    @app.delete("/api/categories/{name}")
+    def delete_category(name: str):
+        try:
+            return {"categories": taxonomy.delete_category(name)}
+        except KeyError as error:
+            raise HTTPException(404, f"not on the category list: {name}") from error
+
     @app.get("/api/items")
     def list_items(type: str, filter: str = "open", query: str = ""):
         kind = _item_type(type)

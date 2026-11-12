@@ -303,38 +303,101 @@ body.resizing-chat * {
     font-size: var(--fs-xl);
 }
 
+/* The parts sit in fixed columns, so a missing one (the list switch, the
+   actions, the count) leaves its column empty instead of shifting the rest:
+   switch | icon | title | actions (takes the free width) | subtitle | count. */
 .page-header {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, max-content) minmax(0, 1fr) minmax(0, auto) auto;
     align-items: center;
-    gap: var(--grid-gap-sm);
-    padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom);
+    column-gap: var(--grid-gap-sm);
+    position: relative;
+    padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) 0;
     background: var(--bg);
     border-bottom: var(--border-w) solid var(--border-soft);
 }
 
+/* Icon and title are grid items of the header themselves. */
 .page-title-row {
-    flex: 0 1 auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: .625rem;
+    display: contents;
 }
 
 .page-title-icon {
-    color: var(--accent-300);
-    display: inline-flex;
-    flex: 0 0 auto;
+    grid-column: 2;
+    /* The ring is 2em wide, the icon (20px) sits inside it. */
+    font-size: 1.125rem;
+    margin-right: calc(.625rem - var(--grid-gap-sm));
 }
 
 .page-title {
+    grid-column: 3;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
+/* The switch between the five lists: a toggle at the left edge and a panel
+   that slides out to the right of it, over the title. */
+.page-switch {
+    grid-column: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.page-switch-toggle svg {
+    transition: transform var(--dur-fast) var(--ease);
+}
+
+.page-switch-toggle.open svg {
+    transform: rotate(180deg);
+}
+
+.page-switch-panel {
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    margin-left: var(--s1);
+    padding: var(--s1);
+    border: var(--border-w) solid var(--border-soft);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    box-shadow: var(--tile-shadow, none);
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-.75rem, -50%);
+    clip-path: inset(0 100% 0 0);
+    transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease),
+    clip-path var(--dur-fast) var(--ease), visibility 0s var(--dur-fast);
+}
+
+.page-switch-panel.open {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(0, -50%);
+    clip-path: inset(0 0 0 0);
+    transition-delay: 0s;
+}
+
+.page-switch-item {
+    border-radius: var(--r-pill);
+}
+
+.page-switch-item.active {
+    background: var(--accent-surface);
+    color: var(--text-on-accent);
+}
+
 .page-subtitle {
-    margin-left: auto;
-    max-width: var(--size-50);
+    grid-column: 5;
+    justify-self: end;
+    /* Its own grid column already limits the width. */
+    max-width: 100%;
     color: var(--text-muted);
     font-size: var(--fs-lg);
     text-align: right;
@@ -355,7 +418,8 @@ body.resizing-chat * {
     font-weight: var(--fw-semibold);
     font-variant-numeric: tabular-nums;
     line-height: var(--lh-badge);
-    flex: 0 0 auto;
+    grid-column: 6;
+    margin-left: var(--grid-gap-sm);
 }
 
 /* The content area scrolls — the pages themselves are grids. */
@@ -476,13 +540,11 @@ body.resizing-chat * {
     visibility: visible;
 }
 
-.page-header .page-subtitle {
-    margin-left: 0;
-}
 
 /* Controls a view puts into its header (the calendar's month paging). */
 .page-actions {
-    margin-left: auto;
+    grid-column: 4;
+    justify-self: end;
     display: flex;
     align-items: center;
 }

@@ -73,8 +73,8 @@
      The accent color alone can only distinguish one series. The dashboard
      needs more: every category, type and data stream gets its own color.
      Order = order of assignment, so a type keeps the same color everywhere. */
-    --data-1: #6ea8fe; /* blue */
-    --data-2: #79d6a0; /* green */
+    --data-1: #79d6a0; /* blue */
+    --data-2: #6ea8fe; /* green */
     --data-3: #e0a458; /* amber */
     --data-4: #c792ea; /* violet */
     --data-5: #f28b82; /* coral */

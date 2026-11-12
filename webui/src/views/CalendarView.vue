@@ -146,7 +146,7 @@ watch(() => store.monthStart, load)
                   @click="shift(1)">›
           </button>
         </div>
-        <button class="btn ghost small" @click="goToday">{{ t('month.this') }}</button>
+        <button class="btn ghost small month-today" @click="goToday">{{ t('month.this') }}</button>
       </div>
     </Teleport>
     <section class="tile tile--flush tile--bare calendar-month">
