@@ -7,8 +7,8 @@ import AppointmentRow from '../components/AppointmentRow.vue'
 import Icon from '../components/Icon.vue'
 
 // The overview answers at a glance what today holds: appointments, tasks due
-// and overdue, the reminders, what came in and was finished today, and the
-// open tasks of each priority (high, medium, low). Nine cards in three rows
+// and overdue, the open tasks of each priority (high, medium, low), the
+// reminders, and what came in and was finished today. Nine cards in three rows
 // of three; an empty card keeps its place, so the layout stays put.
 const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: []})
 // All open tasks, grouped by priority in the three priority cards.
@@ -158,6 +158,29 @@ watch(() => store.dataTick, load)
       </div>
     </section>
 
+    <section v-for="priority in priorities" :key="priority.key" class="tile tile--flush today-card">
+      <header class="tile-head today-card-head">
+        <span :class="`icon-ring--${priority.ring}`" class="tile-icon icon-ring"><Icon :size="16" name="tasks"/></span>
+        <span class="tile-title today-card-title">{{ t(`today.priority.${priority.key}`) }}</span>
+        <span class="count-badge">{{ byPriority[priority.key].length }}</span>
+      </header>
+      <div class="tile-body">
+        <div v-if="byPriority[priority.key].length" class="today-card-list">
+          <div v-for="item in byPriority[priority.key]" :key="item.id" class="today-card-item"
+               @click="open(item, $event)">
+            <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox"
+                   @change="toggleDone(item, $event.target.checked)" @click.stop>
+            <div class="today-card-body">
+              <div class="today-card-item-title">{{ item.title }}</div>
+              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
+            </div>
+            <span class="today-card-time">{{ item.due_at ? dateOnly(item.due_at).slice(0, 5) : '' }}</span>
+          </div>
+        </div>
+        <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>
+      </div>
+    </section>
+
     <!-- The reminders: entries open for weeks first, then the day's pick of
          open tasks, ideas and goals — with three answers each. -->
     <section class="tile tile--flush today-card">
@@ -221,29 +244,6 @@ watch(() => store.dataTick, load)
           </div>
         </div>
         <div v-else class="today-card-empty">{{ t('today.card.none') }}</div>
-      </div>
-    </section>
-
-    <section v-for="priority in priorities" :key="priority.key" class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span :class="`icon-ring--${priority.ring}`" class="tile-icon icon-ring"><Icon :size="16" name="tasks"/></span>
-        <span class="tile-title today-card-title">{{ t(`today.priority.${priority.key}`) }}</span>
-        <span class="count-badge">{{ byPriority[priority.key].length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="byPriority[priority.key].length" class="today-card-list">
-          <div v-for="item in byPriority[priority.key]" :key="item.id" class="today-card-item"
-               @click="open(item, $event)">
-            <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox"
-                   @change="toggleDone(item, $event.target.checked)" @click.stop>
-            <div class="today-card-body">
-              <div class="today-card-item-title">{{ item.title }}</div>
-              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
-            </div>
-            <span class="today-card-time">{{ item.due_at ? dateOnly(item.due_at).slice(0, 5) : '' }}</span>
-          </div>
-        </div>
-        <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>
       </div>
     </section>
   </div>

@@ -1,8 +1,9 @@
-"""Entry point: FastAPI on a fixed local port, the app opens in the system browser.
+"""Entry point: FastAPI on a fixed local port; the terminal names the address
+to open in the system browser.
 
 The worker lock inside the runtime guarantees that only one process works the
-capture queue even if the app is started twice; a second start opens the
-running app in the browser instead.
+capture queue even if the app is started twice; a second start names the
+address of the running app instead.
 """
 
 from __future__ import annotations
@@ -13,7 +14,6 @@ import socket
 import threading
 import time
 import urllib.request
-import webbrowser
 from pathlib import Path
 
 from guppi import paths
@@ -68,7 +68,6 @@ def run(debug: bool = False, port: int = DEFAULT_PORT) -> None:
         url = _running_url()
         if url:
             print(f"GUPPI is already running: {url}")
-            webbrowser.open(url)
         else:
             print("GUPPI is already running.")
         return
@@ -99,11 +98,10 @@ def run(debug: bool = False, port: int = DEFAULT_PORT) -> None:
         print("The web API did not start — see the log file.")
         server.should_exit = True
         return
-    # Written down so that a second start can open the running app.
+    # Written down so that a second start can name the running app.
     _url_file().write_text(url, encoding="utf-8")
     print(f"GUPPI frontend: {url}", flush=True)
 
-    webbrowser.open(url)
     try:
         while thread.is_alive():
             time.sleep(0.5)
@@ -115,7 +113,7 @@ def run(debug: bool = False, port: int = DEFAULT_PORT) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="GUPPI (FastAPI, opened in the system browser)")
+    parser = argparse.ArgumentParser(description="GUPPI (FastAPI, served to the system browser)")
     parser.add_argument("--debug", action="store_true", help="show API debug output")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"local API port (default {DEFAULT_PORT})")
     args = parser.parse_args()

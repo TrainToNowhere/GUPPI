@@ -391,7 +391,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    margin: var(--shell-margin-y) var(--shell-margin-y) var(--shell-margin-bottom) 0;
+    margin: var(--shell-margin-y) 0 var(--shell-margin-bottom) 0;
     overflow: hidden;
     position: relative;
 }

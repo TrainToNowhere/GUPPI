@@ -125,10 +125,9 @@
     --scrollbar: #545454;
 
     /* --- Shadows: depth of the layers --- */
-    --shadow-sm: 0 8px 24px rgba(0, 0, 0, .38); /* Tooltips */
+    --shadow-sm: 0 8px 8px rgba(0, 0, 0, .3); /* Tooltips */
     --shadow-md: 0 12px 32px rgba(0, 0, 0, .5); /* menus, toasts */
     --shadow-lg: 0 22px 48px -12px rgba(0, 0, 0, .55); /* dropdown panel */
-    --shadow-panel: 0px 18px 18px 0px rgba(0, 0, 0, 0.3); /* cards and sidebars */
 
     /* --- Grid: size scale --------------------------------------------
      All widths and heights follow the same scheme: 5 % to 90 %.
@@ -173,7 +172,7 @@
     --tile-border-color: var(--border-soft);
     --tile-radius: var(--r-md);
     --tile-shadow: none;
-    --tile-pad-x: var(--s4);
+    --tile-pad-x: var(--s6);
     --tile-pad-y: var(--s4);
     --tile-gap: var(--s4); /* gap between two tiles */
     --tile-compact-pad-y: var(--s3);
@@ -199,8 +198,8 @@
      own background, larger radius, shadow. */
     --shell-bg: var(--bg);
     --shell-radius: var(--r-xl);
-    --shell-shadow: var(--shadow-panel);
-    --shell-margin-y: var(--s3);
+    --shell-shadow: var(--shadow-sm);
+    --shell-margin-y: var(--s6);
     --shell-margin-bottom: var(--s6);
 
     --modal-width: 75rem;

@@ -1,5 +1,6 @@
 """The frontend's address: a fixed port, so a bookmark survives a restart; the
-start opens the app in the browser — and a second start opens the running one."""
+start names the address in the terminal — and a second start names the running
+one. No start opens a browser on its own."""
 
 from __future__ import annotations
 
@@ -16,13 +17,6 @@ class _Lock:
 
     def acquire(self) -> bool:
         return not self.held
-
-
-@pytest.fixture
-def opened(monkeypatch):
-    urls: list[str] = []
-    monkeypatch.setattr(main.webbrowser, "open", urls.append)
-    return urls
 
 
 def test_a_second_start_names_the_running_address(tmp_path, monkeypatch):
@@ -48,17 +42,22 @@ def test_without_a_recorded_address_there_is_none(tmp_path, monkeypatch):
     assert main._running_url() == ""
 
 
-def test_a_second_start_opens_the_running_app(tmp_path, monkeypatch, opened):
+def test_a_second_start_prints_the_running_address(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("GUPPI_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(main, "WorkerLock", lambda path: _Lock(held=True))
     monkeypatch.setattr(main, "_running_url", lambda: "http://127.0.0.1:8765/")
 
     main.run()
 
-    assert opened == ["http://127.0.0.1:8765/"]
+    assert "GUPPI is already running: http://127.0.0.1:8765/" in capsys.readouterr().out
 
 
-def test_a_taken_port_stops_the_start(tmp_path, monkeypatch, opened, capsys):
+def test_no_start_opens_a_browser():
+    """The terminal names the address; opening it is up to the user."""
+    assert not hasattr(main, "webbrowser")
+
+
+def test_a_taken_port_stops_the_start(tmp_path, monkeypatch, capsys):
     """Another port would break the bookmark, so the start says so and stops."""
     monkeypatch.setenv("GUPPI_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(main, "WorkerLock", lambda path: _Lock(held=False))
@@ -70,6 +69,5 @@ def test_a_taken_port_stops_the_start(tmp_path, monkeypatch, opened, capsys):
 
         main.run(port=port)
 
-    assert opened == []
     assert f"Port {port} is taken" in capsys.readouterr().out
 

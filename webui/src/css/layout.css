@@ -242,7 +242,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    margin: var(--shell-margin-y) var(--shell-margin-y) var(--shell-margin-bottom) 0;
+    margin: var(--shell-margin-y) var(--shell-margin-y) var(--shell-margin-bottom) var(--shell-margin-y);
     overflow: hidden;
     position: relative;
 }
@@ -276,8 +276,17 @@ body.resizing-chat * {
     flex: 0 0 auto;
 }
 
-.chat-panel-title {
+/* The side panel heads (chat, search) take the measures of the page header,
+   so the headers line up side by side: same height, same title size, same
+   icon gap. Doubled classes, because tiles.css comes later in the cascade. */
+.tile-head.chat-panel-head {
+    gap: var(--grid-gap-sm);
+    padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) var(--grid-gap-sm);
+}
+
+.tile-title.chat-panel-title {
     flex: 1;
+    font-size: var(--h1-size);
 }
 
 .chat-panel-body {
@@ -315,6 +324,7 @@ body.resizing-chat * {
     padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) 0;
     background: var(--bg);
     border-bottom: var(--border-w) solid var(--border-soft);
+    border-radius: var(--tile-radius);
 }
 
 /* Icon and title are grid items of the header themselves. */
@@ -344,6 +354,7 @@ body.resizing-chat * {
     position: relative;
     display: flex;
     align-items: center;
+    margin-left: 1.5em;
 }
 
 .page-switch-toggle svg {
@@ -420,6 +431,14 @@ body.resizing-chat * {
     line-height: var(--lh-badge);
     grid-column: 6;
     margin-left: var(--grid-gap-sm);
+}
+
+/* On the lists the badge lines up with the group badges below it, which
+   stand left of the group head's padding and its chevron (18px icon). The
+   column gaps alone keep it off the title, so the title keeps that room. */
+.workspace.with-list .page-count-badge {
+    margin-right: calc(.375rem + var(--s2) + 18px);
+    margin-left: 0;
 }
 
 /* The content area scrolls — the pages themselves are grids. */

@@ -66,8 +66,8 @@ next to them.
   mailbox. Configured under Settings → Chat sync via email; off by default. A sync reports in the sidebar when it moved
   entries or failed — a manual one always, an automatic one only when there is something to say.
 - **Review** — a Markdown report of what happened, for a status meeting or a standup.
-- **Overview** — today at a glance, in nine cards: today's appointments, tasks due today, overdue tasks, reminders, what
-  came in today, what was finished today, and the open tasks of each priority (high, medium, low). An empty card keeps
+- **Overview** — today at a glance, in nine cards: today's appointments, tasks due today, overdue tasks, the open tasks
+  of each priority (high, medium, low), reminders, what came in today and what was finished today. An empty card keeps
   its place, and a long list scrolls inside its card. The
   reminders put entries that have sat undated and undone for three weeks first ("open for 5 weeks"), then a daily pick
   of open tasks, ideas and goals; each answers with done, later (seven days) or archive.
@@ -430,15 +430,16 @@ Starting the app twice is fine: both poll the same capture queue, and a file loc
 other one says so in a banner and takes over within five seconds of the holder exiting.
 
 On a Linux desktop the app registers itself for automatic start at login (`~/.config/autostart/guppi.desktop`) the first
-time it runs. That is what makes reminders arrive without opening the app first; the login
-start opens the app in a browser tab like any other start. The
+time it runs. That is what makes reminders arrive without opening the app first; like any other start, the login start
+opens no browser tab. The
 switch is under Settings → Interface → *Mit dem System starten*; turning it off removes exactly the file the app wrote.
 
 ## Frontend
 
 The app is **Vue 3 + Vite** in the system browser, with a local **FastAPI** API in front of the same services and SQLite
 file. The API listens on `http://127.0.0.1:8765/` (`--port` changes it), so a bookmark stays valid across restarts;
-every start opens a tab there, and a start while the app is already running only opens the tab. If the port is taken,
+every start prints that address in the terminal instead of opening a browser tab, and a start while the app is already
+running only prints the address of the running one. If the port is taken,
 the start stops with a message instead of picking another one. Closing the tab does not stop the app; `Ctrl+C` in the
 terminal or ending the process does. The Vue source is in `webui/`; its build output is committed under
 `guppi/web/vue_dist`

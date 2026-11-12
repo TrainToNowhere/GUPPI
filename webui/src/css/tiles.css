@@ -34,7 +34,6 @@
 /* The tiles that make up the window: main area, chat, editor, search. */
 .tile--shell {
     --tile-bg: var(--shell-bg);
-    --tile-radius: var(--shell-radius);
     --tile-shadow: var(--shell-shadow);
     padding: 0;
 }
@@ -140,7 +139,6 @@
 
 .tile-body {
     min-width: 0;
-    padding: var(--tile-pad-y) var(--tile-pad-x);
 }
 
 /* The tile grid: 20 columns of 5 % each. A tile spans its columns via

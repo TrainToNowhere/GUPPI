@@ -109,6 +109,16 @@
     max-width: none;
     margin-left: 0;
     padding: .1875rem var(--s3);
+    /* As tall as the icon ring of the page header (2em of 1.125rem), so the
+       search head is as high as the page and chat heads. */
+    min-height: 2.25rem;
+}
+
+/* The result count stays on one line, so it never makes the head taller
+   than the page header. */
+.search-panel-head .count-badge {
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .search-field-head input {

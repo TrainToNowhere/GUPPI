@@ -34,6 +34,9 @@
        tile: a scrolling pane clips whatever leaves it sideways. */
     margin-left: calc(-1 * var(--content-pad-x));
     padding-left: var(--content-pad-x);
+    /* The scrollbar's room is always kept, so the group heads and their
+       badges stay in place whether the list scrolls or not. */
+    scrollbar-gutter: stable;
 }
 
 .page-fill > .empty {

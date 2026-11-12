@@ -144,6 +144,7 @@
     line-height: var(--lh-compact);
     font-variant-numeric: tabular-nums;
     padding-top: 1px;
+    padding-left: .25em;
 }
 
 .agenda-time-end {
