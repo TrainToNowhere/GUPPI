@@ -7,7 +7,7 @@
    fonts      font faces
    tokens     design tokens (:root) — every recurring value lives here
    base       element resets, typography, selection, scrollbars
-   layout     app frame, sidebars, workspace grid, main area, page header
+   layout     app frame, sidebars, workspace grid, page tile, page header
    editor     inline editor, item detail, editor tile
    buttons    buttons, icon buttons, pill buttons
    tiles      tile primitives and the 20-column tile grid

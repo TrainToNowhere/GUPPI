@@ -121,7 +121,8 @@
     display: inline-flex;
 }
 
-@container main (max-width: 900px) { /* bp-main-narrow */
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
     /* One card per row: the cards keep their natural height and the page
        scrolls again. */
     .today-cards {

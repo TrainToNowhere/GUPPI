@@ -1,5 +1,5 @@
-/* Search panel and search results. */
-.search-panel-body {
+/* Search tile and search results. */
+.search-tile-body {
     gap: var(--s2);
     padding: var(--tile-pad-x);
 }
@@ -116,7 +116,7 @@
 
 /* The result count stays on one line, so it never makes the head taller
    than the page header. */
-.search-panel-head .count-badge {
+.search-tile-head .count-badge {
     flex: 0 0 auto;
     white-space: nowrap;
 }

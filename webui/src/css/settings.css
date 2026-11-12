@@ -387,16 +387,18 @@
     font-size: var(--fs-md);
 }
 
-/* The settings adapt to the width of the main area, not that of the
+/* The settings adapt to the width of the page tile, not that of the
    window — otherwise the grid breaks when the chat opens. */
-@container main (max-width: 1100px) { /* bp-main-wide */
+@container page (max-width: 1100px) {
+    /* bp-page-wide */
     .settings-content .setting {
         grid-template-columns: 1fr;
         gap: var(--tile-gap);
     }
 }
 
-@container main (max-width: 900px) { /* bp-main-narrow */
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
     .settings-layout {
         min-height: 0;
     }

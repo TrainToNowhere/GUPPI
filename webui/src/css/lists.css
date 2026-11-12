@@ -11,7 +11,7 @@
     min-height: 0;
 }
 
-/* The list view fills the main area: the filters stay in place, the list
+/* The list view fills the page tile: the filters stay in place, the list
    scrolls on its own. The editor is a separate window. */
 .list-page {
     height: 100%;
@@ -21,7 +21,7 @@
     gap: var(--s2);
 }
 
-/* The pane reaches into the right padding of the main area, so its scrollbar
+/* The pane reaches into the right padding of the page tile, so its scrollbar
    sits at the right edge of the tile; the rows still end where the filters
    end. */
 .list-pane {
@@ -483,7 +483,8 @@
     color: var(--accent-strong);
 }
 
-@container main (max-width: 900px) { /* bp-main-narrow */
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
     .content-scroll.list-scroll {
         display: block;
         overflow-y: auto;

@@ -384,14 +384,13 @@
 
 /* --- Editor window and selection --- */
 /* The editor window is a tile like chat and search: same width steps,
-   same margin, same shadow. It has no X button — the way back is
+   same shadow; the workspace grid spaces it. It has no X button — the way back is
    Escape or a click on the same entry. */
 .editor-tile {
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    margin: var(--shell-margin-y) 0 var(--shell-margin-bottom) 0;
     overflow: hidden;
     position: relative;
 }

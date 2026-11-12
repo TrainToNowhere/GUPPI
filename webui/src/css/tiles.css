@@ -31,7 +31,7 @@
     padding: 0;
 }
 
-/* The tiles that make up the window: main area, chat, editor, search. */
+/* The tiles that make up the window: page, editor, chat, search. */
 .tile--shell {
     --tile-bg: var(--shell-bg);
     --tile-shadow: var(--shell-shadow);

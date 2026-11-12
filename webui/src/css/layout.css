@@ -1,4 +1,4 @@
-/* Layout: window frame, sidebars, workspace grid, main area and page header. */
+/* Layout: window frame, sidebars, workspace grid, page tile and page header. */
 .app-shell {
     height: 100%;
     display: grid;
@@ -27,9 +27,6 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: stretch;
     min-height: 0;
-    /* Room at the top edge of the browser tab: with the tiles' own margin it
-       matches their bottom margin, and the rails get the same distance. */
-    padding-top: var(--shell-margin-y);
     background: var(--chrome);
     overflow-x: hidden;
 }
@@ -42,11 +39,17 @@
    The rule order is intentional: --with-list comes after
    --with-editor, because a list always brings the editor. The
    combinations with chat/search come last in each case and thus win
-   over the simpler rules. */
+   over the simpler rules.
+
+   The workspace alone spaces the tiles: the shell margin to the window
+   and the rails, the tile gap between two tiles. The tiles carry no
+   margin, so every combination of columns gets the same distances. */
 .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
+    gap: var(--tile-gap);
+    padding: var(--shell-margin) 0;
     min-width: 0;
     min-height: 0;
     background: var(--chrome);
@@ -98,6 +101,7 @@
     flex-direction: column;
     min-height: 0;
     transition: width var(--dur-slow) var(--ease);
+    margin: var(--rail-margin);
 }
 
 .sidebar .nav-item {
@@ -110,9 +114,10 @@
     flex: 1;
     overflow-y: auto;
     min-height: 0;
-    /* The top icon starts on the top edge of the page header: the tile's
-       margin and border, less the icon's own margin. */
-    padding-top: calc(var(--shell-margin-y) + var(--tile-border-w) - var(--s1));
+    /* The top icon starts on the top edge of the page header: the
+       workspace's shell margin and the tile's border, less the rail's own
+       margin and the icon's margin. */
+    padding-top: calc(var(--shell-margin) - var(--rail-margin) + var(--tile-border-w) - var(--s1));
     padding-bottom: var(--s2);
 }
 
@@ -199,55 +204,57 @@
     color: var(--error);
 }
 
-/* --- Main area and page header --- */
-/* The main area is a grid: header on top, content below. */
-/* The workspace tiles: same surface, same radius, same shadow.
-   The variables come from .tile--shell. */
-.main {
+/* --- Page tile and page header --- */
+/* The page tile holds the current page (overview, list, calendar, settings
+   ...): a grid with the header on top and the content below. Surface,
+   radius and shadow come from .tile--shell. */
+.page-tile {
     position: relative;
     min-width: 0;
     min-height: 0;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    container: main / inline-size;
-    margin: var(--shell-margin-y) var(--shell-margin-y) var(--shell-margin-bottom);
+    container: page / inline-size;
     overflow: hidden;
 }
 
 /* Overview and calendar: the tiles stand on the workspace itself. The
    variables stay as they are, because the tiles inside inherit them; only
-   the main tile's own surface goes. */
-.main.main--bare {
+   the page tile's own surface goes. */
+.page-tile.page-tile--bare {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
 }
 
 /* The header becomes a tile of its own above the others. */
-.main--bare > .page-header {
+.page-tile--bare > .page-header {
     background: var(--tile-bg);
     border-bottom: 0;
     border-radius: var(--tile-radius);
 }
 
-/* Without the main tile there is no frame to keep the content off: the
-   tiles run to the edges of the main area like the editor and the chat
+/* Without the page tile there is no frame to keep the content off: the
+   tiles run to the edges of the page tile like the editor and the chat
    next to it, one tile gap below the header. */
-.main--bare > .content-scroll.bare-scroll {
+.page-tile--bare > .content-scroll.bare-scroll {
     padding: var(--tile-gap) 0 0;
 }
 
-.chat-panel {
+/* --- Chat tile and search tile --- */
+/* Both stand right of the page (and the editor): a column with the head on
+   top and the body below. */
+.chat-tile,
+.search-tile {
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    margin: var(--shell-margin-y) var(--shell-margin-y) var(--shell-margin-bottom) var(--shell-margin-y);
     overflow: hidden;
     position: relative;
 }
 
-/* Drag handle on the left edge of the chat panel. */
+/* Drag handle on the left edge of the chat tile. */
 .chat-resizer {
     position: absolute;
     left: 0;
@@ -272,43 +279,46 @@ body.resizing-chat * {
     cursor: col-resize !important;
 }
 
-.chat-panel-head {
+.chat-tile-head,
+.search-tile-head {
     flex: 0 0 auto;
 }
 
-/* The side panel heads (chat, search) take the measures of the page header,
-   so the headers line up side by side: same height, same title size, same
-   icon gap. Doubled classes, because tiles.css comes later in the cascade. */
-.tile-head.chat-panel-head {
+/* The chat and search heads take the measures of the page header, so the
+   headers line up side by side: same height, same title size, same icon
+   gap. Doubled classes, because tiles.css comes later in the cascade. */
+.tile-head.chat-tile-head,
+.tile-head.search-tile-head {
     gap: var(--grid-gap-sm);
     padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) var(--grid-gap-sm);
 }
 
-.tile-title.chat-panel-title {
+.tile-title.chat-tile-title {
     flex: 1;
     font-size: var(--h1-size);
 }
 
-.chat-panel-body {
+.chat-tile-body,
+.search-tile-body {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
 }
 
-.chat-panel .chat-messages {
+.chat-tile .chat-messages {
     padding: .375rem var(--s4) var(--s3);
 }
 
-.chat-panel .chat-composer {
+.chat-tile .chat-composer {
     margin: 0 var(--s4) var(--s4);
 }
 
-.chat-panel .bubble {
+.chat-tile .bubble {
     max-width: var(--size-90);
 }
 
-.chat-panel .chat-input {
+.chat-tile .chat-input {
     font-size: var(--fs-xl);
 }
 
@@ -489,7 +499,8 @@ body.resizing-chat * {
     overflow: hidden;
 }
 
-@container main (max-width: 900px) { /* bp-main-narrow */
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
     /* In a narrow column the subtitle gives way to the search field. */
     .page-subtitle {
         display: none;

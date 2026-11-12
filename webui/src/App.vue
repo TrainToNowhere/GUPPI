@@ -29,7 +29,7 @@ const viewByName = {
   'nav.settings': {component: SettingsView, props: {}},
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
-// The list views: the list fills the main area and scrolls on its
+// The list views: the list fills the page tile and scrolls on its
 // own. The editor is a column next to it — the list comes with the
 // editor, the two belong together.
 const listViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
@@ -117,7 +117,7 @@ onUnmounted(() => {
       <div :class="workspaceClasses"
            :style="workspaceStyle"
            class="workspace">
-        <main :class="{ 'main--bare': isBarePage }" class="tile tile--shell main">
+        <main :class="{ 'page-tile--bare': isBarePage }" class="tile tile--shell page-tile">
           <PageHeader/>
           <div
               :class="{ 'list-scroll': isListView, 'fill-scroll': store.currentKey === 'nav.today', 'bare-scroll': isBarePage }"

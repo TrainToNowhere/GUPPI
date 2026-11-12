@@ -370,7 +370,8 @@ table.list tr:last-child td {
     padding-top: 0;
 }
 
-@container main (max-width: 900px) { /* bp-main-narrow */
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
     .category-list {
         grid-template-columns: 1fr;
     }
@@ -492,7 +493,8 @@ table.list tr:last-child td {
     font-size: var(--fs-xs);
 }
 
-@container main (max-width: 900px) { /* bp-main-narrow */
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
     .credits-body {
         flex-direction: column;
         align-items: flex-start;

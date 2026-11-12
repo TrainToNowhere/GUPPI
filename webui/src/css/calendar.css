@@ -257,9 +257,10 @@
     background: var(--hover);
 }
 
-/* The views adapt to the width of the main area, not of the window;
+/* The views adapt to the width of the page tile, not of the window;
    otherwise the grid breaks as soon as the chat panel is open. */
-@container main (max-width: 900px) { /* bp-main-narrow */
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
     .agenda-week {
         grid-template-columns: minmax(0, 1fr);
     }

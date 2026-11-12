@@ -1,7 +1,7 @@
 /* ============================================================================
    GUPPI — design tokens
    ----------------------------------------------------------------------------
-   The app is a grid: sidebars, main area, lists and tiles sit in columns
+   The app is a grid: sidebars, page tile, lists and tiles sit in columns
    and rows. All widths are fractions (%) so the layout fits any window
    size; fixed values only where a surface needs a minimum width
    (SidebarView, chat panel).
@@ -23,13 +23,13 @@
    query carries its name as a comment (grep for "bp-"). Change a value
    here and in all queries of that name.
 
-   Containers: "main" is the main area (layout.css), "agenda-day" one day
+   Containers: "page" is the page tile (layout.css), "agenda-day" one day
    column of the week calendar (calendar.css). Container queries follow the
    width of the area, not of the window, so an open chat panel counts.
 
    name               query                                   used for
-   bp-main-wide       @container main (max-width: 1100px)     settings: one column per setting
-   bp-main-narrow     @container main (max-width: 900px)      views stack: calendar, overview, lists,
+   bp-page-wide       @container page (max-width: 1100px)     settings: one column per setting
+   bp-page-narrow     @container page (max-width: 900px)      views stack: calendar, overview, lists,
                                                               settings, stats, page header, editor dialog
    bp-window-narrow   @media (max-width: 760px)               workspace columns stack
    bp-day-narrow      @container agenda-day (max-width: 200px) calendar: time above the title
@@ -194,13 +194,13 @@
     --tile-span: var(--tile-cols);
     --tile-align: stretch;
 
-    /* Tiles that carry the window (main area, chat, editor, search):
+    /* Tiles that carry the window (page, editor, chat, search):
      own background, larger radius, shadow. */
     --shell-bg: var(--bg);
     --shell-radius: var(--r-xl);
     --shell-shadow: var(--shadow-sm);
-    --shell-margin-y: var(--s6);
-    --shell-margin-bottom: var(--s6);
+    --shell-margin: var(--s6); /* workspace edge: to the window and the rails */
+    --rail-margin: var(--s2); /* around each icon rail */
 
     --modal-width: 75rem;
     --modal-pad-x: 1.75rem;
@@ -212,6 +212,7 @@
     --s2: .5rem;
     --s3: .75rem;
     --s4: 1rem;
+    --s5: 1.25rem;
     --s6: 1.5rem;
     --s8: 2rem;
 
@@ -219,7 +220,7 @@
     --r-sm: .375rem;
     --r-md: .5rem;
     --r-lg: .75rem;
-    --r-xl: 1rem; /* large cards (window, main area, app shell) */
+    --r-xl: 1rem; /* large cards (window, page tile, app shell) */
     --r-pill: 62.4375rem; /* pills, fully rounded */
 
     /* --- Borders and lines ------------------------------------------------ */

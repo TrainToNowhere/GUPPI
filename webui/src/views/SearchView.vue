@@ -83,8 +83,8 @@ onUnmounted(() => clearTimeout(timer))
 </script>
 
 <template>
-  <section class="tile tile--shell chat-panel search-panel">
-    <div class="tile-head chat-panel-head search-panel-head">
+  <section class="tile tile--shell search-tile">
+    <div class="tile-head search-tile-head">
       <!-- The field belongs to the header: the title says what this is, the
            field says what is searched in it. -->
       <label class="search-field search-field-head">
@@ -97,7 +97,7 @@ onUnmounted(() => clearTimeout(timer))
       </label>
       <span class="count-badge">{{ t('search.results', {n: total}) }}</span>
     </div>
-    <div class="tile-body chat-panel-body search-panel-body">
+    <div class="tile-body search-tile-body">
       <div class="filters search-filters">
         <button v-for="entry in filters" :key="entry.key" :class="{ active: filter === entry.key }" class="chip"
                 @click="filter = entry.key">
