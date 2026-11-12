@@ -116,6 +116,8 @@ next to them.
   that changed the week says so in the sidebar. Series are expanded on arrival, so a moved occurrence is its own
   appointment; cancellations and deletions follow along. One-way by nature: nothing is written back, and an appointment
   deleted here stays deleted.
+- **Jira & Confluence** — open issues and Confluence inline tasks assigned to you arrive as tasks, refreshed every
+  fifteen minutes (adjustable). One-way: ticking off here stays local; an issue closed there leaves the lists.
 - **A meeting is tagged with the appointment it was recorded in.** A wiki page made from a recording gets the name of
   the calendar appointment whose block overlaps that recording — "refinement", "code-review" — as its first tag, because
   that is what the meeting was; its category is one of the general categories, picked by the model, or none. The
@@ -416,6 +418,22 @@ Zwei Dinge, die man vorher wissen sollte:
 - **Der Abgleich läuft in eine Richtung.** Was hier entsteht, landet nicht in Outlook; importierte Termine sind im
   Wochenraster und in den Listen als „aus dem Kalender" gekennzeichnet, und sie hier zu löschen blendet sie nur aus — im
   Kalender bleiben sie stehen.
+
+### Tasks from Jira and Confluence
+
+Open Jira issues assigned to you (`assignee = currentUser() AND statusCategory != Done`) and incomplete Confluence
+inline tasks assigned to you arrive as tasks. Set them up under Settings → Data → **Jira & Confluence**: the site
+(`https://<name>.atlassian.net`), the account's e-mail and an API token from id.atlassian.com → Security → API tokens.
+The pull runs every 15 minutes by default (adjustable, at least 5) and on the button next to it.
+
+- **One-way.** Title (`ABC-123 Summary`), link, due date and priority follow Jira/Confluence; ticking a task off here
+  stays local and is never written back.
+- **Filed under „Arbeit“.** Every imported task gets that category; a category changed here is kept.
+- **Closed there, gone here.** An issue that is closed or assigned to someone else is archived; a task deleted here
+  stays deleted while the issue is still open. A source that fails to answer is left untouched.
+- **Not mailed.** Like calendar mirrors, these tasks are not sent over the mail sync — each instance pulls them itself.
+- The token is stored in the local settings table, like the mail password, and has your account's rights; the app only
+  reads with it.
 
 ## Run
 

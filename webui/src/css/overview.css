@@ -85,6 +85,7 @@
     font-variant-numeric: tabular-nums;
     text-align: right;
     white-space: nowrap;
+    border-bottom: var(--border-w) solid var(--accent-strong);
 }
 
 .today-card-body {

@@ -12,6 +12,7 @@ from guppi.i18n import t
 from guppi.llm import openrouter
 from guppi.llm.client import CONTEXT_CHOICES
 from guppi.services import announce
+from guppi.services import atlassian_sync
 from guppi.services import autostart
 from guppi.services import ics_sync
 from guppi.services import mail_sync
@@ -343,6 +344,39 @@ def build() -> dict:
         )
     ]
 
+    atlassian = [
+        _field(
+            "atlassian_url",
+            "text",
+            t("settings.atlassian_url"),
+            values.get("atlassian_url") or "",
+            t("settings.atlassian_url.hint"),
+            section=t("settings.section.atlassian"),
+            placeholder="https://example.atlassian.net",
+        ),
+        _field(
+            "atlassian_email",
+            "text",
+            t("settings.atlassian_email"),
+            values.get("atlassian_email") or "",
+            "",
+        ),
+        _field(
+            "atlassian_token",
+            "password",
+            t("settings.atlassian_token"),
+            values.get("atlassian_token") or "",
+            t("settings.atlassian_token.hint"),
+        ),
+        _field(
+            "atlassian_sync_minutes",
+            "text",
+            t("settings.atlassian_sync_minutes"),
+            values.get("atlassian_sync_minutes") or str(atlassian_sync.DEFAULT_MINUTES),
+            t("settings.atlassian_sync_minutes.hint", min=atlassian_sync.MIN_MINUTES),
+        ),
+    ]
+
     mail = [
         _switch(
             "mail_sync_enabled",
@@ -443,12 +477,13 @@ def build() -> dict:
         "groups": [
             {"key": "general", "label": t("settings.group.general"), "fields": interface},
             {"key": "models", "label": t("settings.group.models"), "fields": models + cloud + research},
-            {"key": "data", "label": t("settings.group.data"), "fields": data + calendar},
+            {"key": "data", "label": t("settings.group.data"), "fields": data + calendar + atlassian},
             {"key": "mail", "label": t("settings.group.mail"), "fields": mail},
         ],
         "status": {
             "export": _export_status(values),
             "ics": _ics_status(values),
+            "atlassian": _atlassian_status(values),
             "cloud": t(f"settings.cloud.state.{openrouter.state()}"),
             "mail": _mail_status(values),
         },
@@ -474,6 +509,18 @@ def _ics_status(values: dict) -> str:
     if not raw:
         return t("settings.ics.never")
     return t("settings.ics.last", when=raw[:16].replace("T", " "))
+
+
+def _atlassian_status(values: dict) -> str:
+    if not all((values.get(key) or "").strip() for key in ("atlassian_url", "atlassian_email", "atlassian_token")):
+        return t("settings.atlassian.nothing")
+    error = (values.get("atlassian_last_error") or "").strip()
+    if error:
+        return t("settings.atlassian.failed", error=error)
+    raw = values.get("atlassian_last_sync") or ""
+    if not raw:
+        return t("settings.atlassian.never")
+    return t("settings.atlassian.last", when=raw[:16].replace("T", " "))
 
 
 def _mail_status(values: dict) -> str:

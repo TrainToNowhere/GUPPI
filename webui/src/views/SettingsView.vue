@@ -235,6 +235,21 @@ async function syncIcs() {
   }
 }
 
+async function syncAtlassian() {
+  if (busy.atlassian) return
+  busy.atlassian = true
+  try {
+    const result = await api('/api/atlassian/sync', {method: 'POST'})
+    notify(result.ok ? t('settings.atlassian.report', result) : t('settings.atlassian.failed', {error: result.error || '?'}), result.ok ? 'ok' : 'error')
+    await updateCounts()
+    await load()
+  } catch (error) {
+    notify(error.message, 'error')
+  } finally {
+    busy.atlassian = false
+  }
+}
+
 async function syncMail() {
   if (busy.mail) return
   busy.mail = true
@@ -463,6 +478,21 @@ watch(() => store.dataTick, load)
                   </button>
                 </div>
                 <div class="status-line">{{ schema.status.ics }}</div>
+              </div>
+            </div>
+
+            <div v-if="field.key === 'atlassian_sync_minutes'" class="setting setting-action">
+              <div class="setting-context">
+                <div class="setting-label">{{ t('settings.atlassian') }}</div>
+              </div>
+              <div class="setting-control">
+                <div class="settings-actions">
+                  <button :disabled="busy.atlassian" class="btn secondary" @click="syncAtlassian">
+                    <span v-if="busy.atlassian" class="spinner"></span>
+                    {{ t('settings.atlassian.sync') }}
+                  </button>
+                </div>
+                <div class="status-line">{{ schema.status.atlassian }}</div>
               </div>
             </div>
 

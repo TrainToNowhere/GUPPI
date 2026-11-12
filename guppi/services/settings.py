@@ -66,6 +66,17 @@ DEFAULTS: dict[str, str] = {
     # When the last pull ran, ISO. Also written when a pull failed, so a broken
     # feed is retried every fifteen minutes instead of every minute.
     "ics_last_sync": "",
+    # Assigned Jira issues and Confluence inline tasks (services/atlassian_sync.py):
+    # the site ("https://example.atlassian.net"), the account's e-mail and an
+    # API token. Inert until all three are filled in; read only, never written to.
+    "atlassian_url": "",
+    "atlassian_email": "",
+    "atlassian_token": "",
+    # Minutes between two pulls; anything below five is raised to five.
+    "atlassian_sync_minutes": "15",
+    # When the last pull ran (ISO, also after a failure) and what went wrong.
+    "atlassian_last_sync": "",
+    "atlassian_last_error": "",
     # The automatic export (services/transfer.py): a folder to write a dated
     # copy of the database into, once a day from this time on, keeping this many
     # files. Empty folder means off — nothing is written anywhere.

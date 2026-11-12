@@ -15,7 +15,7 @@ from datetime import date, datetime
 from guppi import worker
 from guppi.i18n import t
 from guppi.llm.client import LlmClient
-from guppi.services import housekeeping, ics_sync, mail_sync, recurrence, reminders, research, transfer
+from guppi.services import atlassian_sync, housekeeping, ics_sync,mail_sync, recurrence, reminders, research, transfer
 
 log = logging.getLogger(__name__)
 
@@ -121,6 +121,7 @@ class Runtime:
                 if fired:
                     self.events.push(f"{fired} reminders", "ok")
                 await self._maybe_sync_calendar()
+                await self._maybe_sync_atlassian()
                 await self._maybe_sync_mail()
                 self._maybe_auto_export()
                 await self._maybe_sweep()
@@ -136,6 +137,15 @@ class Runtime:
             self.events.push(f"calendar sync failed: {report.error}", "error")
         elif report.changed:
             self.events.push("calendar updated", "ok")
+
+    async def _maybe_sync_atlassian(self) -> None:
+        if not atlassian_sync.is_due():
+            return
+        report = await asyncio.to_thread(atlassian_sync.sync_configured)
+        if report.error:
+            self.events.push(f"atlassian sync failed: {report.error}", "error")
+        elif report.changed:
+            self.events.push("assigned tasks updated", "ok")
 
     async def _maybe_sync_mail(self) -> None:
         if not mail_sync.is_due():

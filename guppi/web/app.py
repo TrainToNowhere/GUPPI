@@ -28,7 +28,7 @@ from guppi.db.models import CaptureMode, ItemType, Priority
 from guppi.i18n import get_language, t
 from guppi.llm import openrouter
 from guppi.llm.client import LlmClient, default_client
-from guppi.services import agenda, autostart, capture as capture_service, ics_sync, items as items_service
+from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, ics_sync, items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service
 from guppi.services import stream, tasklist, taxonomy, transfer, voice
@@ -1044,6 +1044,17 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     @app.post("/api/ics/sync")
     def sync_ics():
         report = ics_sync.sync_configured()
+        return {
+            "ok": report.ok,
+            "created": report.created,
+            "updated": report.updated,
+            "archived": report.archived,
+            "error": report.error,
+        }
+
+    @app.post("/api/atlassian/sync")
+    def sync_atlassian():
+        report = atlassian_sync.sync_configured()
         return {
             "ok": report.ok,
             "created": report.created,

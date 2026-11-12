@@ -88,8 +88,9 @@ SECURITIES = (SSL, STARTTLS, NONE)
 # Calendar subscriptions are mirrored on every instance from the same .ics.
 # Sending those mirrors over mail would duplicate them next to the feed's own
 # appointment, and every window shift would put them back in the outbox.
+# The same holds for tasks pulled from Jira and Confluence (atlassian_sync).
 CALENDAR_CATEGORY = "Kalender"
-CALENDAR_SOURCES = {"ics"}
+CALENDAR_SOURCES = {"ics", "jira", "confluence"}
 
 # Android modes the desktop has no counterpart for. A structured stream of
 # thoughts is still a capture; a day plan is an answer.
