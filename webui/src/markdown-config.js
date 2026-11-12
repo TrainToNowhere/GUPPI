@@ -108,6 +108,11 @@ function imageLinkRule(md) {
 export function configureMarkdown(md, options = {}) {
     const translate = options.translate || ((key) => CALLOUT_FALLBACK[key] || key)
 
+    // A "---" line is always a separator. With setext headings on, a "---"
+    // right under a line of text would turn that line into a heading and the
+    // separator would vanish; headings are written with "#".
+    md.disable('lheading')
+
     md.use(mark)
     md.use(taskLists, {enabled: true, label: false, labelAfter: true})
     calloutRule(md, translate)

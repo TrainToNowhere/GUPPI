@@ -17,6 +17,9 @@ Rules:
     a list, a table — the WHOLE material belongs in notes, in Markdown: short
     `- ` bullets, under `## ` headings where the material has topics. A screen
     reading's `Screen (12:31):` line stays: it says where the block came from.
+    A separator line in the input (`---`, `***`, `___`) stays as `---` on a
+    line of its own, with an empty line before and after it, at the same
+    place.
   Smoothing the language is expected. Changing the content is forbidden: every
   fact, number, name, date and task of the input still stands there, in the same
   order — none added, none dropped, none turned into something else. Rewriting a

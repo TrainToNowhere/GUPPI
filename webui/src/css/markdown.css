@@ -28,8 +28,21 @@
 }
 
 .markdown h3 {
-    color: var(--text);
+    color: var(--accent-strong);
     margin-top: var(--h3-space);
+}
+
+/* An h2 after text always gets a separator line above it. When the text
+   already has a "---" right before the heading, that line is enough. */
+.markdown > h2:not(:first-child) {
+    padding-top: var(--h2-rule-space);
+    border-top: var(--border-w) solid var(--border-soft);
+}
+
+.markdown > hr + h2 {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
 }
 
 .markdown > :first-child {
@@ -146,6 +159,12 @@
     border: 0;
     border-top: var(--border-w) solid var(--border-soft);
     margin: var(--grid-gap-sm) 0;
+}
+
+/* A "---" right before an h2 takes the h2's space above, the heading
+   keeps the usual gap below the line. */
+.markdown > hr:has(+ h2) {
+    margin: var(--h2-space) 0 var(--h2-rule-space);
 }
 
 .markdown img.md-image {
