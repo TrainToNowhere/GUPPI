@@ -37,11 +37,11 @@ async function load() {
 }
 
 const appointments = computed(() => data.value.appointments || [])
-// Every open task with a due date, latest first; the ones due in the current
+// Every open task with a due date, earliest first; the ones due in the current
 // calendar week (Monday to Sunday) are highlighted.
 const withDue = computed(() => openTasks.value
     .filter(item => !item.done && item.due_at)
-    .sort((a, b) => String(b.due_at).localeCompare(String(a.due_at))))
+    .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at))))
 const currentWeek = computed(() => {
   const today = new Date(`${todayKey.value}T00:00`)
   const monday = new Date(today)

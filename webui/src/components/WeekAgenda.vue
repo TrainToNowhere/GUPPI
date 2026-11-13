@@ -17,6 +17,8 @@ const props = defineProps({
 const emit = defineEmits(['edit', 'delete'])
 
 const todayKey = computed(() => new Date().toDateString())
+// The row of the running calendar week is highlighted as a whole.
+const isCurrent = computed(() => props.days.some((d) => d.toDateString() === todayKey.value))
 
 const byDay = computed(() => {
   const map = new Map(props.days.map((d) => [d.toDateString(), {allday: [], timed: []}]))
@@ -40,7 +42,7 @@ function bucket(d) {
 </script>
 
 <template>
-  <div class="agenda-week">
+  <div :class="{ current: isCurrent }" class="agenda-week">
     <div v-for="d in days" :key="d.toISOString()"
          :class="{ today: d.toDateString() === todayKey, outside: d.getMonth() !== month }" class="agenda-day">
       <div class="agenda-day-head">

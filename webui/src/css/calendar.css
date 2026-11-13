@@ -69,6 +69,16 @@
 /* Today is the most important column in the calendar: it gets a stronger
    border, a colored header and a highlighted date so the eye finds it
    immediately. */
+/* The running calendar week: every day of the row gets an accent border and a
+   tinted head; today keeps its stronger border on top. */
+.agenda-week.current .agenda-day-head {
+    background: var(--accent-soft);
+}
+
+.agenda-week.current .dow {
+    color: var(--accent-strong);
+}
+
 .agenda-day.today {
     border-color: var(--accent-strong);
     position: relative;
@@ -76,7 +86,6 @@
 
 .agenda-day-head {
     padding: .625rem var(--gutter);
-    border-bottom: var(--border-w) solid var(--border-soft);
     display: flex;
     align-items: baseline;
     gap: var(--s2);
