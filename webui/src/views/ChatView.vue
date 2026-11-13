@@ -7,6 +7,7 @@ import ChatTurn from '../components/ChatTurn.vue'
 import ContextBadge from '../components/ContextBadge.vue'
 import {ENTRY_MIME} from '../groupDrag'
 import DropdownSelect from '../components/DropdownSelect.vue'
+import {asDate, localIso, longDate} from '../format'
 
 const props = defineProps({embedded: {type: Boolean, default: false}})
 
@@ -19,6 +20,17 @@ const modeOptions = computed(() => modes.map((value) => ({
 })))
 const mode = ref(store.chatMode)
 const turns = ref([])
+
+// The turns of one day sit under a line with that day's date.
+function dayOf(turn) {
+  const date = turn && asDate(turn.capture.created_at)
+  return date ? localIso(date).slice(0, 10) : ''
+}
+
+function dayLabel(turn) {
+  const date = asDate(turn.capture.created_at)
+  return date ? longDate(date) : ''
+}
 const counts = ref({})
 const inputText = ref('')
 const inputEl = ref(null)
@@ -651,9 +663,14 @@ onUnmounted(() => {
       <div v-if="!turns.length" class="empty">
         {{ t('chat.empty', {mode: t(`chat.mode.${mode}`)}) }}
       </div>
-      <ChatTurn v-for="turn in turns" :key="turn.capture.id" :turn="turn" @copy="copy" @delete="deleteTurn"
-                @open="openEntryFromChat" @prompt="showPrompt" @retry="retry" @undo="undo"
-                @open-context="openAttached"/>
+      <template v-for="(turn, index) in turns" :key="turn.capture.id">
+        <div v-if="dayOf(turn) !== dayOf(turns[index - 1])" class="chat-day" role="separator">
+          <span class="chat-day-label">{{ dayLabel(turn) }}</span>
+        </div>
+        <ChatTurn :turn="turn" @copy="copy" @delete="deleteTurn"
+                  @open="openEntryFromChat" @prompt="showPrompt" @retry="retry" @undo="undo"
+                  @open-context="openAttached"/>
+      </template>
     </div>
     <div :class="{ 'drop-active': dropActive }" class="chat-composer" @dragleave="onContextDragLeave"
          @dragover="onContextDragOver" @drop="onContextDrop">

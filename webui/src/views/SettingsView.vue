@@ -397,21 +397,22 @@ watch(() => store.dataTick, load)
               </div>
             </div>
 
-            <!-- Autostart has its own button: it writes the
+            <!-- Autostart is a switch of its own: it writes or removes the
                  startup entry and then says where it is. -->
-            <div v-if="field.key === 'autostart'" class="setting setting-action">
+            <div v-if="field.key === 'autostart'" class="setting">
               <div class="setting-context">
-                <div class="setting-label">{{ field.label }}</div>
+                <label class="setting-label" for="setting-autostart">{{ field.label }}</label>
                 <div v-if="field.hint" class="hint">{{ field.hint }}</div>
               </div>
               <div class="setting-control">
-                <div class="settings-actions">
-                  <button :disabled="busy.autostart || !autostartState.supported" class="btn secondary"
-                          @click="toggleAutostart">
-                    <span v-if="busy.autostart" class="spinner"></span>
-                    <Icon v-else :size="17" name="refresh"/>
-                    {{ autostartState.enabled ? t('settings.autostart.disable') : t('settings.autostart.enable') }}
-                  </button>
+                <div class="switch-control">
+                  <button id="setting-autostart" :aria-checked="autostartState.enabled"
+                          :class="{ on: autostartState.enabled }"
+                          :disabled="busy.autostart || !autostartState.supported" class="switch" role="switch"
+                          @click="toggleAutostart"></button>
+                  <span class="switch-state">{{
+                      t(autostartState.enabled ? 'settings.toggle.on' : 'settings.toggle.off')
+                    }}</span>
                 </div>
                 <div class="status-line">
                   {{ autostartState.enabled ? t('settings.autostart.on') : t('settings.autostart.off') }}

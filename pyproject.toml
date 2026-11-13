@@ -70,3 +70,7 @@ guppi = [
     "web/vue_dist/*",
     "web/vue_dist/assets/*",
 ]
+
+[tool.pytest.ini_options]
+# mcp/ is a project of its own with its own venv and tests (cd mcp && make test).
+testpaths = ["tests"]

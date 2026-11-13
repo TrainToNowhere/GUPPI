@@ -77,6 +77,16 @@
     background: var(--hover);
 }
 
+/* The due tile marks the tasks of the current calendar week. */
+.today-card-item--week {
+    background: var(--accent-soft);
+    box-shadow: inset var(--s1) 0 0 var(--accent-strong);
+}
+
+.today-card-item--week .today-card-time {
+    font-weight: var(--fw-medium);
+}
+
 .today-card-time {
     flex: 0 0 auto;
     margin-left: auto;

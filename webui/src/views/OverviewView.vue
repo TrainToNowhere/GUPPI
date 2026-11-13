@@ -37,8 +37,28 @@ async function load() {
 }
 
 const appointments = computed(() => data.value.appointments || [])
-const dueToday = computed(() => (data.value.tasks || [])
-    .filter(item => !item.done && item.due_at && String(item.due_at).slice(0, 10) === todayKey.value))
+// Every open task with a due date, latest first; the ones due in the current
+// calendar week (Monday to Sunday) are highlighted.
+const withDue = computed(() => openTasks.value
+    .filter(item => !item.done && item.due_at)
+    .sort((a, b) => String(b.due_at).localeCompare(String(a.due_at))))
+const currentWeek = computed(() => {
+  const today = new Date(`${todayKey.value}T00:00`)
+  const monday = new Date(today)
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+  const nextMonday = new Date(monday)
+  nextMonday.setDate(monday.getDate() + 7)
+  return {from: localIso(monday).slice(0, 10), to: localIso(nextMonday).slice(0, 10)}
+})
+
+function inCurrentWeek(item) {
+  const day = String(item.due_at).slice(0, 10)
+  return day >= currentWeek.value.from && day < currentWeek.value.to
+}
+
+function dueText(item) {
+  return [dateOnly(item.due_at).slice(0, 5), taskTime(item)].filter(Boolean).join(' ')
+}
 const overdue = computed(() => (data.value.tasks || [])
     .filter(item => !item.done && item.due_at && String(item.due_at).slice(0, 10) < todayKey.value)
     .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at))))
@@ -118,18 +138,21 @@ watch(() => store.dataTick, load)
       <header class="tile-head today-card-head">
         <span class="tile-icon icon-ring icon-ring--3"><Icon :size="16" name="tasks"/></span>
         <span class="tile-title today-card-title">{{ t('today.tasks') }}</span>
-        <span class="count-badge">{{ dueToday.length }}</span>
+        <span class="count-badge">{{ withDue.length }}</span>
       </header>
       <div class="tile-body">
-        <div v-if="dueToday.length" class="today-card-list">
-          <div v-for="item in dueToday" :key="item.id" class="today-card-item" @click="open(item, $event)">
+        <div v-if="withDue.length" class="today-card-list">
+          <div v-for="item in withDue" :key="item.id" :class="{ 'today-card-item--week': inCurrentWeek(item) }"
+               class="today-card-item" @click="open(item, $event)">
             <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox"
                    @change="toggleDone(item, $event.target.checked)" @click.stop>
             <div class="today-card-body">
               <div class="today-card-item-title">{{ item.title }}</div>
               <div v-if="meta(item)" class="today-card-item-meta">{{ meta(item) }}</div>
             </div>
-            <span class="today-card-time">{{ taskTime(item) }}</span>
+            <span :title="inCurrentWeek(item) ? t('today.tasks.week') : ''" class="today-card-time">{{
+                dueText(item)
+              }}</span>
           </div>
         </div>
         <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>

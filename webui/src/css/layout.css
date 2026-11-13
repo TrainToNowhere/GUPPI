@@ -334,7 +334,6 @@ body.resizing-chat * {
     padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) 0;
     background: var(--bg);
     border-bottom: var(--border-w) solid var(--border-soft);
-    border-radius: var(--tile-radius);
 }
 
 /* Icon and title are grid items of the header themselves. */
