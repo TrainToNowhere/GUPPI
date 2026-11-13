@@ -438,19 +438,6 @@ body.resizing-chat * {
     color: var(--text-on-accent);
 }
 
-.page-subtitle {
-    grid-column: 5;
-    justify-self: end;
-    /* Its own grid column already limits the width. */
-    max-width: 100%;
-    color: var(--text-muted);
-    font-size: var(--fs-lg);
-    text-align: right;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 /* The badge shows the number of entries in the current view — right
    next to the title, so the heading and the counter are seen
    together. */
@@ -529,13 +516,6 @@ body.resizing-chat * {
     overflow: hidden;
 }
 
-@container page (max-width: 900px) {
-    /* bp-page-narrow */
-    /* In a narrow column the subtitle gives way to the search field. */
-    .page-subtitle {
-        display: none;
-    }
-}
 
 /* --- Search panel and tooltips --- */
 .sidebar.collapsed .nav-item .nav-icon {

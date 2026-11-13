@@ -81,7 +81,6 @@ onBeforeUnmount(() => {
     </div>
     <!-- A view can put its own controls here (Teleport to #page-actions). -->
     <div :id="backlog ? null : 'page-actions'" class="page-actions"></div>
-    <div :id="backlog ? null : 'page-subtitle'" class="page-subtitle">{{ page.subtitle }}</div>
     <span v-if="count != null" :data-tip="String(count)" class="count-badge page-count-badge tip tip--right">{{
         count
       }}</span>

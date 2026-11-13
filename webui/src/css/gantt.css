@@ -54,8 +54,7 @@
     display: grid;
     grid-template-columns: repeat(var(--gantt-cols), 1fr);
     height: var(--gantt-head);
-    background: var(--bg-header);
-    border-bottom: var(--border-w) solid var(--border-soft);
+    background: linear-gradient(90deg, var(--chrome), #cc7722);
 }
 
 .gantt-head-cell {
