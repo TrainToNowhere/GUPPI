@@ -77,6 +77,7 @@ function add() {
     <div v-if="!rows.length" class="plan-empty">{{ t('planner.empty') }}</div>
     <div class="planner-row plan-row plan-row--add">
       <input v-model="newTitle" :aria-label="t('planner.add.placeholder')" :placeholder="t('planner.add.placeholder')"
+             maxlength="500"
              class="plan-add-input" type="text" @keydown.enter.prevent="add">
     </div>
   </div>

@@ -25,6 +25,16 @@ from guppi.services import planner
 
 log = logging.getLogger(__name__)
 
+# What a draft may write, however long the model talks: a runaway generation
+# must not flood the plan or the database (SQLite does not enforce VARCHAR).
+MAX_STEPS = 50
+MAX_TITLE = 500
+MAX_NOTES = 2000
+
+
+class DraftBusy(planner.PlannerError):
+    """The plan already has a draft waiting or running."""
+
 
 def queue(plan_id: int, prompt: str) -> PlanDraft:
     prompt = (prompt or "").strip()
@@ -34,6 +44,16 @@ def queue(plan_id: int, prompt: str) -> PlanDraft:
         item = s.get(Item, plan_id)
         if item is None or item.plan_kind is None:
             raise planner.PlannerError("not a plan")
+        # One at a time: a second request would draft the same steps again,
+        # before the first one's suggestions are there to be left out.
+        busy = s.scalar(
+            select(PlanDraft.id).where(
+                PlanDraft.plan_id == plan_id,
+                PlanDraft.status.in_((DraftStatus.PENDING, DraftStatus.RUNNING)),
+            )
+        )
+        if busy is not None:
+            raise DraftBusy("a draft for this plan is already running")
         draft = PlanDraft(plan_id=plan_id, prompt=prompt)
         s.add(draft)
         s.flush()
@@ -89,8 +109,8 @@ def _row(step: PlanStep, index: int, lower: datetime, upper: datetime) -> dict:
         start = end
     parent = step.parent if step.parent is not None and 0 <= step.parent < index else None
     return {
-        "title": step.title,
-        "notes": step.notes,
+        "title": (step.title or "")[:MAX_TITLE],
+        "notes": step.notes[:MAX_NOTES] if step.notes else None,
         "start_at": start,
         "due_at": end,
         "is_milestone": step.milestone,
@@ -109,7 +129,9 @@ def run(client: LlmClient, draft_id: int, now: datetime | None = None) -> int:
     if tree is None:
         raise planner.PlannerError("not a plan")
     plan = tree["plan"]
-    existing = "\n".join(f"- {item.title}" for item, _depth in tree["entries"]) or "(none)"
+    # Open suggestions count as existing: a second draft must not propose them again.
+    titles = [item.title for item, _depth in tree["entries"]] + [row.title for row in tree["suggestions"]]
+    existing = "\n".join(f"- {title}" for title in titles) or "(none)"
     user = (
         f"{prompts.current_date_line(now)}\n\n"
         f"Plan kind: {plan.plan_kind.value}\n"
@@ -119,7 +141,7 @@ def run(client: LlmClient, draft_id: int, now: datetime | None = None) -> int:
         f"Request: {prompt}"
     )
     result = client.structured("plan_draft", prompts.load("plan_draft"), user, PlanDraftResult, _model())
-    rows = [_row(step, i, plan.start_at, plan.due_at) for i, step in enumerate(result.steps)]
+    rows = [_row(step, i, plan.start_at, plan.due_at) for i, step in enumerate(result.steps[:MAX_STEPS])]
     return len(planner.add_suggestions(plan_id, rows))
 
 
@@ -136,6 +158,8 @@ def process_one(client: LlmClient) -> bool:
         status, error = DraftStatus.FAILED, f"{type(e).__name__}: {e}"
     with session() as s:
         row = s.get(PlanDraft, draft.id)
+        if row is None:
+            return True  # the plan was deleted meanwhile and took its draft along
         row.status = status
         row.error_message = error
         row.processed_at = datetime.now()

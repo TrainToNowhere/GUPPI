@@ -19,4 +19,11 @@ Notes for the user: SQLite FKs not enforced → planner.release () in items.dele
 pipeline._model; drafts for a week that is almost over get clamped to the period end; BENCHMARK-plan.md written in repo
 root (like BENCHMARK-quick.md).
 
-Next: requesting-code-review (whole branch, security pass: Tasks 5, 6), then finishing-a-development-branch.
+Review done (verdict: comment, no blocking). User chose "all": fixed 1 (export/import with parent remap), 2 (caps:
+MAX_STEPS 50, title 500, notes 2000, prompt 2000, API max_length), 3 (one draft per plan → 409 DraftBusy; open
+suggestions in prompt; prompt cleared on DONE), 4+5 (planner.update_item: one transaction, parent rules, plan period
+kept, null is_milestone ignored, previous_due), 6 (quiet polling retry while drafting), 7 (_prune_kept), 8a (draft row
+gone). 8b false positive (cycle unreachable from root). make test 823 passed, build ok, browser re-check ok.
+BENCHMARK-plan.md deleted. Cross-plan re-parenting via PATCH deliberately allowed.
+
+Next: finishing-a-development-branch (user decides commits; no git by agent).

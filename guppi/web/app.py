@@ -21,7 +21,7 @@ from typing import Any
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from guppi import i18n, paths
 from guppi.db.models import CaptureMode, ItemType, PlanKind, Priority
@@ -108,7 +108,7 @@ class ItemPatch(BaseModel):
 
 
 class PlanIn(BaseModel):
-    title: str
+    title: str = Field(max_length=500)
     plan_kind: str
     start_at: str
     due_at: str
@@ -116,7 +116,7 @@ class PlanIn(BaseModel):
 
 
 class PlanEntryIn(BaseModel):
-    title: str
+    title: str = Field(max_length=500)
     parent_id: int | None = None
     start_at: str | None = None
     due_at: str | None = None
@@ -124,7 +124,7 @@ class PlanEntryIn(BaseModel):
 
 
 class PlanDraftIn(BaseModel):
-    prompt: str
+    prompt: str = Field(max_length=2000)
 
 
 class OccurrencePatch(ItemPatch):
@@ -562,17 +562,16 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         )
         if "start_at" in fields:
             fields["start_at"] = _moment(fields["start_at"])
-        if "parent_id" in fields:
-            # Through the planner: it refuses a parent that would make a loop.
-            try:
-                planner.set_parent(item_id, fields.pop("parent_id"))
-            except planner.PlannerError as error:
-                raise HTTPException(400, str(error)) from error
-        item = items_service.update(item_id, **fields)
+        if fields.get("is_milestone", False) is None:
+            del fields["is_milestone"]  # null means "not changed" for a flag
+        # Through the planner: one transaction that keeps a plan's period, the
+        # tree free of loops and a step's bar whole.
+        try:
+            item = planner.update_item(item_id, **fields)
+        except planner.PlannerError as error:
+            raise HTTPException(400, str(error)) from error
         if item is None:
             raise HTTPException(404, "item not found")
-        if {"start_at", "due_at", "is_milestone"} & fields.keys():
-            item = planner.set_span(item_id, item.start_at, item.due_at)
         return serializers.item(item)
 
     @app.post("/api/items/{item_id}/occurrence")
@@ -709,6 +708,8 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         _plan_or_404(plan_id)
         try:
             return serializers.plan_draft(plan_draft.queue(plan_id, payload.prompt))
+        except plan_draft.DraftBusy as error:
+            raise HTTPException(409, str(error)) from error
         except planner.PlannerError as error:
             raise HTTPException(400, str(error)) from error
 

@@ -88,3 +88,50 @@ def test_worker_picks_up_draft_when_no_capture_pending():
     assert worker.process_one(client) is True
     assert [s.title for s in planner.plan_tree(plan.id)["suggestions"]] == ["A"]
     assert worker.process_one(client) is False
+
+
+def test_runaway_output_is_cut_to_size():
+    plan = planner.create_plan("P", PlanKind.PROJECT, D, D + timedelta(days=30))
+    plan_draft.queue(plan.id, "x")
+    steps = [PlanStep(title="T" * 900, notes="N" * 9000, end_date="2027-01-05") for _ in range(80)]
+    client = FakeLlmClient({"plan_draft": [PlanDraftResult(steps=steps)]})
+    plan_draft.process_one(client)
+    suggestions = planner.plan_tree(plan.id)["suggestions"]
+    assert len(suggestions) == plan_draft.MAX_STEPS
+    assert len(suggestions[0].title) == plan_draft.MAX_TITLE
+    assert len(suggestions[0].notes) == plan_draft.MAX_NOTES
+
+
+def test_open_suggestions_are_in_the_prompt():
+    plan = planner.create_plan("P", PlanKind.PROJECT, D, D + timedelta(days=30))
+    planner.add_suggestions(plan.id, [{"title": "Fundament gießen", "parent_index": None}])
+    plan_draft.queue(plan.id, "mehr")
+    client = FakeLlmClient({"plan_draft": [PlanDraftResult(steps=[])]})
+    plan_draft.process_one(client)
+    assert "Fundament gießen" in client.calls[0][1]
+
+
+def test_one_draft_at_a_time():
+    plan = planner.create_plan("P", PlanKind.PROJECT, D, D + timedelta(days=30))
+    plan_draft.queue(plan.id, "x")
+    with pytest.raises(plan_draft.DraftBusy):
+        plan_draft.queue(plan.id, "y")
+    plan_draft.claim_next()
+    with pytest.raises(plan_draft.DraftBusy):
+        plan_draft.queue(plan.id, "y")
+    plan_draft.process_one(FakeLlmClient({}))  # nothing pending: no call
+    other = planner.create_plan("Q", PlanKind.PROJECT, D, D + timedelta(days=30))
+    assert plan_draft.queue(other.id, "z").status is DraftStatus.PENDING
+
+
+def test_plan_deleted_while_drafting_does_not_crash(monkeypatch):
+    plan = planner.create_plan("P", PlanKind.PROJECT, D, D + timedelta(days=30))
+    plan_draft.queue(plan.id, "x")
+
+    def delete_plan_meanwhile(client, draft_id, now=None):
+        items_service.delete_permanently(plan.id)  # takes the draft row along
+        raise planner.PlannerError("not a plan")
+
+    monkeypatch.setattr(plan_draft, "run", delete_plan_meanwhile)
+    assert plan_draft.process_one(FakeLlmClient({})) is True
+    assert plan_draft.latest(plan.id) is None

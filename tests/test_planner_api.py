@@ -114,3 +114,74 @@ def test_plan_kind_values_match_the_enum():
     for kind in PlanKind:
         assert _plan(client, kind.value)["plan_kind"] == kind.value
 
+
+
+def test_patch_keeps_a_plan_period():
+    client = _client()
+    plan = _plan(client)
+    assert client.patch(f"/api/items/{plan['id']}", json={"start_at": None}).status_code == 400
+    assert client.patch(f"/api/items/{plan['id']}", json={"due_at": None}).status_code == 400
+    assert client.patch(f"/api/items/{plan['id']}", json={
+        "start_at": "2027-01-11T00:00", "due_at": "2027-01-10T00:00"}).status_code == 400
+    body = client.get(f"/api/plans/{plan['id']}").json()["plan"]
+    assert (body["start_at"], body["due_at"]) == ("2027-01-04T00:00", "2027-01-10T23:59")
+
+
+def test_patch_null_milestone_is_ignored():
+    client = _client()
+    plan = _plan(client)
+    entry = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "x"}).json()
+    response = client.patch(f"/api/items/{entry['id']}", json={"is_milestone": None, "title": "y"})
+    assert response.status_code == 200
+    assert response.json()["is_milestone"] is False and response.json()["title"] == "y"
+
+
+def test_patch_parent_rules():
+    client = _client()
+    plan, other = _plan(client), _plan(client)
+    a = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "a"}).json()
+    b = client.post(f"/api/plans/{other['id']}/entries", json={"title": "b"}).json()
+    loose = client.post("/api/items", json={"type": "TASK", "title": "lose"}).json()
+    # A plan root is never nested, and a parent outside every plan is no parent.
+    assert client.patch(f"/api/items/{plan['id']}", json={"parent_id": other["id"]}).status_code == 400
+    assert client.patch(f"/api/items/{a['id']}", json={"parent_id": loose["id"]}).status_code == 400
+    client.post(f"/api/items/{b['id']}/archive")
+    assert client.patch(f"/api/items/{a['id']}", json={"parent_id": b["id"]}).status_code == 400
+    # Moving a step into another plan is allowed; a loose task can join a plan.
+    assert client.patch(f"/api/items/{a['id']}", json={"parent_id": other["id"]}).json()["parent_id"] == other["id"]
+    assert client.patch(f"/api/items/{loose['id']}", json={"parent_id": plan["id"]}).json()["parent_id"] == plan["id"]
+
+
+def test_failed_patch_changes_nothing():
+    client = _client()
+    plan = _plan(client)
+    a = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "a"}).json()
+    b = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "b", "parent_id": a["id"]}).json()
+    # The cycle is refused — and the title in the same request is not written either.
+    assert client.patch(f"/api/items/{a['id']}", json={"parent_id": b["id"], "title": "neu"}).status_code == 400
+    assert client.get(f"/api/plans/{plan['id']}").json()["entries"][0]["title"] == "a"
+
+
+def test_patch_moving_the_end_before_the_start_keeps_the_length():
+    client = _client()
+    plan = _plan(client)
+    entry = client.post(f"/api/plans/{plan['id']}/entries", json={
+        "title": "x", "start_at": "2027-01-06T00:00", "due_at": "2027-01-07T00:00"}).json()
+    moved = client.patch(f"/api/items/{entry['id']}", json={"due_at": "2027-01-05T00:00"}).json()
+    assert (moved["start_at"], moved["due_at"]) == ("2027-01-04T00:00", "2027-01-05T00:00")
+
+
+def test_inputs_have_a_size_limit():
+    client = _client()
+    plan = _plan(client)
+    assert client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "x" * 2001}).status_code == 422
+    assert client.post(f"/api/plans/{plan['id']}/entries", json={"title": "x" * 501}).status_code == 422
+    assert client.post("/api/plans", json={"title": "x" * 501, "plan_kind": "DAY",
+                                           "start_at": "2027-01-01T00:00", "due_at": "2027-01-01T23:59"}).status_code == 422
+
+
+def test_second_draft_while_one_runs_is_refused():
+    client = _client()
+    plan = _plan(client)
+    assert client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "a"}).status_code == 202
+    assert client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "b"}).status_code == 409

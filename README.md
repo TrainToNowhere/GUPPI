@@ -85,7 +85,9 @@ next to them.
   task before you accept it, and rejecting one drops it with the suggestions below it. Your own steps are added in the
   list; "remove from plan" takes a step out of the plan and keeps it as a task. A plan stands in the goals list with a
   "Plan" badge. Local by design: the Android app sees the steps as plain tasks, without the plan around them, and there
-  are no dependencies between steps yet. `make benchmark-plan` checks how well a model drafts plans.
+  are no dependencies between steps yet. The JSON export and the daily backup carry the plans (open suggestions are not
+  part of them). One draft runs at a time per plan, and a new one leaves out what the plan already has or suggests.
+  `make benchmark-plan` checks how well a model drafts plans.
 - **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
   bell. One of the two, switched on in the settings. When they fire is yours to set, and it can be more than once:
   "60, 15, 0" warns an hour before, a quarter of an hour before, and at the time itself. Thresholds you missed while the

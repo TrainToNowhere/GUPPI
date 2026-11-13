@@ -174,24 +174,73 @@ def add_entry(
         return item
 
 
+def _check_parent(s, item: Item, parent_id: int) -> None:
+    """Refuse a parent that would break the tree. Raises PlannerError.
+
+    A plan is never nested; the parent must be a live plan or a live step of
+    one (moving a step into another plan is fine); no loops.
+    """
+    if _is_plan(item):
+        raise PlannerError("a plan cannot be nested in another")
+    if parent_id == item.id:
+        raise PlannerError("an entry cannot be its own parent")
+    parent = s.get(Item, parent_id)
+    if parent is None:
+        raise PlannerError("unknown parent")
+    if parent.archived_at is not None:
+        raise PlannerError("the parent is archived")
+    if _root(s, parent) is None:
+        raise PlannerError("the parent is not part of a plan")
+    ancestor, seen = parent, set()
+    while ancestor is not None and ancestor.id not in seen:
+        if ancestor.id == item.id:
+            raise PlannerError("that would make the plan a loop")
+        seen.add(ancestor.id)
+        ancestor = s.get(Item, ancestor.parent_id) if ancestor.parent_id is not None else None
+
+
 def set_parent(item_id: int, parent_id: int | None) -> Item:
     with session() as s:
         item = s.get(Item, item_id)
         if item is None:
             raise PlannerError("unknown entry")
         if parent_id is not None:
-            if parent_id == item_id:
-                raise PlannerError("an entry cannot be its own parent")
-            parent = s.get(Item, parent_id)
-            if parent is None:
-                raise PlannerError("unknown parent")
-            ancestor, seen = parent, set()
-            while ancestor is not None and ancestor.id not in seen:
-                if ancestor.id == item_id:
-                    raise PlannerError("that would make the plan a loop")
-                seen.add(ancestor.id)
-                ancestor = s.get(Item, ancestor.parent_id) if ancestor.parent_id is not None else None
+            _check_parent(s, item, parent_id)
         item.parent_id = parent_id
+        s.flush()
+        return item
+
+
+_UNSET = object()
+
+
+def update_item(item_id: int, **fields) -> Item | None:
+    """Change an entry in one transaction, keeping the planner's rules.
+
+    The parent is checked like `set_parent`, a plan keeps a whole period, and
+    a due date moved before the start keeps the bar's length. Anything refused
+    raises PlannerError and nothing of the change is written. None when the
+    entry does not exist.
+    """
+    parent_id = fields.pop("parent_id", _UNSET)
+    with session() as s:
+        item = s.get(Item, item_id)
+        if item is None:
+            return None
+        previous_due = item.due_at
+        for key, value in fields.items():
+            setattr(item, key, value)
+        if parent_id is not _UNSET:
+            if parent_id is not None:
+                _check_parent(s, item, parent_id)
+            item.parent_id = parent_id
+        if _is_plan(item):
+            if item.start_at is None or item.due_at is None:
+                raise PlannerError("a plan needs a start and an end")
+            if item.start_at > item.due_at:
+                raise PlannerError("a plan cannot end before it starts")
+        else:
+            normalize_span(item, previous_due=previous_due)
         s.flush()
         return item
 
@@ -342,9 +391,35 @@ def accept_suggestion(suggestion_id: int) -> Item:
         if open_children:
             suggestion.accepted_item_id = item.id
         else:
+            parent_id = suggestion.parent_suggestion_id
             s.delete(suggestion)
+            s.flush()
+            _prune_kept(s, parent_id)
         s.flush()
         return item
+
+
+def _prune_kept(s, suggestion_id: int | None) -> None:
+    """Drop accepted suggestions kept only for children that are now settled.
+
+    A suggestion accepted while its children were open stays as their parent;
+    once the last of them is accepted or rejected it has no job left. Walks up,
+    since its own parent may have been kept for it.
+    """
+    while suggestion_id is not None:
+        row = s.get(PlanSuggestion, suggestion_id)
+        if row is None or row.accepted_item_id is None:
+            return
+        children = s.scalar(
+            select(func.count()).select_from(PlanSuggestion).where(
+                PlanSuggestion.parent_suggestion_id == suggestion_id
+            )
+        )
+        if children:
+            return
+        suggestion_id = row.parent_suggestion_id
+        s.delete(row)
+        s.flush()
 
 
 def reject_suggestion(suggestion_id: int) -> None:
@@ -360,4 +435,7 @@ def reject_suggestion(suggestion_id: int) -> None:
                     select(PlanSuggestion.id).where(PlanSuggestion.parent_suggestion_id.in_(frontier))
                 ).all()
             )
+        parent_id = s.get(PlanSuggestion, suggestion_id).parent_suggestion_id
         s.execute(delete(PlanSuggestion).where(PlanSuggestion.id.in_(doomed)))
+        s.flush()
+        _prune_kept(s, parent_id)

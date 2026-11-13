@@ -96,15 +96,22 @@ async function loadDetail() {
     return
   }
   const token = ++loadToken
+  const previousStatus = draft.value?.status
   try {
     const data = await api(`/api/plans/${id}`)
     // The plan changed (or the view closed) while the request was running.
     if (token !== loadToken || id !== planId.value) return
     detail.value = data
   } catch (error) {
-    if (token === loadToken) fail(error)
+    if (token !== loadToken) return
+    // One failed request must not freeze a running draft: keep asking, quietly —
+    // a toast every three seconds would bury the page while the server is away.
+    if (drafting.value) schedulePolling()
+    else fail(error)
     return
   }
+  // The request was turned into suggestions: the field is free for the next one.
+  if (previousStatus && previousStatus !== 'DONE' && draft.value?.status === 'DONE') prompt.value = ''
   updateHeader()
   schedulePolling()
 }
@@ -303,6 +310,7 @@ async function createPlan() {
     <template v-else-if="planId != null">
       <form class="planner-draft" @submit.prevent="createDraft">
         <textarea v-model="prompt" :aria-label="t('planner.draft.placeholder')" :disabled="sending || drafting"
+                  maxlength="2000"
                   :placeholder="t('planner.draft.placeholder')" class="planner-draft-input" rows="2"
                   @keydown.ctrl.enter.prevent="createDraft"></textarea>
         <div class="planner-draft-side">
@@ -342,7 +350,7 @@ async function createPlan() {
         <h2>{{ t('planner.new.title') }}</h2>
         <div class="planner-field">
           <label for="planner-title">{{ t('planner.field.title') }}</label>
-          <input id="planner-title" ref="titleField" v-model="form.title" type="text">
+          <input id="planner-title" ref="titleField" v-model="form.title" maxlength="500" type="text">
         </div>
         <div class="planner-field">
           <label for="planner-kind">{{ t('planner.field.kind') }}</label>

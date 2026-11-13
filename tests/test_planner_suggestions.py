@@ -89,3 +89,32 @@ def test_deleting_the_plan_drops_its_suggestions():
     items_service.delete_permanently(plan.id)
     with pytest.raises(planner.PlannerError):
         planner.accept_suggestion(1)
+
+
+def _rows(plan_id):
+    from guppi.db.engine import session
+    from guppi.db.models import PlanSuggestion
+
+    with session() as s:
+        return s.query(PlanSuggestion).filter(PlanSuggestion.plan_id == plan_id).count()
+
+
+def test_kept_parent_goes_once_its_children_are_settled():
+    plan = _plan()
+    grand, parent, child = planner.add_suggestions(plan.id, [
+        {"title": "a", "parent_index": None}, {"title": "b", "parent_index": 0}, {"title": "c", "parent_index": 1}])
+    planner.accept_suggestion(grand.id)
+    planner.accept_suggestion(parent.id)
+    assert _rows(plan.id) == 3  # both kept for the open child
+    planner.accept_suggestion(child.id)
+    assert _rows(plan.id) == 0
+
+
+def test_kept_parent_goes_when_its_last_child_is_rejected():
+    plan = _plan()
+    parent, child = planner.add_suggestions(plan.id, [
+        {"title": "a", "parent_index": None}, {"title": "b", "parent_index": 0}])
+    planner.accept_suggestion(parent.id)
+    planner.reject_suggestion(child.id)
+    assert _rows(plan.id) == 0
+

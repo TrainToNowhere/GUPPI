@@ -33,7 +33,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from guppi.db.engine import session
-from guppi.db.models import Item, ItemType, Priority
+from guppi.db.models import Item, ItemType, PlanKind, Priority
 from guppi.services import settings
 
 log = logging.getLogger(__name__)
@@ -47,6 +47,9 @@ _ITEM_FIELDS = (
     "type", "title", "notes", "category", "tags", "due_at", "end_at", "priority",
     "recurrence", "recurrence_exceptions", "done", "done_at", "archived_at", "snoozed_until",
     "reminded_at", "created_at", "updated_at",
+    # The planner (services/planner.py). parent_id is the parent's id in the
+    # export; the import maps it onto the new id.
+    "parent_id", "start_at", "plan_kind", "is_milestone",
 )
 
 
@@ -97,6 +100,10 @@ def export_data(now: datetime | None = None) -> dict:
                 "reminded_at": _iso(item.reminded_at),
                 "created_at": _iso(item.created_at),
                 "updated_at": _iso(item.updated_at),
+                "parent_id": item.parent_id,
+                "start_at": _iso(item.start_at),
+                "plan_kind": item.plan_kind.value if item.plan_kind else None,
+                "is_milestone": bool(item.is_milestone),
             }
             for item in items
         ],
@@ -168,6 +175,7 @@ def _parse_item(entry: dict) -> dict | None:
     category = _pick(entry, "category") or (
         _pick(entry, "listName") if raw_type == "SHOPPING_ITEM" else None
     )
+    raw_kind = str(_pick(entry, "plan_kind") or "").upper()
     notes = _pick(entry, "notes", "note")
     if notes is None and raw_type == "SHOPPING_ITEM":
         notes = _pick(entry, "quantity")
@@ -189,12 +197,16 @@ def _parse_item(entry: dict) -> dict | None:
         "reminded_at": _parse_dt(_pick(entry, "reminded_at", "remindedAt")),
         "created_at": created_at,
         "updated_at": _parse_dt(_pick(entry, "updated_at", "updatedAt")) or created_at,
+        "start_at": _parse_dt(_pick(entry, "start_at")),
+        "plan_kind": PlanKind(raw_kind) if raw_kind in {k.value for k in PlanKind} else None,
+        "is_milestone": bool(_pick(entry, "is_milestone") or False),
     }
 
 
 def import_data(payload: dict) -> ImportReport:
     report = ImportReport()
     id_map: dict[str, int] = {}
+    parents: list[tuple[Item, str]] = []
 
     with session() as s:
         for entry in payload.get("items") or []:
@@ -214,7 +226,15 @@ def import_data(payload: dict) -> ImportReport:
             old_id = _pick(entry, "id")
             if old_id is not None:
                 id_map[str(old_id)] = item.id
+            old_parent = _pick(entry, "parent_id")
+            if old_parent is not None:
+                parents.append((item, str(old_parent)))
             report.items += 1
+
+        # Plan steps: the parent is known once every entry has its new id. A
+        # parent that is not in the payload leaves the step without a plan.
+        for item, old_parent in parents:
+            item.parent_id = id_map.get(old_parent)
 
         # A "links" list in an older export is skipped without a word: the
         # entries are imported, the relations between them are not a thing this
