@@ -10,3 +10,4 @@ dist/
 .env
 webui/node_modules/
 guppi/web/vue_dist
+.claude
