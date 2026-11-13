@@ -49,7 +49,7 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     gap: var(--tile-gap);
-    padding: var(--shell-margin) 0;
+    padding: var(--sidebar) 0;
     min-width: 0;
     min-height: 0;
     background: var(--chrome);
@@ -117,7 +117,7 @@
     /* The top icon starts on the top edge of the page header: the
        workspace's shell margin and the tile's border, less the rail's own
        margin and the icon's margin. */
-    padding-top: calc(var(--shell-margin) - var(--rail-margin) + var(--tile-border-w) - var(--s1));
+    padding-top: calc(var(--sidebar) - var(--rail-margin) + var(--tile-border-w) - var(--s1));
     padding-bottom: var(--s2);
 }
 

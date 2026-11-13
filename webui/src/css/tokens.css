@@ -151,7 +151,7 @@
     --list: max(22rem, var(--size-25)); /* list on the left in list views; never narrower than its filters */
     --chat-track: var(--size-30); /* chat panel as tile */
     --search-track: var(--size-30); /* search panel as tile */
-    --sidebar: 3.125rem; /* left sidebar */
+    --sidebar: 3.125rem; /* sidebar */
 
     /* --- Grid: surface padding ------------------------------ */
     --content-pad-x: 1.75rem;
