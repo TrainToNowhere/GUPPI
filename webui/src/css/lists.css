@@ -366,11 +366,17 @@
     margin: var(--s1) calc(-1 * (var(--content-pad-x) - var(--scrollbar-w))) var(--s1) calc(-1 * var(--content-pad-x));
     padding: .625rem calc(var(--content-pad-x) - var(--scrollbar-w) + .375rem) .625rem calc(var(--content-pad-x) + .375rem);
     cursor: pointer;
+    position: sticky;
+    top: 0;
+    z-index: 1;
 }
 
-.group-head:hover,
-.group-head.open {
+.group-head:hover {
     background: var(--hover);
+}
+
+.group-head.open {
+    background: var(--chrome);
 }
 
 .group-head h3 {
@@ -450,7 +456,7 @@
     flex: 1;
     min-width: 0;
     font-weight: var(--fw-medium);
-    font-size: var(--h1-size);
+    font-size: var(--h3-size);
     line-height: var(--lh-snug);
     white-space: nowrap;
     overflow: hidden;

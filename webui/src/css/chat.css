@@ -172,7 +172,7 @@
     gap: var(--s1);
     min-width: 0;
     padding: var(--s2) .625rem .4375rem;
-    background: var(--surface);
+    background: var(--bg);
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-lg);
     margin: 0 var(--s2) var(--s2);
