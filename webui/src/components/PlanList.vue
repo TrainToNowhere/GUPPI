@@ -3,7 +3,7 @@ import {computed, nextTick, ref} from 'vue'
 import {t} from '../store'
 import {asDate, locale, timeOnly} from '../format'
 import {planRows} from '../planOrder'
-import {ENTRY_MIME} from '../groupDrag'
+import {ENTRY_MIME, UNPLANNABLE_MIME} from '../groupDrag'
 import Icon from './Icon.vue'
 
 // The middle column of the planner: every plan is a collapsible group, exactly
@@ -86,7 +86,11 @@ function indent(row) {
 // --- Drop: an entry dragged in from the backlog -----------------------------
 const dropId = ref(null)
 
-const carriesEntry = event => Array.from(event.dataTransfer?.types || []).includes(ENTRY_MIME)
+// An entry from the backlog panel, unless it is marked as one no plan takes.
+function carriesEntry(event) {
+  const types = Array.from(event.dataTransfer?.types || [])
+  return types.includes(ENTRY_MIME) && !types.includes(UNPLANNABLE_MIME)
+}
 
 function dragOver(plan, event) {
   if (!carriesEntry(event)) return

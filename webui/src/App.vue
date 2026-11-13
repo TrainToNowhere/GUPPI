@@ -8,12 +8,11 @@ import RightSidebarView from './views/RightSidebarView.vue'
 import ChatPanelView from './views/ChatPanelView.vue'
 import SearchView from './views/SearchView.vue'
 import EditorPanel from './components/EditorPanel.vue'
+import BacklogPanel from './components/BacklogPanel.vue'
 import ToastStack from './components/ToastStack.vue'
 import PageHeader from './components/PageHeader.vue'
 import OverviewView from './views/OverviewView.vue'
 import CalendarView from './views/CalendarView.vue'
-import ItemsView from './views/ItemsView.vue'
-import ShoppingView from './views/ShoppingView.vue'
 import SettingsView from './views/SettingsView.vue'
 import PlannerView from './views/PlannerView.vue'
 import StatsView from './views/StatsView.vue'
@@ -21,19 +20,14 @@ import StatsView from './views/StatsView.vue'
 const viewByName = {
   'nav.today': {component: OverviewView, props: {}},
   'nav.calendar': {component: CalendarView, props: {}},
-  'nav.tasks': {component: ItemsView, props: {kind: 'TASK'}},
-  'nav.ideas': {component: ItemsView, props: {kind: 'IDEA'}},
-  'nav.goals': {component: ItemsView, props: {kind: 'GOAL'}},
-  'nav.wiki': {component: ItemsView, props: {kind: 'NOTE'}},
-  'nav.shopping': {component: ShoppingView, props: {}},
   'nav.planner': {component: PlannerView, props: {}},
   'nav.statistics': {component: StatsView, props: {}},
   'nav.settings': {component: SettingsView, props: {}},
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
-// The list views: the list fills the page tile and scrolls on its
-// own. The editor is a column next to it — the list comes with the
-// editor, the two belong together.
+// The list views: the backlog panel is the page. The list fills its tile and
+// scrolls on its own. The editor is a column next to it — the list comes with
+// the editor, the two belong together.
 const listViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
 const isListView = computed(() => listViews.has(store.currentKey))
 // Overview and calendar are made of tiles of their own: they sit straight on
@@ -41,12 +35,16 @@ const isListView = computed(() => listViews.has(store.currentKey))
 // of cards share the height.
 const barePages = new Set(['nav.today', 'nav.calendar'])
 const isBarePage = computed(() => barePages.has(store.currentKey))
+// The planner works from the backlog: the panel stands left of its page, and
+// entries are dragged from the one into the other.
+const backlogBeside = computed(() => store.currentKey === 'nav.planner')
 // The workspace between the sidebars: the list, the editor and
 // either the chat or the search. With the list the editor stands — without
 // a list (overview, settings) only when an entry is open.
 const editorOpen = computed(() => store.editor.open || isListView.value)
 const workspaceClasses = computed(() => ({
   'with-list': isListView.value,
+  'with-backlog': backlogBeside.value,
   'with-editor': editorOpen.value,
   'with-chat': store.chatOpen,
   'with-search': store.searchOpen,
@@ -114,15 +112,16 @@ onUnmounted(() => {
   <div v-if="store.bootstrap" class="app-shell">
     <div class="app-body">
       <SidebarView/>
-      <!-- The workspace between the sidebars: list, editor and
-           either chat or search. -->
+      <!-- The workspace between the sidebars: backlog panel, page, editor
+           and either chat or search. -->
       <div :class="workspaceClasses"
            :style="workspaceStyle"
            class="workspace">
-        <main :class="{ 'page-tile--bare': isBarePage }" class="tile tile--shell page-tile">
+        <BacklogPanel v-if="isListView || backlogBeside"/>
+        <main v-if="!isListView" :class="{ 'page-tile--bare': isBarePage }" class="tile tile--shell page-tile">
           <PageHeader/>
           <div
-              :class="{ 'list-scroll': isListView, 'fill-scroll': store.currentKey === 'nav.today', 'bare-scroll': isBarePage, 'planner-host': store.currentKey === 'nav.planner' }"
+              :class="{ 'fill-scroll': store.currentKey === 'nav.today', 'bare-scroll': isBarePage, 'planner-host': store.currentKey === 'nav.planner' }"
               class="content-scroll">
             <component :is="current.component" :key="store.currentKey + ':' + store.viewTick" v-bind="current.props"/>
           </div>

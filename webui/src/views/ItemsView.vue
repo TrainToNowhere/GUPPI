@@ -6,7 +6,7 @@ import {
   loadCategories,
   openEditor,
   openGroup,
-  setPage,
+  setBacklogPage,
   store,
   t,
   toggleCollapsed,
@@ -68,7 +68,7 @@ async function load() {
   const data = await api(`/api/items?${params}`)
   items.value = data.items
   counts.value = data.counts
-  setPage({
+  setBacklogPage({
     title: t(info.value.nav),
     subtitle: t(info.value.subtitle),
     count: openCount.value,
@@ -139,6 +139,7 @@ watch(() => store.dataTick, load)
                 <div class="linear-row-title">
                   <span :class="{ done: item.done }" class="row-title">{{ item.title }}</span>
                   <span v-if="item.plan_kind" class="plan-badge">{{ t('planner.badge') }}</span>
+                  <span v-else-if="item.parent_id != null" class="plan-badge">{{ t('planner.badge.planned') }}</span>
                   <span v-if="item.priority && item.type !== 'IDEA' && item.type !== 'NOTE'" :class="item.priority"
                         class="priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
                 </div>

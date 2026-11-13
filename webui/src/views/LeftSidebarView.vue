@@ -1,7 +1,7 @@
 <script setup>
-import {computed, watch} from 'vue'
+import {computed} from 'vue'
 import {navigate, store, t} from '../store.js'
-import {isBacklogKey, lastBacklogKey, rememberBacklogKey} from '../nav.js'
+import {isBacklogKey} from '../nav.js'
 import Icon from '../components/Icon.vue'
 
 // The five lists (tasks, shopping, ideas, goals, wiki) share ONE entry in the
@@ -31,12 +31,8 @@ const navItems = computed(() => {
   return entries.map((item, index) => ({...item, break: index > 0 && item.group !== entries[index - 1].group}))
 })
 
-watch(() => store.currentKey, key => {
-  if (isBacklogKey(key)) rememberBacklogKey(key)
-}, {immediate: true})
-
 function open(node) {
-  navigate(node.target || lastBacklogKey())
+  navigate(node.target || store.backlogKey)
 }
 </script>
 

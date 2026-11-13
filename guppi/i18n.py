@@ -224,10 +224,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "planner.appointment": "Appointment",
         "planner.appointments.more": "+{count} more appointments",
         "planner.badge": "Plan",
+        "planner.badge.planned": "In plan",
         "planner.list": "Plan entries",
-        "planner.backlog.title": "Backlog",
-        "planner.backlog.list": "Entries without a plan",
-        "planner.backlog.empty": "Nothing open outside a plan.",
         "shell.capture": "capture",
         "shell.search": "Search ...",
         "search.title": "Search",
@@ -806,8 +804,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "A plan is a goal with a period — a day, a week, a month, a year, or an open project — and its "
             "steps are ordinary entries that belong to it. They show up on the overview, in the reminders and "
             "in the search like every other entry. An entry belongs to at most one plan.\n\n"
-            "The page has three columns: the backlog on the left — open tasks, shopping items, ideas and goals "
-            "that are not in a plan yet, grouped by type — the plans next to it, and the chart on the right. "
+            "The page shows the plans and the chart; the Backlog opens as a panel left of it — the same lists "
+            "as on the Backlog pages, and an entry that is in a plan already carries an “In plan” mark. "
             "A plan is a collapsible group; the open one is shown in the chart. Drag an entry from the backlog "
             "onto a plan to put it in. New entries are created in the backlog or the chat, as always.\n\n"
             "The AI creates nothing and needs no request: one button per plan. The local model picks from the "
@@ -1116,10 +1114,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "planner.appointment": "Termin",
         "planner.appointments.more": "+{count} weitere Termine",
         "planner.badge": "Plan",
+        "planner.badge.planned": "Im Plan",
         "planner.list": "Planeinträge",
-        "planner.backlog.title": "Backlog",
-        "planner.backlog.list": "Einträge ohne Plan",
-        "planner.backlog.empty": "Nichts Offenes außerhalb eines Plans.",
         "shell.capture": "erfassen",
         "shell.search": "Suchen ...",
         "search.title": "Suche",
@@ -1709,8 +1705,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Vorhaben — und seine Schritte sind Einträge, die zu ihm gehören. Sie erscheinen auf der "
             "Übersicht, in den Erinnerungen und in der Suche wie jeder andere Eintrag. Ein Eintrag gehört zu "
             "höchstens einem Plan.\n\n"
-            "Die Seite hat drei Spalten: links den Backlog — offene Aufgaben, Einkäufe, Ideen und Ziele, die "
-            "noch in keinem Plan stehen, nach Art gruppiert —, daneben die Pläne und rechts das Diagramm. Ein "
+            "Die Seite zeigt die Pläne und das Diagramm; links daneben öffnet sich der Backlog als Panel — "
+            "dieselben Listen wie auf den Backlog-Seiten, und ein Eintrag, der schon in einem Plan steht, "
+            "trägt die Marke „Im Plan“. Ein "
             "Plan ist eine einklappbare Gruppe; der geöffnete steht im Diagramm. Zieh einen Eintrag aus dem "
             "Backlog auf einen Plan, um ihn aufzunehmen. Neue Einträge entstehen wie immer im Backlog oder im "
             "Chat.\n\n"

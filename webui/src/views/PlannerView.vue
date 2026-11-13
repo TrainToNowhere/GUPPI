@@ -1,6 +1,6 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {closeEditor, notify, openEditor, setPage, store, t, updateCounts} from '../store'
+import {closeEditor, notify, openEditor, refreshData, setPage, store, t} from '../store'
 import {api} from '../api'
 import {localIso} from '../format'
 import Icon from '../components/Icon.vue'
@@ -9,13 +9,12 @@ import DateSelect from '../components/DateSelect.vue'
 import PlanList from '../components/PlanList.vue'
 import GanttChart from '../components/GanttChart.vue'
 import {orderSuggestions} from '../planOrder.js'
-import ItemDetail from "../components/ItemDetail.vue";
 
-// The planner, three columns: the backlog (open entries that sit in no plan,
-// scrolls on its own), the plans as groups (a plan is a GOAL with a plan_kind;
-// the open one lists its entries) and the timeline chart of the open plan. The
-// plan list and the chart sit in ONE scroll container (.planner-scroll), so
-// their rows stay aligned.
+// The planner: the plans as groups (a plan is a GOAL with a plan_kind; the open
+// one lists its entries) and the timeline chart of the open plan. The plan list
+// and the chart sit in ONE scroll container (.planner-scroll), so their rows
+// stay aligned. The entries come from the backlog panel, which the workspace
+// puts left of this page (App.vue): its rows are dragged onto a plan.
 const LAST_PLAN_STORAGE = 'guppi.lastPlan'
 const POLL_MS = 3000
 const KIND_ZOOM = {DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year', PROJECT: 'month'}
@@ -26,12 +25,12 @@ const planId = ref(null)
 const detail = ref(null)
 // The zoom of the chart (day | week | month | year); the chart slot reads it.
 const zoom = ref('month')
-// The candidates of the backlog column: open entries that sit in no plan.
-const candidates = ref([])
 // The plan a draft request is being sent for.
 const sendingId = ref(null)
 let pollTimer = null
 let loadToken = 0
+// The reload this page asked for itself (see run): its own watcher skips it.
+let ownTick = -1
 
 const zoomOptions = computed(() => [
   {value: 'day', label: t('planner.zoom.day')},
@@ -123,14 +122,6 @@ async function loadDetail() {
   schedulePolling()
 }
 
-async function loadCandidates() {
-  try {
-    candidates.value = (await api('/api/plans/candidates')).items
-  } catch (error) {
-    fail(error)
-  }
-}
-
 async function loadPlans(preferred = null) {
   try {
     plans.value = (await api('/api/plans')).plans
@@ -162,16 +153,13 @@ watch(planId, async id => {
 })
 
 // The backend or the editor changed something — reload in place.
-watch(() => store.dataTick, () => {
-  if (!loaded.value) return
-  loadPlans()
-  loadCandidates()
+watch(() => store.dataTick, tick => {
+  if (loaded.value && tick !== ownTick) loadPlans()
 })
 
 onMounted(() => {
   updateHeader()
   loadPlans()
-  loadCandidates()
 })
 onBeforeUnmount(() => {
   loadToken += 1
@@ -199,7 +187,15 @@ async function createDraft(id) {
 // After an error the lists may be stale (a suggestion the server dropped, an
 // entry planned elsewhere): show the server's message, then reload everything.
 async function reloadAll() {
-  await Promise.all([loadPlans(), loadCandidates()])
+  await loadPlans()
+  refreshBacklog()
+}
+
+// What is planned changed, so the backlog panel (its plan marks) and the
+// counts follow. This page has reloaded itself already and skips that tick.
+function refreshBacklog() {
+  ownTick = store.dataTick + 1
+  refreshData()
 }
 
 async function run(request) {
@@ -210,8 +206,8 @@ async function run(request) {
     await reloadAll()
     return
   }
-  // What is planned changed, so the backlog changes with it.
-  await Promise.all([loadDetail(), loadCandidates()])
+  await loadDetail()
+  refreshBacklog()
 }
 
 const select = id => {
@@ -222,10 +218,10 @@ const attach = ({planId: target, itemId}) => run(() => api(`/api/plans/${target}
   body: JSON.stringify({item_id: itemId}),
 }))
 const detach = id => run(() => api(`/api/items/${id}/detach`, {method: 'POST'}))
-const toggleDone = ({id, done}) => run(async () => {
-  await api(`/api/items/${id}/done`, {method: 'POST', body: JSON.stringify({done})})
-  await updateCounts()
-})
+const toggleDone = ({id, done}) => run(() => api(`/api/items/${id}/done`, {
+  method: 'POST',
+  body: JSON.stringify({done}),
+}))
 const span = ({id, start_at, due_at}) => run(() => api(`/api/items/${id}`, {
   method: 'PATCH',
   body: JSON.stringify({start_at, due_at}),
@@ -242,7 +238,7 @@ async function archivePlan(id) {
   } catch (error) {
     fail(error)
   }
-  await Promise.all([loadPlans(), loadCandidates()])
+  await reloadAll()
 }
 
 async function openEntry(item) {
@@ -357,8 +353,6 @@ async function createPlan() {
         </template>
       </div>
     </Teleport>
-
-    <ItemDetail :items="candidates" item="" @open="openEntry"/>
 
     <div v-if="loaded && !plans.length" class="empty planner-empty">
       <div class="empty-illust">○</div>

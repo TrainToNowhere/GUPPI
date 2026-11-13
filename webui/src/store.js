@@ -1,5 +1,6 @@
 import {reactive} from 'vue'
 import {api} from './api'
+import {isBacklogKey, lastBacklogKey, rememberBacklogKey} from './nav'
 
 let noticeId = 0
 
@@ -11,6 +12,11 @@ export const store = reactive({
     counts: {},
     currentKey: 'nav.today',
     page: {title: '', subtitle: '', count: null},
+    // The backlog panel has a header of its own: it stands next to the planner,
+    // whose page owns `currentKey` and `page`. `backlogKey` is the list it shows
+    // there — the one used last.
+    backlogKey: lastBacklogKey(),
+    backlogPage: {title: '', subtitle: '', count: null},
     filters: {TASK: 'open', IDEA: 'open', GOAL: 'open', NOTE: 'open', SHOPPING_ITEM: 'open'},
     expanded: new Set(),
     // Opened category groups per list view: {TASK: Set(['Arbeit']), ...}.
@@ -105,6 +111,7 @@ export async function updateCounts() {
 
 export function navigate(key) {
     store.currentKey = key
+    if (isBacklogKey(key)) setBacklogKey(key)
     store.focusItemId = null
     // The editor window belongs to one view as well.
     store.editor = {open: false, item: null, occurrence: null}
@@ -171,6 +178,17 @@ export function showItemIn(type, id) {
 
 export function setPage(page) {
     store.page = {title: '', subtitle: '', count: null, ...page}
+}
+
+// The header of the backlog panel; the lists in it call this instead of setPage.
+export function setBacklogPage(page) {
+    store.backlogPage = {title: '', subtitle: '', count: null, ...page}
+}
+
+// The list the backlog panel shows, remembered for the next start.
+export function setBacklogKey(key) {
+    store.backlogKey = key
+    rememberBacklogKey(key)
 }
 
 export function refreshCurrent() {
