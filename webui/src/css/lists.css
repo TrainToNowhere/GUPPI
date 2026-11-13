@@ -352,8 +352,8 @@
     background: transparent;
     border: 0;
     border-radius: 0;
-    margin-bottom: var(--gutter);
     padding: 0;
+    margin-bottom: var(--s9);
 }
 
 /* A group head spans the whole tile, out over the padding of the list pane

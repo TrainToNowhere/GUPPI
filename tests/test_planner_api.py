@@ -57,6 +57,20 @@ def test_planner_round_trip():
     assert [e["id"] for e in client.get(f"/api/plans/{plan['id']}").json()["entries"]] == [child["id"]]
 
 
+def test_trees_carries_every_plan_with_its_entries():
+    client = _client()
+    first = _plan(client)
+    second = _plan(client, kind="MONTH")
+    _step(client, first, "Kartons")
+    _step(client, second, "Angebot")
+
+    trees = client.get("/api/plans/trees").json()["plans"]
+
+    assert [tree["plan"]["id"] for tree in trees] == [first["id"], second["id"]]
+    assert [entry["title"] for entry in trees[0]["entries"]] == ["Kartons"]
+    assert [entry["title"] for entry in trees[1]["entries"]] == ["Angebot"]
+
+
 def test_suggestions_accept_and_reject():
     client = _client()
     plan = _plan(client)

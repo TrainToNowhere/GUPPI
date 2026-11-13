@@ -33,6 +33,9 @@ const props = defineProps({
   // {id, title, start_at, end_at, all_day} of the plan period, sorted by start.
   appointments: {type: Array, default: () => []},
   zoom: {type: String, default: 'week'},
+  // A collapsed plan keeps its timeline, but with thin rows: all bars at a
+  // glance, no drag and no resize (a half-rem row is no place to aim at).
+  compact: {type: Boolean, default: false},
 })
 const emit = defineEmits(['span', 'open'])
 
@@ -171,7 +174,7 @@ const bars = computed(() => rows.value.map((row) => {
     key: row.key,
     row,
     visible: true,
-    handles: !row.suggestion && !row.milestone,
+    handles: !props.compact && !row.suggestion && !row.milestone,
     style: row.milestone ? {'--l': right} : {'--l': left, '--w': Math.max(right - left, .25)},
     classes: {
       'gantt-bar--milestone': row.milestone,
@@ -238,6 +241,7 @@ function pointerPos(event) {
 }
 
 function onDown(event, bar, mode) {
+  if (props.compact) return
   if (event.pointerType === 'mouse' && event.button !== 0) return
   if (drag.value || bar.row.appointment) return
   const row = bar.row
@@ -320,7 +324,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div :class="`gantt--${zoom}`" class="gantt">
+  <div :class="[`gantt--${zoom}`, { 'gantt--compact': compact }]" class="gantt">
     <div class="gantt-scroll">
       <div ref="canvas" :style="{'--gantt-cols': columns.length}" class="gantt-canvas">
         <div class="gantt-head">

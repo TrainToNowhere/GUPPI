@@ -1,50 +1,42 @@
 <script setup>
-import {computed, nextTick, ref} from 'vue'
+import {nextTick, ref} from 'vue'
 import {t} from '../store'
 import {asDate, locale, timeOnly} from '../format'
 import {planRows} from '../planOrder'
 import {ENTRY_MIME, UNPLANNABLE_MIME} from '../groupDrag'
 import Icon from './Icon.vue'
 
-// The middle column of the planner: every plan is a collapsible group, exactly
-// one is open (the one the chart shows). Its rows — the appointments of the
-// period (read-only context, no plan steps), the entries, then the AI
-// suggestions — have the height --planner-row, so the chart next to the list
-// can draw its bars in the same rows (see planOrder.js for the order).
-//
-// Alignment with the chart: the OPEN group is rendered first. Its head has the
-// height --planner-head, the same as the chart's date header, and its rows
-// start right below it — exactly where the chart's rows start. The heads of the
-// other plans follow below the open group's rows, where the chart has no rows.
+// The middle column of the planner: every plan is a collapsible group that
+// stays in its place. Each group is paired with its own chart (the `chart`
+// slot in the second grid column), so the two columns line up row by row and a
+// collapsed plan keeps its chart. Which plans are open is the page's state
+// (`openIds`); the details come as `{planId: {entries, suggestions, ...}}`.
 const props = defineProps({
   plans: {type: Array, default: () => []},
-  planId: {type: Number, default: null},
-  entries: {type: Array, default: () => []},
-  suggestions: {type: Array, default: () => []},
-  // {id, title, start_at, end_at, all_day} of the plan period, sorted by start.
-  appointments: {type: Array, default: () => []},
-  draft: {type: Object, default: null},
+  openIds: {type: Array, default: () => []},
+  // planId -> {entries, suggestions, appointments, draft}
+  details: {type: Object, default: () => ({})},
   // The plan a draft request is being sent for (before the server answers).
   busyId: {type: Number, default: null},
 })
-const emit = defineEmits(['select', 'attach', 'draft', 'archive', 'toggleDone', 'detach', 'accept', 'reject', 'open'])
+const emit = defineEmits(['toggle', 'attach', 'draft', 'archive', 'toggleDone', 'detach', 'accept', 'reject', 'open'])
 
-const rows = computed(() => planRows(props.entries, props.suggestions, props.appointments))
+const detailOf = plan => props.details[plan.id] || {}
+const rowsFor = plan => planRows(
+    detailOf(plan).entries || [],
+    detailOf(plan).suggestions || [],
+    detailOf(plan).appointments || [],
+)
 // The hint is about plan steps: appointments do not make a plan non-empty.
-const hasSteps = computed(() => props.entries.length > 0 || props.suggestions.length > 0)
-const openSteps = computed(() => props.entries.filter(entry => !entry.done).length)
-const drafting = computed(() => props.draft?.status === 'PENDING' || props.draft?.status === 'RUNNING')
-const failed = computed(() => props.draft?.status === 'FAILED')
+const hasSteps = plan => (detailOf(plan).entries || []).length > 0 || (detailOf(plan).suggestions || []).length > 0
+const openSteps = plan => (detailOf(plan).entries || []).filter(entry => !entry.done).length
+const draftingOf = plan => ['PENDING', 'RUNNING'].includes(detailOf(plan).draft?.status)
+const failedOf = plan => detailOf(plan).draft?.status === 'FAILED'
 
-// The open plan first, the others in the order of the API.
-const ordered = computed(() => {
-  const open = props.plans.filter(plan => plan.id === props.planId)
-  return open.concat(props.plans.filter(plan => plan.id !== props.planId))
-})
-
-const isOpen = plan => plan.id === props.planId
-const isBusy = plan => plan.id === props.busyId || (isOpen(plan) && drafting.value)
-const hasFailed = plan => isOpen(plan) && failed.value
+const isOpen = plan => props.openIds.includes(plan.id)
+// A draft runs whether the group is open or not, so the head says so either way.
+const isBusy = plan => plan.id === props.busyId || draftingOf(plan)
+const hasFailed = plan => failedOf(plan)
 
 function short(iso) {
   const date = asDate(iso)
@@ -143,88 +135,99 @@ function confirmArchive() {
 
 <template>
   <div :aria-label="t('planner.list')" class="plan-list" role="list">
-    <div v-for="plan in ordered" :key="plan.id" :class="{ 'drop-target': dropId === plan.id }" :data-plan-id="plan.id"
-         class="group-list" role="listitem" @dragleave="dragLeave(plan, $event)" @dragover="dragOver(plan, $event)"
-         @drop="drop(plan, $event)">
-      <div :class="{ open: isOpen(plan) }" class="group-head plan-head" @click="emit('select', plan.id)">
-        <button :aria-expanded="isOpen(plan)" class="plan-head-toggle" type="button">
-          <span :data-tip="plan.title" class="plan-head-title tip">{{ plan.title }}</span>
-          <span v-if="isOpen(plan) && drafting" aria-live="polite" class="plan-head-meta" role="status">
-            {{ t('planner.draft.running') }}
-          </span>
-          <span v-else-if="hasFailed(plan)" :data-tip="draft.error_message"
-                class="plan-head-meta plan-head-meta--error tip" role="alert">{{ draft.error_message }}</span>
-          <span v-else class="plan-head-meta">{{ planMeta(plan) }}</span>
-        </button>
-        <span v-if="isOpen(plan)" :data-tip="t('planner.open_steps', { count: openSteps })" class="group-badge tip">{{
-            openSteps
-          }}</span>
-        <button :aria-busy="isBusy(plan)" :disabled="isBusy(plan)" class="btn secondary small plan-head-ai"
-                type="button" @click.stop="emit('draft', plan.id)">
-          <span v-if="isBusy(plan)" class="spinner"></span>{{
-            hasFailed(plan) ? t('planner.draft.retry') : t('planner.draft.create')
-          }}
-        </button>
-        <span :data-tip="t('planner.archive')" class="tip tip--right plan-action">
-          <button :aria-label="`${t('planner.archive')}: ${plan.title}`" class="icon-btn" type="button"
-                  @click.stop="askArchive(plan, $event)">
-            <Icon :size="16" name="x"/>
-          </button>
-        </span>
-        <span :style="{ transform: isOpen(plan) ? 'rotate(180deg)' : '' }" aria-hidden="true" class="chevron">
-          <Icon :size="18" name="chevron"/>
-        </span>
-      </div>
-      <div v-if="isOpen(plan)" class="plan-rows" role="list">
-        <template v-for="row in rows" :key="row.key">
-          <!-- An appointment is context, not a step: no checkbox, no remove button,
-               not draggable. The row is still inside the group, so a backlog entry
-               dropped on it attaches to the plan. -->
-          <div v-if="row.kind === 'appointment'" :data-appointment-id="row.id"
-               class="planner-row plan-row plan-row--appointment" role="listitem" @click="emit('open', row.id)">
-            <Icon :size="14" class="plan-appointment-icon" name="calendar"/>
-            <button :aria-label="appointmentName(row.item)" :data-tip="row.item.title" class="plan-title tip"
-                    type="button">{{ row.item.title }}
-            </button>
-            <span class="plan-range">{{ when(row.item) }}</span>
-          </div>
-          <div v-else-if="row.kind === 'more'" class="planner-row plan-row plan-row--more" role="listitem">
-            <span class="plan-title plan-title--static">{{ t('planner.appointments.more', {count: row.count}) }}</span>
-          </div>
-          <div v-else-if="row.kind === 'entry'" :class="{ done: row.item.done }" :data-row-id="row.id"
-               :style="indent(row)" class="planner-row plan-row" role="listitem">
-            <input :aria-label="t('item.done')" :checked="row.item.done" class="checkbox" type="checkbox"
-                   @change="emit('toggleDone', { id: row.id, done: $event.target.checked })">
-            <span :class="{ milestone: row.item.is_milestone, tip: row.item.is_milestone }"
-                  :data-tip="t('planner.milestone')" class="plan-marker"></span>
-            <button class="plan-title" type="button" @click="emit('open', row.id)">{{ row.item.title }}</button>
-            <span v-if="range(row.item)" class="plan-range">{{ range(row.item) }}</span>
-            <span v-else class="plan-range plan-range--none">{{ t('planner.no_period') }}</span>
-            <span :data-tip="t('planner.remove')" class="tip tip--right plan-action">
-              <button :aria-label="t('planner.remove')" class="icon-btn" type="button"
-                      @click="emit('detach', row.id)">
-                <Icon :size="16" name="x"/>
-              </button>
+    <template v-for="plan in plans" :key="plan.id">
+      <div :class="{ 'drop-target': dropId === plan.id }" :data-plan-id="plan.id" class="group-list plan-group"
+           role="listitem" @dragleave="dragLeave(plan, $event)" @dragover="dragOver(plan, $event)"
+           @drop="drop(plan, $event)">
+        <div :class="{ open: isOpen(plan) }" class="group-head plan-head" @click="emit('toggle', plan.id)">
+          <button :aria-expanded="isOpen(plan)" class="plan-head-toggle" type="button">
+            <span :data-tip="plan.title" class="plan-head-title tip">{{ plan.title }}</span>
+            <span v-if="draftingOf(plan)" aria-live="polite" class="plan-head-meta" role="status">
+              {{ t('planner.draft.running') }}
             </span>
-          </div>
-          <div v-else :data-suggestion-id="row.id" :style="indent(row)"
-               class="planner-row plan-row plan-row--suggestion" role="listitem">
-            <span class="plan-marker"></span>
-            <span :data-tip="row.item.title" class="plan-title plan-title--static tip">{{ row.item.title }}</span>
-            <span class="plan-tag">{{ t('planner.suggestion') }}</span>
-            <button class="btn primary small" type="button" @click="emit('accept', row.id)">{{
-                t('planner.accept')
-              }}
+            <span v-else-if="hasFailed(plan)" :data-tip="detailOf(plan).draft?.error_message"
+                  class="plan-head-meta plan-head-meta--error tip" role="alert">{{
+                detailOf(plan).draft?.error_message
+              }}</span>
+            <span v-else class="plan-head-meta">{{ planMeta(plan) }}</span>
+          </button>
+          <span v-if="isOpen(plan)" :data-tip="t('planner.open_steps', { count: openSteps(plan) })"
+                class="group-badge tip">{{ openSteps(plan) }}</span>
+          <button :aria-busy="isBusy(plan)" :disabled="isBusy(plan)" class="btn secondary small plan-head-ai"
+                  type="button" @click.stop="emit('draft', plan.id)">
+            <span v-if="isBusy(plan)" class="spinner"></span>{{
+              hasFailed(plan) ? t('planner.draft.retry') : t('planner.draft.create')
+            }}
+          </button>
+          <span :data-tip="t('planner.archive')" class="tip tip--right plan-action">
+            <button :aria-label="`${t('planner.archive')}: ${plan.title}`" class="icon-btn" type="button"
+                    @click.stop="askArchive(plan, $event)">
+              <Icon :size="16" name="x"/>
             </button>
-            <button class="btn ghost small" type="button" @click="emit('reject', row.id)">{{
-                t('planner.reject')
-              }}
-            </button>
-          </div>
-        </template>
-        <div v-if="!hasSteps" class="plan-empty">{{ t('planner.empty') }}</div>
+          </span>
+          <span :style="{ transform: isOpen(plan) ? 'rotate(180deg)' : '' }" aria-hidden="true" class="chevron">
+            <Icon :size="18" name="chevron"/>
+          </span>
+        </div>
+        <div v-if="isOpen(plan)" class="plan-rows" role="list">
+          <template v-for="row in rowsFor(plan)" :key="row.key">
+            <!-- An appointment is context, not a step: no checkbox, no remove button,
+                 not draggable. The row is still inside the group, so a backlog entry
+                 dropped on it attaches to the plan. -->
+            <div v-if="row.kind === 'appointment'" :data-appointment-id="row.id"
+                 class="planner-row plan-row plan-row--appointment" role="listitem" @click="emit('open', row.id)">
+              <Icon :size="14" class="plan-appointment-icon" name="calendar"/>
+              <button :aria-label="appointmentName(row.item)" :data-tip="row.item.title" class="plan-title tip"
+                      type="button">{{ row.item.title }}
+              </button>
+              <span class="plan-range">{{ when(row.item) }}</span>
+            </div>
+            <div v-else-if="row.kind === 'more'" class="planner-row plan-row plan-row--more" role="listitem">
+              <span class="plan-title plan-title--static">{{
+                  t('planner.appointments.more', {count: row.count})
+                }}</span>
+            </div>
+            <div v-else-if="row.kind === 'entry'" :class="{ done: row.item.done }" :data-row-id="row.id"
+                 :style="indent(row)" class="planner-row plan-row" role="listitem">
+              <input :aria-label="t('item.done')" :checked="row.item.done" class="checkbox" type="checkbox"
+                     @change="emit('toggleDone', { id: row.id, done: $event.target.checked })">
+              <span :class="{ milestone: row.item.is_milestone, tip: row.item.is_milestone }"
+                    :data-tip="t('planner.milestone')" class="plan-marker"></span>
+              <button class="plan-title" type="button" @click="emit('open', row.id)">{{ row.item.title }}</button>
+              <span v-if="range(row.item)" class="plan-range">{{ range(row.item) }}</span>
+              <span v-else class="plan-range plan-range--none">{{ t('planner.no_period') }}</span>
+              <span :data-tip="t('planner.remove')" class="tip tip--right plan-action">
+                <button :aria-label="t('planner.remove')" class="icon-btn" type="button"
+                        @click="emit('detach', row.id)">
+                  <Icon :size="16" name="x"/>
+                </button>
+              </span>
+            </div>
+            <div v-else :data-suggestion-id="row.id" :style="indent(row)"
+                 class="planner-row plan-row plan-row--suggestion" role="listitem">
+              <span class="plan-marker"></span>
+              <span :data-tip="row.item.title" class="plan-title plan-title--static tip">{{ row.item.title }}</span>
+              <span class="plan-tag">{{ t('planner.suggestion') }}</span>
+              <button class="btn primary small" type="button" @click="emit('accept', row.id)">{{
+                  t('planner.accept')
+                }}
+              </button>
+              <button class="btn ghost small" type="button" @click="emit('reject', row.id)">{{
+                  t('planner.reject')
+                }}
+              </button>
+            </div>
+          </template>
+          <div v-if="!hasSteps(plan)" class="plan-empty">{{ t('planner.empty') }}</div>
+        </div>
       </div>
-    </div>
+
+      <!-- The chart of this plan, in the second grid column: the head of the
+           group and the chart's date header share their height, the rows do too. -->
+      <div class="planner-chart">
+        <slot :plan="plan" name="chart"/>
+      </div>
+    </template>
 
     <div v-if="confirming" class="modal-backdrop" @click.self="closeConfirm" @keydown.esc="closeConfirm">
       <form class="modal planner-modal" @submit.prevent="confirmArchive">

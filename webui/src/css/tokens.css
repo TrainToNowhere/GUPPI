@@ -221,6 +221,7 @@
     --s5: 1.25rem;
     --s6: 1.5rem;
     --s8: 2rem;
+    --s9: 3rem;
 
     /* --- Radii: the corners of the surfaces ------------------------------------ */
     --r-sm: .375rem;
@@ -315,7 +316,7 @@
     /* --- Planner: list and chart share these rows ------------------------
        Every row of the plan list and of the Gantt chart is exactly
        --planner-row high, both column heads --planner-head. */
-    --planner-row: 2.25rem;
+    --planner-row: 3rem;
     --planner-head: 2.5rem;
     --planner-indent: 1.25rem; /* indent per depth level in the plan list */
     --planner-list: max(22rem, var(--size-30)); /* plan list column */

@@ -8,7 +8,7 @@
 
 .gantt {
     --gantt-col: 4rem;
-    --gantt-row: var(--planner-row, 2.25rem);
+    --gantt-row: var(--planner-row);
     --gantt-head: var(--planner-head, 2.5rem);
     --gantt-handle: .75rem; /* hit area of the start/end handles */
     --gantt-diamond: 1.25rem; /* milestone size */
@@ -33,6 +33,18 @@
 
 .gantt--year {
     --gantt-col: 5rem;
+}
+
+/* A collapsed plan's chart: the same timeline, but thin rows — all bars at a
+   glance, no drag or resize handles (the group's rows are hidden). */
+.gantt--compact {
+    --gantt-row: .5rem;
+    --gantt-bar-inset: 0;
+    --gantt-diamond: .5rem;
+}
+
+.gantt--compact .gantt-row {
+    border-bottom-width: 1px;
 }
 
 .gantt-scroll {

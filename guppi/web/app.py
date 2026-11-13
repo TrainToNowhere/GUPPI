@@ -648,9 +648,30 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             raise HTTPException(404, "plan not found")
         return tree
 
+    def _plan_payload(tree: dict) -> dict:
+        """A plan with everything the page draws: steps, proposals, draft, appointments."""
+        plan = tree["plan"]
+        return {
+            "plan": serializers.item(plan),
+            "entries": [{**serializers.item(item), "depth": depth} for item, depth in tree["entries"]],
+            "suggestions": [serializers.plan_suggestion(row) for row in tree["suggestions"]],
+            "draft": serializers.plan_draft(plan_draft.latest(plan.id)),
+            "appointments": [
+                serializers.appointment(row) for row in planner.appointments_between(plan.start_at, plan.due_at)
+            ],
+        }
+
     @app.get("/api/plans")
     def list_plans():
         return {"plans": [serializers.item(plan) for plan in planner.list_plans()]}
+
+    # Every plan with its tree, so the page can draw one chart per plan. Declared
+    # before the {plan_id} routes, so "trees" is not read as an id.
+    @app.get("/api/plans/trees")
+    def list_plan_trees():
+        # A plan archived between the list and its tree is left out, not a 500.
+        trees = [planner.plan_tree(plan.id) for plan in planner.list_plans()]
+        return {"plans": [_plan_payload(tree) for tree in trees if tree is not None]}
 
     @app.post("/api/plans")
     def create_plan(payload: PlanIn):
@@ -676,17 +697,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
 
     @app.get("/api/plans/{plan_id}")
     def get_plan(plan_id: int):
-        tree = _plan_or_404(plan_id)
-        plan = tree["plan"]
-        return {
-            "plan": serializers.item(plan),
-            "entries": [{**serializers.item(item), "depth": depth} for item, depth in tree["entries"]],
-            "suggestions": [serializers.plan_suggestion(row) for row in tree["suggestions"]],
-            "draft": serializers.plan_draft(plan_draft.latest(plan_id)),
-            "appointments": [
-                serializers.appointment(row) for row in planner.appointments_between(plan.start_at, plan.due_at)
-            ],
-        }
+        return _plan_payload(_plan_or_404(plan_id))
 
     @app.post("/api/plans/{plan_id}/attach")
     def attach_to_plan(plan_id: int, payload: PlanAttachIn):

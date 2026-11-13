@@ -65,9 +65,6 @@
 }
 
 .planner-body {
-    display: grid;
-    grid-template-columns: var(--planner-list) minmax(0, 1fr);
-    align-items: start;
     min-height: 100%;
 }
 
@@ -79,24 +76,21 @@
 }
 
 @container page (max-width: 900px) {
-    /* bp-page-narrow */
-    .planner-body {
+    /* bp-page-narrow: list and chart of a plan stack instead of sitting side by side. */
+    .plan-list {
         grid-template-columns: minmax(0, 1fr);
     }
 }
 
 /* --- Plan list ----------------------------------------------------------- */
+/* List and chart are the two columns of one grid: each plan is one row, its
+   group in the first cell and its chart in the second. Several plans can be
+   open; a row keeps its chart whether the group is expanded or collapsed. */
 .plan-list {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-/* A plan is a group like the ones of the item lists. In the list column the
-   head sits flush with the column (no reach into the page padding) and has the
-   chart header's height — the open plan's head is what lines up with it. */
-.plan-list .group-list {
-    margin-bottom: 0;
+    display: grid;
+    grid-template-columns: var(--planner-list) minmax(0, 1fr);
+    align-items: start;
 }
 
 .plan-list .group-head {
@@ -105,7 +99,7 @@
     margin: 0;
     padding: 0 var(--s2);
     position: static;
-    border-bottom: var(--border-w) solid var(--border-soft);
+    background: var(--hover);
 }
 
 .plan-head-toggle {

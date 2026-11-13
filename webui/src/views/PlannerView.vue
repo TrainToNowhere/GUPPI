@@ -19,11 +19,13 @@ const LAST_PLAN_STORAGE = 'guppi.lastPlan'
 const POLL_MS = 3000
 const KIND_ZOOM = {DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year', PROJECT: 'month'}
 
-const plans = ref([])
+// Every plan with its tree: the list and each plan's chart are one grid row, so
+// all of them are loaded together.
+const trees = ref([])
 const loaded = ref(false)
-const planId = ref(null)
-const detail = ref(null)
-// The zoom of the chart (day | week | month | year); the chart slot reads it.
+// The plans that are expanded. Each has its own chart, so several can be open.
+const openIds = ref([])
+// The zoom of the charts (day | week | month | year); every chart reads it.
 const zoom = ref('month')
 // The plan a draft request is being sent for.
 const sendingId = ref(null)
@@ -46,15 +48,28 @@ const kindOptions = computed(() => [
   {value: 'PROJECT', label: t('planner.kind.project')},
 ])
 
-const entries = computed(() => detail.value?.entries || [])
-const suggestions = computed(() => detail.value?.suggestions || [])
-// Read-only context of the plan period: fixed rows above the steps in the list
-// and fixed bars in the chart. They are not plan steps and are not counted.
-const appointments = computed(() => detail.value?.appointments || [])
-// The chart draws the suggestions in the order the list shows them.
-const chartSuggestions = computed(() => orderSuggestions(suggestions.value).map(row => row.item))
-const draft = computed(() => detail.value?.draft || null)
-const drafting = computed(() => draft.value?.status === 'PENDING' || draft.value?.status === 'RUNNING')
+const plans = computed(() => trees.value.map(tree => tree.plan))
+// planId -> {plan, entries, suggestions, appointments, draft}
+const details = computed(() => Object.fromEntries(trees.value.map(tree => [tree.plan.id, tree])))
+const drafting = computed(() => trees.value.some(
+    tree => ['PENDING', 'RUNNING'].includes(tree.draft?.status)))
+// Steps across all plans, the badge in the page header.
+const totalSteps = computed(() => trees.value.reduce((sum, tree) => sum + tree.entries.length, 0))
+
+// What a chart draws: the plan's own rows, in the order the list shows them.
+// A collapsed plan draws the same rows compact (see GanttChart's `compact`).
+function chartData(plan) {
+  const tree = details.value[plan.id] || {}
+  return {
+    entries: tree.entries || [],
+    suggestions: orderSuggestions(tree.suggestions || []).map(row => row.item),
+    appointments: tree.appointments || [],
+  }
+}
+
+function zoomFor(plan) {
+  return KIND_ZOOM[plan?.plan_kind] || 'month'
+}
 
 function fail(error) {
   notify(error?.message || String(error), 'error')
@@ -84,29 +99,47 @@ function stopPolling() {
 // Poll only while the AI works on a draft; every other state is final.
 function schedulePolling() {
   stopPolling()
-  if (!drafting.value || planId.value == null) return
-  pollTimer = setTimeout(() => loadDetail(), POLL_MS)
+  if (!drafting.value) return
+  pollTimer = setTimeout(() => loadPlans(), POLL_MS)
 }
 
 function updateHeader() {
-  setPage({title: t('nav.planner'), subtitle: t('planner.subtitle'), count: entries.value.length})
+  setPage({title: t('nav.planner'), subtitle: t('planner.subtitle'), count: totalSteps.value})
 }
 
-async function loadDetail() {
-  stopPolling()
-  const id = planId.value
-  if (id == null) {
-    detail.value = null
-    updateHeader()
-    return
+function openPlan(id) {
+  if (id == null || openIds.value.includes(id)) return
+  openIds.value = [...openIds.value, id]
+  rememberPlan(id)
+}
+
+// Keep the plans that are still there open; on a fresh page open the remembered
+// plan (or the first). `preferred` is a plan that was just created or asked for.
+function reconcileOpen(preferred) {
+  const ids = plans.value.map(plan => plan.id)
+  const kept = openIds.value.filter(id => ids.includes(id))
+  if (kept.length) {
+    openIds.value = kept
+  } else {
+    const wanted = [preferred, lastPlan()].find(id => id != null && ids.includes(id))
+    const first = wanted ?? ids[0] ?? null
+    openIds.value = first != null ? [first] : []
+    if (first != null) zoom.value = zoomFor(plans.value.find(plan => plan.id === first))
   }
+  if (preferred != null && ids.includes(preferred) && !openIds.value.includes(preferred)) {
+    openIds.value = [...openIds.value, preferred]
+    rememberPlan(preferred)
+  }
+}
+
+async function loadPlans(preferred = null) {
+  stopPolling()
+  const previous = new Map(trees.value.map(tree => [tree.plan.id, tree.draft?.status]))
   const token = ++loadToken
-  const previousStatus = draft.value?.status
   try {
-    const data = await api(`/api/plans/${id}`)
-    // The plan changed (or the view closed) while the request was running.
-    if (token !== loadToken || id !== planId.value) return
-    detail.value = data
+    const data = await api('/api/plans/trees')
+    if (token !== loadToken) return
+    trees.value = data.plans || []
   } catch (error) {
     if (token !== loadToken) return
     // One failed request must not freeze a running draft: keep asking, quietly —
@@ -114,43 +147,19 @@ async function loadDetail() {
     if (drafting.value) schedulePolling()
     else fail(error)
     return
-  }
-  // The draft finished and the AI picked nothing: say so once.
-  if ((previousStatus === 'PENDING' || previousStatus === 'RUNNING') && draft.value?.status === 'DONE'
-      && !suggestions.value.length) notify(t('planner.draft.nothing'))
-  updateHeader()
-  schedulePolling()
-}
-
-async function loadPlans(preferred = null) {
-  try {
-    plans.value = (await api('/api/plans')).plans
-  } catch (error) {
-    fail(error)
-    return
   } finally {
     loaded.value = true
   }
-  const ids = plans.value.map(plan => plan.id)
-  const wanted = [preferred, planId.value, lastPlan()].find(id => id != null && ids.includes(id))
-  const next = wanted ?? ids[0] ?? null
-  if (next === planId.value) await loadDetail()
-  else planId.value = next
-}
-
-watch(planId, async id => {
-  loadToken += 1
-  stopPolling()
-  detail.value = null
-  if (id == null) {
-    updateHeader()
-    return
+  reconcileOpen(preferred)
+  // A draft that just finished without picking anything is worth a word.
+  for (const tree of trees.value) {
+    const before = previous.get(tree.plan.id)
+    if ((before === 'PENDING' || before === 'RUNNING') && tree.draft?.status === 'DONE'
+        && !tree.suggestions.length) notify(t('planner.draft.nothing'))
   }
-  rememberPlan(id)
-  const plan = plans.value.find(item => item.id === id)
-  if (plan) zoom.value = KIND_ZOOM[plan.plan_kind] || 'month'
-  await loadDetail()
-})
+  updateHeader()
+  schedulePolling()
+}
 
 // The backend or the editor changed something — reload in place.
 watch(() => store.dataTick, tick => {
@@ -168,13 +177,13 @@ onBeforeUnmount(() => {
 
 // --- The AI button ----------------------------------------------------------
 async function createDraft(id) {
-  if (sendingId.value != null || (id === planId.value && drafting.value)) return
+  if (sendingId.value != null || ['PENDING', 'RUNNING'].includes(details.value[id]?.draft?.status)) return
   sendingId.value = id
+  // Open the plan so its suggestions are seen when the draft lands.
+  openPlan(id)
   try {
     await api(`/api/plans/${id}/draft`, {method: 'POST'})
-    // Another plan: opening it loads its detail, polling starts from there.
-    if (id !== planId.value) planId.value = id
-    else await loadDetail()
+    await loadPlans()
   } catch (error) {
     fail(error)
     await reloadAll()
@@ -206,12 +215,17 @@ async function run(request) {
     await reloadAll()
     return
   }
-  await loadDetail()
+  await loadPlans()
   refreshBacklog()
 }
 
-const select = id => {
-  planId.value = id
+// A plan head toggles its rows; several plans can be open at once, each with
+// its chart.
+const toggle = id => {
+  openIds.value = openIds.value.includes(id)
+      ? openIds.value.filter(open => open !== id)
+      : [...openIds.value, id]
+  if (openIds.value.includes(id)) rememberPlan(id)
 }
 const attach = ({planId: target, itemId}) => run(() => api(`/api/plans/${target}/attach`, {
   method: 'POST',
@@ -253,8 +267,10 @@ async function openEntry(item) {
 // An entry of the plan is at hand; an appointment is not (it only comes with
 // the fields the chart needs), so its entry is fetched.
 async function open(id) {
-  const item = entries.value.find(entry => entry.id === id)
-  if (item) return openEntry(item)
+  for (const tree of trees.value) {
+    const item = tree.entries.find(entry => entry.id === id)
+    if (item) return openEntry(item)
+  }
   // The same appointment clicked again closes the editor without a request.
   if (store.editor?.open && store.editor.item?.id === id) {
     closeEditor()
@@ -365,19 +381,19 @@ async function createPlan() {
       </div>
     </div>
 
-    <!-- ONE scroll container: list rows and chart rows scroll together. -->
-    <div v-else-if="planId != null" class="planner-scroll">
+    <!-- ONE scroll container: every plan is a grid row of list + chart, so the
+         two columns line up and each plan keeps its chart when collapsed. -->
+    <div v-else-if="plans.length" class="planner-scroll">
       <div class="planner-body">
-        <PlanList :appointments="appointments" :busy-id="sendingId" :draft="draft" :entries="entries" :plan-id="planId"
-                  :plans="plans" :suggestions="suggestions" @accept="accept" @archive="archivePlan"
-                  @attach="attach"
-                  @detach="detach" @draft="createDraft" @open="open" @reject="reject" @select="select"
-                  @toggle-done="toggleDone"/>
-        <div class="planner-chart">
-          <GanttChart :appointments="appointments" :entries="entries" :plan="detail?.plan || null"
-                      :suggestions="chartSuggestions" :zoom="zoom"
-                      @open="open" @span="span"/>
-        </div>
+        <PlanList :busy-id="sendingId" :details="details" :open-ids="openIds" :plans="plans"
+                  @accept="accept" @archive="archivePlan" @attach="attach" @detach="detach"
+                  @draft="createDraft" @open="open" @reject="reject" @toggle="toggle"
+                  @toggle-done="toggleDone">
+          <template #chart="{ plan }">
+            <GanttChart :compact="!openIds.includes(plan.id)" :plan="plan" :zoom="zoom"
+                        v-bind="chartData(plan)" @open="open" @span="span"/>
+          </template>
+        </PlanList>
       </div>
     </div>
 

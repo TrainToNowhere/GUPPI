@@ -79,8 +79,9 @@ next to them.
 - **Planner** — its own page in the sidebar, right below the Backlog: day, week, month and year plans, and open-ended
   projects. A plan is a goal with a period; its steps are ordinary entries belonging to it, so they show up on the
   overview, in the reminders and in the search like any other entry, and an entry belongs to at most one plan. The page
-  shows the plans as collapsible groups and the Gantt chart of the open plan; the Backlog opens as a panel left of it —
-  the same lists, with the same switcher, as on the Backlog pages. Entries get into a plan by dragging them from the
+  shows the plans as collapsible groups, each paired with its own Gantt chart that stays when the group is folded (then
+  as a compact timeline); the Backlog opens as a panel left of it — the same lists, with the same switcher, as on the
+  Backlog pages. Entries get into a plan by dragging them from the
   panel onto it; one that is in a plan already carries an "In plan" mark and is not taken twice. New entries are created
   in the backlog or the chat as always. In the chart, drag a bar to move it, drag its edge to make it longer or shorter,
   zoom between hours, days and months; a milestone is a diamond. The AI creates nothing and takes no request: one button
