@@ -24,12 +24,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from guppi import i18n, paths
-from guppi.db.models import CaptureMode, ItemType, Priority
+from guppi.db.models import CaptureMode, ItemType, PlanKind, Priority
 from guppi.i18n import get_language, t
 from guppi.llm import openrouter
 from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, ics_sync, items as items_service
-from guppi.services import mail_sync, meeting as meeting_service, ollama_check, recurrence
+from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service
 from guppi.services import stream, tasklist, taxonomy, transfer, voice
 from guppi.web import serializers, settings_schema
@@ -45,6 +45,8 @@ NAV = (
     ("nav.ideas", "nav.group.think", "ideas"),
     ("nav.goals", "nav.group.think", "goals"),
     ("nav.wiki", "nav.group.think", "wiki"),
+    # Last, so the rail shows it right below the Backlog entry.
+    ("nav.planner", "nav.group.plan", "planner"),
 )
 COUNTED = {
     "nav.tasks": ItemType.TASK,
@@ -62,6 +64,7 @@ GUIDE_SECTIONS = (
     "editor",
     "meeting",
     "calendar",
+    "planner",
     "mail",
     "models",
     "sound",
@@ -99,6 +102,29 @@ class ItemPatch(BaseModel):
     recurrence: str | None = None
     done: bool | None = None
     all_day: bool | None = None
+    start_at: str | None = None
+    parent_id: int | None = None
+    is_milestone: bool | None = None
+
+
+class PlanIn(BaseModel):
+    title: str
+    plan_kind: str
+    start_at: str
+    due_at: str
+    category: str | None = None
+
+
+class PlanEntryIn(BaseModel):
+    title: str
+    parent_id: int | None = None
+    start_at: str | None = None
+    due_at: str | None = None
+    is_milestone: bool = False
+
+
+class PlanDraftIn(BaseModel):
+    prompt: str
 
 
 class OccurrencePatch(ItemPatch):
@@ -258,6 +284,13 @@ def _moment(value: str | None) -> datetime | None:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00")).replace(tzinfo=None)
     except ValueError as error:
         raise HTTPException(400, f"invalid date: {value}") from error
+
+
+def _plan_kind(value: str) -> PlanKind:
+    try:
+        return PlanKind(value)
+    except ValueError as error:
+        raise HTTPException(400, f"unknown plan kind: {value}") from error
 
 
 def _validate_interval(due_at: datetime | None, end_at: datetime | None) -> None:
@@ -527,9 +560,19 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             fields.get("due_at", existing.due_at),
             fields.get("end_at", existing.end_at),
         )
+        if "start_at" in fields:
+            fields["start_at"] = _moment(fields["start_at"])
+        if "parent_id" in fields:
+            # Through the planner: it refuses a parent that would make a loop.
+            try:
+                planner.set_parent(item_id, fields.pop("parent_id"))
+            except planner.PlannerError as error:
+                raise HTTPException(400, str(error)) from error
         item = items_service.update(item_id, **fields)
         if item is None:
             raise HTTPException(404, "item not found")
+        if {"start_at", "due_at", "is_milestone"} & fields.keys():
+            item = planner.set_span(item_id, item.start_at, item.due_at)
         return serializers.item(item)
 
     @app.post("/api/items/{item_id}/occurrence")
@@ -595,6 +638,93 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         item = items_service.archive(item_id)
         if item is None:
             raise HTTPException(404, "item not found")
+        return {"ok": True}
+
+    @app.post("/api/items/{item_id}/detach")
+    def detach_item(item_id: int):
+        if items_service.get(item_id) is None:
+            raise HTTPException(404, "item not found")
+        try:
+            return serializers.item(planner.detach(item_id))
+        except planner.PlannerError as error:
+            raise HTTPException(400, str(error)) from error
+
+    # The planner (services/planner.py): a plan is a GOAL with a plan kind, its
+    # steps are entries below it, the model's proposals wait as suggestions.
+    def _plan_or_404(plan_id: int) -> dict:
+        tree = planner.plan_tree(plan_id)
+        if tree is None:
+            raise HTTPException(404, "plan not found")
+        return tree
+
+    @app.get("/api/plans")
+    def list_plans():
+        return {"plans": [serializers.item(plan) for plan in planner.list_plans()]}
+
+    @app.post("/api/plans")
+    def create_plan(payload: PlanIn):
+        start_at, due_at = _moment(payload.start_at), _moment(payload.due_at)
+        if start_at is None or due_at is None:
+            raise HTTPException(400, "start and end are required")
+        try:
+            plan = planner.create_plan(
+                payload.title,
+                _plan_kind(payload.plan_kind),
+                start_at,
+                due_at,
+                category=_category(ItemType.GOAL, payload.category),
+            )
+        except planner.PlannerError as error:
+            raise HTTPException(400, str(error)) from error
+        return serializers.item(plan)
+
+    @app.get("/api/plans/{plan_id}")
+    def get_plan(plan_id: int):
+        tree = _plan_or_404(plan_id)
+        return {
+            "plan": serializers.item(tree["plan"]),
+            "entries": [{**serializers.item(item), "depth": depth} for item, depth in tree["entries"]],
+            "suggestions": [serializers.plan_suggestion(row) for row in tree["suggestions"]],
+            "draft": serializers.plan_draft(plan_draft.latest(plan_id)),
+        }
+
+    @app.post("/api/plans/{plan_id}/entries")
+    def add_plan_entry(plan_id: int, payload: PlanEntryIn):
+        _plan_or_404(plan_id)
+        try:
+            item = planner.add_entry(
+                plan_id,
+                payload.title,
+                parent_id=payload.parent_id,
+                start_at=_moment(payload.start_at),
+                due_at=_moment(payload.due_at),
+                is_milestone=payload.is_milestone,
+            )
+        except planner.PlannerError as error:
+            raise HTTPException(400, str(error)) from error
+        return serializers.item(item)
+
+    @app.post("/api/plans/{plan_id}/draft", status_code=202)
+    def draft_plan(plan_id: int, payload: PlanDraftIn):
+        _plan_or_404(plan_id)
+        try:
+            return serializers.plan_draft(plan_draft.queue(plan_id, payload.prompt))
+        except planner.PlannerError as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/plan-suggestions/{suggestion_id}/accept")
+    def accept_plan_suggestion(suggestion_id: int):
+        try:
+            return serializers.item(planner.accept_suggestion(suggestion_id))
+        except planner.PlannerError as error:
+            raise HTTPException(404, str(error)) from error
+
+    @app.delete("/api/plan-suggestions/{suggestion_id}")
+    def reject_plan_suggestion(suggestion_id: int):
+        try:
+            planner.reject_suggestion(suggestion_id)
+        except planner.PlannerError as error:
+            raise HTTPException(404, str(error)) from error
         return {"ok": True}
 
     @app.post("/api/items/{item_id}/restore")

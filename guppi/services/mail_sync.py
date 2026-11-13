@@ -55,7 +55,7 @@ from guppi.db.models import (
     Priority,
 )
 from guppi.i18n import t
-from guppi.services import activity, settings
+from guppi.services import activity, planner, settings
 
 log = logging.getLogger(__name__)
 
@@ -943,7 +943,11 @@ def _apply_snapshot(
         item.notes = str(notes) if notes else None
         item.category = str(category) if category else None
         item.tags = [str(tag) for tag in tags] if isinstance(tags, list) else []
+        previous_due = item.due_at
         item.due_at = _optional_datetime(raw.get("dueAt"))
+        # The wire knows no start: a plan step whose due date moved before its
+        # start keeps the length of its bar (the planner's columns stay local).
+        planner.normalize_span(item, previous_due=previous_due)
         item.end_at = _optional_datetime(raw.get("endAt"))
         item.priority = _priority(raw.get("priority"))
         item.recurrence = str(raw.get("recurrence")) if raw.get("recurrence") else None

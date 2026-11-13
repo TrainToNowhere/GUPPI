@@ -39,6 +39,27 @@ class ParsedItems(BaseModel):
     items: list[ParsedItem]
 
 
+class PlanStep(BaseModel):
+    """One proposed step of a plan; becomes a suggestion the user accepts or drops."""
+
+    title: str
+    notes: str | None = None
+    start_date: str | None = Field(default=None, description="YYYY-MM-DD or null")
+    start_time: str | None = Field(default=None, description="HH:MM or null")
+    # Required: Ollama turns the schema into a grammar, and an optional date was
+    # left out for most steps (measured with gemma4:e4b) — a step without a
+    # date has no bar in the chart. A date the code cannot read is still dropped.
+    end_date: str = Field(description="YYYY-MM-DD: the day the step ends or is due")
+    end_time: str | None = Field(default=None, description="HH:MM or null")
+    milestone: bool = Field(default=False, description="True for a point in time that marks something reached")
+    priority: Literal["LOW", "MEDIUM", "HIGH"] | None = None
+    parent: int | None = Field(default=None, description="Index of an earlier step in this list, or null")
+
+
+class PlanDraftResult(BaseModel):
+    steps: list[PlanStep]
+
+
 def _category_field(categories: list[str]):
     """`category` restricted to the list, or null.
 

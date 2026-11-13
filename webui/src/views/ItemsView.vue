@@ -138,6 +138,7 @@ watch(() => store.dataTick, load)
               <div class="linear-row-body">
                 <div class="linear-row-title">
                   <span :class="{ done: item.done }" class="row-title">{{ item.title }}</span>
+                  <span v-if="item.plan_kind" class="plan-badge">{{ t('planner.badge') }}</span>
                   <span v-if="item.priority && item.type !== 'IDEA' && item.type !== 'NOTE'" :class="item.priority"
                         class="priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
                 </div>

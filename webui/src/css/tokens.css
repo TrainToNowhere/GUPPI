@@ -307,6 +307,15 @@
     --type-dot-size: .4375rem;
     --scrollbar-w: .75rem;
 
+    /* --- Planner: list and chart share these rows ------------------------
+       Every row of the plan list and of the Gantt chart is exactly
+       --planner-row high, both column heads --planner-head. */
+    --planner-row: 2.25rem;
+    --planner-head: 2.5rem;
+    --planner-indent: 1.25rem; /* indent per depth level in the plan list */
+    --planner-list: max(22rem, var(--size-30)); /* plan list column */
+    --planner-marker: .5rem; /* diamond of a milestone, dot of an entry */
+
     /* --- Motion ------------------------------------------------------------ */
     --dur-fast: .12s;
     --dur-mid: .15s;

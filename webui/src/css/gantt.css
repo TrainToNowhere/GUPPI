@@ -1,0 +1,236 @@
+/* ============================================================================
+   GUPPI — Gantt chart (GanttChart.vue)
+   ----------------------------------------------------------------------------
+   Time axis as a CSS grid of columns of --gantt-col. Bars are positioned in
+   column units (--l, --w set by the component). Row and header heights come
+   from the planner tokens so the list next to the chart lines up.
+   ========================================================================= */
+
+.gantt {
+    --gantt-col: 4rem;
+    --gantt-row: var(--planner-row, 2.25rem);
+    --gantt-head: var(--planner-head, 2.5rem);
+    --gantt-handle: .75rem; /* hit area of the start/end handles */
+    --gantt-diamond: 1.25rem; /* milestone size */
+    --gantt-bar-inset: var(--s1);
+    --gantt-hatch: repeating-linear-gradient(135deg, var(--warning) 0 .2rem, transparent .2rem .45rem);
+
+    min-width: 0;
+    user-select: none;
+}
+
+.gantt--day {
+    --gantt-col: 2.5rem;
+}
+
+.gantt--week {
+    --gantt-col: 4rem;
+}
+
+.gantt--month {
+    --gantt-col: 2rem;
+}
+
+.gantt--year {
+    --gantt-col: 5rem;
+}
+
+.gantt-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-color: var(--scrollbar) transparent;
+}
+
+.gantt-canvas {
+    position: relative;
+    /* At least one --gantt-col per column; a short plan stretches its columns
+       to the width of the chart. Everything inside is positioned in percent of
+       this width — the drag math in GanttChart.vue (pointerPos) relies on it. */
+    width: max(100%, calc(var(--gantt-cols) * var(--gantt-col)));
+}
+
+/* --- Header: axis labels --- */
+.gantt-head {
+    display: grid;
+    grid-template-columns: repeat(var(--gantt-cols), 1fr);
+    height: var(--gantt-head);
+    background: var(--bg-header);
+    border-bottom: var(--border-w) solid var(--border-soft);
+}
+
+.gantt-head-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    border-left: var(--border-w) solid var(--border-soft);
+}
+
+.gantt-head-cell--weekend {
+    color: var(--text-faint);
+}
+
+.gantt-head-cell--week {
+    border-left: var(--border-w-strong) solid var(--border);
+    color: var(--text);
+}
+
+/* --- Body: grid lines, weekend shading, today --- */
+.gantt-body {
+    position: relative;
+    background-image: linear-gradient(to right, var(--border-soft) var(--border-w), transparent var(--border-w));
+    background-size: calc(100% / var(--gantt-cols)) 100%;
+}
+
+.gantt-shade,
+.gantt-weekline {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% * var(--i) / var(--gantt-cols));
+    pointer-events: none;
+}
+
+.gantt-shade {
+    width: calc(100% / var(--gantt-cols));
+    background: var(--selected);
+}
+
+.gantt-weekline {
+    border-left: var(--border-w-strong) solid var(--border);
+}
+
+.gantt-today {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% * var(--l) / var(--gantt-cols));
+    z-index: 2;
+    border-left: var(--border-w-strong) solid var(--error);
+    pointer-events: none;
+}
+
+.gantt-row {
+    position: relative;
+    height: var(--gantt-row);
+    border-bottom: var(--border-w) solid var(--border-soft);
+}
+
+/* --- Bars --- */
+.gantt-bar {
+    position: absolute;
+    top: var(--gantt-bar-inset);
+    bottom: var(--gantt-bar-inset);
+    left: calc(100% * var(--l) / var(--gantt-cols));
+    width: calc(100% * var(--w) / var(--gantt-cols));
+    min-width: calc(var(--gantt-handle) * 2);
+    z-index: 1;
+    box-sizing: border-box;
+    background-color: var(--accent-surface);
+    border-radius: var(--r-sm);
+    cursor: grab;
+    touch-action: none;
+}
+
+.gantt-bar:focus-visible {
+    outline: var(--focus-w) solid var(--text);
+    outline-offset: var(--focus-offset);
+}
+
+.gantt-bar--dragging {
+    cursor: grabbing;
+    box-shadow: var(--shadow-sm);
+}
+
+.gantt-bar--done {
+    background-color: var(--neutral-700);
+    opacity: .7;
+}
+
+.gantt-bar--suggestion {
+    background-color: var(--accent-soft);
+    border: var(--border-w-strong) dashed var(--accent-surface);
+    cursor: pointer;
+}
+
+/* Partly or fully outside the plan period: hatched, warning edge on the side. */
+.gantt-bar--out {
+    background-image: var(--gantt-hatch);
+}
+
+.gantt-bar--out-start {
+    border-left: .25rem solid var(--warning);
+}
+
+.gantt-bar--out-end {
+    border-right: .25rem solid var(--warning);
+}
+
+.gantt-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--gantt-handle);
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.gantt-handle--start {
+    left: 0;
+    border-radius: var(--r-sm) 0 0 var(--r-sm);
+}
+
+.gantt-handle--end {
+    right: 0;
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+
+.gantt-bar:hover .gantt-handle,
+.gantt-bar:focus-visible .gantt-handle {
+    background: var(--hover);
+}
+
+/* Milestone: a rotated square centred on the due date. */
+.gantt-bar--milestone {
+    top: 50%;
+    bottom: auto;
+    width: var(--gantt-diamond);
+    height: var(--gantt-diamond);
+    min-width: 0;
+    background: none;
+    background-image: none;
+    border: 0;
+    transform: translate(-50%, -50%);
+}
+
+.gantt-diamond {
+    position: absolute;
+    inset: 12%;
+    background-color: var(--accent-surface);
+    border: var(--border-w-strong) solid transparent;
+    transform: rotate(45deg);
+}
+
+.gantt-bar--milestone.gantt-bar--done .gantt-diamond {
+    background-color: var(--neutral-700);
+}
+
+.gantt-bar--milestone.gantt-bar--suggestion .gantt-diamond {
+    background-color: var(--accent-soft);
+    border: var(--border-w-strong) dashed var(--accent-surface);
+}
+
+.gantt-bar--milestone.gantt-bar--out .gantt-diamond {
+    border: var(--border-w-strong) solid var(--warning);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .gantt-bar {
+        transition: opacity var(--dur-fast) var(--ease);
+    }
+}

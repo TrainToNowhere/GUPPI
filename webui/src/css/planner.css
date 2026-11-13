@@ -1,0 +1,325 @@
+/* Planner page: draft bar, plan list and the slot for the Gantt chart.
+   List rows and chart rows share --planner-row, both heads --planner-head
+   (tokens.css), so the two columns line up row by row. */
+
+/* The planner fills the page tile; the body scrolls on its own, the way the
+   list views do. */
+.content-scroll.planner-host {
+    overflow: hidden;
+    padding-bottom: var(--s4);
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.planner-page {
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--s3);
+}
+
+.planner-page > .planner-empty {
+    grid-row: 1 / -1;
+}
+
+.planner-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    margin-left: auto;
+}
+
+/* The header is narrow: the zoom chips and the button keep to one line. */
+.planner-toolbar .filters {
+    margin: 0;
+    flex-wrap: nowrap;
+}
+
+.planner-toolbar .btn,
+.planner-toolbar .chip {
+    white-space: nowrap;
+}
+
+.planner-empty-action {
+    margin-top: var(--s4);
+}
+
+/* Small marker on a goal row that is the root of a plan. */
+.plan-badge {
+    flex: 0 0 auto;
+    background: var(--accent-soft);
+    border: var(--border-w) solid var(--accent-border);
+    color: var(--accent-strong);
+    border-radius: var(--r-pill);
+    padding: 0 var(--s2);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-badge);
+}
+
+/* --- Draft bar ----------------------------------------------------------- */
+.planner-draft {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3);
+}
+
+.planner-draft-input {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+}
+
+.planner-draft-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s2);
+}
+
+.planner-draft-state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    font-size: var(--fs-base);
+    color: var(--text-muted);
+}
+
+.planner-draft-state--error {
+    color: var(--error);
+}
+
+.planner-draft-error {
+    overflow-wrap: anywhere;
+}
+
+/* --- Body: ONE scroll container for the list and the chart ---------------- */
+.planner-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin-right: calc(-1 * var(--content-pad-x));
+    padding-right: calc(var(--content-pad-x) - var(--scrollbar-w));
+    scrollbar-gutter: stable;
+}
+
+.planner-body {
+    display: grid;
+    grid-template-columns: var(--planner-list) minmax(0, 1fr);
+    align-items: start;
+    min-height: 100%;
+}
+
+/* The chart column scrolls sideways on its own. */
+.planner-chart {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
+    .planner-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .planner-draft {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+/* --- Plan list ----------------------------------------------------------- */
+.plan-list {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.plan-list-head {
+    box-sizing: border-box;
+    height: var(--planner-head);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--s2);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--bg-header);
+    border-bottom: var(--border-w) solid var(--border-soft);
+}
+
+.planner-row {
+    box-sizing: border-box;
+    height: var(--planner-row);
+    flex: 0 0 var(--planner-row);
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 0 var(--s2) 0 calc(var(--s2) + var(--depth, 0) * var(--planner-indent));
+    border-bottom: var(--border-w) solid var(--border-soft);
+    position: relative;
+    min-width: 0;
+    transition: background-color var(--dur-fast) var(--ease);
+}
+
+.plan-row:hover,
+.plan-row:focus-within {
+    background: var(--hover);
+}
+
+/* Dot of an entry, diamond of a milestone — both drawn with CSS. */
+.plan-marker {
+    flex: 0 0 auto;
+    width: var(--planner-marker);
+    height: var(--planner-marker);
+    border-radius: var(--r-pill);
+    background: var(--type-task);
+}
+
+.plan-marker.milestone {
+    border-radius: 0;
+    transform: rotate(45deg);
+    background: var(--accent-strong);
+}
+
+.plan-title {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-content);
+    font-weight: var(--fw-medium);
+    line-height: var(--lh-snug);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-radius: var(--r-sm);
+}
+
+.plan-title:hover {
+    color: var(--accent-strong);
+}
+
+.plan-title:focus-visible,
+.plan-add-input:focus-visible {
+    outline: var(--focus-w) solid var(--accent-strong);
+    outline-offset: var(--focus-offset);
+}
+
+.plan-row.done .plan-title {
+    color: var(--text-faint);
+    text-decoration: line-through;
+    font-weight: 400;
+}
+
+.plan-range {
+    flex: 0 0 auto;
+    font-size: var(--fs-base);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.plan-range--none {
+    color: var(--text-faint);
+    font-style: italic;
+}
+
+.plan-action {
+    flex: 0 0 auto;
+    position: relative;
+    display: inline-flex;
+}
+
+.plan-action .icon-btn {
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+}
+
+/* Suggestions: set off by a dashed border and a muted look. */
+.plan-row--suggestion {
+    border: var(--border-w) dashed var(--border);
+    border-radius: var(--r-sm);
+    margin-top: -1px;
+    background: var(--selected);
+}
+
+.plan-row--suggestion .plan-title,
+.plan-row--suggestion .plan-marker {
+    opacity: .75;
+}
+
+.plan-row--suggestion .plan-marker {
+    background: var(--text-faint);
+}
+
+.plan-title--static {
+    cursor: default;
+}
+
+.plan-tag {
+    flex: 0 0 auto;
+    font-size: var(--fs-2xs);
+    letter-spacing: var(--ls-label-sm);
+    text-transform: uppercase;
+    color: var(--text-faint);
+}
+
+.plan-row--suggestion .btn {
+    flex: 0 0 auto;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.plan-row--add {
+    padding-left: var(--s2);
+}
+
+.plan-add-input {
+    flex: 1;
+    min-width: 0;
+    height: var(--control-h-sm);
+}
+
+.plan-empty {
+    padding: var(--s4) var(--s2);
+    color: var(--text-faint);
+    font-size: var(--fs-content);
+}
+
+/* --- New plan dialog ------------------------------------------------------ */
+.planner-modal {
+    width: min(32rem, var(--size-90));
+}
+
+.planner-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    margin-bottom: var(--s3);
+    min-width: 0;
+}
+
+.planner-field label {
+    font-size: var(--fs-body);
+    color: var(--text-muted);
+}
+
+.planner-field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .planner-row {
+        transition: none;
+    }
+}

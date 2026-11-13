@@ -15,6 +15,8 @@
    lists      row lists (tasks, shopping), chips, filters
    overview   overview page (six day cards, reminders)
    calendar   calendar page (month of week rows)
+   planner    planner page (plan list, draft bar, chart slot)
+   gantt      Gantt chart of the planner
    chat       chat view and composer
    pickers    dropdown, time and date pickers
    markdown   rendered markdown
@@ -33,6 +35,8 @@
 @import 'lists.css';
 @import 'overview.css';
 @import 'calendar.css';
+@import 'planner.css';
+@import 'gantt.css';
 @import 'chat.css';
 @import 'pickers.css';
 @import 'markdown.css';

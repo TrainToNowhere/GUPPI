@@ -22,10 +22,11 @@ from typing import Awaitable, Callable
 from sqlalchemy import select
 
 from guppi.db.engine import session
-from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, DraftStatus, PlanDraft
 from guppi.llm.client import LlmClient, SchemaValidationFailed
 from guppi.pipeline import Pipeline
 from guppi.services import capture as capture_service
+from guppi.services import plan_draft
 from guppi.services import meeting as meeting_service
 from guppi.services import stream
 from guppi.services import tasklist
@@ -60,7 +61,11 @@ def reset_stale() -> int:
             capture.status = CaptureStatus.FAILED
             capture.error_message = "transcription was interrupted"
             capture.processed_at = datetime.now()
-        return len(stale) + len(interrupted)
+        # A draft is rerunnable like a capture: nothing is written until it is done.
+        drafts = list(s.scalars(select(PlanDraft).where(PlanDraft.status == DraftStatus.RUNNING)).all())
+        for draft in drafts:
+            draft.status = DraftStatus.PENDING
+        return len(stale) + len(interrupted) + len(drafts)
 
 
 def _claim_next() -> Capture | None:
@@ -76,10 +81,11 @@ def _claim_next() -> Capture | None:
 
 
 def process_one(client: LlmClient) -> bool:
-    """Process the next pending capture. Returns True if one was processed."""
+    """Process the next pending capture, else the next plan draft. True if one was processed."""
     capture = _claim_next()
     if capture is None:
-        return False
+        # Plan drafts wait behind the chat: a person typing is waiting for that.
+        return plan_draft.process_one(client)
     try:
         # Tokens of the visible answer go into the live buffer for this capture;
         # the chat views read it while the status is still PROCESSING.

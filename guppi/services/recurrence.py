@@ -288,6 +288,11 @@ def roll(now: datetime | None = None) -> int:
                     recurrence_exceptions=list(item.recurrence_exceptions or []),
                     all_day=item.all_day,
                     source_capture_id=item.source_capture_id,
+                    # A plan step stays in its plan, and its bar keeps its
+                    # length: the start moves by as much as the due date.
+                    parent_id=item.parent_id,
+                    start_at=(item.start_at + (following - item.due_at)) if item.start_at else None,
+                    is_milestone=item.is_milestone,
                 )
             )
             rolled += 1

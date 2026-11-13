@@ -15,6 +15,7 @@ import CalendarView from './views/CalendarView.vue'
 import ItemsView from './views/ItemsView.vue'
 import ShoppingView from './views/ShoppingView.vue'
 import SettingsView from './views/SettingsView.vue'
+import PlannerView from './views/PlannerView.vue'
 import StatsView from './views/StatsView.vue'
 
 const viewByName = {
@@ -25,6 +26,7 @@ const viewByName = {
   'nav.goals': {component: ItemsView, props: {kind: 'GOAL'}},
   'nav.wiki': {component: ItemsView, props: {kind: 'NOTE'}},
   'nav.shopping': {component: ShoppingView, props: {}},
+  'nav.planner': {component: PlannerView, props: {}},
   'nav.statistics': {component: StatsView, props: {}},
   'nav.settings': {component: SettingsView, props: {}},
 }
@@ -120,7 +122,7 @@ onUnmounted(() => {
         <main :class="{ 'page-tile--bare': isBarePage }" class="tile tile--shell page-tile">
           <PageHeader/>
           <div
-              :class="{ 'list-scroll': isListView, 'fill-scroll': store.currentKey === 'nav.today', 'bare-scroll': isBarePage }"
+              :class="{ 'list-scroll': isListView, 'fill-scroll': store.currentKey === 'nav.today', 'bare-scroll': isBarePage, 'planner-host': store.currentKey === 'nav.planner' }"
               class="content-scroll">
             <component :is="current.component" :key="store.currentKey + ':' + store.viewTick" v-bind="current.props"/>
           </div>

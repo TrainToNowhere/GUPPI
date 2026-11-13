@@ -124,6 +124,10 @@ MODEL ?= $(shell sqlite3 -readonly "$(DATA_DIR)/guppi.db" "select value from set
 benchmark-parse: $(STAMP)   ## Quick parse benchmark against the standard model (MODEL=... to override)
 	$(PY) scripts/benchmark_parse.py --quick "$(MODEL)"
 
+.PHONY: benchmark-plan
+benchmark-plan: $(STAMP)   ## Plan draft benchmark against the standard model (MODEL=... to override)
+	$(PY) scripts/benchmark_plan_draft.py "$(MODEL)"
+
 .PHONY: doctor
 doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- python      : $$($(PY) -V)"

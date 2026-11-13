@@ -14,6 +14,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.appointments": "Appointments",
         "nav.ideas": "Ideas",
         "nav.goals": "Goals",
+        "nav.planner": "Planner",
         "nav.wiki": "Wiki",
         "nav.backlog": "Backlog",
         "nav.backlog.switch": "Switch list",
@@ -180,6 +181,45 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.group.plan": "Plan",
         "nav.group.think": "Think",
         "nav.group.system": "System",
+        "planner.subtitle": "Plans, tasks and timeline",
+        "gantt.out_of_range": "Outside the plan period",
+        "gantt.suggestion": "Suggestion",
+        "gantt.handle_start": "Change start",
+        "gantt.handle_end": "Change end",
+        "planner.plan": "Plan",
+        "planner.none": "No plan yet",
+        "planner.new": "New plan",
+        "planner.new.title": "New plan",
+        "planner.field.title": "Title",
+        "planner.field.kind": "Kind",
+        "planner.field.start": "Start",
+        "planner.field.end": "End",
+        "planner.create": "Create plan",
+        "planner.title_required": "Give the plan a title.",
+        "planner.kind.day": "Day",
+        "planner.kind.week": "Week",
+        "planner.kind.month": "Month",
+        "planner.kind.year": "Year",
+        "planner.kind.project": "Project",
+        "planner.zoom": "Zoom",
+        "planner.zoom.day": "Day",
+        "planner.zoom.week": "Week",
+        "planner.zoom.month": "Month",
+        "planner.zoom.year": "Year",
+        "planner.draft.placeholder": "Describe the project …",
+        "planner.draft.create": "Create draft",
+        "planner.draft.running": "AI is planning …",
+        "planner.draft.retry": "Try again",
+        "planner.add.placeholder": "Add a task",
+        "planner.empty": "No tasks yet – describe your project above or add a task.",
+        "planner.no_period": "no period",
+        "planner.remove": "Remove from plan",
+        "planner.suggestion": "Suggestion",
+        "planner.accept": "Accept",
+        "planner.reject": "Dismiss",
+        "planner.milestone": "Milestone",
+        "planner.badge": "Plan",
+        "planner.list": "Plan entries",
         "shell.capture": "capture",
         "shell.search": "Search ...",
         "search.title": "Search",
@@ -753,6 +793,19 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "calendar. The address lives in your database, but fetching it does leave the machine."
         ),
         "guide.calendar.subscription": "An .ics address — Outlook, Nextcloud, Google and others can publish a calendar that way — or the path to an exported file. Fetched every 15 minutes and only read.",
+        "guide.planner.title": "Planner",
+        "guide.planner.body": (
+            "A plan is a goal with a period — a day, a week, a month, a year, or an open project — and its "
+            "steps are ordinary tasks hanging below it. They show up on the overview, in the reminders and in "
+            "the search like every other task.\n\n"
+            "Describe what you want to get done and the local model drafts the steps: time blocks for a day, "
+            "days for a week, weeks for a month, months and milestones for a year, phases and milestones for "
+            "a project. The draft arrives as suggestions, dashed in the chart; nothing becomes a task before "
+            "you accept it. A step dated outside the plan is moved to its edge.\n\n"
+            "In the chart, drag a bar to move it and its edge to change start or end; arrow keys do the same "
+            "for a focused bar. “Remove from plan” takes a step out of the plan and keeps it as a task. The "
+            "plan structure stays on this machine: the Android app sees the steps as plain tasks."
+        ),
         "guide.models.title": "Models",
         "guide.models.body": (
             "Three roles, three models: the router decides as fast as it can what a request is (small is "
@@ -836,6 +889,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.appointments": "Termine",
         "nav.ideas": "Ideen",
         "nav.goals": "Ziele",
+        "nav.planner": "Planer",
         "nav.wiki": "Wiki",
         "nav.backlog": "Backlog",
         "nav.backlog.switch": "Liste wechseln",
@@ -1003,6 +1057,45 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.group.plan": "Planen",
         "nav.group.think": "Denken",
         "nav.group.system": "System",
+        "planner.subtitle": "Pläne, Aufgaben und Zeitachse",
+        "gantt.out_of_range": "Außerhalb des Planzeitraums",
+        "gantt.suggestion": "Vorschlag",
+        "gantt.handle_start": "Beginn ändern",
+        "gantt.handle_end": "Ende ändern",
+        "planner.plan": "Plan",
+        "planner.none": "Noch kein Plan",
+        "planner.new": "Neuer Plan",
+        "planner.new.title": "Neuer Plan",
+        "planner.field.title": "Titel",
+        "planner.field.kind": "Art",
+        "planner.field.start": "Beginn",
+        "planner.field.end": "Ende",
+        "planner.create": "Plan anlegen",
+        "planner.title_required": "Gib dem Plan einen Titel.",
+        "planner.kind.day": "Tag",
+        "planner.kind.week": "Woche",
+        "planner.kind.month": "Monat",
+        "planner.kind.year": "Jahr",
+        "planner.kind.project": "Vorhaben",
+        "planner.zoom": "Zoom",
+        "planner.zoom.day": "Tag",
+        "planner.zoom.week": "Woche",
+        "planner.zoom.month": "Monat",
+        "planner.zoom.year": "Jahr",
+        "planner.draft.placeholder": "Vorhaben beschreiben …",
+        "planner.draft.create": "Entwurf erstellen",
+        "planner.draft.running": "KI plant …",
+        "planner.draft.retry": "Erneut versuchen",
+        "planner.add.placeholder": "Aufgabe hinzufügen",
+        "planner.empty": "Noch keine Aufgaben – beschreibe dein Vorhaben oben oder füge eine Aufgabe hinzu.",
+        "planner.no_period": "ohne Zeitraum",
+        "planner.remove": "Aus Plan entfernen",
+        "planner.suggestion": "Vorschlag",
+        "planner.accept": "Übernehmen",
+        "planner.reject": "Verwerfen",
+        "planner.milestone": "Meilenstein",
+        "planner.badge": "Plan",
+        "planner.list": "Planeinträge",
         "shell.capture": "erfassen",
         "shell.search": "Suchen ...",
         "search.title": "Suche",
@@ -1586,6 +1679,21 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Kalender lesen. Die Adresse steht in deiner Datenbank, aber der Abruf verlässt die Maschine."
         ),
         "guide.calendar.subscription": "Eine .ics-Adresse — Outlook, Nextcloud, Google und andere können einen Kalender so veröffentlichen — oder der Pfad zu einer exportierten Datei. Alle 15 Minuten geholt und nur gelesen.",
+        "guide.planner.title": "Planer",
+        "guide.planner.body": (
+            "Ein Plan ist ein Ziel mit Zeitraum — ein Tag, eine Woche, ein Monat, ein Jahr oder ein offenes "
+            "Vorhaben — und seine Schritte sind gewöhnliche Aufgaben darunter. Sie erscheinen auf der "
+            "Übersicht, in den Erinnerungen und in der Suche wie jede andere Aufgabe.\n\n"
+            "Beschreib, was du erledigen willst, und das lokale Modell entwirft die Schritte: Zeitblöcke für "
+            "einen Tag, Tage für eine Woche, Wochen für einen Monat, Monate und Meilensteine für ein Jahr, "
+            "Phasen und Meilensteine für ein Vorhaben. Der Entwurf kommt als Vorschläge, gestrichelt im "
+            "Diagramm; zur Aufgabe wird erst, was du übernimmst. Ein Schritt außerhalb des Plans wird an "
+            "dessen Rand gesetzt.\n\n"
+            "Im Diagramm verschiebt Ziehen einen Balken, Ziehen am Rand ändert Beginn oder Ende; die "
+            "Pfeiltasten tun dasselbe für einen ausgewählten Balken. „Aus Plan entfernen“ nimmt einen Schritt "
+            "aus dem Plan und lässt ihn als Aufgabe stehen. Die Planstruktur bleibt auf diesem Rechner: "
+            "Die Android-App sieht die Schritte als einfache Aufgaben."
+        ),
         "guide.models.title": "Modelle",
         "guide.models.body": (
             "Drei Rollen, drei Modelle: der Router entscheidet so schnell er kann, was eine Anfrage ist (klein "

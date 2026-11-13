@@ -38,7 +38,6 @@
    their appointments keep full contrast and stay readable. */
 .agenda-day.outside {
     --tile-shadow: none;
-    border-style: dashed;
 }
 
 .agenda-day.outside .agenda-day-head {
@@ -52,7 +51,6 @@
     --tile-radius: var(--r-md);
     --tile-shadow: var(--shadow-sm);
     background: var(--tile-bg);
-    border: var(--tile-border-w) solid var(--tile-border-color);
     border-radius: var(--tile-radius);
     box-shadow: var(--tile-shadow);
     overflow: hidden;
@@ -80,8 +78,8 @@
 }
 
 .agenda-day.today {
-    border-color: var(--accent-strong);
     position: relative;
+    border: var(--tile-border-w) solid var(--accent-strong);
 }
 
 .agenda-day-head {

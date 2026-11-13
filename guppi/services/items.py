@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
-from guppi.services import recurrence
+from guppi.services import planner, recurrence
 
 HIDE_AFTER = timedelta(hours=24)
 
@@ -242,4 +242,5 @@ def delete_permanently(item_id: int) -> None:
     with session() as s:
         item = s.get(Item, item_id)
         if item is not None:
+            planner.release(s, item_id)
             s.delete(item)

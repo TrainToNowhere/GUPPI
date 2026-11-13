@@ -49,6 +49,23 @@ class Priority(str, enum.Enum):
     HIGH = "HIGH"
 
 
+class PlanKind(str, enum.Enum):
+    """What a plan root covers: a period (day to year) or an open-ended project."""
+
+    DAY = "DAY"
+    WEEK = "WEEK"
+    MONTH = "MONTH"
+    YEAR = "YEAR"
+    PROJECT = "PROJECT"
+
+
+class DraftStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+
+
 class CaptureMode(str, enum.Enum):
     CAPTURE = "CAPTURE"
     ASK = "ASK"
@@ -119,6 +136,16 @@ class Item(Base):
     # An imported appointment that lasts a day rather than an hour: the time of
     # day means nothing for it, and a calendar that draws it at 00:00 lies.
     all_day: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The planner (services/planner.py): a plan is a GOAL with `plan_kind`, its
+    # steps hang below it through `parent_id`. A step's bar runs from
+    # `start_at` to `due_at`; a milestone has only `due_at`. None of these
+    # travel over the mail sync — the Android app sees the steps as plain entries.
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("items.id", ondelete="SET NULL"), index=True
+    )
+    start_at: Mapped[datetime | None] = mapped_column(DateTime)
+    plan_kind: Mapped[PlanKind | None] = mapped_column(_str_enum(PlanKind))
+    is_milestone: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -140,6 +167,50 @@ class Item(Base):
             sqlite_where=text("sync_id IS NOT NULL"),
         ),
     )
+
+
+class PlanSuggestion(Base):
+    """A step the model proposed for a plan, not yet an entry.
+
+    It stays out of every list, reminder and sync until it is accepted; then
+    `accepted_item_id` names the entry it became, so a child suggestion accepted
+    later lands under that entry.
+    """
+    __tablename__ = "plan_suggestions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    parent_suggestion_id: Mapped[int | None] = mapped_column(
+        ForeignKey("plan_suggestions.id", ondelete="CASCADE")
+    )
+    accepted_item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(500))
+    notes: Mapped[str | None] = mapped_column(Text)
+    start_at: Mapped[datetime | None] = mapped_column(DateTime)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime)
+    is_milestone: Mapped[bool] = mapped_column(Boolean, default=False)
+    priority: Mapped[Priority | None] = mapped_column(_str_enum(Priority))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class PlanDraft(Base):
+    """One request to the model to draft steps for a plan.
+
+    Not a capture: captures are chat transcripts and travel over the mail sync;
+    a draft belongs to neither. The worker picks PENDING rows up after the
+    captures.
+    """
+    __tablename__ = "plan_drafts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    prompt: Mapped[str] = mapped_column(Text)
+    status: Mapped[DraftStatus] = mapped_column(_str_enum(DraftStatus), default=DraftStatus.PENDING, index=True)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class ItemEvent(Base):

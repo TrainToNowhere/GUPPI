@@ -40,6 +40,8 @@ export const ICONS = {
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
     warning: '<path d="M12 4 2.5 20h19z"/><path d="M12 9v5M12 17h.01"/>',
+    // The planner: offset horizontal bars, a Gantt chart.
+    planner: '<path d="M4 4v16"/><rect x="7" y="5" width="8" height="3.5" rx="1"/><rect x="10" y="10.25" width="9" height="3.5" rx="1"/><rect x="8" y="15.5" width="6" height="3.5" rx="1"/>',
     plan: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="18" r="3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/>',

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from guppi.db.models import Capture, ChatMessage, Item
+from guppi.db.models import Capture, ChatMessage, Item, PlanDraft, PlanSuggestion
 from guppi.services import capture as capture_service
 
 
@@ -39,6 +39,10 @@ def item(item: Item) -> dict:
         "snoozed_until": _iso(item.snoozed_until),
         "all_day": bool(item.all_day),
         "external_source": item.external_source,
+        "parent_id": item.parent_id,
+        "start_at": _iso(item.start_at),
+        "plan_kind": item.plan_kind.value if item.plan_kind is not None else None,
+        "is_milestone": bool(item.is_milestone),
         "created_at": _iso(item.created_at),
         "updated_at": _iso(item.updated_at),
     }
@@ -69,5 +73,30 @@ def message(row: ChatMessage | None) -> dict | None:
         "id": row.id,
         "capture_id": row.capture_id,
         "summary": row.summary_json or {},
+        "created_at": _iso(row.created_at),
+    }
+
+
+def plan_suggestion(row: PlanSuggestion) -> dict:
+    return {
+        "id": row.id,
+        "parent_suggestion_id": row.parent_suggestion_id,
+        "title": row.title,
+        "notes": row.notes,
+        "start_at": _iso(row.start_at),
+        "due_at": _iso(row.due_at),
+        "is_milestone": bool(row.is_milestone),
+        "priority": row.priority.value if row.priority is not None else None,
+        "position": row.position,
+    }
+
+
+def plan_draft(row: PlanDraft | None) -> dict | None:
+    if row is None:
+        return None
+    return {
+        "id": row.id,
+        "status": row.status.value,
+        "error_message": row.error_message,
         "created_at": _iso(row.created_at),
     }
