@@ -93,11 +93,6 @@ watch(() => store.dataTick, load)
 <template>
   <div class="page-fill list-page">
     <section class="list-pane">
-      <div class="filters">
-        <button v-for="key in ['open','done','all']" :key="key" :class="{ active: filter === key }" class="chip"
-                @click="setFilter(key)">{{ t(`shopping.filter.${key}`, {n: counts[key]}) }}
-        </button>
-      </div>
       <div v-if="!groups.length" class="empty">
         <div class="empty-illust">○</div>
         {{ t('shopping.empty') }}
