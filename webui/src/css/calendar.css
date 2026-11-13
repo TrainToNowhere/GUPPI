@@ -51,7 +51,7 @@
     --tile-border-color: var(--border-soft);
     --tile-radius: var(--r-md);
     --tile-shadow: var(--shadow-sm);
-    background: var(--bg);
+    background: var(--tile-bg);
     border: var(--tile-border-w) solid var(--tile-border-color);
     border-radius: var(--tile-radius);
     box-shadow: var(--tile-shadow);
@@ -86,9 +86,11 @@
 
 .agenda-day-head {
     padding: .625rem var(--gutter);
+    background: var(--bg-header);
     display: flex;
     align-items: baseline;
     gap: var(--s2);
+    box-shadow: var(--shell-shadow);
 }
 
 .agenda-day-head .dow {

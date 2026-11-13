@@ -45,6 +45,7 @@
     --bg: #1E2022; /* main window surface */
     --surface: #252528; /* cards, lists, panels */
     --surface-2: #1E2022; /* input fields, buttons, dropdown surfaces */
+    --bg-header: var(--bg); /* every header: page, tiles, chat, search, calendar days */
     --chrome: #3C3D3C; /* window frame, sidebars */
     --nav-active: #29282B; /* background of active menu items */
 
@@ -196,7 +197,7 @@
 
     /* Tiles that carry the window (page, editor, chat, search):
      own background, larger radius, shadow. */
-    --shell-bg: var(--bg);
+    --shell-bg: var(--surface);
     --shell-radius: var(--r-xl);
     --shell-shadow: var(--shadow-sm);
     --shell-margin: var(--s6); /* workspace edge: to the window and the rails */

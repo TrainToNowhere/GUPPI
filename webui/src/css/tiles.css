@@ -48,22 +48,16 @@
     --tile-shadow: none;
 }
 
-/* A header can show its divider only in the open state. */
-.tile--reveal > .tile-head {
-    border-bottom-color: transparent;
-}
-
-.tile--reveal.is-open > .tile-head {
-    border-bottom-color: var(--tile-head-rule-color);
-}
-
 .tile-head {
     display: flex;
     align-items: center;
     gap: var(--tile-head-gap);
     min-width: 0;
     padding: var(--tile-head-pad-y) var(--tile-head-pad-x) var(--tile-head-pad-bottom);
-    border-bottom: var(--tile-head-rule-w) solid var(--tile-head-rule-color);
+    /* Headers stand apart by their darker surface, not by a rule. */
+    background: var(--bg-header);
+    border-radius: var(--tile-radius) var(--tile-radius) 0 0;
+    box-shadow: var(--shell-shadow);
 }
 
 .tile-head--start {

@@ -229,8 +229,6 @@
 
 /* The header becomes a tile of its own above the others. */
 .page-tile--bare > .page-header {
-    background: var(--tile-bg);
-    border-bottom: 0;
     border-radius: var(--tile-radius);
 }
 
@@ -332,8 +330,8 @@ body.resizing-chat * {
     column-gap: var(--grid-gap-sm);
     position: relative;
     padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) 0;
-    background: var(--bg);
-    border-bottom: var(--border-w) solid var(--border-soft);
+    background: var(--bg-header);
+    box-shadow: var(--shell-shadow);
 }
 
 /* Icon and title are grid items of the header themselves. */
