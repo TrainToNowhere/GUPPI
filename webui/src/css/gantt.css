@@ -35,18 +35,6 @@
     --gantt-col: 5rem;
 }
 
-/* A collapsed plan's chart: the same timeline, but thin rows — all bars at a
-   glance, no drag or resize handles (the group's rows are hidden). */
-.gantt--compact {
-    --gantt-row: .5rem;
-    --gantt-bar-inset: 0;
-    --gantt-diamond: .5rem;
-}
-
-.gantt--compact .gantt-row {
-    border-bottom-width: 1px;
-}
-
 .gantt-scroll {
     overflow-x: auto;
     overflow-y: hidden;
@@ -66,7 +54,9 @@
     display: grid;
     grid-template-columns: repeat(var(--gantt-cols), 1fr);
     height: var(--gantt-head);
-    background: linear-gradient(90deg, var(--chrome), #cc7722);
+    /* Mixed toward the dark chrome, so the labels stay readable on a bright hue. */
+    background: linear-gradient(90deg, var(--chrome),
+    color-mix(in srgb, var(--plan-color, #cc7722) 72%, var(--chrome)));
 }
 
 .gantt-head-cell {
@@ -141,8 +131,8 @@
     min-width: calc(var(--gantt-handle) * 2);
     z-index: 1;
     box-sizing: border-box;
-    background-color: var(--accent-surface);
-    border: var(--border-w-strong) solid var(--border-todo);
+    background-color: var(--plan-color, var(--accent-surface));
+    border: var(--border-w-strong) solid color-mix(in srgb, var(--plan-color, var(--accent-surface)) 60%, #000);
     opacity: .7;
     border-radius: var(--r-pill);
     cursor: grab;
@@ -223,7 +213,7 @@
 .gantt-diamond {
     position: absolute;
     inset: 12%;
-    background-color: var(--accent-surface);
+    background-color: var(--plan-color, var(--accent-surface));
     border: var(--border-w-strong) solid transparent;
     transform: rotate(45deg);
 }

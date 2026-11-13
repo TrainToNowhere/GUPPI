@@ -57,7 +57,6 @@ const drafting = computed(() => trees.value.some(
 const totalSteps = computed(() => trees.value.reduce((sum, tree) => sum + tree.entries.length, 0))
 
 // What a chart draws: the plan's own rows, in the order the list shows them.
-// A collapsed plan draws the same rows compact (see GanttChart's `compact`).
 function chartData(plan) {
   const tree = details.value[plan.id] || {}
   return {
@@ -69,6 +68,14 @@ function chartData(plan) {
 
 function zoomFor(plan) {
   return KIND_ZOOM[plan?.plan_kind] || 'month'
+}
+
+// A stable pseudo-random colour per plan: the hue comes from the id (golden
+// angle, so neighbouring ids are far apart), the rest is fixed to fit the dark
+// theme. A plan therefore keeps its colour across reloads.
+function planColor(plan) {
+  const hue = Math.round((Number(plan?.id) || 0) * 137.508) % 360
+  return `hsl(${hue} 60% 48%)`
 }
 
 function fail(error) {
@@ -390,8 +397,8 @@ async function createPlan() {
                   @draft="createDraft" @open="open" @reject="reject" @toggle="toggle"
                   @toggle-done="toggleDone">
           <template #chart="{ plan }">
-            <GanttChart :compact="!openIds.includes(plan.id)" :plan="plan" :zoom="zoom"
-                        v-bind="chartData(plan)" @open="open" @span="span"/>
+            <GanttChart :color="planColor(plan)" :plan="plan" :zoom="zoom" v-bind="chartData(plan)"
+                        @open="open" @span="span"/>
           </template>
         </PlanList>
       </div>

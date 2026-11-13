@@ -154,9 +154,9 @@
     --grid-gap-xs: var(--s2); /* gap between two values */
     --grid-gap-sm: var(--s4); /* gap within a row */
     --grid-gap: var(--s6); /* gap between the columns */
-    --list: max(22rem, var(--size-25)); /* list on the left in list views; never narrower than its filters */
-    --chat-track: var(--size-30); /* chat panel as tile */
-    --search-track: var(--size-30); /* search panel as tile */
+    --list: max(22rem, var(--size-20)); /* list on the left in list views; never narrower than its filters */
+    --chat-track: var(--size-25); /* chat panel as tile */
+    --search-track: var(--size-25); /* search panel as tile */
     --sidebar: 3.125rem; /* sidebar */
 
     /* --- Grid: surface padding ------------------------------ */
@@ -319,7 +319,7 @@
     --planner-row: 3rem;
     --planner-head: 2.5rem;
     --planner-indent: 1.25rem; /* indent per depth level in the plan list */
-    --planner-list: max(22rem, var(--size-30)); /* plan list column */
+    --planner-list: max(22rem, var(--size-25)); /* plan list column */
     --planner-marker: .5rem; /* diamond of a milestone, dot of an entry */
 
     /* --- Motion ------------------------------------------------------------ */

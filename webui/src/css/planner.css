@@ -84,8 +84,8 @@
 
 /* --- Plan list ----------------------------------------------------------- */
 /* List and chart are the two columns of one grid: each plan is one row, its
-   group in the first cell and its chart in the second. Several plans can be
-   open; a row keeps its chart whether the group is expanded or collapsed. */
+   group in the first cell and (when open) its chart in the second. Several
+   plans can be open; a collapsed row keeps the empty cell so the grid holds. */
 .plan-list {
     min-width: 0;
     display: grid;
@@ -220,10 +220,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     border-radius: var(--r-sm);
-}
-
-.plan-title:hover {
-    color: var(--accent-strong);
 }
 
 .plan-row.done .plan-title {

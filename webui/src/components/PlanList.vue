@@ -223,9 +223,13 @@ function confirmArchive() {
       </div>
 
       <!-- The chart of this plan, in the second grid column: the head of the
-           group and the chart's date header share their height, the rows do too. -->
+           group and the chart's date header share their height, the rows do too.
+           A collapsed plan shows no chart — the cell stays, so the grid keeps
+           its two columns. -->
       <div class="planner-chart">
-        <slot :plan="plan" name="chart"/>
+        <template v-if="isOpen(plan)">
+          <slot :plan="plan" name="chart"/>
+        </template>
       </div>
     </template>
 
