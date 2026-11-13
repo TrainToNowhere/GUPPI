@@ -10,16 +10,26 @@ from datetime import datetime, timedelta
 
 from guppi.db import engine as db_engine
 from guppi.db.models import ItemType, PlanKind
+from guppi.services import items as items_service
 from guppi.services import planner, transfer
 
 D = datetime(2027, 1, 4, 9, 0)
 
 
+def _step(plan_id, title, parent_id=None, **fields):
+    """A task attached to a plan (below `parent_id` when given), with planner fields set."""
+    item = items_service.create(type=ItemType.TASK, title=title)
+    planner.attach(plan_id, item.id)
+    if parent_id is not None:
+        planner.set_parent(item.id, parent_id)
+    return planner.update_item(item.id, **fields) if fields else items_service.get(item.id)
+
+
 def test_round_trip_keeps_plan_tree_spans_and_milestones(tmp_path):
     plan = planner.create_plan("Umzug", PlanKind.WEEK, D, D + timedelta(days=6))
-    phase = planner.add_entry(plan.id, "Packen", start_at=D, due_at=D + timedelta(days=2))
-    planner.add_entry(plan.id, "Kartons", parent_id=phase.id, start_at=D, due_at=D + timedelta(days=1))
-    planner.add_entry(plan.id, "Fertig", due_at=D + timedelta(days=5), is_milestone=True)
+    phase = _step(plan.id, "Packen", start_at=D, due_at=D + timedelta(days=2))
+    _step(plan.id, "Kartons", parent_id=phase.id, start_at=D, due_at=D + timedelta(days=1))
+    _step(plan.id, "Fertig", due_at=D + timedelta(days=5), is_milestone=True)
     data = transfer.export_data()
 
     db_engine.init_db(f"sqlite:///{tmp_path}/restored.db")

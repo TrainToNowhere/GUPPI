@@ -6,8 +6,9 @@ so they show up wherever entries do — the overview, the reminders, the search.
 A step's bar in the Gantt chart runs from `start_at` to `due_at`; a milestone
 has only `due_at`.
 
-What the model proposes is not an entry yet: it waits in `plan_suggestions`
-until it is accepted (see `accept_suggestion`).
+What the model proposes is not a new entry: a suggestion points at an
+existing one (`source_item_id`) and waits in `plan_suggestions` until it is
+accepted, which attaches that entry to the plan (see `accept_suggestion`).
 
 SQLite does not enforce the foreign keys in this app, so the rules the schema
 declares (a deleted step releases its children, a deleted plan takes its
@@ -17,16 +18,21 @@ suggestions and drafts along) are carried out here and in
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, select, update
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, PlanDraft, PlanKind, PlanSuggestion, Priority
+from guppi.services import agenda, recurrence
 
 
 class PlannerError(ValueError):
     """An operation that would leave a plan inconsistent."""
+
+
+class StaleSuggestion(PlannerError):
+    """A suggestion whose entry is no longer available; the suggestion is gone."""
 
 
 def create_plan(
@@ -75,8 +81,7 @@ def plan_tree(plan_id: int) -> dict | None:
     """The plan, its live steps depth-first with their depth, and its suggestions.
 
     Siblings are ordered by when they happen (start, else due), undated last.
-    Suggestions already accepted are kept only as parents of open ones and are
-    not shown.
+    Only suggestions whose entry can still be attached are returned.
     """
     with session() as s:
         plan = s.get(Item, plan_id)
@@ -102,13 +107,15 @@ def plan_tree(plan_id: int) -> dict | None:
                 walk(child.id, depth + 1)
 
         walk(plan_id, 1)
-        suggestions = list(
-            s.scalars(
+        suggestions = [
+            row
+            for row in s.scalars(
                 select(PlanSuggestion)
-                .where(PlanSuggestion.plan_id == plan_id, PlanSuggestion.accepted_item_id.is_(None))
+                .where(PlanSuggestion.plan_id == plan_id)
                 .order_by(PlanSuggestion.position, PlanSuggestion.id)
             ).all()
-        )
+            if is_candidate(s.get(Item, row.source_item_id))
+        ]
         return {"plan": plan, "entries": entries, "suggestions": suggestions}
 
 
@@ -133,45 +140,79 @@ def _root(s, item: Item | None) -> Item | None:
     return None
 
 
-def add_entry(
-    plan_id: int,
-    title: str,
-    parent_id: int | None = None,
-    start_at: datetime | None = None,
-    due_at: datetime | None = None,
-    is_milestone: bool = False,
-    notes: str | None = None,
-    priority: Priority | None = None,
-) -> Item:
-    title = (title or "").strip()
-    if not title:
-        raise PlannerError("a step needs a title")
+CANDIDATE_TYPES = (ItemType.TASK, ItemType.IDEA, ItemType.GOAL, ItemType.SHOPPING_ITEM)
+
+_PRIORITY_RANK = {Priority.HIGH: 0, Priority.MEDIUM: 1, Priority.LOW: 2}
+
+
+def is_candidate(item: Item | None) -> bool:
+    """Can this entry be attached to a plan? Open, live, loose and not a plan itself."""
+    return (
+        item is not None
+        and item.type in CANDIDATE_TYPES
+        and not item.done
+        and item.archived_at is None
+        and item.parent_id is None
+        and item.plan_kind is None
+    )
+
+
+def _candidate_key(item: Item) -> tuple:
+    return (
+        _PRIORITY_RANK.get(item.priority, len(_PRIORITY_RANK)),
+        item.due_at is None,
+        item.due_at or datetime.min,
+        item.created_at,
+        item.id,
+    )
+
+
+def candidates(limit: int | None = None) -> list[Item]:
+    """The entries a plan can be built from, most pressing first.
+
+    Ordered by priority (high to low, none last), then due date (undated last),
+    then age.
+    """
+    with session() as s:
+        rows = s.scalars(
+            select(Item).where(
+                Item.type.in_(CANDIDATE_TYPES),
+                Item.done.is_(False),
+                Item.archived_at.is_(None),
+                Item.parent_id.is_(None),
+                Item.plan_kind.is_(None),
+            )
+        ).all()
+    ordered = sorted(rows, key=_candidate_key)
+    return ordered if limit is None else ordered[:limit]
+
+
+def attach(plan_id: int, item_id: int) -> Item:
+    """Put an existing entry under a plan. Nothing else about it changes."""
+    with session() as s:
+        plan = s.get(Item, plan_id)
+        if not _is_plan(plan) or plan.archived_at is not None:
+            raise PlannerError("not a plan")
+        item = s.get(Item, item_id)
+        if not is_candidate(item):
+            raise PlannerError("the entry cannot be added to a plan")
+        item.parent_id = plan_id
+        s.flush()
+        return item
+
+
+def archive_plan(plan_id: int) -> Item:
+    """Archive a plan. Its steps stay, loose again; its suggestions and drafts go."""
     with session() as s:
         plan = s.get(Item, plan_id)
         if not _is_plan(plan):
             raise PlannerError("not a plan")
-        parent = plan
-        if parent_id is not None and parent_id != plan_id:
-            parent = s.get(Item, parent_id)
-            root = _root(s, parent)
-            if root is None or root.id != plan_id:
-                raise PlannerError("the parent is not part of this plan")
-        item = Item(
-            type=ItemType.TASK,
-            title=title,
-            notes=notes,
-            tags=[],
-            parent_id=parent.id,
-            start_at=start_at,
-            due_at=due_at,
-            priority=priority,
-            is_milestone=is_milestone,
-            category=plan.category,
-        )
-        normalize_span(item)
-        s.add(item)
+        s.execute(update(Item).where(Item.parent_id == plan_id).values(parent_id=None))
+        s.execute(delete(PlanSuggestion).where(PlanSuggestion.plan_id == plan_id))
+        s.execute(delete(PlanDraft).where(PlanDraft.plan_id == plan_id))
+        plan.archived_at = datetime.now()
         s.flush()
-        return item
+        return plan
 
 
 def _check_parent(s, item: Item, parent_id: int) -> None:
@@ -295,7 +336,11 @@ def release(s, item_id: int) -> None:
     s.execute(
         update(PlanSuggestion).where(PlanSuggestion.accepted_item_id == item_id).values(accepted_item_id=None)
     )
-    s.execute(delete(PlanSuggestion).where(PlanSuggestion.plan_id == item_id))
+    s.execute(
+        delete(PlanSuggestion).where(
+            (PlanSuggestion.plan_id == item_id) | (PlanSuggestion.source_item_id == item_id)
+        )
+    )
     s.execute(delete(PlanDraft).where(PlanDraft.plan_id == item_id))
 
 
@@ -305,137 +350,141 @@ def _next_position(s, plan_id: int) -> int:
 
 
 def add_suggestions(plan_id: int, rows: list[dict]) -> list[PlanSuggestion]:
-    """Append proposed steps to a plan.
+    """Append proposed entries to a plan.
 
-    Each row: `title`, and optionally `notes`, `start_at`, `due_at`,
-    `is_milestone`, `priority` and `parent_index` — the index of an earlier row
-    in the same call. Rows without a title are skipped.
+    Each row: `source_item_id`, and optionally `start_at` and `due_at`. The
+    title is copied from the source. Skipped: a source that is not a
+    candidate, one this plan already suggests, and an id repeated in the call.
+    A source that already has a date is suggested with its own dates, since
+    accepting leaves them alone: the preview shows what accepting does.
+    An archived plan takes nothing — a draft may finish after its plan went.
     """
     with session() as s:
-        if not _is_plan(s.get(Item, plan_id)):
+        plan = s.get(Item, plan_id)
+        if not _is_plan(plan):
             raise PlannerError("not a plan")
+        if plan.archived_at is not None:
+            return []
+        seen = set(
+            s.scalars(select(PlanSuggestion.source_item_id).where(PlanSuggestion.plan_id == plan_id)).all()
+        )
         position = _next_position(s, plan_id)
-        created: list[PlanSuggestion | None] = []
+        created: list[PlanSuggestion] = []
         for row in rows:
-            title = str(row.get("title") or "").strip()
-            if not title:
-                created.append(None)
+            source_id = row.get("source_item_id")
+            if not isinstance(source_id, int) or source_id in seen:
                 continue
-            parent_index = row.get("parent_index")
-            parent = (
-                created[parent_index]
-                if isinstance(parent_index, int) and 0 <= parent_index < len(created)
-                else None
-            )
+            source = s.get(Item, source_id)
+            if not is_candidate(source):
+                continue
+            seen.add(source_id)
+            dated = _has_dates(source)
             suggestion = PlanSuggestion(
                 plan_id=plan_id,
-                parent_suggestion_id=parent.id if parent is not None else None,
-                title=title,
-                notes=row.get("notes"),
-                start_at=None if row.get("is_milestone") else row.get("start_at"),
-                due_at=row.get("due_at"),
-                is_milestone=bool(row.get("is_milestone")),
-                priority=row.get("priority"),
+                source_item_id=source_id,
+                title=source.title,
+                start_at=source.start_at if dated else row.get("start_at"),
+                due_at=source.due_at if dated else row.get("due_at"),
                 position=position,
             )
             position += 1
             s.add(suggestion)
             s.flush()
             created.append(suggestion)
-        return [suggestion for suggestion in created if suggestion is not None]
+        return created
+
+
+def _clamp(value: datetime | None, low: datetime, high: datetime) -> datetime | None:
+    return None if value is None else min(max(value, low), high)
+
+
+def _has_dates(item: Item) -> bool:
+    """An entry the user already dated; a suggestion never changes those dates."""
+    return item.start_at is not None or item.due_at is not None
 
 
 def accept_suggestion(suggestion_id: int) -> Item:
-    """Turn a suggestion into a task of its plan.
+    """Attach the suggested entry to its plan; the suggestion is deleted.
 
-    It lands under the entry its parent suggestion became, else under the plan.
-    A suggestion whose children are still open is kept (marked accepted) so the
-    children find their parent later; otherwise it is deleted.
+    An entry that already has a start or due date keeps its dates; otherwise
+    it takes the suggestion's, clamped to the plan's period. When the entry is no
+    longer a candidate (done, archived, taken by another plan) the suggestion
+    is deleted and `StaleSuggestion` raised.
     """
     with session() as s:
         suggestion = s.get(PlanSuggestion, suggestion_id)
-        if suggestion is None or suggestion.accepted_item_id is not None:
+        if suggestion is None:
             raise PlannerError("unknown suggestion")
         plan = s.get(Item, suggestion.plan_id)
-        if not _is_plan(plan):
+        if not _is_plan(plan) or plan.archived_at is not None:
             raise PlannerError("the plan is gone")
-        parent_id = plan.id
-        if suggestion.parent_suggestion_id is not None:
-            parent = s.get(PlanSuggestion, suggestion.parent_suggestion_id)
-            accepted = s.get(Item, parent.accepted_item_id) if parent and parent.accepted_item_id else None
-            if accepted is not None and accepted.archived_at is None:
-                parent_id = accepted.id
-        item = Item(
-            type=ItemType.TASK,
-            title=suggestion.title,
-            notes=suggestion.notes,
-            tags=[],
-            category=plan.category,
-            parent_id=parent_id,
-            start_at=suggestion.start_at,
-            due_at=suggestion.due_at,
-            priority=suggestion.priority,
-            is_milestone=suggestion.is_milestone,
-        )
-        normalize_span(item)
-        s.add(item)
+        item = s.get(Item, suggestion.source_item_id)
+        stale = not is_candidate(item)
+        if not stale:
+            item.parent_id = plan.id
+            if not _has_dates(item):
+                item.start_at = _clamp(suggestion.start_at, plan.start_at, plan.due_at)
+                item.due_at = _clamp(suggestion.due_at, plan.start_at, plan.due_at)
+                normalize_span(item)
+        s.delete(suggestion)
         s.flush()
-        open_children = s.scalar(
-            select(func.count())
-            .select_from(PlanSuggestion)
-            .where(
-                PlanSuggestion.parent_suggestion_id == suggestion.id,
-                PlanSuggestion.accepted_item_id.is_(None),
-            )
-        )
-        if open_children:
-            suggestion.accepted_item_id = item.id
-        else:
-            parent_id = suggestion.parent_suggestion_id
-            s.delete(suggestion)
-            s.flush()
-            _prune_kept(s, parent_id)
-        s.flush()
-        return item
-
-
-def _prune_kept(s, suggestion_id: int | None) -> None:
-    """Drop accepted suggestions kept only for children that are now settled.
-
-    A suggestion accepted while its children were open stays as their parent;
-    once the last of them is accepted or rejected it has no job left. Walks up,
-    since its own parent may have been kept for it.
-    """
-    while suggestion_id is not None:
-        row = s.get(PlanSuggestion, suggestion_id)
-        if row is None or row.accepted_item_id is None:
-            return
-        children = s.scalar(
-            select(func.count()).select_from(PlanSuggestion).where(
-                PlanSuggestion.parent_suggestion_id == suggestion_id
-            )
-        )
-        if children:
-            return
-        suggestion_id = row.parent_suggestion_id
-        s.delete(row)
-        s.flush()
+    # Raised outside the session block: the session rolls back on an exception,
+    # which would undo the delete.
+    if stale:
+        raise StaleSuggestion("the entry can no longer be added")
+    return item
 
 
 def reject_suggestion(suggestion_id: int) -> None:
-    """Drop a suggestion together with the suggestions below it."""
+    """Drop a suggestion. The entry it pointed at is left alone."""
     with session() as s:
-        if s.get(PlanSuggestion, suggestion_id) is None:
+        suggestion = s.get(PlanSuggestion, suggestion_id)
+        if suggestion is None:
             raise PlannerError("unknown suggestion")
-        frontier, doomed = [suggestion_id], []
-        while frontier:
-            doomed.extend(frontier)
-            frontier = list(
-                s.scalars(
-                    select(PlanSuggestion.id).where(PlanSuggestion.parent_suggestion_id.in_(frontier))
-                ).all()
-            )
-        parent_id = s.get(PlanSuggestion, suggestion_id).parent_suggestion_id
-        s.execute(delete(PlanSuggestion).where(PlanSuggestion.id.in_(doomed)))
+        s.delete(suggestion)
         s.flush()
-        _prune_kept(s, parent_id)
+
+
+def appointments_between(start: datetime, end: datetime, now: datetime | None = None) -> list[dict]:
+    """Appointments (series expanded) overlapping [start, end], read-only context.
+
+    Follows the calendar endpoint (`agenda.recurring_until` and
+    `recurrence.occurrences_between` for series; single appointments are not
+    archived and not an exception), but matches by overlap instead of start.
+    Archived ones and skipped occurrences are left out; subscribed (ICS) and
+    done appointments are included. `now` pins the series horizon.
+    """
+    rows: list[dict] = []
+    with session() as s:
+        singles = s.scalars(
+            select(Item).where(
+                Item.type == ItemType.APPOINTMENT,
+                Item.archived_at.is_(None),
+                Item.recurrence.is_(None),
+                Item.due_at.is_not(None),
+                Item.due_at <= end,
+                func.coalesce(Item.end_at, Item.due_at) >= start,
+            )
+        ).all()
+    for item in singles:
+        if not recurrence.is_exception(item):
+            rows.append(_appointment(item, item.due_at, item.end_at))
+    for series in agenda.recurring_until(end, [ItemType.APPOINTMENT]):
+        # Widened by the duration, so an occurrence that began before `start`
+        # but is still running is found.
+        duration = (series.end_at - series.due_at) if series.end_at else timedelta(0)
+        for occurrence in recurrence.occurrences_between(series, start - duration, end, now=now):
+            if (occurrence.end_at or occurrence.due_at) >= start:
+                rows.append(_appointment(series, occurrence.due_at, occurrence.end_at))
+    rows.sort(key=lambda row: (row["start_at"], row["id"]))
+    return rows
+
+
+def _appointment(item: Item, start_at: datetime, end_at: datetime | None) -> dict:
+    return {
+        "id": item.id,
+        "title": item.title,
+        "start_at": start_at,
+        "end_at": end_at,
+        "all_day": bool(item.all_day),
+    }

@@ -234,6 +234,9 @@ def set_done(item_id: int, done: bool) -> Item | None:
 
 
 def archive(item_id: int) -> Item | None:
+    item = get(item_id)
+    if item is not None and item.plan_kind is not None:
+        return planner.archive_plan(item_id)
     return update(item_id, archived_at=datetime.now())
 
 

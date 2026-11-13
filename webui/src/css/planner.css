@@ -1,6 +1,7 @@
-/* Planner page: draft bar, plan list and the slot for the Gantt chart.
-   List rows and chart rows share --planner-row, both heads --planner-head
-   (tokens.css), so the two columns line up row by row. */
+/* Planner page: three columns — backlog, plan list, Gantt chart.
+   List rows and chart rows share --planner-row; the head of the open plan and
+   the chart's date header share --planner-head (tokens.css), so the two
+   columns line up row by row. */
 
 /* The planner fills the page tile; the body scrolls on its own, the way the
    list views do. */
@@ -11,15 +12,20 @@
 }
 
 .planner-page {
+    --planner-backlog: clamp(15rem, 20vw, 20rem); /* backlog column */
+
     height: 100%;
     min-height: 0;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    /* Backlog column (own scroll) | plan list and chart (shared scroll). */
+    grid-template-columns: var(--planner-backlog) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: var(--s3);
 }
 
 .planner-page > .planner-empty {
-    grid-row: 1 / -1;
+    grid-row: 1;
+    grid-column: 2;
 }
 
 .planner-toolbar {
@@ -57,42 +63,6 @@
     line-height: var(--lh-badge);
 }
 
-/* --- Draft bar ----------------------------------------------------------- */
-.planner-draft {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--s3);
-}
-
-.planner-draft-input {
-    flex: 1;
-    min-width: 0;
-    resize: none;
-}
-
-.planner-draft-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--s2);
-}
-
-.planner-draft-state {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
-    font-size: var(--fs-base);
-    color: var(--text-muted);
-}
-
-.planner-draft-state--error {
-    color: var(--error);
-}
-
-.planner-draft-error {
-    overflow-wrap: anywhere;
-}
-
 /* --- Body: ONE scroll container for the list and the chart ---------------- */
 .planner-scroll {
     min-height: 0;
@@ -123,9 +93,15 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .planner-draft {
-        flex-direction: column;
-        align-items: stretch;
+    /* The backlog sits above the plans instead of beside them. */
+    .planner-page {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, .4fr) minmax(0, 1fr);
+    }
+
+    .planner-page > .planner-empty {
+        grid-row: 2;
+        grid-column: 1;
     }
 }
 
@@ -136,19 +112,88 @@
     flex-direction: column;
 }
 
-.plan-list-head {
+/* A plan is a group like the ones of the item lists. In the list column the
+   head sits flush with the column (no reach into the page padding) and has the
+   chart header's height — the open plan's head is what lines up with it. */
+.plan-list .group-list {
+    margin-bottom: 0;
+}
+
+.plan-list .group-head {
     box-sizing: border-box;
     height: var(--planner-head);
-    display: flex;
-    align-items: center;
+    margin: 0;
     padding: 0 var(--s2);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label);
-    text-transform: uppercase;
-    color: var(--text-muted);
-    background: var(--bg-header);
+    position: static;
     border-bottom: var(--border-w) solid var(--border-soft);
+}
+
+.plan-head-toggle {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: var(--r-sm);
+}
+
+.plan-head-toggle:focus-visible,
+.plan-title:focus-visible {
+    outline: var(--focus-w) solid var(--accent-strong);
+    outline-offset: var(--focus-offset);
+}
+
+.plan-head-title,
+.plan-head-meta {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.plan-head-title {
+    font-size: var(--fs-content);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-snug);
+}
+
+.plan-head-meta {
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+}
+
+.plan-head-meta--error {
+    color: var(--error);
+}
+
+/* Narrower than the item lists' badge: the head also holds two buttons. */
+.plan-list .group-badge {
+    width: auto;
+    min-width: 1.75rem;
+    padding: 0 var(--s2);
+}
+
+.plan-head-ai {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.plan-head-ai:disabled {
+    cursor: default;
+}
+
+.planner-confirm-text {
+    margin: 0 0 var(--s3);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
 }
 
 .planner-row {
@@ -207,12 +252,6 @@
     color: var(--accent-strong);
 }
 
-.plan-title:focus-visible,
-.plan-add-input:focus-visible {
-    outline: var(--focus-w) solid var(--accent-strong);
-    outline-offset: var(--focus-offset);
-}
-
 .plan-row.done .plan-title {
     color: var(--text-faint);
     text-decoration: line-through;
@@ -247,8 +286,13 @@
 .plan-row--suggestion {
     border: var(--border-w) dashed var(--border);
     border-radius: var(--r-sm);
-    margin-top: -1px;
     background: var(--selected);
+}
+
+/* Neighbouring suggestions share one dashed line. No negative margin here: it
+   would shift every following row against the chart's rows. */
+.plan-row--suggestion + .plan-row--suggestion {
+    border-top-width: 0;
 }
 
 .plan-row--suggestion .plan-title,
@@ -278,20 +322,42 @@
     padding-bottom: 0;
 }
 
-.plan-row--add {
-    padding-left: var(--s2);
-}
-
-.plan-add-input {
-    flex: 1;
-    min-width: 0;
-    height: var(--control-h-sm);
-}
-
 .plan-empty {
     padding: var(--s4) var(--s2);
     color: var(--text-faint);
     font-size: var(--fs-content);
+}
+
+/* Appointments: context, not plan steps — muted, no checkbox, no remove button.
+   The calendar icon and the item-type colour set them apart from the steps. */
+.plan-row--appointment {
+    cursor: pointer;
+    background: var(--selected);
+}
+
+.plan-row--appointment .plan-title {
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.plan-appointment-icon {
+    flex: 0 0 auto;
+    color: var(--type-appointment);
+}
+
+/* "+N more appointments": one muted row, same height as the others. */
+.plan-row--more {
+    color: var(--text-faint);
+    font-size: var(--fs-content);
+}
+
+.plan-row--more:hover {
+    background: transparent;
+}
+
+.plan-row--more .plan-title {
+    color: var(--text-faint);
+    font-style: italic;
 }
 
 /* --- New plan dialog ------------------------------------------------------ */
@@ -322,4 +388,65 @@
     .planner-row {
         transition: none;
     }
+}
+
+/* --- Backlog column ------------------------------------------------------ */
+.plan-backlog {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.plan-backlog-head {
+    box-sizing: border-box;
+    flex: 0 0 var(--planner-head);
+    height: var(--planner-head);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--s2);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--bg-header);
+    border-bottom: var(--border-w) solid var(--border-soft);
+}
+
+.plan-backlog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* The group heads of the lists reach into the page padding; in the column
+   they sit flush with it. */
+.plan-backlog .group-head {
+    margin: 0;
+    padding: var(--s2);
+}
+
+.plan-backlog .linear-row[draggable="true"] {
+    cursor: grab;
+}
+
+/* --- Appointments in the chart ------------------------------------------- */
+/* A fixed bar: the item-type colour (themed in light and dark) instead of the
+   accent of the steps, solid unlike the dashed suggestions, pointer instead of
+   grab because it cannot be moved. Doubled class so it wins over .gantt-bar
+   (gantt.css) regardless of the load order. */
+.gantt-bar.gantt-bar--appointment {
+    background-color: var(--type-appointment);
+    border: var(--border-w-strong) solid var(--border-appointment);
+    opacity: .7;
+    cursor: pointer;
+    touch-action: auto;
+}
+
+/* No end: a small fixed marker at the start instead of a bar. */
+.gantt-bar.gantt-bar--marker {
+    min-width: 0;
+    width: var(--gantt-handle);
+    border-radius: var(--r-pill);
 }

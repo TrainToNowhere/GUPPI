@@ -76,18 +76,23 @@ next to them.
   comes back; the days of the neighbouring months are dimmed. An appointment opened from the search or a chat badge
   lands in its month.
 - **Planner** — its own page in the sidebar, right below the Backlog: day, week, month and year plans, and open-ended
-  projects. A plan is a goal with a period; its steps are ordinary tasks hanging below it, so they show up on the
-  overview, in the reminders and in the search like any other task. The page shows the steps as an indented list on the
-  left and as a Gantt chart on the right — drag a bar to move it, drag its edge to make it longer or shorter, zoom
-  between hours, days and months; a milestone is a diamond. Describe what you want to get done ("Umzug am Samstag
-  vorbereiten") and the local model drafts the steps in the granularity of the plan — time blocks for a day, days for a
-  week, phases and milestones for a project. The draft arrives as suggestions, dashed in the chart: nothing becomes a
-  task before you accept it, and rejecting one drops it with the suggestions below it. Your own steps are added in the
-  list; "remove from plan" takes a step out of the plan and keeps it as a task. A plan stands in the goals list with a
-  "Plan" badge. Local by design: the Android app sees the steps as plain tasks, without the plan around them, and there
-  are no dependencies between steps yet. The JSON export and the daily backup carry the plans (open suggestions are not
-  part of them). One draft runs at a time per plan, and a new one leaves out what the plan already has or suggests.
-  `make benchmark-plan` checks how well a model drafts plans.
+  projects. A plan is a goal with a period; its steps are ordinary entries belonging to it, so they show up on the
+  overview, in the reminders and in the search like any other entry, and an entry belongs to at most one plan. The page
+  has three columns: the backlog on the left — open tasks, shopping items, ideas and goals that are not in a plan yet,
+  grouped by type —, the plans next to it as collapsible groups, and the Gantt chart on the right, showing the open
+  plan. Entries get into a plan by dragging them from the backlog onto it; new ones are created in the backlog or the
+  chat as always. In the chart, drag a bar to move it, drag its edge to make it longer or shorter, zoom between hours,
+  days and months; a milestone is a diamond. The AI creates nothing and takes no request: one button per plan, and the
+  local model picks from the existing open entries — weighing priority, due date and age — around the steps the plan
+  already has and the appointments of the period. The picks arrive as suggestions, dashed in the chart; accepting one
+  moves the entry into the plan, and an entry that already has a date keeps it, one without gets the proposed dates. The
+  appointments of the period (own and subscribed calendars, series expanded) are fixed bars above the steps: not
+  movable, not part of the plan, never changed by it. "Remove from plan" takes an entry out and keeps it in the backlog;
+  removing a plan archives it and its entries stay as normal entries (a restored plan comes back empty). A plan stands
+  in the goals list with a "Plan" badge. Local by design: the Android app sees the steps as plain entries, without the
+  plan around them, and there are no dependencies between steps yet. The JSON export and the daily backup carry the
+  plans (open suggestions are not part of them). One draft runs at a time per plan.
+  `make benchmark-plan` checks how well a model picks for plans.
 - **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
   bell. One of the two, switched on in the settings. When they fire is yours to set, and it can be more than once:
   "60, 15, 0" warns an hour before, a quarter of an hour before, and at the time itself. Thresholds you missed while the

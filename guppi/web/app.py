@@ -115,16 +115,8 @@ class PlanIn(BaseModel):
     category: str | None = None
 
 
-class PlanEntryIn(BaseModel):
-    title: str = Field(max_length=500)
-    parent_id: int | None = None
-    start_at: str | None = None
-    due_at: str | None = None
-    is_milestone: bool = False
-
-
-class PlanDraftIn(BaseModel):
-    prompt: str = Field(max_length=2000)
+class PlanAttachIn(BaseModel):
+    item_id: int
 
 
 class OccurrencePatch(ItemPatch):
@@ -677,46 +669,59 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             raise HTTPException(400, str(error)) from error
         return serializers.item(plan)
 
+    # Declared before the {plan_id} routes, so "candidates" is not read as an id.
+    @app.get("/api/plans/candidates")
+    def plan_candidates():
+        return {"items": [serializers.item(item) for item in planner.candidates()]}
+
     @app.get("/api/plans/{plan_id}")
     def get_plan(plan_id: int):
         tree = _plan_or_404(plan_id)
+        plan = tree["plan"]
         return {
-            "plan": serializers.item(tree["plan"]),
+            "plan": serializers.item(plan),
             "entries": [{**serializers.item(item), "depth": depth} for item, depth in tree["entries"]],
             "suggestions": [serializers.plan_suggestion(row) for row in tree["suggestions"]],
             "draft": serializers.plan_draft(plan_draft.latest(plan_id)),
+            "appointments": [
+                serializers.appointment(row) for row in planner.appointments_between(plan.start_at, plan.due_at)
+            ],
         }
 
-    @app.post("/api/plans/{plan_id}/entries")
-    def add_plan_entry(plan_id: int, payload: PlanEntryIn):
+    @app.post("/api/plans/{plan_id}/attach")
+    def attach_to_plan(plan_id: int, payload: PlanAttachIn):
         _plan_or_404(plan_id)
         try:
-            item = planner.add_entry(
-                plan_id,
-                payload.title,
-                parent_id=payload.parent_id,
-                start_at=_moment(payload.start_at),
-                due_at=_moment(payload.due_at),
-                is_milestone=payload.is_milestone,
-            )
+            return serializers.item(planner.attach(plan_id, payload.item_id))
         except planner.PlannerError as error:
             raise HTTPException(400, str(error)) from error
-        return serializers.item(item)
 
     @app.post("/api/plans/{plan_id}/draft", status_code=202)
-    def draft_plan(plan_id: int, payload: PlanDraftIn):
+    def draft_plan(plan_id: int):
         _plan_or_404(plan_id)
         try:
-            return serializers.plan_draft(plan_draft.queue(plan_id, payload.prompt))
+            return serializers.plan_draft(plan_draft.queue(plan_id))
         except plan_draft.DraftBusy as error:
             raise HTTPException(409, str(error)) from error
         except planner.PlannerError as error:
             raise HTTPException(400, str(error)) from error
 
+    @app.post("/api/plans/{plan_id}/archive")
+    def archive_plan(plan_id: int):
+        # An archived plan is gone for the planner, like a non-plan.
+        if _plan_or_404(plan_id)["plan"].archived_at is not None:
+            raise HTTPException(404, "plan not found")
+        try:
+            return serializers.item(planner.archive_plan(plan_id))
+        except planner.PlannerError as error:
+            raise HTTPException(404, str(error)) from error
+
     @app.post("/api/plan-suggestions/{suggestion_id}/accept")
     def accept_plan_suggestion(suggestion_id: int):
         try:
             return serializers.item(planner.accept_suggestion(suggestion_id))
+        except planner.StaleSuggestion as error:
+            raise HTTPException(409, str(error)) from error
         except planner.PlannerError as error:
             raise HTTPException(404, str(error)) from error
 

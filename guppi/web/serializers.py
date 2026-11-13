@@ -80,6 +80,7 @@ def message(row: ChatMessage | None) -> dict | None:
 def plan_suggestion(row: PlanSuggestion) -> dict:
     return {
         "id": row.id,
+        "source_item_id": row.source_item_id,
         "parent_suggestion_id": row.parent_suggestion_id,
         "title": row.title,
         "notes": row.notes,
@@ -88,6 +89,16 @@ def plan_suggestion(row: PlanSuggestion) -> dict:
         "is_milestone": bool(row.is_milestone),
         "priority": row.priority.value if row.priority is not None else None,
         "position": row.position,
+    }
+
+
+def appointment(row: dict) -> dict:
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "start_at": _iso(row["start_at"]),
+        "end_at": _iso(row["end_at"]),
+        "all_day": row["all_day"],
     }
 
 

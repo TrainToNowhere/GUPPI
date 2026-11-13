@@ -21,19 +21,30 @@ def _plan(client, kind="WEEK"):
         "start_at": "2027-01-04T00:00", "due_at": "2027-01-10T23:59"}).json()
 
 
+def _step(client, plan, title, parent=None, **patch):
+    """A task made through the API and attached to the plan (optionally nested, dated)."""
+    item = client.post("/api/items", json={"type": "TASK", "title": title}).json()
+    assert client.post(f"/api/plans/{plan['id']}/attach", json={"item_id": item["id"]}).status_code == 200
+    if parent is not None:
+        patch["parent_id"] = parent["id"]
+    if patch:
+        response = client.patch(f"/api/items/{item['id']}", json=patch)
+        assert response.status_code == 200
+        return response.json()
+    return item
+
+
 def test_planner_round_trip():
     client = _client()
     plan = _plan(client)
     assert plan["plan_kind"] == "WEEK" and plan["type"] == "GOAL"
     assert [p["id"] for p in client.get("/api/plans").json()["plans"]] == [plan["id"]]
 
-    entry = client.post(f"/api/plans/{plan['id']}/entries", json={
-        "title": "Kartons", "start_at": "2027-01-05T00:00", "due_at": "2027-01-06T23:59"}).json()
+    entry = _step(client, plan, "Kartons", start_at="2027-01-05T00:00", due_at="2027-01-06T23:59")
     assert entry["parent_id"] == plan["id"] and entry["start_at"] == "2027-01-05T00:00"
-    child = client.post(f"/api/plans/{plan['id']}/entries", json={
-        "title": "Packband", "parent_id": entry["id"]}).json()
+    child = _step(client, plan, "Packband", parent=entry)
 
-    response = client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "Umzug"})
+    response = client.post(f"/api/plans/{plan['id']}/draft")
     assert response.status_code == 202 and response.json()["status"] == "PENDING"
 
     body = client.get(f"/api/plans/{plan['id']}").json()
@@ -49,27 +60,102 @@ def test_planner_round_trip():
 def test_suggestions_accept_and_reject():
     client = _client()
     plan = _plan(client)
+    task_a = client.post("/api/items", json={"type": "TASK", "title": "a"}).json()
+    task_b = client.post("/api/items", json={"type": "TASK", "title": "b"}).json()
     keep, drop = planner.add_suggestions(plan["id"], [
-        {"title": "a", "parent_index": None, "due_at": datetime(2027, 1, 5, 12)},
-        {"title": "b", "parent_index": None},
+        {"source_item_id": task_a["id"], "due_at": datetime(2027, 1, 5, 12)},
+        {"source_item_id": task_b["id"]},
     ])
     suggestions = client.get(f"/api/plans/{plan['id']}").json()["suggestions"]
     assert [s["title"] for s in suggestions] == ["a", "b"]
+    assert [s["source_item_id"] for s in suggestions] == [task_a["id"], task_b["id"]]
     assert suggestions[0]["due_at"] == "2027-01-05T12:00"
 
     accepted = client.post(f"/api/plan-suggestions/{keep.id}/accept").json()
-    assert accepted["title"] == "a" and accepted["parent_id"] == plan["id"]
+    assert accepted["id"] == task_a["id"] and accepted["parent_id"] == plan["id"]
     assert client.delete(f"/api/plan-suggestions/{drop.id}").json() == {"ok": True}
     assert client.get(f"/api/plans/{plan['id']}").json()["suggestions"] == []
     assert client.post(f"/api/plan-suggestions/{drop.id}/accept").status_code == 404
     assert client.delete(f"/api/plan-suggestions/{drop.id}").status_code == 404
 
 
+def test_accepting_a_stale_suggestion_is_a_conflict():
+    client = _client()
+    plan = _plan(client)
+    task = client.post("/api/items", json={"type": "TASK", "title": "a"}).json()
+    (suggestion,) = planner.add_suggestions(plan["id"], [{"source_item_id": task["id"]}])
+    client.post(f"/api/items/{task['id']}/archive")
+    assert client.post(f"/api/plan-suggestions/{suggestion.id}/accept").status_code == 409
+    # The stale suggestion was deleted, so a second try is an unknown one.
+    assert client.post(f"/api/plan-suggestions/{suggestion.id}/accept").status_code == 404
+
+
+def test_attach_draft_archive_over_http():
+    client = _client()
+    plan = _plan(client)
+    task = client.post("/api/items", json={"type": "TASK", "title": "Kartons"}).json()
+    assert [i["id"] for i in client.get("/api/plans/candidates").json()["items"]] == [task["id"]]
+    attached = client.post(f"/api/plans/{plan['id']}/attach", json={"item_id": task["id"]})
+    assert attached.status_code == 200 and attached.json()["parent_id"] == plan["id"]
+    assert client.get("/api/plans/candidates").json()["items"] == []
+    assert client.post(f"/api/plans/{plan['id']}/attach", json={"item_id": task["id"]}).status_code == 400
+    assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 202
+    assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 409
+    body = client.get(f"/api/plans/{plan['id']}").json()
+    assert body["appointments"] == [] and [e["id"] for e in body["entries"]] == [task["id"]]
+    assert client.post(f"/api/plans/{plan['id']}/archive").status_code == 200
+    assert client.get("/api/plans").json()["plans"] == []
+    assert client.get(f"/api/items/{task['id']}").json()["parent_id"] is None
+    assert client.post(f"/api/plans/{plan['id']}/entries", json={"title": "x"}).status_code in (404, 405)
+
+
+def test_attach_refusals():
+    client = _client()
+    plan, other = _plan(client), _plan(client)
+    task = client.post("/api/items", json={"type": "TASK", "title": "t"}).json()
+    url = f"/api/plans/{plan['id']}/attach"
+    assert client.post("/api/plans/9999/attach", json={"item_id": task["id"]}).status_code == 404
+    assert client.post(url, json={"item_id": 9999}).status_code == 400
+    assert client.post(url, json={"item_id": other["id"]}).status_code == 400       # a plan is no step
+    assert client.post(url, json={"item_id": plan["id"]}).status_code == 400
+    assert client.post(url, json={}).status_code == 422
+    assert client.post(url, json={"item_id": "x"}).status_code == 422
+    client.post(f"/api/plans/{plan['id']}/archive")
+    assert client.post(url, json={"item_id": task["id"]}).status_code == 400       # archived plan
+    assert client.get(f"/api/items/{task['id']}").json()["parent_id"] is None
+
+
+def test_archive_refusals():
+    client = _client()
+    task = client.post("/api/items", json={"type": "TASK", "title": "t"}).json()
+    assert client.post("/api/plans/9999/archive").status_code == 404
+    assert client.post(f"/api/plans/{task['id']}/archive").status_code == 404
+    plan = _plan(client)
+    assert client.post(f"/api/plans/{plan['id']}/archive").status_code == 200
+    assert client.post(f"/api/plans/{plan['id']}/archive").status_code == 404
+
+
+def test_candidates_is_not_read_as_a_plan_id():
+    assert _client().get("/api/plans/candidates").status_code == 200
+
+
+def test_plan_carries_the_appointments_of_its_period():
+    client = _client()
+    plan = _plan(client)
+    inside = client.post("/api/items", json={
+        "type": "APPOINTMENT", "title": "Zahnarzt",
+        "due_at": "2027-01-05T10:00", "end_at": "2027-01-05T11:00"}).json()
+    client.post("/api/items", json={"type": "APPOINTMENT", "title": "Spaeter", "due_at": "2027-02-05T10:00"})
+    appointments = client.get(f"/api/plans/{plan['id']}").json()["appointments"]
+    assert appointments == [{"id": inside["id"], "title": "Zahnarzt", "start_at": "2027-01-05T10:00",
+                             "end_at": "2027-01-05T11:00", "all_day": False}]
+
+
 def test_patch_moves_span_and_parent_and_rejects_cycle():
     client = _client()
     plan = _plan(client, "PROJECT")
-    a = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "a"}).json()
-    b = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "b", "parent_id": a["id"]}).json()
+    a = _step(client, plan, "a")
+    b = _step(client, plan, "b", parent=a)
     assert client.patch(f"/api/items/{a['id']}", json={"parent_id": b["id"]}).status_code == 400
 
     moved = client.patch(f"/api/items/{b['id']}", json={
@@ -83,8 +169,7 @@ def test_patch_moves_span_and_parent_and_rejects_cycle():
 def test_errors():
     client = _client()
     assert client.get("/api/plans/9999").status_code == 404
-    assert client.post("/api/plans/9999/entries", json={"title": "x"}).status_code == 404
-    assert client.post("/api/plans/9999/draft", json={"prompt": "x"}).status_code == 404
+    assert client.post("/api/plans/9999/draft").status_code == 404
     assert client.post("/api/items/9999/detach").status_code == 404
     bad_kind = client.post("/api/plans", json={
         "title": "x", "plan_kind": "DECADE", "start_at": "2027-01-01T00:00", "due_at": "2027-01-02T00:00"})
@@ -93,8 +178,6 @@ def test_errors():
         "title": "x", "plan_kind": "DAY", "start_at": "2027-01-02T00:00", "due_at": "2027-01-01T00:00"})
     assert backwards.status_code == 400
     plan = _plan(client)
-    assert client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "  "}).status_code == 400
-    assert client.post(f"/api/plans/{plan['id']}/entries", json={"title": ""}).status_code == 400
 
 
 def test_a_task_is_not_a_plan():
@@ -130,7 +213,7 @@ def test_patch_keeps_a_plan_period():
 def test_patch_null_milestone_is_ignored():
     client = _client()
     plan = _plan(client)
-    entry = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "x"}).json()
+    entry = _step(client, plan, "x")
     response = client.patch(f"/api/items/{entry['id']}", json={"is_milestone": None, "title": "y"})
     assert response.status_code == 200
     assert response.json()["is_milestone"] is False and response.json()["title"] == "y"
@@ -139,8 +222,8 @@ def test_patch_null_milestone_is_ignored():
 def test_patch_parent_rules():
     client = _client()
     plan, other = _plan(client), _plan(client)
-    a = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "a"}).json()
-    b = client.post(f"/api/plans/{other['id']}/entries", json={"title": "b"}).json()
+    a = _step(client, plan, "a")
+    b = _step(client, other, "b")
     loose = client.post("/api/items", json={"type": "TASK", "title": "lose"}).json()
     # A plan root is never nested, and a parent outside every plan is no parent.
     assert client.patch(f"/api/items/{plan['id']}", json={"parent_id": other["id"]}).status_code == 400
@@ -155,8 +238,8 @@ def test_patch_parent_rules():
 def test_failed_patch_changes_nothing():
     client = _client()
     plan = _plan(client)
-    a = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "a"}).json()
-    b = client.post(f"/api/plans/{plan['id']}/entries", json={"title": "b", "parent_id": a["id"]}).json()
+    a = _step(client, plan, "a")
+    b = _step(client, plan, "b", parent=a)
     # The cycle is refused — and the title in the same request is not written either.
     assert client.patch(f"/api/items/{a['id']}", json={"parent_id": b["id"], "title": "neu"}).status_code == 400
     assert client.get(f"/api/plans/{plan['id']}").json()["entries"][0]["title"] == "a"
@@ -165,8 +248,7 @@ def test_failed_patch_changes_nothing():
 def test_patch_moving_the_end_before_the_start_keeps_the_length():
     client = _client()
     plan = _plan(client)
-    entry = client.post(f"/api/plans/{plan['id']}/entries", json={
-        "title": "x", "start_at": "2027-01-06T00:00", "due_at": "2027-01-07T00:00"}).json()
+    entry = _step(client, plan, "x", start_at="2027-01-06T00:00", due_at="2027-01-07T00:00")
     moved = client.patch(f"/api/items/{entry['id']}", json={"due_at": "2027-01-05T00:00"}).json()
     assert (moved["start_at"], moved["due_at"]) == ("2027-01-04T00:00", "2027-01-05T00:00")
 
@@ -174,8 +256,6 @@ def test_patch_moving_the_end_before_the_start_keeps_the_length():
 def test_inputs_have_a_size_limit():
     client = _client()
     plan = _plan(client)
-    assert client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "x" * 2001}).status_code == 422
-    assert client.post(f"/api/plans/{plan['id']}/entries", json={"title": "x" * 501}).status_code == 422
     assert client.post("/api/plans", json={"title": "x" * 501, "plan_kind": "DAY",
                                            "start_at": "2027-01-01T00:00", "due_at": "2027-01-01T23:59"}).status_code == 422
 
@@ -183,5 +263,5 @@ def test_inputs_have_a_size_limit():
 def test_second_draft_while_one_runs_is_refused():
     client = _client()
     plan = _plan(client)
-    assert client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "a"}).status_code == 202
-    assert client.post(f"/api/plans/{plan['id']}/draft", json={"prompt": "b"}).status_code == 409
+    assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 202
+    assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 409

@@ -186,7 +186,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "gantt.suggestion": "Suggestion",
         "gantt.handle_start": "Change start",
         "gantt.handle_end": "Change end",
-        "planner.plan": "Plan",
         "planner.none": "No plan yet",
         "planner.new": "New plan",
         "planner.new.title": "New plan",
@@ -206,20 +205,29 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "planner.zoom.week": "Week",
         "planner.zoom.month": "Month",
         "planner.zoom.year": "Year",
-        "planner.draft.placeholder": "Describe the project …",
         "planner.draft.create": "Create draft",
         "planner.draft.running": "AI is planning …",
         "planner.draft.retry": "Try again",
-        "planner.add.placeholder": "Add a task",
-        "planner.empty": "No tasks yet – describe your project above or add a task.",
+        "planner.draft.nothing": "The AI found no fitting entries.",
+        "planner.empty": "No entries yet – drag them in from the backlog or let the AI plan.",
+        "planner.archive": "Remove plan",
+        "planner.archive.title": "Remove plan?",
+        "planner.archive.body": "“{title}” is archived. Its entries stay and return to the backlog.",
+        "planner.archive.confirm": "Remove",
+        "planner.open_steps": "{count} open entries",
         "planner.no_period": "no period",
         "planner.remove": "Remove from plan",
         "planner.suggestion": "Suggestion",
         "planner.accept": "Accept",
         "planner.reject": "Dismiss",
         "planner.milestone": "Milestone",
+        "planner.appointment": "Appointment",
+        "planner.appointments.more": "+{count} more appointments",
         "planner.badge": "Plan",
         "planner.list": "Plan entries",
+        "planner.backlog.title": "Backlog",
+        "planner.backlog.list": "Entries without a plan",
+        "planner.backlog.empty": "Nothing open outside a plan.",
         "shell.capture": "capture",
         "shell.search": "Search ...",
         "search.title": "Search",
@@ -796,15 +804,23 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.planner.title": "Planner",
         "guide.planner.body": (
             "A plan is a goal with a period — a day, a week, a month, a year, or an open project — and its "
-            "steps are ordinary tasks hanging below it. They show up on the overview, in the reminders and in "
-            "the search like every other task.\n\n"
-            "Describe what you want to get done and the local model drafts the steps: time blocks for a day, "
-            "days for a week, weeks for a month, months and milestones for a year, phases and milestones for "
-            "a project. The draft arrives as suggestions, dashed in the chart; nothing becomes a task before "
-            "you accept it. A step dated outside the plan is moved to its edge.\n\n"
+            "steps are ordinary entries that belong to it. They show up on the overview, in the reminders and "
+            "in the search like every other entry. An entry belongs to at most one plan.\n\n"
+            "The page has three columns: the backlog on the left — open tasks, shopping items, ideas and goals "
+            "that are not in a plan yet, grouped by type — the plans next to it, and the chart on the right. "
+            "A plan is a collapsible group; the open one is shown in the chart. Drag an entry from the backlog "
+            "onto a plan to put it in. New entries are created in the backlog or the chat, as always.\n\n"
+            "The AI creates nothing and needs no request: one button per plan. The local model picks from the "
+            "existing open entries — weighing priority, due date and age — and plans around the steps already "
+            "in the plan and the appointments of the period. Its picks arrive as suggestions, dashed in the "
+            "chart; accepting one moves the entry into the plan. An entry that already has a date keeps "
+            "it, one without gets the proposed dates.\n\n"
+            "Appointments of the period, from your own and subscribed calendars, are fixed bars above the "
+            "steps: they cannot be moved, are not part of the plan and are never changed by it.\n\n"
             "In the chart, drag a bar to move it and its edge to change start or end; arrow keys do the same "
-            "for a focused bar. “Remove from plan” takes a step out of the plan and keeps it as a task. The "
-            "plan structure stays on this machine: the Android app sees the steps as plain tasks."
+            "for a focused bar. “Remove from plan” takes a step out of the plan and keeps it in the backlog; "
+            "so does removing a plan — its entries stay as normal entries. The plan structure stays on this "
+            "machine: the Android app sees the steps as plain entries."
         ),
         "guide.models.title": "Models",
         "guide.models.body": (
@@ -1062,7 +1078,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "gantt.suggestion": "Vorschlag",
         "gantt.handle_start": "Beginn ändern",
         "gantt.handle_end": "Ende ändern",
-        "planner.plan": "Plan",
         "planner.none": "Noch kein Plan",
         "planner.new": "Neuer Plan",
         "planner.new.title": "Neuer Plan",
@@ -1082,20 +1097,29 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "planner.zoom.week": "Woche",
         "planner.zoom.month": "Monat",
         "planner.zoom.year": "Jahr",
-        "planner.draft.placeholder": "Vorhaben beschreiben …",
         "planner.draft.create": "Entwurf erstellen",
         "planner.draft.running": "KI plant …",
         "planner.draft.retry": "Erneut versuchen",
-        "planner.add.placeholder": "Aufgabe hinzufügen",
-        "planner.empty": "Noch keine Aufgaben – beschreibe dein Vorhaben oben oder füge eine Aufgabe hinzu.",
+        "planner.draft.nothing": "Die KI hat keine passenden Einträge gefunden.",
+        "planner.empty": "Noch keine Einträge – zieh sie aus dem Backlog hinein oder lass die KI planen.",
+        "planner.archive": "Plan entfernen",
+        "planner.archive.title": "Plan entfernen?",
+        "planner.archive.body": "„{title}“ wird archiviert. Seine Einträge bleiben erhalten und stehen wieder im Backlog.",
+        "planner.archive.confirm": "Entfernen",
+        "planner.open_steps": "{count} offene Einträge",
         "planner.no_period": "ohne Zeitraum",
         "planner.remove": "Aus Plan entfernen",
         "planner.suggestion": "Vorschlag",
         "planner.accept": "Übernehmen",
         "planner.reject": "Verwerfen",
         "planner.milestone": "Meilenstein",
+        "planner.appointment": "Termin",
+        "planner.appointments.more": "+{count} weitere Termine",
         "planner.badge": "Plan",
         "planner.list": "Planeinträge",
+        "planner.backlog.title": "Backlog",
+        "planner.backlog.list": "Einträge ohne Plan",
+        "planner.backlog.empty": "Nichts Offenes außerhalb eines Plans.",
         "shell.capture": "erfassen",
         "shell.search": "Suchen ...",
         "search.title": "Suche",
@@ -1682,17 +1706,27 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "guide.planner.title": "Planer",
         "guide.planner.body": (
             "Ein Plan ist ein Ziel mit Zeitraum — ein Tag, eine Woche, ein Monat, ein Jahr oder ein offenes "
-            "Vorhaben — und seine Schritte sind gewöhnliche Aufgaben darunter. Sie erscheinen auf der "
-            "Übersicht, in den Erinnerungen und in der Suche wie jede andere Aufgabe.\n\n"
-            "Beschreib, was du erledigen willst, und das lokale Modell entwirft die Schritte: Zeitblöcke für "
-            "einen Tag, Tage für eine Woche, Wochen für einen Monat, Monate und Meilensteine für ein Jahr, "
-            "Phasen und Meilensteine für ein Vorhaben. Der Entwurf kommt als Vorschläge, gestrichelt im "
-            "Diagramm; zur Aufgabe wird erst, was du übernimmst. Ein Schritt außerhalb des Plans wird an "
-            "dessen Rand gesetzt.\n\n"
+            "Vorhaben — und seine Schritte sind Einträge, die zu ihm gehören. Sie erscheinen auf der "
+            "Übersicht, in den Erinnerungen und in der Suche wie jeder andere Eintrag. Ein Eintrag gehört zu "
+            "höchstens einem Plan.\n\n"
+            "Die Seite hat drei Spalten: links den Backlog — offene Aufgaben, Einkäufe, Ideen und Ziele, die "
+            "noch in keinem Plan stehen, nach Art gruppiert —, daneben die Pläne und rechts das Diagramm. Ein "
+            "Plan ist eine einklappbare Gruppe; der geöffnete steht im Diagramm. Zieh einen Eintrag aus dem "
+            "Backlog auf einen Plan, um ihn aufzunehmen. Neue Einträge entstehen wie immer im Backlog oder im "
+            "Chat.\n\n"
+            "Die KI legt nichts an und braucht keine Anfrage: ein Knopf je Plan. Das lokale Modell wählt aus "
+            "den vorhandenen offenen Einträgen — nach Priorität, Fälligkeit und Alter — und plant um die "
+            "Schritte, die schon im Plan stehen, und um die Termine des Zeitraums herum. Die Auswahl kommt als "
+            "Vorschläge, gestrichelt im Diagramm; wer übernimmt, holt den Eintrag in den Plan. Ein Eintrag mit "
+            "Datum behält es, einer ohne bekommt die vorgeschlagenen Daten.\n\n"
+            "Termine des Zeitraums, aus eigenen und abonnierten Kalendern, stehen als feste Balken über den "
+            "Schritten: Sie lassen sich nicht verschieben, gehören nicht zum Plan und werden von ihm nie "
+            "geändert.\n\n"
             "Im Diagramm verschiebt Ziehen einen Balken, Ziehen am Rand ändert Beginn oder Ende; die "
             "Pfeiltasten tun dasselbe für einen ausgewählten Balken. „Aus Plan entfernen“ nimmt einen Schritt "
-            "aus dem Plan und lässt ihn als Aufgabe stehen. Die Planstruktur bleibt auf diesem Rechner: "
-            "Die Android-App sieht die Schritte als einfache Aufgaben."
+            "aus dem Plan und lässt ihn im Backlog; ebenso beim Entfernen eines Plans — seine Einträge bleiben "
+            "normale Einträge. Die Planstruktur bleibt auf diesem Rechner: Die Android-App sieht die Schritte "
+            "als einfache Einträge."
         ),
         "guide.models.title": "Modelle",
         "guide.models.body": (

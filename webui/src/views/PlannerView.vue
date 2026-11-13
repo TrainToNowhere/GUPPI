@@ -1,6 +1,6 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {closeEditor, notify, openEditor, setPage, store, t} from '../store'
+import {closeEditor, notify, openEditor, setPage, store, t, updateCounts} from '../store'
 import {api} from '../api'
 import {localIso} from '../format'
 import Icon from '../components/Icon.vue'
@@ -9,10 +9,13 @@ import DateSelect from '../components/DateSelect.vue'
 import PlanList from '../components/PlanList.vue'
 import GanttChart from '../components/GanttChart.vue'
 import {orderSuggestions} from '../planOrder.js'
+import ItemDetail from "../components/ItemDetail.vue";
 
-// The planner: a plan (a GOAL with a plan_kind) with its entries as a list on
-// the left and the timeline chart on the right. Both sit in ONE scroll
-// container (.planner-scroll), so their rows stay aligned.
+// The planner, three columns: the backlog (open entries that sit in no plan,
+// scrolls on its own), the plans as groups (a plan is a GOAL with a plan_kind;
+// the open one lists its entries) and the timeline chart of the open plan. The
+// plan list and the chart sit in ONE scroll container (.planner-scroll), so
+// their rows stay aligned.
 const LAST_PLAN_STORAGE = 'guppi.lastPlan'
 const POLL_MS = 3000
 const KIND_ZOOM = {DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year', PROJECT: 'month'}
@@ -23,8 +26,10 @@ const planId = ref(null)
 const detail = ref(null)
 // The zoom of the chart (day | week | month | year); the chart slot reads it.
 const zoom = ref('month')
-const prompt = ref('')
-const sending = ref(false)
+// The candidates of the backlog column: open entries that sit in no plan.
+const candidates = ref([])
+// The plan a draft request is being sent for.
+const sendingId = ref(null)
 let pollTimer = null
 let loadToken = 0
 
@@ -41,15 +46,16 @@ const kindOptions = computed(() => [
   {value: 'YEAR', label: t('planner.kind.year')},
   {value: 'PROJECT', label: t('planner.kind.project')},
 ])
-const planOptions = computed(() => plans.value.map(plan => ({value: plan.id, label: plan.title})))
 
 const entries = computed(() => detail.value?.entries || [])
 const suggestions = computed(() => detail.value?.suggestions || [])
+// Read-only context of the plan period: fixed rows above the steps in the list
+// and fixed bars in the chart. They are not plan steps and are not counted.
+const appointments = computed(() => detail.value?.appointments || [])
 // The chart draws the suggestions in the order the list shows them.
 const chartSuggestions = computed(() => orderSuggestions(suggestions.value).map(row => row.item))
 const draft = computed(() => detail.value?.draft || null)
 const drafting = computed(() => draft.value?.status === 'PENDING' || draft.value?.status === 'RUNNING')
-const failed = computed(() => draft.value?.status === 'FAILED')
 
 function fail(error) {
   notify(error?.message || String(error), 'error')
@@ -110,10 +116,19 @@ async function loadDetail() {
     else fail(error)
     return
   }
-  // The request was turned into suggestions: the field is free for the next one.
-  if (previousStatus && previousStatus !== 'DONE' && draft.value?.status === 'DONE') prompt.value = ''
+  // The draft finished and the AI picked nothing: say so once.
+  if ((previousStatus === 'PENDING' || previousStatus === 'RUNNING') && draft.value?.status === 'DONE'
+      && !suggestions.value.length) notify(t('planner.draft.nothing'))
   updateHeader()
   schedulePolling()
+}
+
+async function loadCandidates() {
+  try {
+    candidates.value = (await api('/api/plans/candidates')).items
+  } catch (error) {
+    fail(error)
+  }
 }
 
 async function loadPlans(preferred = null) {
@@ -136,7 +151,6 @@ watch(planId, async id => {
   loadToken += 1
   stopPolling()
   detail.value = null
-  prompt.value = ''
   if (id == null) {
     updateHeader()
     return
@@ -149,63 +163,112 @@ watch(planId, async id => {
 
 // The backend or the editor changed something — reload in place.
 watch(() => store.dataTick, () => {
-  if (loaded.value) loadPlans()
+  if (!loaded.value) return
+  loadPlans()
+  loadCandidates()
 })
 
 onMounted(() => {
   updateHeader()
   loadPlans()
+  loadCandidates()
 })
 onBeforeUnmount(() => {
   loadToken += 1
   stopPolling()
 })
 
-// --- The draft bar ----------------------------------------------------------
-async function createDraft() {
-  const text = prompt.value.trim()
-  if (!text || sending.value || drafting.value || planId.value == null) return
-  sending.value = true
+// --- The AI button ----------------------------------------------------------
+async function createDraft(id) {
+  if (sendingId.value != null || (id === planId.value && drafting.value)) return
+  sendingId.value = id
   try {
-    await api(`/api/plans/${planId.value}/draft`, {method: 'POST', body: JSON.stringify({prompt: text})})
-    await loadDetail()
+    await api(`/api/plans/${id}/draft`, {method: 'POST'})
+    // Another plan: opening it loads its detail, polling starts from there.
+    if (id !== planId.value) planId.value = id
+    else await loadDetail()
   } catch (error) {
     fail(error)
+    await reloadAll()
   } finally {
-    sending.value = false
+    sendingId.value = null
   }
 }
 
 // --- The list's actions -----------------------------------------------------
+// After an error the lists may be stale (a suggestion the server dropped, an
+// entry planned elsewhere): show the server's message, then reload everything.
+async function reloadAll() {
+  await Promise.all([loadPlans(), loadCandidates()])
+}
+
 async function run(request) {
   try {
     await request()
   } catch (error) {
     fail(error)
+    await reloadAll()
+    return
   }
-  await loadDetail()
+  // What is planned changed, so the backlog changes with it.
+  await Promise.all([loadDetail(), loadCandidates()])
 }
 
-const addEntry = payload => run(() => api(`/api/plans/${planId.value}/entries`, {
+const select = id => {
+  planId.value = id
+}
+const attach = ({planId: target, itemId}) => run(() => api(`/api/plans/${target}/attach`, {
   method: 'POST',
-  body: JSON.stringify(payload),
+  body: JSON.stringify({item_id: itemId}),
 }))
 const detach = id => run(() => api(`/api/items/${id}/detach`, {method: 'POST'}))
+const toggleDone = ({id, done}) => run(async () => {
+  await api(`/api/items/${id}/done`, {method: 'POST', body: JSON.stringify({done})})
+  await updateCounts()
+})
 const span = ({id, start_at, due_at}) => run(() => api(`/api/items/${id}`, {
   method: 'PATCH',
   body: JSON.stringify({start_at, due_at}),
 }))
+// A 409 here means the suggestion is gone (its entry is no longer available):
+// the error path of run() reloads and the row disappears.
 const accept = id => run(() => api(`/api/plan-suggestions/${id}/accept`, {method: 'POST'}))
 const reject = id => run(() => api(`/api/plan-suggestions/${id}`, {method: 'DELETE'}))
 
-async function open(id) {
+// Removing a plan archives it; its entries stay and return to the backlog.
+async function archivePlan(id) {
+  try {
+    await api(`/api/plans/${id}/archive`, {method: 'POST'})
+  } catch (error) {
+    fail(error)
+  }
+  await Promise.all([loadPlans(), loadCandidates()])
+}
+
+async function openEntry(item) {
   // The same row clicked again closes the editor, as in the lists.
+  if (store.editor?.open && store.editor.item?.id === item.id) {
+    closeEditor()
+    return
+  }
+  await openEditor(item)
+}
+
+// An entry of the plan is at hand; an appointment is not (it only comes with
+// the fields the chart needs), so its entry is fetched.
+async function open(id) {
+  const item = entries.value.find(entry => entry.id === id)
+  if (item) return openEntry(item)
+  // The same appointment clicked again closes the editor without a request.
   if (store.editor?.open && store.editor.item?.id === id) {
     closeEditor()
     return
   }
-  const item = entries.value.find(entry => entry.id === id)
-  if (item) await openEditor(item)
+  try {
+    await openEditor(await api(`/api/items/${id}`))
+  } catch (error) {
+    fail(error)
+  }
 }
 
 // --- New plan ---------------------------------------------------------------
@@ -281,7 +344,6 @@ async function createPlan() {
     <Teleport defer to="#page-actions">
       <div class="planner-toolbar">
         <template v-if="plans.length">
-          <DropdownSelect v-model="planId" :aria-label="t('planner.plan')" :min-width="200" :options="planOptions"/>
           <div :aria-label="t('planner.zoom')" class="filters planner-zoom" role="group">
             <button v-for="option in zoomOptions" :key="option.value" :aria-pressed="zoom === option.value"
                     :class="{ active: zoom === option.value }" class="chip" type="button"
@@ -296,6 +358,8 @@ async function createPlan() {
       </div>
     </Teleport>
 
+    <ItemDetail :items="candidates" item="" @open="openEntry"/>
+
     <div v-if="loaded && !plans.length" class="empty planner-empty">
       <div class="empty-illust">○</div>
       {{ t('planner.none') }}
@@ -307,40 +371,21 @@ async function createPlan() {
       </div>
     </div>
 
-    <template v-else-if="planId != null">
-      <form class="planner-draft" @submit.prevent="createDraft">
-        <textarea v-model="prompt" :aria-label="t('planner.draft.placeholder')" :disabled="sending || drafting"
-                  maxlength="2000"
-                  :placeholder="t('planner.draft.placeholder')" class="planner-draft-input" rows="2"
-                  @keydown.ctrl.enter.prevent="createDraft"></textarea>
-        <div class="planner-draft-side">
-          <button :disabled="sending || drafting || !prompt.trim()" class="btn primary" type="submit">
-            <span v-if="sending" class="spinner"></span>{{ t('planner.draft.create') }}
-          </button>
-          <span v-if="drafting" aria-live="polite" class="planner-draft-state" role="status">
-            <span class="spinner"></span>{{ t('planner.draft.running') }}
-          </span>
-          <span v-else-if="failed" class="planner-draft-state planner-draft-state--error" role="alert">
-            <span class="planner-draft-error">{{ draft.error_message }}</span>
-            <button :disabled="sending || !prompt.trim()" class="btn ghost small" type="submit">
-              {{ t('planner.draft.retry') }}
-            </button>
-          </span>
-        </div>
-      </form>
-
-      <!-- ONE scroll container: list rows and chart rows scroll together. -->
-      <div class="planner-scroll">
-        <div class="planner-body">
-          <PlanList :entries="entries" :plan-id="planId" :suggestions="suggestions" @accept="accept" @add="addEntry"
-                    @detach="detach" @open="open" @reject="reject"/>
-          <div class="planner-chart">
-            <GanttChart :entries="entries" :plan="detail?.plan || null" :suggestions="chartSuggestions" :zoom="zoom"
-                        @open="open" @span="span"/>
-          </div>
+    <!-- ONE scroll container: list rows and chart rows scroll together. -->
+    <div v-else-if="planId != null" class="planner-scroll">
+      <div class="planner-body">
+        <PlanList :appointments="appointments" :busy-id="sendingId" :draft="draft" :entries="entries" :plan-id="planId"
+                  :plans="plans" :suggestions="suggestions" @accept="accept" @archive="archivePlan"
+                  @attach="attach"
+                  @detach="detach" @draft="createDraft" @open="open" @reject="reject" @select="select"
+                  @toggle-done="toggleDone"/>
+        <div class="planner-chart">
+          <GanttChart :appointments="appointments" :entries="entries" :plan="detail?.plan || null"
+                      :suggestions="chartSuggestions" :zoom="zoom"
+                      @open="open" @span="span"/>
         </div>
       </div>
-    </template>
+    </div>
 
     <div v-if="dialogOpen" class="modal-backdrop" @click.self="closeDialog" @keydown.esc="closeDialog">
       <form class="modal planner-modal" @submit.prevent="createPlan">

@@ -132,6 +132,8 @@
     z-index: 1;
     box-sizing: border-box;
     background-color: var(--accent-surface);
+    border: var(--border-w-strong) solid var(--border-appointment);
+    opacity: .7;
     border-radius: var(--r-sm);
     cursor: grab;
     touch-action: none;

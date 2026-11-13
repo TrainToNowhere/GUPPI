@@ -1,4 +1,4 @@
-"""Suggestions: what the model proposed, until it is accepted or rejected."""
+"""Suggestions: existing entries the model proposed, until accepted or rejected."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from guppi.db.models import ItemType, PlanKind, Priority
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType, PlanKind, PlanSuggestion
 from guppi.services import items as items_service
 from guppi.services import planner
 
@@ -17,60 +18,82 @@ def _plan():
     return planner.create_plan("P", PlanKind.PROJECT, D, D + timedelta(days=90))
 
 
-def test_accept_builds_tree_and_reject_removes():
+def _task(title="t", **fields):
+    return items_service.create(type=ItemType.TASK, title=title, **fields)
+
+
+def _item_count():
+    with session() as s:
+        return s.query(Item).count()
+
+
+def _suggestion_count(plan_id):
+    with session() as s:
+        return s.query(PlanSuggestion).filter(PlanSuggestion.plan_id == plan_id).count()
+
+
+def test_accepting_attaches_the_source_and_creates_nothing():
     plan = _plan()
-    phase, task, other = planner.add_suggestions(plan.id, [
-        {"title": "Phase 1", "parent_index": None, "due_at": D + timedelta(days=30)},
-        {"title": "Schuhe kaufen", "parent_index": 0, "due_at": D + timedelta(days=2), "priority": Priority.HIGH},
-        {"title": "Weg", "parent_index": None},
-    ])
-    phase_item = planner.accept_suggestion(phase.id)
-    task_item = planner.accept_suggestion(task.id)
-    assert phase_item.parent_id == plan.id
-    assert task_item.parent_id == phase_item.id
-    assert task_item.type is ItemType.TASK and task_item.priority is Priority.HIGH
-    assert task_item.due_at == D + timedelta(days=2)
-    planner.reject_suggestion(other.id)
+    task = _task("Kartons")
+    before = _item_count()
+    (suggestion,) = planner.add_suggestions(plan.id, [
+        {"source_item_id": task.id, "start_at": D - timedelta(days=9), "due_at": D + timedelta(days=2)}])
+    assert suggestion.title == "Kartons"
+    item = planner.accept_suggestion(suggestion.id)
+    assert item.id == task.id and item.parent_id == plan.id
+    assert item.start_at == D and item.due_at == D + timedelta(days=2)   # clamped to the period
+    assert _item_count() == before
     assert planner.plan_tree(plan.id)["suggestions"] == []
-    assert [(i.title, d) for i, d in planner.plan_tree(plan.id)["entries"]] == [("Phase 1", 1), ("Schuhe kaufen", 2)]
 
 
-def test_child_accepted_before_its_parent_lands_under_the_plan():
+def test_an_existing_due_date_is_never_overwritten():
     plan = _plan()
-    _parent, child = planner.add_suggestions(plan.id, [
-        {"title": "a", "parent_index": None}, {"title": "b", "parent_index": 0}])
-    assert planner.accept_suggestion(child.id).parent_id == plan.id
+    due = D + timedelta(days=40)
+    task = _task("Steuer", due_at=due)
+    (suggestion,) = planner.add_suggestions(plan.id, [{"source_item_id": task.id, "due_at": D + timedelta(days=1)}])
+    item = planner.accept_suggestion(suggestion.id)
+    assert item.due_at == due and item.start_at is None
 
 
-def test_accepted_parent_with_open_children_is_hidden_but_kept():
+def test_rows_without_a_usable_source_are_skipped():
     plan = _plan()
-    parent, child = planner.add_suggestions(plan.id, [
-        {"title": "a", "parent_index": None}, {"title": "b", "parent_index": 0}])
-    planner.accept_suggestion(parent.id)
-    assert [s.id for s in planner.plan_tree(plan.id)["suggestions"]] == [child.id]
+    task, note = _task(), items_service.create(type=ItemType.NOTE, title="n")
+    rows = [{"source_item_id": task.id}, {"source_item_id": task.id}, {"source_item_id": note.id},
+            {"source_item_id": 9999}]
+    assert len(planner.add_suggestions(plan.id, rows)) == 1
+    assert planner.add_suggestions(plan.id, [{"source_item_id": task.id}]) == []   # already suggested
+
+
+def test_a_stale_suggestion_disappears():
+    plan = _plan()
+    task = _task()
+    (suggestion,) = planner.add_suggestions(plan.id, [{"source_item_id": task.id}])
+    items_service.set_done(task.id, True)
+    assert planner.plan_tree(plan.id)["suggestions"] == []
+    with pytest.raises(planner.StaleSuggestion):
+        planner.accept_suggestion(suggestion.id)
+    with session() as s:
+        assert s.get(PlanSuggestion, suggestion.id) is None      # the delete was committed
+    with pytest.raises(planner.PlannerError) as gone:
+        planner.accept_suggestion(suggestion.id)
+    assert not isinstance(gone.value, planner.StaleSuggestion)
 
 
 def test_new_suggestions_are_appended():
     plan = _plan()
-    first = planner.add_suggestions(plan.id, [{"title": "a", "parent_index": None}])
-    second = planner.add_suggestions(plan.id, [{"title": "b", "parent_index": None}])
+    first = planner.add_suggestions(plan.id, [{"source_item_id": _task("a").id}])
+    second = planner.add_suggestions(plan.id, [{"source_item_id": _task("b").id}])
     assert second[0].position > first[0].position
+    assert [s.title for s in planner.plan_tree(plan.id)["suggestions"]] == ["a", "b"]
 
 
-def test_reject_removes_children():
+def test_reject_removes_the_row_and_leaves_the_source():
     plan = _plan()
-    parent, _child = planner.add_suggestions(plan.id, [
-        {"title": "a", "parent_index": None}, {"title": "b", "parent_index": 0}])
-    planner.reject_suggestion(parent.id)
-    assert planner.plan_tree(plan.id)["suggestions"] == []
-
-
-def test_milestone_suggestion_becomes_a_milestone():
-    plan = _plan()
-    (milestone,) = planner.add_suggestions(plan.id, [
-        {"title": "Lauf", "parent_index": None, "start_at": D, "due_at": D + timedelta(days=60), "is_milestone": True}])
-    item = planner.accept_suggestion(milestone.id)
-    assert item.is_milestone and item.start_at is None
+    task = _task()
+    (suggestion,) = planner.add_suggestions(plan.id, [{"source_item_id": task.id}])
+    planner.reject_suggestion(suggestion.id)
+    assert _suggestion_count(plan.id) == 0
+    assert items_service.get(task.id).parent_id is None
 
 
 def test_unknown_suggestion_and_non_plan():
@@ -78,43 +101,70 @@ def test_unknown_suggestion_and_non_plan():
         planner.accept_suggestion(9999)
     with pytest.raises(planner.PlannerError):
         planner.reject_suggestion(9999)
-    task = items_service.create(type=ItemType.TASK, title="t")
+    task = _task()
     with pytest.raises(planner.PlannerError):
-        planner.add_suggestions(task.id, [{"title": "x", "parent_index": None}])
+        planner.add_suggestions(task.id, [{"source_item_id": _task("x").id}])
 
 
 def test_deleting_the_plan_drops_its_suggestions():
     plan = _plan()
-    planner.add_suggestions(plan.id, [{"title": "a", "parent_index": None}])
+    planner.add_suggestions(plan.id, [{"source_item_id": _task().id}])
     items_service.delete_permanently(plan.id)
-    with pytest.raises(planner.PlannerError):
-        planner.accept_suggestion(1)
+    assert _suggestion_count(plan.id) == 0
 
 
-def _rows(plan_id):
-    from guppi.db.engine import session
-    from guppi.db.models import PlanSuggestion
+def test_two_plans_may_suggest_the_same_entry_and_the_second_accept_is_stale():
+    first, second = _plan(), _plan()
+    task = _task()
+    (a,) = planner.add_suggestions(first.id, [{"source_item_id": task.id}])
+    (b,) = planner.add_suggestions(second.id, [{"source_item_id": task.id}])
+    planner.accept_suggestion(a.id)
+    with pytest.raises(planner.StaleSuggestion):
+        planner.accept_suggestion(b.id)
 
-    with session() as s:
-        return s.query(PlanSuggestion).filter(PlanSuggestion.plan_id == plan_id).count()
 
-
-def test_kept_parent_goes_once_its_children_are_settled():
+def test_accepting_without_dates_leaves_the_span_empty():
     plan = _plan()
-    grand, parent, child = planner.add_suggestions(plan.id, [
-        {"title": "a", "parent_index": None}, {"title": "b", "parent_index": 0}, {"title": "c", "parent_index": 1}])
-    planner.accept_suggestion(grand.id)
-    planner.accept_suggestion(parent.id)
-    assert _rows(plan.id) == 3  # both kept for the open child
-    planner.accept_suggestion(child.id)
-    assert _rows(plan.id) == 0
+    task = _task()
+    (suggestion,) = planner.add_suggestions(plan.id, [{"source_item_id": task.id}])
+    item = planner.accept_suggestion(suggestion.id)
+    assert item.start_at is None and item.due_at is None
 
 
-def test_kept_parent_goes_when_its_last_child_is_rejected():
+def test_dates_after_the_period_are_clamped_to_its_end():
     plan = _plan()
-    parent, child = planner.add_suggestions(plan.id, [
-        {"title": "a", "parent_index": None}, {"title": "b", "parent_index": 0}])
-    planner.accept_suggestion(parent.id)
-    planner.reject_suggestion(child.id)
-    assert _rows(plan.id) == 0
+    task = _task()
+    (suggestion,) = planner.add_suggestions(plan.id, [
+        {"source_item_id": task.id, "start_at": D + timedelta(days=95), "due_at": D + timedelta(days=99)}])
+    item = planner.accept_suggestion(suggestion.id)
+    assert item.start_at == item.due_at == D + timedelta(days=90)
 
+
+def test_a_suggestion_for_a_dated_entry_shows_the_entrys_own_dates():
+    plan = _plan()
+    due = D + timedelta(days=40)
+    task = _task("Steuer", due_at=due)
+    (suggestion,) = planner.add_suggestions(plan.id, [
+        {"source_item_id": task.id, "start_at": D + timedelta(days=1), "due_at": D + timedelta(days=2)}])
+    # The preview is what accepting does: the entry keeps its dates.
+    assert suggestion.due_at == due and suggestion.start_at is None
+
+
+def test_an_existing_start_date_is_never_overwritten():
+    plan = _plan()
+    start = D + timedelta(days=5)
+    task = _task("Anfang")
+    planner.update_item(task.id, start_at=start)
+    (suggestion,) = planner.add_suggestions(plan.id, [
+        {"source_item_id": task.id, "start_at": D + timedelta(days=1), "due_at": D + timedelta(days=2)}])
+    assert suggestion.start_at == start and suggestion.due_at is None
+    item = planner.accept_suggestion(suggestion.id)
+    assert item.start_at == start and item.due_at is None and item.parent_id == plan.id
+
+
+def test_an_archived_plan_takes_no_suggestions():
+    plan = _plan()
+    task = _task()
+    items_service.archive(plan.id)
+    assert planner.add_suggestions(plan.id, [{"source_item_id": task.id}]) == []
+    assert _suggestion_count(plan.id) == 0

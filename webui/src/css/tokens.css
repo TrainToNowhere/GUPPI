@@ -82,9 +82,14 @@
     --data-6: #4fd1c5; /* turquoise */
     --data-7: #f2b3c6; /* pink */
     --data-8: #9fb4ff; /* lavender blue */
+    --data-9: #9C27B0; /* dark violet */
+    --data-10: #4f1357; /* dark dark violet */
+    --data-11: #975817; /* violet */
 
     /* --- Colors: borders and dividers --- */
     --border: #545454; /* visible borders */
+    --border-appointment: var(--data-10); /* visible borders */
+    --border-todo: var(--data-11); /* visible borders */
     --border-soft: #545454; /* subtle dividers */
 
     /* --- Colors: states --- */
@@ -107,7 +112,7 @@
 
     /* --- Colors: type dots in the lists --- */
     --type-task: #b98a5f;
-    --type-appointment: #8c9ba3;
+    --type-appointment: var(--data-9);
     --type-shopping: #9aa889;
     --type-idea: #d5b27f;
     --type-goal: #c08b7d;
