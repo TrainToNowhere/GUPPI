@@ -134,6 +134,14 @@ export function itemTime(item) {
     return dueLabel(item.due_at)
 }
 
+// Jira and Confluence are Atlassian; every other external source is the
+// calendar subscription (services/atlassian_sync.py, services/ics_sync.py).
+const ATLASSIAN_SOURCES = ['jira', 'confluence']
+
+export function isAtlassian(item) {
+    return ATLASSIAN_SOURCES.includes(item?.external_source)
+}
+
 // The times of an entry besides the due date. Each one is a small icon with
 // the timestamp next to it; the full text stays in the tooltip.
 export function itemFacts(item) {
@@ -146,7 +154,8 @@ export function itemFacts(item) {
         const stamp = dateTime(item.done_at)
         facts.push({icon: 'check', title: t('item.done_at', {date: stamp}), text: stamp})
     }
-    if (item.external_source) facts.push({icon: 'refresh', title: t('sync.imported'), text: ''})
+    if (isAtlassian(item)) facts.push({icon: 'atlassian', title: t('sync.atlassian'), text: ''})
+    else if (item.external_source) facts.push({icon: 'refresh', title: t('sync.imported'), text: ''})
     return facts
 }
 
@@ -165,7 +174,8 @@ export function itemMeta(item, options = {}) {
     if (item.done && item.done_at) parts.push(t('item.done_at', {date: dateTime(item.done_at)}))
     if (category && item.category) parts.push(item.category)
     if (item.tags?.length) parts.push(item.tags.map((tag) => `#${tag}`).join(' '))
-    if (item.external_source) parts.push(t('sync.imported'))
+    if (isAtlassian(item)) parts.push(t('sync.atlassian'))
+    else if (item.external_source) parts.push(t('sync.imported'))
     return parts.join(' · ')
 }
 

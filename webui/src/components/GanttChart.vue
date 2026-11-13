@@ -328,8 +328,8 @@ onBeforeUnmount(() => {
               v-for="col in columns"
               :key="col.key"
               :class="{'gantt-head-cell--weekend': col.weekend, 'gantt-head-cell--week': col.weekStart}"
-              :title="col.title"
-              class="gantt-head-cell"
+              :data-tip="col.title"
+              class="gantt-head-cell tip"
           >{{ col.label }}
           </div>
         </div>
@@ -360,9 +360,9 @@ onBeforeUnmount(() => {
             <div
                 v-else-if="bar.visible"
                 :aria-label="bar.label"
-                :class="bar.classes"
+                :class="[bar.classes, { tip: !!bar.title }]"
+                :data-tip="bar.title"
                 :style="bar.style"
-                :title="bar.title || null"
                 class="gantt-bar"
                 role="button"
                 tabindex="0"
@@ -375,15 +375,15 @@ onBeforeUnmount(() => {
               <span v-if="bar.row.milestone" class="gantt-diamond"></span>
               <template v-if="bar.handles">
                                 <span
-                                    :title="t('gantt.handle_start')"
+                                    :data-tip="t('gantt.handle_start')"
                                     aria-hidden="true"
-                                    class="gantt-handle gantt-handle--start"
+                                    class="gantt-handle gantt-handle--start tip"
                                     @pointerdown.stop="onDown($event, bar, 'start')"
                                 ></span>
                 <span
-                    :title="t('gantt.handle_end')"
+                    :data-tip="t('gantt.handle_end')"
                     aria-hidden="true"
-                    class="gantt-handle gantt-handle--end"
+                    class="gantt-handle gantt-handle--end tip"
                     @pointerdown.stop="onDown($event, bar, 'end')"
                 ></span>
               </template>

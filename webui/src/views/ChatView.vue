@@ -288,12 +288,6 @@ function copy(text) {
   })
 }
 
-async function deleteTurn(id) {
-  await api(`/api/chat/${id}`, {method: 'DELETE'});
-  notify(t('chat.deleted'), 'ok');
-  await load()
-}
-
 async function retry(id) {
   await api(`/api/chat/${id}/retry`, {method: 'POST'});
   await load()
@@ -303,6 +297,22 @@ async function undo(messageId) {
   if (!messageId) return;
   await api(`/api/chat/message/${messageId}/undo`, {method: 'POST'});
   notify(t('chat.undone'), 'ok');
+  await load();
+  await updateCounts()
+}
+
+// A single bubble in the answer: remove just the entry it stands for.
+async function removeEntry({messageId, itemId}) {
+  if (!messageId || !itemId) return
+  try {
+    await api(`/api/chat/message/${messageId}/entry/${itemId}`, {method: 'DELETE'})
+  } catch (error) {
+    // A stale backend (an app started before this route existed) answers 404;
+    // saying so beats a button that seems to do nothing.
+    notify(error.message, 'error')
+    return
+  }
+  notify(t('chat.entry.removed'), 'ok');
   await load();
   await updateCounts()
 }
@@ -667,9 +677,9 @@ onUnmounted(() => {
         <div v-if="dayOf(turn) !== dayOf(turns[index - 1])" class="chat-day" role="separator">
           <span class="chat-day-label">{{ dayLabel(turn) }}</span>
         </div>
-        <ChatTurn :turn="turn" @copy="copy" @delete="deleteTurn"
+        <ChatTurn :turn="turn" @copy="copy"
                   @open="openEntryFromChat" @prompt="showPrompt" @retry="retry" @undo="undo"
-                  @open-context="openAttached"/>
+                  @remove-entry="removeEntry" @open-context="openAttached"/>
       </template>
     </div>
     <div :class="{ 'drop-active': dropActive }" class="chat-composer" @dragleave="onContextDragLeave"

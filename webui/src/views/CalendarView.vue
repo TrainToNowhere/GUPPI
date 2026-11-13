@@ -139,10 +139,10 @@ watch(() => store.monthStart, load)
     <Teleport defer to="#page-actions">
       <div class="week-toolbar">
         <div class="week-nav">
-          <button :aria-label="t('month.previous')" :title="t('month.previous')" class="btn secondary small"
+          <button :aria-label="t('month.previous')" :data-tip="t('month.previous')" class="btn secondary small tip"
                   @click="shift(-1)">‹
           </button>
-          <button :aria-label="t('month.next')" :title="t('month.next')" class="btn secondary small"
+          <button :aria-label="t('month.next')" :data-tip="t('month.next')" class="btn secondary small tip"
                   @click="shift(1)">›
           </button>
         </div>
@@ -158,7 +158,7 @@ watch(() => store.monthStart, load)
 
     <div v-if="scopeChoice" class="modal-backdrop" @click.self="scopeChoice = null">
       <div class="modal scope-modal">
-        <button :title="t('action.close')" class="icon-btn modal-close" @click="scopeChoice = null">
+        <button :data-tip="t('action.close')" class="icon-btn modal-close tip tip--right" @click="scopeChoice = null">
           <Icon :size="20" name="x"/>
         </button>
         <h2>{{

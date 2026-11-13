@@ -109,6 +109,40 @@ def test_the_queries_ask_for_open_assigned_entries_only(api):
     assert params["/wiki/api/v2/tasks"]["status"] == "incomplete"
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Highest", Priority.HIGH),
+        ("High", Priority.HIGH),
+        ("Hoch", Priority.HIGH),
+        ("Höchste", Priority.HIGH),
+        ("Blocker", Priority.HIGH),
+        ("Critical", Priority.HIGH),
+        ("Medium", Priority.MEDIUM),
+        ("Mittel", Priority.MEDIUM),
+        ("Low", Priority.LOW),
+        ("Niedrig", Priority.LOW),
+        ("Niedrigste", Priority.LOW),
+        ("Trivial", Priority.LOW),
+        ("P1", Priority.HIGH),
+        ("p2", Priority.MEDIUM),
+        ("P3", Priority.LOW),
+        ("", None),
+        ("Keine", None),
+    ],
+)
+def test_a_priority_name_is_mapped_to_a_level(name, expected):
+    assert atlassian_sync._priority(name) is expected
+
+
+def test_a_localized_priority_name_is_adopted(api):
+    api.issues[0] = issue("10001", "ABC-1", "Angebot prüfen", "2026-11-12", "Höchste")
+
+    atlassian_sync.sync_configured(NOW)
+
+    assert imported("jira")[0].priority is Priority.HIGH
+
+
 def test_a_second_pull_creates_nothing_new(api):
     atlassian_sync.sync_configured(NOW)
     report = atlassian_sync.sync_configured(NOW + timedelta(minutes=15))

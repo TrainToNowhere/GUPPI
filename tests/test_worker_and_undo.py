@@ -93,6 +93,40 @@ def test_undo_deletes_created_items_and_reverts_commands():
     assert capture_service.undo(message_id) is False  # idempotent
 
 
+def test_undo_entry_removes_one_created_item_and_keeps_the_rest():
+    capture = capture_service.enqueue("zwei ideen")
+    client = FakeLlmClient(
+        {
+            "router": [RouterResult(new_items=True, commands=False, question=False)],
+            "parse_items": [
+                ParsedItems(
+                    items=[
+                        ParsedItem(type="IDEA", title="Erste Idee"),
+                        ParsedItem(type="IDEA", title="Zweite Idee"),
+                    ]
+                )
+            ],
+        }
+    )
+    worker.process_one(client)
+    with session() as s:
+        message = s.query(ChatMessage).filter_by(capture_id=capture.id).one()
+        message_id = message.id
+        first, second = (entry["id"] for entry in message.summary_json["created"])
+
+    assert capture_service.undo_entry(message_id, first) is True
+    assert items_service.get(first) is None
+    assert items_service.get(second) is not None
+    with session() as s:
+        message = s.get(ChatMessage, message_id)
+        assert [entry["id"] for entry in message.summary_json["created"]] == [second]
+
+    # An entry that is not (or no longer) part of the message is refused, so a
+    # stale bubble cannot delete something else.
+    assert capture_service.undo_entry(message_id, first) is False
+    assert capture_service.undo_entry(4711, second) is False
+
+
 def test_history_pairs_captures_with_messages():
     first = capture_service.enqueue("a")
     client = FakeLlmClient(

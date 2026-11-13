@@ -15,12 +15,12 @@ const emit = defineEmits(['open', 'remove'])
 
 <template>
   <span :class="{ gone: entry.gone }" class="context-badge">
-    <span v-if="entry.gone" :title="t('chat.context.gone')" class="context-badge-name">{{ entry.title }}</span>
-    <button v-else :title="t('chat.context.open')" class="context-badge-name" type="button"
+    <span v-if="entry.gone" :data-tip="t('chat.context.gone')" class="context-badge-name tip">{{ entry.title }}</span>
+    <button v-else :data-tip="t('chat.context.open')" class="context-badge-name tip" type="button"
             @click.stop="emit('open', entry)">{{ entry.title }}
     </button>
-    <button v-if="removable" :aria-label="t('chat.context.remove')" :title="t('chat.context.remove')"
-            class="context-badge-remove" type="button" @click.stop="emit('remove', entry)">
+    <button v-if="removable" :aria-label="t('chat.context.remove')" :data-tip="t('chat.context.remove')"
+            class="context-badge-remove tip tip--right" type="button" @click.stop="emit('remove', entry)">
       <Icon :size="12" name="x"/>
     </button>
   </span>

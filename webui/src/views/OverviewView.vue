@@ -150,7 +150,8 @@ watch(() => store.dataTick, load)
               <div class="today-card-item-title">{{ item.title }}</div>
               <div v-if="meta(item)" class="today-card-item-meta">{{ meta(item) }}</div>
             </div>
-            <span :title="inCurrentWeek(item) ? t('today.tasks.week') : ''" class="today-card-time">{{
+            <span :class="{ tip: inCurrentWeek(item) }" :data-tip="t('today.tasks.week')"
+                  class="today-card-time">{{
                 dueText(item)
               }}</span>
           </div>

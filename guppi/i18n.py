@@ -446,6 +446,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.delete": "Delete message",
         "chat.deleted": "Message removed — the entries it created stay.",
         "chat.delete.busy": "This message is still being processed.",
+        "chat.entry.removed": "Entry removed.",
         # Open tasks, asked for in the chat and handed to a model as a prompt.
         "tasks.count.all": "{n} open tasks",
         "tasks.count.filtered": "{shown} of {total} open tasks",
@@ -509,6 +510,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "taxonomy.categories.default": "Work\nSoftware & IT\nAI\nHealth\nKnowledge\nPolitics & Society\nFinance & Law\nHome & Household\nLeisure\nPersonal",
         "sync.untitled": "(untitled)",
         "sync.imported": "from the calendar",
+        "sync.atlassian": "from Atlassian",
         "sync.imported.hint": "Imported from the calendar subscription — it stays in the calendar, deleting it here only hides it.",
         "research.none": "No web results found for “{query}”.",
         "settings.language": "Language",
@@ -1336,6 +1338,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.delete": "Nachricht löschen",
         "chat.deleted": "Nachricht entfernt — die daraus entstandenen Einträge bleiben.",
         "chat.delete.busy": "Diese Nachricht wird noch verarbeitet.",
+        "chat.entry.removed": "Eintrag entfernt.",
         # Offene Aufgaben: im Chat abgefragt, als Prompt an ein Modell gegeben.
         "tasks.count.all": "{n} offene Aufgaben",
         "tasks.count.filtered": "{shown} von {total} offenen Aufgaben",
@@ -1399,6 +1402,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "taxonomy.categories.default": "Arbeit\nSoftware & IT\nKI\nGesundheit\nWissen\nPolitik & Gesellschaft\nFinanzen & Recht\nHaushalt & Wohnen\nFreizeit\nPersönliches",
         "sync.untitled": "(ohne Titel)",
         "sync.imported": "aus dem Kalender",
+        "sync.atlassian": "aus Atlassian",
         "sync.imported.hint": "Aus dem Kalender-Abo übernommen — dort bleibt der Termin; Löschen hier blendet ihn nur aus.",
         "research.none": "Keine Web-Ergebnisse für „{query}“ gefunden.",
         "settings.language": "Sprache",

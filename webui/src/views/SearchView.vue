@@ -15,10 +15,12 @@ const filter = ref('open')
 let timer = null
 let requestId = 0
 
+// The three states an entry can be in, as icons: an empty box, a ticked box
+// and the archive. The label is the tooltip.
 const filters = [
-  {key: 'open', label: 'search.filter.open'},
-  {key: 'done', label: 'search.filter.done'},
-  {key: 'archived', label: 'search.filter.archived'},
+  {key: 'open', label: 'search.filter.open', icon: 'checkbox'},
+  {key: 'done', label: 'search.filter.done', icon: 'checkboxChecked'},
+  {key: 'archived', label: 'search.filter.archived', icon: 'archive'},
 ]
 
 const typeOrder = ['APPOINTMENT', 'TASK', 'SHOPPING_ITEM', 'IDEA', 'GOAL', 'NOTE']
@@ -85,25 +87,27 @@ onUnmounted(() => clearTimeout(timer))
 <template>
   <section class="tile tile--shell search-tile">
     <div class="tile-head search-tile-head">
-      <!-- The field belongs to the header: the title says what this is, the
-           field says what is searched in it. -->
+      <!-- The header is the whole bar: the state filters on the left, the
+           field next to them, how many hits on the right. -->
+      <div class="filters search-filters">
+        <button v-for="entry in filters" :key="entry.key" :aria-label="t(entry.label)"
+                :aria-pressed="filter === entry.key" :class="{ active: filter === entry.key }"
+                :data-tip="t(entry.label)" class="icon-btn search-filter tip" type="button" @click="filter = entry.key">
+          <Icon :name="entry.icon" :size="18"/>
+        </button>
+      </div>
       <label class="search-field search-field-head">
         <Icon :size="18" name="search"/>
         <input ref="inputEl" v-model="query" :placeholder="t('search.placeholder')" type="search"
                @keydown.esc="store.searchOpen = false">
-        <button v-if="query" :title="t('search.clear')" class="icon-btn search-clear" type="button" @click="clearQuery">
+        <button v-if="query" :aria-label="t('search.clear')" :data-tip="t('search.clear')"
+                class="icon-btn search-clear tip" type="button" @click="clearQuery">
           <Icon :size="16" name="x"/>
         </button>
       </label>
       <span class="count-badge">{{ t('search.results', {n: total}) }}</span>
     </div>
     <div class="tile-body search-tile-body">
-      <div class="filters search-filters">
-        <button v-for="entry in filters" :key="entry.key" :class="{ active: filter === entry.key }" class="chip"
-                @click="filter = entry.key">
-          {{ t(entry.label) }}
-        </button>
-      </div>
       <div class="search-results">
         <div v-if="!query.trim()" class="empty search-empty">{{ t('search.hint') }}</div>
         <div v-else-if="loading" class="empty search-empty">{{ t('search.loading') }}</div>

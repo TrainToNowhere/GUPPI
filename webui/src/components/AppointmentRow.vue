@@ -30,8 +30,8 @@ const time = computed(() => props.item.all_day
       <div v-if="item.category" class="asub">{{ item.category }}</div>
     </div>
     <span v-if="item.recurrence" class="recurrence-badge">↻</span>
-    <button v-if="deletable" :title="t('appointments.delete')" class="icon-btn row-delete"
-            @click.stop="emit('delete', item)">×
+    <button v-if="deletable" :aria-label="t('appointments.delete')" :data-tip="t('appointments.delete')"
+            class="icon-btn row-delete tip tip--right" @click.stop="emit('delete', item)">×
     </button>
   </div>
 </template>

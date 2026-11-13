@@ -6,7 +6,7 @@ import Icon from './Icon.vue'
 <template>
   <!-- The grip: it moves the tile. It always sits top right so that
        the controls look the same everywhere and nothing is in the way. -->
-  <span :title="t('stats.layout.drag')" aria-hidden="true" class="gs-grip">
+  <span :data-tip="t('stats.layout.drag')" aria-hidden="true" class="gs-grip tip">
     <Icon name="grip" :size="14"/>
   </span>
 </template>

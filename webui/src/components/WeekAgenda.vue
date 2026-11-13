@@ -55,8 +55,8 @@ function bucket(d) {
              @click="emit('edit', item, $event)">
           <span v-if="item.recurrence" class="recurrence-badge">↻</span>
           <span class="allday-title">{{ item.title }}</span>
-          <button :title="t('appointments.delete')" class="icon-btn row-delete"
-                  @click.stop="emit('delete', item)">×
+          <button :aria-label="t('appointments.delete')" :data-tip="t('appointments.delete')"
+                  class="icon-btn row-delete tip tip--right" @click.stop="emit('delete', item)">×
           </button>
         </div>
       </div>

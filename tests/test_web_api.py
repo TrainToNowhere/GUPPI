@@ -9,7 +9,7 @@ import pytest
 
 from guppi import paths
 from guppi.db.engine import session
-from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
 from guppi.services import capture as capture_service, items as items_service, ollama_check, settings as settings_service, voice
 from guppi.web.app import create_app
 
@@ -263,6 +263,40 @@ def test_chat_enqueue_and_read(client):
     assert history["turns"][0]["capture"]["raw_text"] == "Angebot kalkulieren"
 
     assert client.delete(f"/api/chat/{capture['id']}").status_code == 409  # still queued
+
+
+def test_remove_one_created_entry_over_http(client):
+    item = items_service.create(ItemType.TASK, "Nur diese Aufgabe")
+    kept = items_service.create(ItemType.TASK, "Diese bleibt")
+    with session() as s:
+        capture = Capture(raw_text="x", mode=CaptureMode.CAPTURE, status=CaptureStatus.DONE)
+        s.add(capture)
+        s.flush()
+        message = ChatMessage(
+            capture_id=capture.id,
+            summary_json={
+                "created": [
+                    {"id": item.id, "type": "TASK", "title": "Nur diese Aufgabe"},
+                    {"id": kept.id, "type": "TASK", "title": "Diese bleibt"},
+                ]
+            },
+        )
+        s.add(message)
+        s.flush()
+        message_id = message.id
+
+    assert client.delete(f"/api/chat/message/{message_id}/entry/{item.id}").status_code == 200
+    assert items_service.get(item.id) is None
+    assert items_service.get(kept.id) is not None
+    with session() as s:
+        summary = s.get(ChatMessage, message_id).summary_json
+        assert [entry["id"] for entry in summary["created"]] == [kept.id]
+
+    # A second delete of the same entry, or one that never belonged to the
+    # message, changes nothing.
+    assert client.delete(f"/api/chat/message/{message_id}/entry/{item.id}").status_code == 404
+    assert client.delete(f"/api/chat/message/{message_id}/entry/4711").status_code == 404
+    assert items_service.get(kept.id) is not None
 
 
 def test_mail_status_shows_the_last_sync_time(client):

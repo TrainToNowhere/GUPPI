@@ -54,7 +54,8 @@ next to them.
   The chat shows the mode you are in and nothing else, and clearing clears only that one. Whatever arrived in the modes
   you were not looking at is counted on the mode selector. Every message is selectable, can be copied with one click,
   and can be deleted on its own — the input together with its answer, and only the conversation: what a capture created
-  stays.
+  stays. Each entry an answer created stands below it as a bubble of its own — the entry, its buttons and the time — and
+  is opened, copied or undone one at a time; an answer that only created entries has no bubble of its own.
 - **Encrypted chat sync between devices** — the four transcripts can travel: the finished entries and the entries that
   changed are collected and travel together in one encrypted mail to a configured mailbox (AES-256-GCM under a shared
   secret), and the mailbox is scanned every fifteen minutes for entries from other instances. Nothing leaves the machine
@@ -134,8 +135,9 @@ next to them.
   that changed the week says so in the sidebar. Series are expanded on arrival, so a moved occurrence is its own
   appointment; cancellations and deletions follow along. One-way by nature: nothing is written back, and an appointment
   deleted here stays deleted.
-- **Jira & Confluence** — open issues and Confluence inline tasks assigned to you arrive as tasks, refreshed every
-  fifteen minutes (adjustable). One-way: ticking off here stays local; an issue closed there leaves the lists.
+- **Jira & Confluence** — open issues and Confluence inline tasks assigned to you arrive as tasks, marked with the
+  Atlassian mark and refreshed every fifteen minutes (adjustable). Title, link, due date and Jira priority follow the
+  issue; ticking off here stays local, and an issue closed there leaves the lists.
 - **A meeting is tagged with the appointment it was recorded in.** A wiki page made from a recording gets the name of
   the calendar appointment whose block overlaps that recording — "refinement", "code-review" — as its first tag, because
   that is what the meeting was; its category is one of the general categories, picked by the model, or none. The
@@ -444,8 +446,9 @@ inline tasks assigned to you arrive as tasks. Set them up under Settings → Dat
 (`https://<name>.atlassian.net`), the account's e-mail and an API token from id.atlassian.com → Security → API tokens.
 The pull runs every 15 minutes by default (adjustable, at least 5) and on the button next to it.
 
-- **One-way.** Title (`ABC-123 Summary`), link, due date and priority follow Jira/Confluence; ticking a task off here
-  stays local and is never written back.
+- **One-way.** Title (`ABC-123 Summary`), link, due date and Jira priority follow the issue; ticking a task off here
+  stays local and is never written back. Jira's priority scheme is read by its words, so a German „Höchste“ or a custom
+  „Blocker“ lands as high/medium/low instead of empty; Confluence tasks have none.
 - **Filed under „Arbeit“.** Every imported task gets that category; a category changed here is kept.
 - **Closed there, gone here.** An issue that is closed or assigned to someone else is archived; a task deleted here
   stays deleted while the issue is still open. A source that fails to answer is left untouched.

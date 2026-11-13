@@ -436,3 +436,28 @@ def undo(message_id: int) -> bool:
         summary["undone"] = True
         message.summary_json = summary
         return True
+
+
+def undo_entry(message_id: int, item_id: int) -> bool:
+    """Remove one entry a message created, and keep the rest of the turn.
+
+    The chat shows one bubble per created entry, each with its own remove
+    button; removing all of them at once is what `undo` is for. The entry is
+    deleted for real, like an undo. Returns False if the entry does not belong
+    to that message (or is already gone).
+    """
+    with session() as s:
+        message = s.get(ChatMessage, message_id)
+        if message is None:
+            return False
+        summary = dict(message.summary_json)
+        created = list(summary.get("created") or [])
+        if not any(entry.get("id") == item_id for entry in created):
+            return False
+        items_service.delete_permanently(item_id)
+        summary["created"] = [entry for entry in created if entry.get("id") != item_id]
+        summary["uncategorised"] = [
+            entry for entry in (summary.get("uncategorised") or []) if entry.get("id") != item_id
+        ]
+        message.summary_json = summary
+        return True

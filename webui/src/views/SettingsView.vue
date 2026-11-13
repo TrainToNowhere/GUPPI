@@ -350,7 +350,8 @@ watch(() => store.dataTick, load)
                   <input :id="`setting-${field.key}`" :placeholder="field.placeholder || ''" :value="field.value || ''"
                          type="text" @change="save(field.key, $event.target.value)"
                          @click.stop>
-                  <button :title="t('settings.export_dir.pick')" class="field-icon" @click.stop="pickFolder(field)">
+                  <button :aria-label="t('settings.export_dir.pick')" :data-tip="t('settings.export_dir.pick')"
+                          class="field-icon tip tip--right" @click.stop="pickFolder(field)">
                     <Icon :size="18" name="folder"/>
                   </button>
                 </div>
@@ -374,8 +375,9 @@ watch(() => store.dataTick, load)
                   <div class="field-wrap boxed">
                     <DropdownSelect :id="`setting-${field.key}`" :model-value="field.value"
                                     :options="field.options || []" @change="save(field.key, $event)"/>
-                    <button v-if="field.reloadable" :disabled="modelBusy(field.key)" :title="t('settings.model.reload')"
-                            class="field-icon" @click="reloadModels(field.key)">
+                    <button v-if="field.reloadable" :aria-label="t('settings.model.reload')"
+                            :data-tip="t('settings.model.reload')" :disabled="modelBusy(field.key)"
+                            class="field-icon tip tip--right" @click="reloadModels(field.key)">
                       <span v-if="modelBusy(field.key)" class="spinner"></span>
                       <Icon v-else :size="18" name="refresh"/>
                     </button>
@@ -387,9 +389,10 @@ watch(() => store.dataTick, load)
                            :disabled="field.disabled"
                            :placeholder="field.placeholder || ''" :type="field.kind === 'password' && !secrets[field.key] ? 'password' : 'text'" :value="field.value || ''"
                            @change="save(field.key, $event.target.value)">
-                    <button v-if="field.kind === 'password'" :title="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
-                            class="field-icon"
-                            @click="toggleSecret(field.key)">
+                    <button v-if="field.kind === 'password'"
+                            :aria-label="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
+                            :data-tip="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
+                            class="field-icon tip tip--right" @click="toggleSecret(field.key)">
                       <Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="18"/>
                     </button>
                   </div>

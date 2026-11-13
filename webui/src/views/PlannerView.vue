@@ -383,7 +383,8 @@ async function createPlan() {
 
     <div v-if="dialogOpen" class="modal-backdrop" @click.self="closeDialog" @keydown.esc="closeDialog">
       <form class="modal planner-modal" @submit.prevent="createPlan">
-        <button :title="t('action.close')" class="icon-btn modal-close" type="button" @click="closeDialog">
+        <button :data-tip="t('action.close')" class="icon-btn modal-close tip tip--right" type="button"
+                @click="closeDialog">
           <Icon :size="20" name="x"/>
         </button>
         <h2>{{ t('planner.new.title') }}</h2>

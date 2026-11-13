@@ -88,8 +88,15 @@ button:disabled .spinner {
 /* --- Tooltips ---
    Any element with .tip shows its data-tip on hover and focus, below it by
    default; .tip--right aligns it to the right edge, .tip--up puts it above
-   (for controls at the bottom of the window). The element needs a
-   positioning context. */
+   (for controls at the bottom of the window).
+
+   :where() keeps the positioning context at zero specificity: an element that
+   is positioned on purpose (a resizer, an archive button) keeps its own
+   `position`, everything else becomes the anchor for its tooltip. */
+:where(.tip) {
+    position: relative;
+}
+
 .tip::after {
     content: attr(data-tip);
     position: absolute;

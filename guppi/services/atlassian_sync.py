@@ -59,15 +59,44 @@ TIMEOUT_SECONDS = 20
 MAX_PAGES = 10
 PAGE_SIZE = 100
 
-# Jira's five default priorities on the app's three. A custom scheme with other
-# names leaves the priority empty rather than guessing.
-PRIORITIES = {
-    "highest": Priority.HIGH,
-    "high": Priority.HIGH,
-    "medium": Priority.MEDIUM,
-    "low": Priority.LOW,
-    "lowest": Priority.LOW,
+# Jira's priority is a name from a scheme we do not control: the default one is
+# English (Highest … Lowest), a site localized in German names it Hoch … Niedrig,
+# and a custom scheme invents its own words. Match on the words people use for
+# the three levels instead of pinning a list, so "Höchste", "Blocker" or
+# "Niedrig" arrives as high/medium/low instead of empty. A word we do not know
+# stays empty rather than guessing a level.
+_HIGH_WORDS = (
+    "high", "hoch", "höchst", "critical", "kritisch", "blocker", "urgent", "dringend", "major",
+)
+_MEDIUM_WORDS = ("medium", "mittel", "moderate", "normal")
+_LOW_WORDS = ("low", "niedrig", "gering", "minor", "trivial")
+# Schemes that name the levels by code rather than by word. Matched whole, so a
+# stray "p1" in another word cannot pull a priority out of it.
+_PRIORITY_CODES = {
+    "p0": Priority.HIGH,
+    "p1": Priority.HIGH,
+    "p2": Priority.MEDIUM,
+    "p3": Priority.LOW,
+    "p4": Priority.LOW,
 }
+
+
+def _priority(name: str) -> Priority | None:
+    """A Jira priority name on the app's three levels."""
+    text = (name or "").strip().lower()
+    if not text:
+        return None
+    if text in _PRIORITY_CODES:
+        return _PRIORITY_CODES[text]
+    # High before low before medium: "Highest" contains "high".
+    if any(word in text for word in _HIGH_WORDS):
+        return Priority.HIGH
+    if any(word in text for word in _LOW_WORDS):
+        return Priority.LOW
+    if any(word in text for word in _MEDIUM_WORDS):
+        return Priority.MEDIUM
+    return None
+
 
 TITLE_LENGTH = 500
 
@@ -230,13 +259,13 @@ def _jira_entry(issue: dict, base: str) -> dict | None:
         return None
     fields = issue.get("fields") or {}
     summary = str(fields.get("summary") or "").strip() or t("sync.untitled")
-    priority_name = str((fields.get("priority") or {}).get("name") or "").strip().lower()
+    priority_name = str((fields.get("priority") or {}).get("name") or "").strip()
     return {
         "external_id": issue_id,
         "title": f"{key} {summary}"[:TITLE_LENGTH],
         "notes": f"{base}/browse/{key}",
         "due_at": _day(fields.get("duedate")),
-        "priority": PRIORITIES.get(priority_name),
+        "priority": _priority(priority_name),
     }
 
 

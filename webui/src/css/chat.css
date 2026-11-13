@@ -166,6 +166,43 @@
     opacity: 1;
 }
 
+/* One entry the answer created. It stands on its own, so the bubble is only as
+   wide and as tall as the entry needs: the footer sits in the flow instead of
+   being pinned to the bottom of a full-width bubble. */
+.turn .bubble.bubble-entry {
+    width: fit-content;
+    max-width: min(34rem, var(--size-90));
+    padding: var(--s2) var(--s3);
+}
+
+.bubble-entry-body {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.bubble-entry-type {
+    flex: 0 0 auto;
+    color: var(--text-faint);
+    font-size: var(--fs-xs);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.bubble-entry-title {
+    min-width: 0;
+    font-size: var(--fs-xl);
+}
+
+.bubble-entry .bubble-footer {
+    position: static;
+    margin-top: var(--s2);
+    padding-top: var(--s2);
+    border-top: var(--border-w) solid var(--border-soft);
+}
+
 .chat-composer {
     display: flex;
     flex-direction: column;

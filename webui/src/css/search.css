@@ -125,6 +125,22 @@
     font-size: var(--fs-body);
 }
 
-.search-filters {
+/* The state filters sit in the header, left of the field: a small segmented
+   control whose three states are icons — an empty box (open), a ticked box
+   (done) and the archive. The label is the tooltip. */
+.search-tile-head .search-filters {
     flex: 0 0 auto;
+    margin: 0;
+    gap: 0;
+}
+
+.search-filter {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.search-filter.active,
+.search-filter.active:hover {
+    background: var(--accent-surface);
+    color: var(--text-on-accent);
 }

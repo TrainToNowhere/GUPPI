@@ -101,6 +101,7 @@
     background: transparent;
     color: var(--text-faint);
     border-radius: var(--r-pill);
+    margin: .15rem;
 }
 
 .icon-btn:hover {

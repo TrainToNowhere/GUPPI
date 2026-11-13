@@ -148,15 +148,15 @@ function confirmArchive() {
          @drop="drop(plan, $event)">
       <div :class="{ open: isOpen(plan) }" class="group-head plan-head" @click="emit('select', plan.id)">
         <button :aria-expanded="isOpen(plan)" class="plan-head-toggle" type="button">
-          <span :title="plan.title" class="plan-head-title">{{ plan.title }}</span>
+          <span :data-tip="plan.title" class="plan-head-title tip">{{ plan.title }}</span>
           <span v-if="isOpen(plan) && drafting" aria-live="polite" class="plan-head-meta" role="status">
             {{ t('planner.draft.running') }}
           </span>
-          <span v-else-if="hasFailed(plan)" :title="draft.error_message" class="plan-head-meta plan-head-meta--error"
-                role="alert">{{ draft.error_message }}</span>
+          <span v-else-if="hasFailed(plan)" :data-tip="draft.error_message"
+                class="plan-head-meta plan-head-meta--error tip" role="alert">{{ draft.error_message }}</span>
           <span v-else class="plan-head-meta">{{ planMeta(plan) }}</span>
         </button>
-        <span v-if="isOpen(plan)" :title="t('planner.open_steps', { count: openSteps })" class="group-badge">{{
+        <span v-if="isOpen(plan)" :data-tip="t('planner.open_steps', { count: openSteps })" class="group-badge tip">{{
             openSteps
           }}</span>
         <button :aria-busy="isBusy(plan)" :disabled="isBusy(plan)" class="btn secondary small plan-head-ai"
@@ -183,7 +183,7 @@ function confirmArchive() {
           <div v-if="row.kind === 'appointment'" :data-appointment-id="row.id"
                class="planner-row plan-row plan-row--appointment" role="listitem" @click="emit('open', row.id)">
             <Icon :size="14" class="plan-appointment-icon" name="calendar"/>
-            <button :aria-label="appointmentName(row.item)" :title="row.item.title" class="plan-title"
+            <button :aria-label="appointmentName(row.item)" :data-tip="row.item.title" class="plan-title tip"
                     type="button">{{ row.item.title }}
             </button>
             <span class="plan-range">{{ when(row.item) }}</span>
@@ -195,9 +195,8 @@ function confirmArchive() {
                :style="indent(row)" class="planner-row plan-row" role="listitem">
             <input :aria-label="t('item.done')" :checked="row.item.done" class="checkbox" type="checkbox"
                    @change="emit('toggleDone', { id: row.id, done: $event.target.checked })">
-            <span :class="{ milestone: row.item.is_milestone }"
-                  :title="row.item.is_milestone ? t('planner.milestone') : null"
-                  class="plan-marker"></span>
+            <span :class="{ milestone: row.item.is_milestone, tip: row.item.is_milestone }"
+                  :data-tip="t('planner.milestone')" class="plan-marker"></span>
             <button class="plan-title" type="button" @click="emit('open', row.id)">{{ row.item.title }}</button>
             <span v-if="range(row.item)" class="plan-range">{{ range(row.item) }}</span>
             <span v-else class="plan-range plan-range--none">{{ t('planner.no_period') }}</span>
@@ -211,7 +210,7 @@ function confirmArchive() {
           <div v-else :data-suggestion-id="row.id" :style="indent(row)"
                class="planner-row plan-row plan-row--suggestion" role="listitem">
             <span class="plan-marker"></span>
-            <span :title="row.item.title" class="plan-title plan-title--static">{{ row.item.title }}</span>
+            <span :data-tip="row.item.title" class="plan-title plan-title--static tip">{{ row.item.title }}</span>
             <span class="plan-tag">{{ t('planner.suggestion') }}</span>
             <button class="btn primary small" type="button" @click="emit('accept', row.id)">{{
                 t('planner.accept')
@@ -229,7 +228,8 @@ function confirmArchive() {
 
     <div v-if="confirming" class="modal-backdrop" @click.self="closeConfirm" @keydown.esc="closeConfirm">
       <form class="modal planner-modal" @submit.prevent="confirmArchive">
-        <button :title="t('action.close')" class="icon-btn modal-close" type="button" @click="closeConfirm">
+        <button :data-tip="t('action.close')" class="icon-btn modal-close tip tip--right" type="button"
+                @click="closeConfirm">
           <Icon :size="20" name="x"/>
         </button>
         <h2>{{ t('planner.archive.title') }}</h2>

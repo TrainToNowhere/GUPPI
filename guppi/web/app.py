@@ -918,6 +918,12 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         capture_service.undo(message_id)
         return {"ok": True}
 
+    @app.delete("/api/chat/message/{message_id}/entry/{item_id}")
+    def remove_created_entry(message_id: int, item_id: int):
+        if not capture_service.undo_entry(message_id, item_id):
+            raise HTTPException(404, "entry is not part of this message")
+        return {"ok": True}
+
     @app.get("/api/chat/audio/{capture_id}")
     def chat_audio(capture_id: int):
         capture = capture_service.get(capture_id)

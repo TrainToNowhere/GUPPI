@@ -316,7 +316,9 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-1)">
             <div class="lbl">{{ t('stats.usage.tile.entries') }}</div>
             <div class="num">{{ totalEntries }}</div>
-            <div class="stat-note" :title="t('stats.usage.tile.entries.note')">{{ t('stats.usage.tile.entries.note') }}</div>
+            <div :data-tip="t('stats.usage.tile.entries.note')" class="stat-note tip">
+              {{ t('stats.usage.tile.entries.note') }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -327,7 +329,10 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-2)">
             <div class="lbl">{{ t('stats.usage.tile.today') }}</div>
             <div class="num">{{ totalToday }}</div>
-            <div class="stat-note" :title="t('stats.usage.tile.today.note')">{{ t('stats.usage.tile.today.note') }}</div>
+            <div :data-tip="t('stats.usage.tile.today.note')" class="stat-note tip">{{
+                t('stats.usage.tile.today.note')
+              }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -338,7 +343,10 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-3)">
             <div class="lbl">{{ t('stats.usage.tile.week') }}</div>
             <div class="num">{{ totalWeek }}</div>
-            <div class="stat-note" :title="t('stats.usage.tile.week.note')">{{ t('stats.usage.tile.week.note') }}</div>
+            <div :data-tip="t('stats.usage.tile.week.note')" class="stat-note tip">{{
+                t('stats.usage.tile.week.note')
+              }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -349,7 +357,10 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-4)">
             <div class="lbl">{{ t('stats.usage.tile.month') }}</div>
             <div class="num">{{ totalMonth }}</div>
-            <div class="stat-note" :title="t('stats.usage.tile.month.note')">{{ t('stats.usage.tile.month.note') }}</div>
+            <div :data-tip="t('stats.usage.tile.month.note')" class="stat-note tip">{{
+                t('stats.usage.tile.month.note')
+              }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -360,10 +371,10 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-6)">
             <div class="lbl">{{ t('stats.usage.captures') }}</div>
             <div class="num">{{ data.captures?.today || 0 }}</div>
-            <div class="stat-note" :title="t('stats.usage.captures.note', {
+            <div :data-tip="t('stats.usage.captures.note', {
                 done: data.captures?.today_done || 0,
                 failed: data.captures?.today_failed || 0
-              })">{{
+              })" class="stat-note tip">{{
                 t('stats.usage.captures.note', {
                   done: data.captures?.today_done || 0,
                   failed: data.captures?.today_failed || 0
@@ -422,7 +433,7 @@ watch(() => store.dataTick, load)
                 <div class="category-list">
                   <div v-for="(row, index) in usage.top_categories" :key="row.category + row.type" class="type-bar-row">
                     <div class="type-bar-head">
-                      <span :title="row.category" class="name">{{ row.category }}</span>
+                      <span :data-tip="row.category" class="name tip">{{ row.category }}</span>
                       <span class="share">{{ row.count }} <span class="pct">· {{ typeLabel(row.type) }}</span></span>
                     </div>
                     <div class="type-bar">
@@ -555,7 +566,9 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-1)">
             <div class="lbl">{{ t('inference.tile.calls') }}</div>
             <div class="num">{{ performance.today.calls }}</div>
-            <div class="stat-note" :title="t('inference.tile.calls.note', {delta: `${performance.today.calls_delta >= 0 ? '+' : ''}${performance.today.calls_delta}`})">{{
+            <div :data-tip="t('inference.tile.calls.note', {delta: `${performance.today.calls_delta >= 0 ? '+' : ''}${performance.today.calls_delta}`})"
+                 class="stat-note tip">
+              {{
                 t('inference.tile.calls.note', {delta: `${performance.today.calls_delta >= 0 ? '+' : ''}${performance.today.calls_delta}`})
               }}
             </div>
@@ -569,7 +582,10 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-5)">
             <div class="lbl">{{ t('inference.tile.latency') }}</div>
             <div :class="{ warn: latencyWarn }" class="num">{{ inferenceSeconds(performance.today.avg_ms) }}</div>
-            <div class="stat-note" :title="t('inference.tile.latency.note')">{{ t('inference.tile.latency.note') }}</div>
+            <div :data-tip="t('inference.tile.latency.note')" class="stat-note tip">{{
+                t('inference.tile.latency.note')
+              }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -580,7 +596,9 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-2)">
             <div class="lbl">{{ t('inference.tile.throughput') }}</div>
             <div class="num">{{ avgTps }}</div>
-            <div class="stat-note" :title="t('inference.tile.throughput.note')">{{ t('inference.tile.throughput.note') }}</div>
+            <div :data-tip="t('inference.tile.throughput.note')" class="stat-note tip">
+              {{ t('inference.tile.throughput.note') }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -591,7 +609,10 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-7)">
             <div class="lbl">{{ t('inference.tile.retries') }}</div>
             <div :class="{ warn: performance.today.retries > 0 }" class="num">{{ performance.today.retries }}</div>
-            <div class="stat-note" :title="t('inference.tile.retries.note')">{{ t('inference.tile.retries.note') }}</div>
+            <div :data-tip="t('inference.tile.retries.note')" class="stat-note tip">{{
+                t('inference.tile.retries.note')
+              }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -602,7 +623,10 @@ watch(() => store.dataTick, load)
           <div class="tile tile--compact stat inference-stat" style="--tone: var(--data-8)">
             <div class="lbl">{{ t('inference.tile.models') }}</div>
             <div class="num">{{ performance.today.models }}</div>
-            <div class="stat-note" :title="t('inference.tile.models.note')">{{ t('inference.tile.models.note') }}</div>
+            <div :data-tip="t('inference.tile.models.note')" class="stat-note tip">{{
+                t('inference.tile.models.note')
+              }}
+            </div>
             <GridGrip/>
           </div>
         </div>
@@ -640,8 +664,9 @@ watch(() => store.dataTick, load)
                 <div class="chart-plot">
                   <div aria-hidden="true" class="chart-grid"><span v-for="line in 4" :key="line"></span></div>
                   <div class="bars-wrap token-bars">
-                    <div v-for="row in tokenHistory" :key="row.day" :title="t('stats.tokens.chart.tooltip', { day: row.day, tokens: numberShort(row.prompt_tokens + row.output_tokens), cost: money(row.cost) })"
-                         class="token-bar">
+                    <div v-for="row in tokenHistory" :key="row.day"
+                         :data-tip="t('stats.tokens.chart.tooltip', { day: row.day, tokens: numberShort(row.prompt_tokens + row.output_tokens), cost: money(row.cost) })"
+                         class="token-bar tip">
                       <span :style="{ height: outputHeight(row) + '%' }" class="out"></span>
                       <span :style="{ height: inputHeight(row) + '%' }" class="in"></span>
                     </div>
@@ -691,8 +716,8 @@ watch(() => store.dataTick, load)
                   <div class="bars-wrap">
                     <div v-for="(row, index) in performance.hourly" :key="row.hour" :class="{ now: index === performance.hourly.length - 1 }"
                          :style="{ height: Math.max(1, row.calls / maxCalls * 100) + '%' }"
-                         :title="t('inference.chart.tooltip', { hour: row.hour, calls: row.calls, latency: inferenceSeconds(row.avg_ms) })"
-                         class="bar"></div>
+                         :data-tip="t('inference.chart.tooltip', { hour: row.hour, calls: row.calls, latency: inferenceSeconds(row.avg_ms) })"
+                         class="bar tip"></div>
                   </div>
                   <svg aria-hidden="true" class="latency-line" preserveAspectRatio="none" viewBox="0 0 100 100">
                     <polyline :points="latencyPoints" vector-effect="non-scaling-stroke"/>
@@ -740,9 +765,9 @@ watch(() => store.dataTick, load)
                   <td class="model-cell">
                     <div class="model-name">
                       <span :style="{ background: modelColor(index) }" class="model-dot"></span>
-                      <span :title="row.model">{{ row.display }}</span>
+                      <span :data-tip="row.model" class="tip">{{ row.display }}</span>
                     </div>
-                    <div :title="row.features.join(', ')" class="features">{{ row.provider }} ·
+                    <div :data-tip="row.features.join(', ')" class="features tip">{{ row.provider }} ·
                       {{ row.features.slice(0, 2).join(', ') }}
                     </div>
                   </td>
@@ -800,11 +825,12 @@ watch(() => store.dataTick, load)
               <div class="recent-list">
                 <div v-for="row in recent.slice(0,12)" :key="row.created_at + row.feature" class="recent-row">
                   <span class="time">{{ dateTimeShort(row.created_at) }}</span>
-                  <span :title="row.feature" class="feature">{{ row.feature }}</span>
-                  <span :title="row.model" class="model">{{ row.model }}</span>
-                  <span :class="{ retry: row.validation_retries }" :title="recentStatus(row)" class="call-status"></span>
-                  <span :class="row.validation_retries ? 'retry' : 'ok'" :title="recentStatus(row)"
-                        class="duration">{{ inferenceSeconds(row.duration_ms) }}</span>
+                  <span :data-tip="row.feature" class="feature tip">{{ row.feature }}</span>
+                  <span :data-tip="row.model" class="model tip">{{ row.model }}</span>
+                  <span :class="{ retry: row.validation_retries }" :data-tip="recentStatus(row)"
+                        class="call-status tip"></span>
+                  <span :class="row.validation_retries ? 'retry' : 'ok'" :data-tip="recentStatus(row)"
+                        class="duration tip">{{ inferenceSeconds(row.duration_ms) }}</span>
                 </div>
               </div>
             </div>
@@ -833,7 +859,7 @@ watch(() => store.dataTick, load)
               <template v-if="memoryRows.length">
                 <div v-for="row in memoryRows" :key="row.name" class="memory-row-block">
                   <div class="memory-row-head">
-                    <span :title="row.name" class="name">{{ row.name }}</span>
+                    <span :data-tip="row.name" class="name tip">{{ row.name }}</span>
                     <span :class="{ bad: row.on_cpu }" class="share">{{
                         t('inference.memory.share', {share: Math.round(row.gpu_share * 100)})
                       }}</span>

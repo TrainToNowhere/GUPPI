@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
 <template>
   <span :class="{ open }" class="dropdown date-select">
     <button ref="triggerEl" :aria-expanded="open" :aria-label="ariaLabel || t('item.date')"
-            :title="ariaLabel || t('item.date')" aria-haspopup="dialog" class="dropdown-trigger" type="button"
+            :data-tip="ariaLabel || t('item.date')" aria-haspopup="dialog" class="dropdown-trigger tip" type="button"
             @click="toggle">
       <Icon :size="15" name="calendar"/>
       <span class="dropdown-label">{{ label }}</span>
@@ -153,11 +153,11 @@ onBeforeUnmount(() => {
            :style="{ top: `${position.top}px`, left: `${position.left}px`, minWidth: `${position.minWidth}px` }"
            class="dropdown-menu date-menu" role="dialog">
         <div class="date-menu-head">
-          <button :title="t('item.date.previous')" class="icon-btn" type="button" @click="shiftMonth(-1)">
+          <button :data-tip="t('item.date.previous')" class="icon-btn tip" type="button" @click="shiftMonth(-1)">
             <Icon :size="16" name="chevronLeft"/>
           </button>
           <div class="date-menu-title">{{ monthLabel }}</div>
-          <button :title="t('item.date.next')" class="icon-btn" type="button" @click="shiftMonth(1)">
+          <button :data-tip="t('item.date.next')" class="icon-btn tip" type="button" @click="shiftMonth(1)">
             <Icon :size="16" name="chevronRight"/>
           </button>
         </div>

@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
 <template>
   <span :class="{ open }" class="dropdown time-select">
     <button ref="triggerEl" :aria-expanded="open" :aria-label="ariaLabel || t('item.time')"
-            :title="ariaLabel || t('item.time')" aria-haspopup="dialog" class="dropdown-trigger" type="button"
+            :data-tip="ariaLabel || t('item.time')" aria-haspopup="dialog" class="dropdown-trigger tip" type="button"
             @click="toggle">
       <Icon :size="15" name="clock"/>
       <span class="dropdown-label">{{ label }}</span>

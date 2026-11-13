@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
 <template>
   <div :class="[`dropdown-${variant}`, { open }]" class="dropdown">
     <button :id="id" ref="triggerEl" :aria-expanded="open" :aria-label="ariaLabel || undefined"
-            :disabled="disabled" :title="title || ariaLabel"
+            :class="{ tip: !!(title || ariaLabel) }" :data-tip="title || ariaLabel" :disabled="disabled"
             aria-haspopup="listbox" class="dropdown-trigger" type="button"
             @click="toggle">
       <Icon v-if="current?.icon" :name="current.icon" :size="15"/>
@@ -172,7 +172,8 @@ onBeforeUnmount(() => {
             <span class="dropdown-item-label">{{ option.label }}</span>
             <Icon v-if="same(option.value, modelValue)" :size="14" name="check"/>
             <span v-if="counts[option.value]" class="dropdown-badge">{{ counts[option.value] }}</span>
-            <span v-if="option.deletable" :aria-label="deleteLabel || undefined" :title="deleteLabel || undefined"
+            <span v-if="option.deletable" :aria-label="deleteLabel || undefined"
+                  :class="{ tip: !!deleteLabel }" :data-tip="deleteLabel || undefined"
                   class="dropdown-item-delete" role="button" @click.stop.prevent="remove(option)">
               <Icon :size="14" name="trash"/>
             </span>

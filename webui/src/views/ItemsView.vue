@@ -147,8 +147,8 @@ watch(() => store.dataTick, load)
                   <span v-if="itemTime(item)" class="linear-row-meta-item time"><Icon :size="13" name="calendar"/>{{
                       itemTime(item)
                     }}</span>
-                  <span v-for="fact in itemFacts(item)" :key="fact.icon" :title="fact.title"
-                        class="linear-row-meta-item">
+                  <span v-for="fact in itemFacts(item)" :key="fact.icon" :data-tip="fact.title"
+                        class="linear-row-meta-item tip">
                     <Icon :name="fact.icon" :size="13"/>
                     <span v-if="fact.text">{{ fact.text }}</span>
                   </span>

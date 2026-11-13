@@ -7,7 +7,17 @@ import Icon from './Icon.vue'
 import MarkdownContent from './MarkdownContent.vue'
 
 const props = defineProps({turn: {type: Object, required: true}})
-const emit = defineEmits(['copy', 'delete', 'retry', 'undo', 'prompt', 'open', 'open-context'])
+const emit = defineEmits(['copy', 'retry', 'undo', 'prompt', 'open', 'open-context', 'remove-entry'])
+// Same mapping as the editor: one bubble per created entry carries its type
+// as an icon, not just as a word.
+const typeIcons = {
+  TASK: 'tasks',
+  IDEA: 'ideas',
+  GOAL: 'goals',
+  SHOPPING_ITEM: 'shopping',
+  NOTE: 'wiki',
+  APPOINTMENT: 'appointments'
+}
 const capture = computed(() => props.turn.capture)
 const message = computed(() => props.turn.message)
 const summary = computed(() => message.value?.summary || {})
@@ -39,20 +49,46 @@ const canUndo = computed(() => Boolean(
     !summary.value.imported &&
     (summary.value.meeting || summary.value.created?.length || summary.value.applied?.length)
 ))
-// Capture and meeting answers are attached to an entry. Clicking anywhere on
-// the answer (except links and controls) opens that entry in its list.
+// Every entry this answer created gets a bubble of its own (see the template),
+// so the answer bubble no longer opens the first of them.
 const entryId = computed(() => {
   if (!['CAPTURE', 'MEETING'].includes(capture.value.mode)) return null
   return summary.value.accepted_item_id ||
-      summary.value.created?.[0]?.id ||
       summary.value.applied?.[0]?.item_id ||
       null
+})
+// The created entries stand as their own bubbles, each with its own footer.
+// An undone answer has no live entries left, so its bubbles go with them.
+const created = computed(() => (summary.value.undone ? [] : summary.value.created || []))
+// Removing one is an undo, and an imported turn has nothing here to undo: it
+// came over from another instance, and its entries are ordinary ones there.
+const canRemoveCreated = computed(() => !summary.value.undone && !summary.value.imported)
+const createdTime = computed(() => capture.value.processed_at || capture.value.created_at)
+// A capture that only created entries needs no answer bubble of its own: every
+// entry stands as its own bubble, and the undo sits with it. "Created" alone is
+// a heading without a text.
+const showAnswer = computed(() => {
+  const s = summary.value
+  if (capture.value.status !== 'DONE' || s.meeting || s.undone) return true
+  if (!created.value.length) return true
+  return Boolean(
+      s.answer || s.query || s.tasks || s.applied?.length ||
+      s.research || s.unresolved?.length || uncategorisedText.value
+  )
 })
 
 function onBubbleClick(event) {
   if (!entryId.value || hasTextSelection(event)) return
   if (event.target?.closest?.('a, button, input, textarea, select, summary, pre, code')) return
   emit('open', entryId.value)
+}
+
+// Clicking a created entry's bubble opens it; the footer buttons stop the
+// click themselves.
+function onEntryClick(entry, event) {
+  if (hasTextSelection(event)) return
+  if (event.target?.closest?.('a, button, input, textarea, select, summary, pre, code')) return
+  emit('open', entry.id)
 }
 
 function clock(seconds) {
@@ -96,20 +132,17 @@ function copyText() {
       </div>
       <div class="bubble-footer">
         <div class="bubble-actions">
-          <button v-if="capture.raw_text.trim()" :title="t('chat.copy')" class="icon-btn"
-                  @click="emit('copy', capture.raw_text)">
+          <button v-if="capture.raw_text.trim()" :aria-label="t('chat.copy')" :data-tip="t('chat.copy')"
+                  class="icon-btn tip tip--right" @click="emit('copy', capture.raw_text)">
             <Icon :size="17" name="copy"/>
           </button>
-          <button :title="t('chat.delete')" class="icon-btn" @click="emit('delete', capture.id)">
-            <Icon :size="17" name="trash"/>
-          </button>
         </div>
-        <span class="bubble-time" :title="dateTime(capture.created_at)">{{ timeOnly(capture.created_at) }}</span>
+        <span :data-tip="dateTime(capture.created_at)" class="bubble-time tip">{{ timeOnly(capture.created_at) }}</span>
       </div>
     </div>
   </div>
 
-  <div :class="{ failed: capture.status === 'FAILED' }" class="turn">
+  <div v-if="showAnswer" :class="{ failed: capture.status === 'FAILED' }" class="turn">
     <div :class="{ draft: summary.meeting, 'bubble-openable': entryId }" class="bubble" @click="onBubbleClick">
       <template v-if="capture.status === 'FAILED'">
         <div class="bubble-error">{{ t('chat.failed', {error: capture.error_message || '?'}) }}</div>
@@ -164,12 +197,9 @@ function copyText() {
             {{ t('tasks.prompt') }}
           </button>
         </template>
-        <template v-if="summary.created?.length">
-          <div class="kicker">{{ t('chat.created') }}</div>
-          <div v-for="entry in summary.created" :key="entry.id" class="task-line">• {{ t(`item.type.${entry.type}`) }}:
-            {{ entry.title }}
-          </div>
-        </template>
+        <!-- The entries themselves stand below as bubbles of their own; the
+             answer keeps the heading that names them. -->
+        <div v-if="created.length" class="kicker">{{ t('chat.created') }}</div>
         <template v-if="summary.applied?.length">
           <div class="kicker">{{ t('chat.applied') }}</div>
           <div v-for="(change, index) in summary.applied" :key="index" class="task-line">•
@@ -212,15 +242,41 @@ function copyText() {
           {{ t('action.undo') }}
         </button>
         <div class="bubble-actions">
-          <button v-if="copyText()" :title="t('chat.copy')" class="icon-btn" @click="emit('copy', copyText())">
+          <button v-if="copyText()" :aria-label="t('chat.copy')" :data-tip="t('chat.copy')" class="icon-btn tip"
+                  @click="emit('copy', copyText())">
             <Icon :size="17" name="copy"/>
           </button>
-          <button :title="t('chat.delete')" class="icon-btn" @click="emit('delete', capture.id)">
-            <Icon :size="17" name="trash"/>
+        </div>
+        <span :data-tip="dateTime(createdTime)" class="bubble-time tip">{{ timeOnly(createdTime) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- One bubble per entry this answer created: the entry itself, its own
+       buttons and its time, and only as wide as it needs to be. -->
+  <div v-for="entry in created" :key="`created-${entry.id}`" class="turn">
+    <div class="bubble bubble-entry" @click="onEntryClick(entry, $event)">
+      <div class="bubble-entry-body">
+        <Icon :name="typeIcons[entry.type] || 'tasks'" :size="17"/>
+        <span class="bubble-entry-type">{{ t(`item.type.${entry.type}`) }}</span>
+        <span class="bubble-entry-title">{{ entry.title }}</span>
+      </div>
+      <div class="bubble-footer">
+        <div class="bubble-actions">
+          <button :aria-label="t('chat.context.open')" :data-tip="t('chat.context.open')" class="icon-btn tip"
+                  @click.stop="emit('open', entry.id)">
+            <Icon :size="17" name="eye"/>
+          </button>
+          <button :aria-label="t('chat.copy')" :data-tip="t('chat.copy')" class="icon-btn tip"
+                  @click.stop="emit('copy', entry.title)">
+            <Icon :size="17" name="copy"/>
+          </button>
+          <button v-if="canRemoveCreated" :aria-label="t('action.undo')" :data-tip="t('action.undo')"
+                  class="icon-btn tip" @click.stop="emit('remove-entry', {messageId: message.id, itemId: entry.id})">
+            <Icon :size="17" name="undo"/>
           </button>
         </div>
-        <span class="bubble-time"
-              :title="dateTime(capture.processed_at || capture.created_at)">{{ timeOnly(capture.processed_at || capture.created_at) }}</span>
+        <span :data-tip="dateTime(createdTime)" class="bubble-time tip">{{ timeOnly(createdTime) }}</span>
       </div>
     </div>
   </div>

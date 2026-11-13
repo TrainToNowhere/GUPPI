@@ -291,7 +291,7 @@
     margin: var(--gutter) 0 var(--gutter) 0;
     background: var(--surface);
     border: var(--border-w) solid var(--border-soft);
-    border-radius: var(--r-md);
+    border-radius: var(--r-pill);
     padding: .1875rem;
     width: fit-content;
 }
@@ -299,7 +299,7 @@
 .chip {
     background: transparent;
     color: var(--text-muted);
-    border-radius: var(--r-sm);
+    border-radius: var(--r-pill);
     padding: .3125rem var(--gutter);
     font-size: var(--fs-body);
     font-weight: var(--fw-medium);

@@ -62,14 +62,14 @@ onBeforeUnmount(() => {
   <div class="page-header">
     <div v-if="backlog" ref="switcher" class="page-switch">
       <button :aria-expanded="switchOpen" :aria-label="t('nav.backlog.switch')" :class="{ open: switchOpen }"
-              :title="t('nav.backlog.switch')" class="icon-btn page-switch-toggle" type="button"
+              :data-tip="t('nav.backlog.switch')" class="icon-btn page-switch-toggle tip" type="button"
               @click="switchOpen = !switchOpen">
         <Icon :size="18" name="chevronRight"/>
       </button>
       <div :class="{ open: switchOpen }" :inert="!switchOpen" class="page-switch-panel">
         <button v-for="entry in BACKLOG_KEYS" :key="entry" :aria-current="entry === key ? 'page' : null"
-                :aria-label="label(entry)" :class="{ active: entry === key }" :title="label(entry)"
-                class="icon-btn page-switch-item" type="button" @click="go(entry)">
+                :aria-label="label(entry)" :class="{ active: entry === key }" :data-tip="label(entry)"
+                class="icon-btn page-switch-item tip" type="button" @click="go(entry)">
           <Icon :name="navIcon(entry)" :size="20"/>
         </button>
       </div>
@@ -82,6 +82,8 @@ onBeforeUnmount(() => {
     <!-- A view can put its own controls here (Teleport to #page-actions). -->
     <div :id="backlog ? null : 'page-actions'" class="page-actions"></div>
     <div :id="backlog ? null : 'page-subtitle'" class="page-subtitle">{{ page.subtitle }}</div>
-    <span v-if="count != null" :title="String(count)" class="count-badge page-count-badge">{{ count }}</span>
+    <span v-if="count != null" :data-tip="String(count)" class="count-badge page-count-badge tip tip--right">{{
+        count
+      }}</span>
   </div>
 </template>
