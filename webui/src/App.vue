@@ -49,11 +49,14 @@ const workspaceClasses = computed(() => ({
   'with-chat': store.chatOpen,
   'with-search': store.searchOpen,
 }))
-// The chat panel is a tile of the workspace: it takes 30 % of the
-// width. Dragging changes the track, not the element.
-const workspaceStyle = computed(() => (
-    store.chatOpen && store.chatWidth ? {'--chat-track': `${store.chatWidth}px`} : null
-))
+// The side panels are tiles of the workspace. Dragging their edge sets the
+// track (a CSS variable), not the element itself; the defaults live in
+// tokens.css.
+const workspaceStyle = computed(() => {
+  if (!store.panelWidth) return {}
+  const track = `${store.panelWidth}px`
+  return {'--chat-track': track, '--search-track': track, '--list': track}
+})
 let poll = null
 
 // Links inside entries and chats belong to the web: they open in a new tab

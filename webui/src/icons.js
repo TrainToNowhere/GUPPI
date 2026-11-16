@@ -47,6 +47,9 @@ export const ICONS = {
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
     warning: '<path d="M12 4 2.5 20h19z"/><path d="M12 9v5M12 17h.01"/>',
+    // The sparkle mark of the AI action: the button asks for a draft, not for
+    // a written label.
+    ai: '<path d="m12 3-1.9 4.6a2 2 0 0 1-1.1 1.1L4.4 10.6a2 2 0 0 0 0 3.8l4.6 1.9a2 2 0 0 1 1.1 1.1L12 22l1.9-4.6a2 2 0 0 1 1.1-1.1l4.6-1.9a2 2 0 0 0 0-3.8l-4.6-1.9a2 2 0 0 1-1.1-1.1z"/><path d="M5 3v4M3 5h4M19 17v4M17 19h4"/>',
     // The planner: offset horizontal bars, a Gantt chart.
     planner: '<path d="M4 4v16"/><rect x="7" y="5" width="8" height="3.5" rx="1"/><rect x="10" y="10.25" width="9" height="3.5" rx="1"/><rect x="8" y="15.5" width="6" height="3.5" rx="1"/>',
     plan: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="18" r="3"/>',

@@ -238,6 +238,10 @@ const attach = ({planId: target, itemId}) => run(() => api(`/api/plans/${target}
   method: 'POST',
   body: JSON.stringify({item_id: itemId}),
 }))
+const attachList = ({planId: target, title}) => run(() => api(`/api/plans/${target}/attach-list`, {
+  method: 'POST',
+  body: JSON.stringify({title}),
+}))
 const detach = id => run(() => api(`/api/items/${id}/detach`, {method: 'POST'}))
 const toggleDone = ({id, done}) => run(() => api(`/api/items/${id}/done`, {
   method: 'POST',
@@ -395,7 +399,7 @@ async function createPlan() {
         <PlanList :busy-id="sendingId" :details="details" :open-ids="openIds" :plans="plans"
                   @accept="accept" @archive="archivePlan" @attach="attach" @detach="detach"
                   @draft="createDraft" @open="open" @reject="reject" @toggle="toggle"
-                  @toggle-done="toggleDone">
+                  @attach-list="attachList" @toggle-done="toggleDone">
           <template #chart="{ plan }">
             <GanttChart :color="planColor(plan)" :plan="plan" :zoom="zoom" v-bind="chartData(plan)"
                         @open="open" @span="span"/>

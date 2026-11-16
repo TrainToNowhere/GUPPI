@@ -119,6 +119,31 @@
     --icon-color: var(--data-8);
 }
 
+/* Type marks keep the colour of their entry type, including a ring. */
+.icon-ring--type-TASK {
+    --icon-color: var(--type-task);
+}
+
+.icon-ring--type-APPOINTMENT {
+    --icon-color: var(--type-appointment);
+}
+
+.icon-ring--type-SHOPPING_ITEM {
+    --icon-color: var(--type-shopping);
+}
+
+.icon-ring--type-IDEA {
+    --icon-color: var(--type-idea);
+}
+
+.icon-ring--type-GOAL {
+    --icon-color: var(--type-goal);
+}
+
+.icon-ring--type-NOTE {
+    --icon-color: var(--type-note);
+}
+
 .tile-title {
     min-width: 0;
     color: var(--tile-title-color);

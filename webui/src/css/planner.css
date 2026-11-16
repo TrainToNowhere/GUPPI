@@ -139,6 +139,11 @@
     line-height: var(--lh-snug);
 }
 
+.plan-head.done .plan-head-title {
+    color: var(--text-faint);
+    text-decoration: line-through;
+}
+
 .plan-head-meta {
     font-size: var(--fs-xs);
     color: var(--text-muted);
@@ -157,7 +162,7 @@
 
 .plan-head-ai {
     flex: 0 0 auto;
-    white-space: nowrap;
+    justify-content: center;
 }
 
 .plan-head-ai:disabled {
@@ -226,19 +231,6 @@
     color: var(--text-faint);
     text-decoration: line-through;
     font-weight: 400;
-}
-
-.plan-range {
-    flex: 0 0 auto;
-    font-size: var(--fs-base);
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
-    white-space: nowrap;
-}
-
-.plan-range--none {
-    color: var(--text-faint);
-    font-style: italic;
 }
 
 .plan-action {
@@ -311,8 +303,9 @@
 }
 
 .plan-appointment-icon {
-    flex: 0 0 auto;
-    color: var(--type-appointment);
+    width: 1.25rem;
+    height: 1.25rem;
+    border-width: .0625rem;
 }
 
 /* "+N more appointments": one muted row, same height as the others. */

@@ -3,7 +3,14 @@ import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {openEditor, revealItem, store, t} from '../store.js'
 import {api} from '../api.js'
 import {appointmentSpan, hasTextSelection, isLinkClick, itemMeta} from '../format.js'
+import {usePanelResize} from '../panelResize.js'
 import Icon from '../components/Icon.vue'
+
+// The search panel sits on the right like the chat, so its handle is on the
+// left edge and the width is kept like the chat's.
+const {onPointerDown: onResize} = usePanelResize({
+  key: 'panelWidth', storage: 'guppi.panelWidth', edge: 'left', min: 340,
+})
 
 const query = ref('')
 const results = ref([])
@@ -86,6 +93,8 @@ onUnmounted(() => clearTimeout(timer))
 
 <template>
   <section class="tile tile--shell search-tile">
+    <div :data-tip="t('panel.resize')" class="panel-resizer panel-resizer--left tip tip--right"
+         @mousedown="onResize"></div>
     <div class="tile-head search-tile-head">
       <!-- The header is the whole bar: the state filters on the left, the
            field next to them, how many hits on the right. -->

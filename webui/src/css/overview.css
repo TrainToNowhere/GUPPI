@@ -121,6 +121,16 @@
     text-overflow: ellipsis;
 }
 
+/* Type marks left of a row's text: a small coloured ring around the icon says
+   what the entry is, so the row does not have to spell the type out. */
+.today-card-type {
+    flex: 0 0 auto;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-width: .0625rem;
+    align-self: center;
+}
+
 .today-card-empty {
     color: var(--text-faint);
     font-size: var(--fs-body);
@@ -161,6 +171,12 @@
     display: flex;
     gap: var(--s1);
     flex: 0 0 auto;
+}
+
+.selection-actions .icon-btn {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: 0;
 }
 
 /* Today's appointments use the calendar's rows. A card is much wider than a

@@ -18,6 +18,16 @@ const priorities = [
   {key: 'MEDIUM', ring: 3},
   {key: 'LOW', ring: 1},
 ]
+// The type mark of a row: the same icons the editor and the chat bubbles use.
+const typeIcons = {
+  TASK: 'tasks',
+  IDEA: 'ideas',
+  GOAL: 'goals',
+  SHOPPING_ITEM: 'shopping',
+  NOTE: 'wiki',
+  APPOINTMENT: 'appointments',
+}
+const typeIcon = item => typeIcons[item.type] || 'tasks'
 // "Today" is taken on every load: an overview left open past midnight must
 // not keep counting with yesterday.
 const todayKey = ref(localIso(new Date()).slice(0, 10))
@@ -76,10 +86,6 @@ function taskTime(item) {
 
 function meta(item) {
   return [item.category || '', item.priority ? t(`item.priority.${item.priority}`) : ''].filter(Boolean).join(' · ')
-}
-
-function typeMeta(item) {
-  return [t(`item.type.${item.type}`), item.category || ''].filter(Boolean).join(' · ')
 }
 
 function reminderMeta(item) {
@@ -217,14 +223,27 @@ watch(() => store.dataTick, load)
         <div v-if="data.selection.length" class="today-card-list">
           <div v-for="item in data.selection" :key="item.id" class="today-card-item selection-item"
                @click="open(item, $event)">
+            <span :aria-label="t(`item.type.${item.type}`)" :class="`today-type-${item.type}`"
+                  :data-tip="t(`item.type.${item.type}`)" class="today-card-type tip" role="img">
+              <Icon :name="typeIcon(item)" :size="15"/>
+            </span>
             <div class="today-card-body">
               <div class="today-card-item-title">{{ item.title }}</div>
               <div v-if="reminderMeta(item)" class="today-card-item-meta">{{ reminderMeta(item) }}</div>
             </div>
             <div class="selection-actions" @click.stop>
-              <button class="btn ghost small" @click="remind(item, 'done')">{{ t('selection.done') }}</button>
-              <button class="btn ghost small" @click="remind(item, 'later')">{{ t('selection.later') }}</button>
-              <button class="btn ghost small" @click="remind(item, 'archive')">{{ t('selection.archive') }}</button>
+              <button :aria-label="t('selection.done')" :data-tip="t('selection.done')" class="icon-btn tip"
+                      type="button" @click="remind(item, 'done')">
+                <Icon :size="16" name="check"/>
+              </button>
+              <button :aria-label="t('selection.later')" :data-tip="t('selection.later')" class="icon-btn tip"
+                      type="button" @click="remind(item, 'later')">
+                <Icon :size="16" name="clock"/>
+              </button>
+              <button :aria-label="t('selection.archive')" :data-tip="t('selection.archive')" class="icon-btn tip"
+                      type="button" @click="remind(item, 'archive')">
+                <Icon :size="16" name="archive"/>
+              </button>
             </div>
           </div>
         </div>
@@ -241,9 +260,13 @@ watch(() => store.dataTick, load)
       <div class="tile-body">
         <div v-if="createdToday.length" class="today-card-list">
           <div v-for="item in createdToday" :key="item.id" class="today-card-item" @click="open(item, $event)">
+            <span :aria-label="t(`item.type.${item.type}`)" :class="`today-type-${item.type}`"
+                  :data-tip="t(`item.type.${item.type}`)" class="today-card-type tip" role="img">
+              <Icon :name="typeIcon(item)" :size="15"/>
+            </span>
             <div class="today-card-body">
               <div class="today-card-item-title">{{ item.title }}</div>
-              <div class="today-card-item-meta">{{ typeMeta(item) }}</div>
+              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
             </div>
             <span class="today-card-time">{{ timeOnly(item.created_at) }}</span>
           </div>
@@ -261,9 +284,13 @@ watch(() => store.dataTick, load)
       <div class="tile-body">
         <div v-if="doneToday.length" class="today-card-list">
           <div v-for="item in doneToday" :key="item.id" class="today-card-item" @click="open(item, $event)">
+            <span :aria-label="t(`item.type.${item.type}`)" :class="`today-type-${item.type}`"
+                  :data-tip="t(`item.type.${item.type}`)" class="today-card-type tip" role="img">
+              <Icon :name="typeIcon(item)" :size="15"/>
+            </span>
             <div class="today-card-body">
               <div class="today-card-item-title">{{ item.title }}</div>
-              <div class="today-card-item-meta">{{ typeMeta(item) }}</div>
+              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
             </div>
           </div>
         </div>

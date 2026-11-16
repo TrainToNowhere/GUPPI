@@ -279,10 +279,11 @@
     position: relative;
 }
 
-/* Drag handle on the left edge of the chat tile. */
-.chat-resizer {
+/* Drag handle on the edge of a workspace panel: the chat and the search stand
+   on the right with the handle on their left edge, the backlog on the left
+   with the handle on its right edge. */
+.panel-resizer {
     position: absolute;
-    left: 0;
     top: 0;
     bottom: 0;
     width: .375rem;
@@ -290,17 +291,25 @@
     z-index: 5;
 }
 
-.chat-resizer:hover {
+.panel-resizer--left {
+    left: 0;
+}
+
+.panel-resizer--right {
+    right: 0;
+}
+
+.panel-resizer:hover {
     background: var(--accent-strong);
     opacity: .5;
 }
 
-body.resizing-chat {
+body.resizing-panel {
     cursor: col-resize;
     user-select: none;
 }
 
-body.resizing-chat * {
+body.resizing-panel * {
     cursor: col-resize !important;
 }
 

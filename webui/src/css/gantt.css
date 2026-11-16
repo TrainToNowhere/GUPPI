@@ -81,10 +81,26 @@
     color: var(--text);
 }
 
+/* The day view: one tint per 24 h block, in the header and behind the rows. */
+.gantt-head-cell--day {
+    background: color-mix(in srgb, var(--day-tone) 22%, transparent);
+}
+
 /* --- Body: grid lines, weekend shading, today --- */
 .gantt-body {
     position: relative;
     background-size: calc(100% / var(--gantt-cols)) 100%;
+}
+
+.gantt-dayband {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% * var(--i) / var(--gantt-cols));
+    width: calc(100% * var(--n) / var(--gantt-cols));
+    background: color-mix(in srgb, var(--day-tone) 12%, transparent);
+    border-left: var(--border-w) solid color-mix(in srgb, var(--day-tone) 45%, transparent);
+    pointer-events: none;
 }
 
 .gantt-shade,

@@ -86,23 +86,16 @@ button:disabled .spinner {
 }
 
 /* --- Tooltips ---
-   Any element with .tip shows its data-tip on hover and focus, below it by
-   default; .tip--right aligns it to the right edge, .tip--up puts it above
-   (for controls at the bottom of the window).
-
-   :where() keeps the positioning context at zero specificity: an element that
-   is positioned on purpose (a resizer, an archive button) keeps its own
-   `position`, everything else becomes the anchor for its tooltip. */
-:where(.tip) {
-    position: relative;
-}
-
-.tip::after {
-    content: attr(data-tip);
-    position: absolute;
-    top: calc(100% + .375rem);
+   Any element with .tip and data-tip shows its tooltip on hover and focus.
+   The bubble is one fixed layer on <body> (tooltip.js), not a pseudo-element:
+   a scroll container would clip the latter. .tip--right aligns it to the
+   element's right edge, .tip--up puts it above (bottom controls). */
+.app-tooltip {
+    position: fixed;
+    top: 0;
     left: 0;
-    z-index: 80;
+    z-index: 800;
+    max-width: min(24rem, calc(100vw - 1rem));
     padding: .3125rem .5625rem;
     border: var(--border-w) solid var(--border);
     border-radius: var(--r-sm);
@@ -111,25 +104,14 @@ button:disabled .spinner {
     box-shadow: var(--shadow-sm);
     font-size: var(--fs-base);
     line-height: 1.3;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition: opacity var(--dur-fast) var(--ease);
 }
 
-.tip:hover::after,
-.tip:focus-within::after {
+.app-tooltip.is-visible {
     opacity: 1;
     visibility: visible;
-}
-
-.tip--right::after {
-    left: auto;
-    right: 0;
-}
-
-.tip--up::after {
-    top: auto;
-    bottom: calc(100% + .375rem);
 }

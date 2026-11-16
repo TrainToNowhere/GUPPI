@@ -1,9 +1,9 @@
 <script setup>
 import {nextTick, ref} from 'vue'
 import {t} from '../store'
-import {asDate, locale, timeOnly} from '../format'
+import {asDate, locale} from '../format'
 import {planRows} from '../planOrder'
-import {ENTRY_MIME, UNPLANNABLE_MIME} from '../groupDrag'
+import {ENTRY_MIME, SHOPPING_LIST_MIME, UNPLANNABLE_MIME} from '../groupDrag'
 import Icon from './Icon.vue'
 
 // The middle column of the planner: every plan is a collapsible group that
@@ -19,7 +19,7 @@ const props = defineProps({
   // The plan a draft request is being sent for (before the server answers).
   busyId: {type: Number, default: null},
 })
-const emit = defineEmits(['toggle', 'attach', 'draft', 'archive', 'toggleDone', 'detach', 'accept', 'reject', 'open'])
+const emit = defineEmits(['toggle', 'attach', 'attachList', 'draft', 'archive', 'toggleDone', 'detach', 'accept', 'reject', 'open'])
 
 const detailOf = plan => props.details[plan.id] || {}
 const rowsFor = plan => planRows(
@@ -37,6 +37,7 @@ const isOpen = plan => props.openIds.includes(plan.id)
 // A draft runs whether the group is open or not, so the head says so either way.
 const isBusy = plan => plan.id === props.busyId || draftingOf(plan)
 const hasFailed = plan => failedOf(plan)
+const draftLabel = plan => hasFailed(plan) ? t('planner.draft.retry') : t('planner.draft.create')
 
 function short(iso) {
   const date = asDate(iso)
@@ -52,17 +53,8 @@ function range(item) {
   return start && start !== due ? `${start}–${due}` : due
 }
 
-// Compact time of an appointment: "05.01. 10:00–11:00" (the end only when it is
-// on the same day), "05.01." for an all-day one.
-function when(item) {
-  const day = short(item.start_at)
-  if (item.all_day) return day
-  const end = item.end_at && short(item.end_at) === day ? `–${timeOnly(item.end_at)}` : ''
-  return `${day} ${timeOnly(item.start_at)}${end}`
-}
-
 function appointmentName(item) {
-  return `${t('planner.appointment')}: ${item.title}, ${when(item)}`
+  return `${t('planner.appointment')}: ${item.title}`
 }
 
 function planMeta(plan) {
@@ -84,10 +76,15 @@ function carriesEntry(event) {
   return types.includes(ENTRY_MIME) && !types.includes(UNPLANNABLE_MIME)
 }
 
+// A whole shopping list, dragged by its group header in the shopping page.
+function carriesShoppingList(event) {
+  return Array.from(event.dataTransfer?.types || []).includes(SHOPPING_LIST_MIME)
+}
+
 function dragOver(plan, event) {
-  if (!carriesEntry(event)) return
+  if (!carriesEntry(event) && !carriesShoppingList(event)) return
   event.preventDefault() // marks the group as a drop target
-  event.dataTransfer.dropEffect = 'move'
+  event.dataTransfer.dropEffect = 'copy'
   dropId.value = plan.id
 }
 
@@ -97,16 +94,21 @@ function dragLeave(plan, event) {
 }
 
 function drop(plan, event) {
-  if (!carriesEntry(event)) return
+  const list = carriesShoppingList(event)
+  if (!list && !carriesEntry(event)) return
   event.preventDefault()
   dropId.value = null
-  let entry = null
   try {
-    entry = JSON.parse(event.dataTransfer.getData(ENTRY_MIME))
+    if (list) {
+      const payload = JSON.parse(event.dataTransfer.getData(SHOPPING_LIST_MIME))
+      if (payload?.title) emit('attachList', {planId: plan.id, title: payload.title})
+      return
+    }
+    const entry = JSON.parse(event.dataTransfer.getData(ENTRY_MIME))
+    if (entry?.id != null) emit('attach', {planId: plan.id, itemId: entry.id})
   } catch {
-    return
+    // A drag from another window carries no readable payload here.
   }
-  if (entry?.id != null) emit('attach', {planId: plan.id, itemId: entry.id})
 }
 
 // --- Remove a plan (archive) after asking ------------------------------------
@@ -139,7 +141,8 @@ function confirmArchive() {
       <div :class="{ 'drop-target': dropId === plan.id }" :data-plan-id="plan.id" class="group-list plan-group"
            role="listitem" @dragleave="dragLeave(plan, $event)" @dragover="dragOver(plan, $event)"
            @drop="drop(plan, $event)">
-        <div :class="{ open: isOpen(plan) }" class="group-head plan-head" @click="emit('toggle', plan.id)">
+        <div :class="{ open: isOpen(plan), done: plan.done }" class="group-head plan-head"
+             @click="emit('toggle', plan.id)">
           <button :aria-expanded="isOpen(plan)" class="plan-head-toggle" type="button">
             <span :data-tip="plan.title" class="plan-head-title tip">{{ plan.title }}</span>
             <span v-if="draftingOf(plan)" aria-live="polite" class="plan-head-meta" role="status">
@@ -153,11 +156,11 @@ function confirmArchive() {
           </button>
           <span v-if="isOpen(plan)" :data-tip="t('planner.open_steps', { count: openSteps(plan) })"
                 class="group-badge tip">{{ openSteps(plan) }}</span>
-          <button :aria-busy="isBusy(plan)" :disabled="isBusy(plan)" class="btn secondary small plan-head-ai"
-                  type="button" @click.stop="emit('draft', plan.id)">
-            <span v-if="isBusy(plan)" class="spinner"></span>{{
-              hasFailed(plan) ? t('planner.draft.retry') : t('planner.draft.create')
-            }}
+          <button :aria-busy="isBusy(plan)" :aria-label="draftLabel(plan)" :data-tip="draftLabel(plan)"
+                  :disabled="isBusy(plan)" class="btn secondary small plan-head-ai tip" type="button"
+                  @click.stop="emit('draft', plan.id)">
+            <span v-if="isBusy(plan)" class="spinner"></span>
+            <Icon v-else :size="16" name="ai"/>
           </button>
           <span :data-tip="t('planner.archive')" class="tip tip--right plan-action">
             <button :aria-label="`${t('planner.archive')}: ${plan.title}`" class="icon-btn" type="button"
@@ -176,11 +179,12 @@ function confirmArchive() {
                  dropped on it attaches to the plan. -->
             <div v-if="row.kind === 'appointment'" :data-appointment-id="row.id"
                  class="planner-row plan-row plan-row--appointment" role="listitem" @click="emit('open', row.id)">
-              <Icon :size="14" class="plan-appointment-icon" name="calendar"/>
+              <span class="plan-appointment-icon icon-ring icon-ring--type-APPOINTMENT">
+                <Icon :size="12" name="calendar"/>
+              </span>
               <button :aria-label="appointmentName(row.item)" :data-tip="row.item.title" class="plan-title tip"
                       type="button">{{ row.item.title }}
               </button>
-              <span class="plan-range">{{ when(row.item) }}</span>
             </div>
             <div v-else-if="row.kind === 'more'" class="planner-row plan-row plan-row--more" role="listitem">
               <span class="plan-title plan-title--static">{{
@@ -194,8 +198,6 @@ function confirmArchive() {
               <span :class="{ milestone: row.item.is_milestone, tip: row.item.is_milestone }"
                     :data-tip="t('planner.milestone')" class="plan-marker"></span>
               <button class="plan-title" type="button" @click="emit('open', row.id)">{{ row.item.title }}</button>
-              <span v-if="range(row.item)" class="plan-range">{{ range(row.item) }}</span>
-              <span v-else class="plan-range plan-range--none">{{ t('planner.no_period') }}</span>
               <span :data-tip="t('planner.remove')" class="tip tip--right plan-action">
                 <button :aria-label="t('planner.remove')" class="icon-btn" type="button"
                         @click="emit('detach', row.id)">

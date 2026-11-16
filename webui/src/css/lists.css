@@ -226,10 +226,12 @@
 }
 
 .checkbox:checked::after {
-    content: '✓';
-    color: var(--text-on-accent);
-    font-size: var(--fs-2xs);
-    line-height: 1;
+    content: '';
+    width: .75rem;
+    height: .75rem;
+    background: var(--text-on-accent);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .priority {

@@ -14,6 +14,9 @@ export const ENTRY_MIME = 'application/x-guppi-entry'
 // plan itself, a done entry, a wiki note. A drop target can only read the
 // types of a drag while it hovers, not its data — so this is a type.
 export const UNPLANNABLE_MIME = 'application/x-guppi-unplannable'
+// A whole shopping list, dragged by its group header: only the list name
+// travels, the plan gets one step named after it.
+export const SHOPPING_LIST_MIME = 'application/x-guppi-shopping-list'
 
 export function isPlannable(item) {
     return item.type !== 'NOTE' && !item.done && item.parent_id == null && !item.plan_kind

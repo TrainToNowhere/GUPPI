@@ -414,7 +414,10 @@ async function convert() {
       </button>
     </div>
     <div v-else-if="isIdea" class="item-detail-foot">
-      <button class="btn ghost small" @click="convert">→ {{ t('ideas.to_task') }}</button>
+      <button class="btn ghost small" @click="convert">
+        <Icon :size="14" name="tasks"/>
+        {{ t('ideas.to_task') }}
+      </button>
     </div>
   </div>
 </template>

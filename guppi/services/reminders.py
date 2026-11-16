@@ -1,5 +1,8 @@
 """Desktop reminders for appointments and due tasks (Phase 1 core feature).
 
+Plan tasks have a span: they also announce its start, next to the due date
+that ends it.
+
 Pure DB logic here (query + mark), so it is unit-testable; the notification
 itself is a thin wrapper that degrades gracefully when desktop-notifier is
 not installed. Notification text is plain text, never Markdown (lesson #7).
@@ -107,6 +110,40 @@ def due_for_reminder(now: datetime | None = None) -> list[Item]:
     return [item for item, _lead in due_with_leads(now)]
 
 
+def due_for_start(now: datetime | None = None) -> list[Item]:
+    """Plan tasks whose period starts now and that have not been announced yet.
+
+    A step in a plan has a span, not just a due date; the overview's reminder
+    loop announces both ends. The start is announced while the step is running
+    (before its due date) and never after the end. `reminded_at` doubles as the
+    mark for the start: once it is at or after `start_at`, the start is done.
+    """
+    now = now or datetime.now()
+    with session() as s:
+        rows = list(
+            s.scalars(
+                select(Item).where(
+                    Item.archived_at.is_(None),
+                    Item.done.is_(False),
+                    Item.type == ItemType.TASK,
+                    Item.parent_id.is_not(None),
+                    Item.start_at.is_not(None),
+                    Item.due_at.is_not(None),
+                    Item.start_at < Item.due_at,
+                    Item.start_at <= now,
+                    Item.due_at > now,
+                    or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),
+                )
+            ).all()
+        )
+    return [
+        item
+        for item in rows
+        if not recurrence.is_exception(item)
+        and (item.reminded_at is None or item.reminded_at < item.start_at)
+    ]
+
+
 def mark_reminded(item_ids: list[int], now: datetime | None = None) -> None:
     now = now or datetime.now()
     with session() as s:
@@ -124,19 +161,23 @@ def lead_label(minutes: int) -> str:
     return t("reminder.lead.hours_minutes", h=hours, n=rest)
 
 
-def message_for(item: Item, lead: int = 0) -> tuple[str, str]:
+def message_for(item: Item, lead: int = 0, at_start: bool = False) -> tuple[str, str]:
     """(title, body) for the notification — plain text only.
 
     With several reminder times the same banner arrives more than once, so the
     body says which one it is: "in 1 h" and "in 15 min" for the same
-    appointment are different messages, not a repeat.
+    appointment are different messages, not a repeat. A plan task's start says
+    so; its due date is the end of its period.
     """
+    if at_start:
+        return t("reminder.task.start.title"), item.title
     prefix = f"{lead_label(lead)} · " if lead else ""
     if item.type == ItemType.APPOINTMENT:
         return t("reminder.appointment.title"), prefix + t(
             "reminder.appointment.body", time=item.due_at.strftime("%H:%M"), title=item.title
         )
-    return t("reminder.task.title"), prefix + item.title
+    title = t("reminder.task.end.title") if item.parent_id is not None else t("reminder.task.title")
+    return title, prefix + item.title
 
 
 async def notify(title: str, body: str) -> bool:
@@ -158,10 +199,20 @@ async def notify(title: str, body: str) -> bool:
 
 async def fire_due(now: datetime | None = None) -> int:
     """Send all due reminders and mark them. Returns how many fired."""
+    now = now or datetime.now()
     due = due_with_leads(now)
     for item, lead in due:
         title, body = message_for(item, lead)
         await notify(title, body)
     if due:
         mark_reminded([item.id for item, _lead in due], now)
-    return len(due)
+    # The start comes after the due reminders: when both fall into the same
+    # tick, the end is the one worth a banner, and the start is then already
+    # covered by `reminded_at`.
+    starting = due_for_start(now)
+    for item in starting:
+        title, body = message_for(item, at_start=True)
+        await notify(title, body)
+    if starting:
+        mark_reminded([item.id for item in starting], now)
+    return len(due) + len(starting)

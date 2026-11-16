@@ -257,8 +257,10 @@ function copyText() {
   <div v-for="entry in created" :key="`created-${entry.id}`" class="turn">
     <div class="bubble bubble-entry" @click="onEntryClick(entry, $event)">
       <div class="bubble-entry-body">
-        <Icon :name="typeIcons[entry.type] || 'tasks'" :size="17"/>
-        <span class="bubble-entry-type">{{ t(`item.type.${entry.type}`) }}</span>
+        <span :aria-label="t(`item.type.${entry.type}`)" :class="`icon-ring--type-${entry.type}`"
+              :data-tip="t(`item.type.${entry.type}`)" class="bubble-entry-icon icon-ring tip" role="img">
+          <Icon :name="typeIcons[entry.type] || 'tasks'" :size="17"/>
+        </span>
         <span class="bubble-entry-title">{{ entry.title }}</span>
       </div>
       <div class="bubble-footer">

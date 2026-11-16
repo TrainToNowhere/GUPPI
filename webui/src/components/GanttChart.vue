@@ -49,16 +49,35 @@ const axis = computed(() => buildAxis(props.plan?.start_at, props.plan?.due_at, 
 const snap = computed(() => snapOf(props.zoom))
 const unit = computed(() => unitOf(props.zoom))
 
+// The day view is a run of 24 hourly columns per day. Each day gets a tone of
+// its own, so the eye can tell the 24 h blocks apart without counting hours.
+const dayBands = computed(() => {
+  if (props.zoom !== 'day') return []
+  const bands = []
+  for (let index = 0; index < axis.value.cols.length; index++) {
+    const key = axis.value.cols[index].toDateString()
+    const last = bands.at(-1)
+    if (last?.key === key) last.end = index + 1
+    else bands.push({key, start: index, end: index + 1, tone: (bands.length % 8) + 1})
+  }
+  return bands
+})
+
 const columns = computed(() => {
   const label = makeLabeler(props.zoom, locale())
   const shaded = props.zoom === 'week' || props.zoom === 'month'
   const full = new Intl.DateTimeFormat(locale(), {dateStyle: 'full'})
+  const toneAt = new Map()
+  for (const band of dayBands.value) {
+    for (let index = band.start; index < band.end; index++) toneAt.set(index, band.tone)
+  }
   return axis.value.cols.map((date, index) => ({
     key: index,
     label: label(date),
     title: props.zoom === 'day' ? dateTime(toIsoLocal(date)) : full.format(date),
     weekend: shaded && isWeekend(date),
     weekStart: shaded && isWeekStart(date),
+    tone: toneAt.get(index) || null,
   }))
 })
 
@@ -127,8 +146,8 @@ function rowOf(source, index) {
     appointment: false,
     suggestion,
     milestone,
-    start: parseLocal(item.start_at),
-    due: parseLocal(item.due_at),
+    start,
+    due,
     edges: edgesOf(start, due, milestone),
   }
 }
@@ -154,6 +173,7 @@ const bars = computed(() => rows.value.map((row) => {
   const out = outStart || outEnd
   if (row.appointment) {
     const timed = !row.item.all_day && right <= left
+    const label = appointmentLabel(row.item)
     return {
       key: row.key,
       row,
@@ -162,13 +182,21 @@ const bars = computed(() => rows.value.map((row) => {
       // No end: only the start is known, the CSS min-width makes it a marker.
       style: {'--l': left, '--w': Math.max(right - left, 0)},
       classes: {'gantt-bar--appointment': true, 'gantt-bar--marker': timed},
-      title: '',
-      label: appointmentLabel(row.item),
+      label,
+      tip: label,
     }
   }
   const dragging = drag.value?.row.key === row.key && drag.value.moved
-  const title = [row.suggestion ? t('gantt.suggestion') : '', out ? t('gantt.out_of_range') : '']
-      .filter(Boolean).join(' – ')
+  const notes = [row.suggestion ? t('gantt.suggestion') : '', out ? t('gantt.out_of_range') : '']
+      .filter(Boolean)
+  // The tooltip names the entry's own dates, not the bar edges derived for a
+  // row that only has a due date.
+  const from = row.start || (row.due ? null : start)
+  const to = row.due || (row.start ? null : end)
+  const period = row.milestone || !from || !to || sameMoment(from, to)
+      ? dateTime(toIsoLocal(from || to))
+      : `${dateTime(toIsoLocal(from))} – ${dateTime(toIsoLocal(to))}`
+  const label = `${row.item.title}, ${period}`
   return {
     key: row.key,
     row,
@@ -184,8 +212,8 @@ const bars = computed(() => rows.value.map((row) => {
       'gantt-bar--out-end': outEnd,
       'gantt-bar--dragging': dragging,
     },
-    title,
-    label: `${row.item.title}, ${dateTime(toIsoLocal(start))}${row.milestone ? '' : ` – ${dateTime(toIsoLocal(end))}`}`,
+    label,
+    tip: [label, ...notes].join(' – '),
   }
 }))
 
@@ -329,13 +357,21 @@ onBeforeUnmount(() => {
           <div
               v-for="col in columns"
               :key="col.key"
-              :class="{'gantt-head-cell--weekend': col.weekend, 'gantt-head-cell--week': col.weekStart}"
+              :class="{'gantt-head-cell--weekend': col.weekend, 'gantt-head-cell--week': col.weekStart, 'gantt-head-cell--day': col.tone}"
               :data-tip="col.title"
+              :style="col.tone ? {'--day-tone': `var(--data-${col.tone})`} : null"
               class="gantt-head-cell tip"
           >{{ col.label }}
           </div>
         </div>
         <div class="gantt-body">
+          <div
+              v-for="band in dayBands"
+              :key="`band-${band.key}`"
+              :style="{'--i': band.start, '--n': band.end - band.start, '--day-tone': `var(--data-${band.tone})`}"
+              aria-hidden="true"
+              class="gantt-dayband"
+          ></div>
           <template v-for="col in columns" :key="col.key">
             <div v-if="col.weekend" :style="{'--i': col.key}" class="gantt-shade"></div>
             <div v-if="col.weekStart" :style="{'--i': col.key}" class="gantt-weekline"></div>
@@ -352,8 +388,9 @@ onBeforeUnmount(() => {
                 v-if="bar.visible && bar.row.appointment"
                 :aria-label="bar.label"
                 :class="bar.classes"
+                :data-tip="bar.tip"
                 :style="bar.style"
-                class="gantt-bar"
+                class="gantt-bar tip"
                 role="button"
                 tabindex="0"
                 @click="emit('open', bar.row.item.id)"
@@ -362,10 +399,10 @@ onBeforeUnmount(() => {
             <div
                 v-else-if="bar.visible"
                 :aria-label="bar.label"
-                :class="[bar.classes, { tip: !!bar.title }]"
-                :data-tip="bar.title"
+                :class="bar.classes"
+                :data-tip="bar.tip"
                 :style="bar.style"
-                class="gantt-bar"
+                class="gantt-bar tip"
                 role="button"
                 tabindex="0"
                 @keydown="onKey($event, bar)"

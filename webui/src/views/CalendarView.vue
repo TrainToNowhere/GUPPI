@@ -140,10 +140,12 @@ watch(() => store.monthStart, load)
       <div class="week-toolbar">
         <div class="week-nav">
           <button :aria-label="t('month.previous')" :data-tip="t('month.previous')" class="btn secondary small tip"
-                  @click="shift(-1)">‹
+                  @click="shift(-1)">
+            <Icon :size="18" name="chevronLeft"/>
           </button>
           <button :aria-label="t('month.next')" :data-tip="t('month.next')" class="btn secondary small tip"
-                  @click="shift(1)">›
+                  @click="shift(1)">
+            <Icon :size="18" name="chevronRight"/>
           </button>
         </div>
         <button class="btn ghost small month-today" @click="goToday">{{ t('month.this') }}</button>

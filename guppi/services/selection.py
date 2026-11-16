@@ -56,22 +56,28 @@ def candidates(now: datetime | None = None) -> list[Item]:
     return rows
 
 
-def current_with_age(now: datetime | None = None, limit: int = DEFAULT_LIMIT) -> list[tuple[Item, int | None]]:
+def current_with_age(
+    now: datetime | None = None, limit: int | None = DEFAULT_LIMIT
+) -> list[tuple[Item, int | None]]:
     """The reminders of this day, each with the weeks it has been open — or
     None for an entry of the daily pick, which has no age to show.
 
     Old undated entries come first, then the pick. Each picked entry gets a
     stable daily rank, so the set does not reshuffle when one of its entries
     is ticked off. The next candidate takes the empty slot; the others stay
-    exactly where they were.
+    exactly where they were. Without a limit every candidate is shown.
     """
     now = now or datetime.now()
     old = resurface.due(now, limit=limit)
     aged = [(item, open_weeks(item, now)) for item in old]
     taken = {item.id for item in old}
     rows = [item for item in candidates(now) if item.id not in taken]
+    if not rows:
+        return aged
+    if limit is None:
+        return aged + [(item, None) for item in rows]
     room = limit - len(old)
-    if room <= 0 or not rows:
+    if room <= 0:
         return aged
     if len(rows) > room:
         seed = now.toordinal()
@@ -86,7 +92,7 @@ def current_with_age(now: datetime | None = None, limit: int = DEFAULT_LIMIT) ->
     return aged + [(item, None) for item in rows]
 
 
-def current(now: datetime | None = None, limit: int = DEFAULT_LIMIT) -> list[Item]:
+def current(now: datetime | None = None, limit: int | None = DEFAULT_LIMIT) -> list[Item]:
     """The reminders of this day: old undated entries first, then the pick."""
     return [item for item, _weeks in current_with_age(now, limit)]
 

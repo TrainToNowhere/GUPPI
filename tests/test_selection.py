@@ -151,6 +151,16 @@ def test_the_api_answers_with_the_selection():
     assert data["rotates_in"] == selection.ROTATION_MINUTES
 
 
+def test_the_api_lists_every_reminder():
+    for index in range(selection.DEFAULT_LIMIT + 5):
+        _make(f"Aufgabe {index}")
+
+    with TestClient(create_app()) as client:
+        data = client.get("/api/selection").json()
+
+    assert len(data["items"]) == selection.DEFAULT_LIMIT + 5
+
+
 def test_the_api_takes_the_three_answers():
     item = _make("Aufgabe")
 

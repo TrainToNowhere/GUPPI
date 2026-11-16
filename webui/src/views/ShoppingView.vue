@@ -14,7 +14,7 @@ import {
 import {api} from '../api'
 import {badgeCount, dateTime, hasTextSelection, isLinkClick} from '../format'
 import Icon from '../components/Icon.vue'
-import {useGroupDrag} from '../groupDrag'
+import {SHOPPING_LIST_MIME, useGroupDrag} from '../groupDrag'
 
 const items = ref([])
 const counts = ref({open: 0, today: 0, done: 0, all: 0})
@@ -60,6 +60,14 @@ const drag = useGroupDrag({
   accepts: () => true,
 })
 
+// The group header is the whole list: dragging it into the planner puts one
+// step named after the list (its category) there.
+function startList(name, event) {
+  event.dataTransfer.effectAllowed = 'copy'
+  event.dataTransfer.setData('text/plain', name)
+  event.dataTransfer.setData(SHOPPING_LIST_MIME, JSON.stringify({title: name}))
+}
+
 function setFilter(key) {
   store.filters.SHOPPING_ITEM = key
 }
@@ -101,7 +109,8 @@ watch(() => store.dataTick, load)
         <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
              class="group-list" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
              @drop="drag.drop(name, $event)">
-          <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="group-head" @click="toggleGroup(name)">
+          <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="group-head" draggable="true"
+               @click="toggleGroup(name)" @dragstart="startList(name, $event)">
             <h3>{{ name }}</h3><span class="group-badge">{{ badgeCount(list.filter(i => !i.done).length) }}</span>
             <span :style="{ transform: isCollapsed('SHOPPING_ITEM', name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
                 :size="18" name="chevron"/></span>

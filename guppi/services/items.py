@@ -230,7 +230,10 @@ def update(item_id: int, **fields) -> Item | None:
 
 
 def set_done(item_id: int, done: bool) -> Item | None:
-    return update(item_id, done=done, done_at=datetime.now() if done else None)
+    item = update(item_id, done=done, done_at=datetime.now() if done else None)
+    if item is not None:
+        planner.sync_done(item_id)
+    return item
 
 
 def archive(item_id: int) -> Item | None:

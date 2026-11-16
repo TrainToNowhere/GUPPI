@@ -18,22 +18,22 @@ MIN_AGE_DAYS = 21
 DEFAULT_LIMIT = 3
 
 
-def due(now: datetime | None = None, limit: int = DEFAULT_LIMIT) -> list[Item]:
+def due(now: datetime | None = None, limit: int | None = DEFAULT_LIMIT) -> list[Item]:
     now = now or datetime.now()
     cutoff = now - timedelta(days=MIN_AGE_DAYS)
-    with session() as s:
-        return list(
-            s.scalars(
-                select(Item)
-                .where(
-                    Item.archived_at.is_(None),
-                    Item.done.is_(False),
-                    Item.due_at.is_(None),
-                    Item.type.in_([ItemType.TASK, ItemType.IDEA, ItemType.GOAL]),
-                    Item.created_at <= cutoff,
-                    or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),
-                )
-                .order_by(Item.created_at)
-                .limit(limit)
-            ).all()
+    statement = (
+        select(Item)
+        .where(
+            Item.archived_at.is_(None),
+            Item.done.is_(False),
+            Item.due_at.is_(None),
+            Item.type.in_([ItemType.TASK, ItemType.IDEA, ItemType.GOAL]),
+            Item.created_at <= cutoff,
+            or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),
         )
+        .order_by(Item.created_at)
+    )
+    if limit is not None:
+        statement = statement.limit(limit)
+    with session() as s:
+        return list(s.scalars(statement).all())

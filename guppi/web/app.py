@@ -119,6 +119,10 @@ class PlanAttachIn(BaseModel):
     item_id: int
 
 
+class PlanAttachListIn(BaseModel):
+    title: str = Field(max_length=500)
+
+
 class OccurrencePatch(ItemPatch):
     occurrence_at: str
 
@@ -707,6 +711,14 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         except planner.PlannerError as error:
             raise HTTPException(400, str(error)) from error
 
+    @app.post("/api/plans/{plan_id}/attach-list")
+    def attach_shopping_list(plan_id: int, payload: PlanAttachListIn):
+        _plan_or_404(plan_id)
+        try:
+            return serializers.item(planner.attach_shopping_list(plan_id, payload.title))
+        except planner.PlannerError as error:
+            raise HTTPException(400, str(error)) from error
+
     @app.post("/api/plans/{plan_id}/draft", status_code=202)
     def draft_plan(plan_id: int):
         _plan_or_404(plan_id)
@@ -781,7 +793,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     def current_selection():
         """The reminders on the overview: old undated entries first, then the
         day's pick of open tasks, ideas and goals, which turns once a day."""
-        rows = selection.current_with_age()
+        rows = selection.current_with_age(limit=None)
         return {
             "items": [{**serializers.item(item), "open_weeks": weeks} for item, weeks in rows],
             "rotates_in": selection.ROTATION_MINUTES,

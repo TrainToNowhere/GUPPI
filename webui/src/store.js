@@ -25,8 +25,10 @@ export const store = reactive({
     // The category list tasks, ideas, goals and notes are filed under.
     categories: [],
     chatOpen: false,
-    chatWidth: 0,
     searchOpen: false,
+    // One width for the side panels (chat, search, backlog): dragging any of
+    // them sets the same width for the others, so they never differ.
+    panelWidth: 0,
     focusItemId: null,
     // The editor has its own window, like the chat and the search: the list
     // stays a list, the entry is shown next to it.

@@ -183,12 +183,10 @@
     overflow-wrap: anywhere;
 }
 
-.bubble-entry-type {
-    flex: 0 0 auto;
-    color: var(--text-faint);
-    font-size: var(--fs-xs);
-    letter-spacing: .04em;
-    text-transform: uppercase;
+.bubble-entry-icon {
+    width: 1.65rem;
+    height: 1.65rem;
+    border-width: .0625rem;
 }
 
 .bubble-entry-title {
@@ -198,9 +196,7 @@
 
 .bubble-entry .bubble-footer {
     position: static;
-    margin-top: var(--s2);
     padding-top: var(--s2);
-    border-top: var(--border-w) solid var(--border-soft);
 }
 
 .chat-composer {
@@ -402,18 +398,8 @@ button.context-badge-name:hover {
 /* --- Composer tools ---
    Below the input: the automatic screen capture (meeting mode only) on the
    left; on the right the tray behind the plus button and the main action. */
-.chat-composer .tip {
-    position: relative;
-}
-
 .chat-composer span.tip {
     display: inline-flex;
-}
-
-/* A clicked button keeps its focus; its tooltip should not stay with it. */
-.chat-composer .tip:not(:hover):not(:focus-visible):not(:has(:focus-visible))::after {
-    opacity: 0;
-    visibility: hidden;
 }
 
 .auto-screen {

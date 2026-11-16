@@ -154,9 +154,9 @@
     --grid-gap-xs: var(--s2); /* gap between two values */
     --grid-gap-sm: var(--s4); /* gap within a row */
     --grid-gap: var(--s6); /* gap between the columns */
-    --list: max(22rem, var(--size-20)); /* list on the left in list views; never narrower than its filters */
-    --chat-track: var(--size-25); /* chat panel as tile */
-    --search-track: var(--size-25); /* search panel as tile */
+    --list: var(--size-20); /* backlog/list panel on the left (draggable) */
+    --chat-track: var(--size-20); /* chat panel as tile (draggable) */
+    --search-track: var(--size-20); /* search panel as tile (draggable) */
     --sidebar: 3.125rem; /* sidebar */
 
     /* --- Grid: surface padding ------------------------------ */

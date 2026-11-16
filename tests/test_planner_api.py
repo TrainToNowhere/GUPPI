@@ -123,6 +123,17 @@ def test_attach_draft_archive_over_http():
     assert client.post(f"/api/plans/{plan['id']}/entries", json={"title": "x"}).status_code in (404, 405)
 
 
+def test_attach_a_whole_shopping_list_over_http():
+    client = _client()
+    plan = _plan(client)
+
+    response = client.post(f"/api/plans/{plan['id']}/attach-list", json={"title": "Baumarkt"})
+    assert response.status_code == 200
+    step = response.json()
+    assert step["title"] == "Baumarkt" and step["parent_id"] == plan["id"]
+    assert client.post(f"/api/plans/{plan['id']}/attach-list", json={"title": "  "}).status_code == 400
+
+
 def test_attach_refusals():
     client = _client()
     plan, other = _plan(client), _plan(client)

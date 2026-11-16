@@ -12,9 +12,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from guppi.db.models import ItemType
+from guppi.db.models import ItemType, PlanKind
+from guppi.i18n import t
 from guppi.services import items as items_service
-from guppi.services import reminders
+from guppi.services import planner, reminders
 from guppi.services import settings as settings_service
 
 DUE = datetime(2026, 7, 29, 14, 0)
@@ -95,6 +96,21 @@ def test_tasks_are_reminded_on_the_same_schedule():
     assert not reminders.due_for_reminder(DUE - timedelta(minutes=31))
 
 
+def test_a_plan_task_is_reminded_when_its_period_starts():
+    settings_service.set("reminder_leads", "15, 0")
+    plan = planner.create_plan("Tag", PlanKind.DAY, DUE, DUE + timedelta(hours=3))
+    task = items_service.create(type=ItemType.TASK, title="Packen")
+    planner.attach(plan.id, task.id)
+    planner.update_item(task.id, start_at=DUE, due_at=DUE + timedelta(hours=2))
+
+    assert reminders.due_for_start(DUE - timedelta(minutes=1)) == []
+    assert [item.id for item in reminders.due_for_start(DUE)] == [task.id]
+
+    reminders.mark_reminded([task.id], DUE)
+    assert reminders.due_for_start(DUE + timedelta(minutes=1)) == []
+    assert reminders.due_for_start(DUE + timedelta(hours=2)) == []  # after the end
+
+
 def test_a_done_or_snoozed_entry_is_left_alone():
     settings_service.set("reminder_leads", "15, 0")
     done = _appointment()
@@ -106,6 +122,19 @@ def test_a_done_or_snoozed_entry_is_left_alone():
 
 
 # --- what the notification says --------------------------------------------
+
+
+def test_a_plan_task_names_the_start_and_end_of_its_period():
+    plan = planner.create_plan("Tag", PlanKind.DAY, DUE, DUE + timedelta(hours=3))
+    task = items_service.create(type=ItemType.TASK, title="Packen")
+    planner.attach(plan.id, task.id)
+    planner.update_item(task.id, start_at=DUE, due_at=DUE + timedelta(hours=2))
+
+    title, body = reminders.message_for(items_service.get(task.id), at_start=True)
+    assert title == t("reminder.task.start.title") and body == "Packen"
+
+    title, body = reminders.message_for(items_service.get(task.id))
+    assert title == t("reminder.task.end.title") and body == "Packen"
 
 
 def test_an_early_reminder_says_how_early_it_is():

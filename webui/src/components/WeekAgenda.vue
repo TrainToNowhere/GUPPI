@@ -3,6 +3,7 @@ import {computed} from 'vue'
 import {store, t} from '../store'
 import {asDate, dateOnly, weekdayShort} from '../format'
 import AppointmentRow from './AppointmentRow.vue'
+import Icon from './Icon.vue'
 
 // One week of the month calendar: seven day columns with their appointments.
 // The calendar page loads the whole month once and hands every row its days
@@ -53,10 +54,11 @@ function bucket(d) {
         <div v-for="item in bucket(d).allday" :key="item.occurrence_id || `${item.id}:${item.due_at}`"
              :class="{ focused: store.focusItemId === item.id }" :data-item-id="item.id" class="allday-chip"
              @click="emit('edit', item, $event)">
-          <span v-if="item.recurrence" class="recurrence-badge">↻</span>
+          <span v-if="item.recurrence" class="recurrence-badge"><Icon :size="11" name="refresh"/></span>
           <span class="allday-title">{{ item.title }}</span>
           <button :aria-label="t('appointments.delete')" :data-tip="t('appointments.delete')"
-                  class="icon-btn row-delete tip tip--right" @click.stop="emit('delete', item)">×
+                  class="icon-btn row-delete tip tip--right" @click.stop="emit('delete', item)">
+            <Icon :size="13" name="x"/>
           </button>
         </div>
       </div>

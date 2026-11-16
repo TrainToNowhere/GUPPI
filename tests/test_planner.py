@@ -189,11 +189,11 @@ def test_is_candidate_refuses_missing_and_nested_entries():
     assert planner.is_candidate(_task())
 
 
-def test_attach_only_changes_the_parent_and_refuses_non_candidates():
+def test_attach_moves_due_to_end_of_plan_first_hour_and_refuses_non_candidates():
     plan, other = _plan(), _plan()
     task = _task("Kartons", due_at=D + timedelta(days=30))
     attached = planner.attach(plan.id, task.id)
-    assert attached.parent_id == plan.id and attached.due_at == D + timedelta(days=30)
+    assert attached.parent_id == plan.id and attached.due_at == plan.start_at + timedelta(hours=1)
     with pytest.raises(planner.PlannerError):
         planner.attach(other.id, task.id)  # already in a plan
     with pytest.raises(planner.PlannerError):
@@ -206,6 +206,56 @@ def test_attach_only_changes_the_parent_and_refuses_non_candidates():
     items_service.archive(archived_plan.id)
     with pytest.raises(planner.PlannerError):
         planner.attach(archived_plan.id, _task().id)  # the plan is archived
+
+
+def test_attach_shopping_list_adds_one_step_named_after_the_list():
+    plan = _plan()
+    step = planner.attach_shopping_list(plan.id, "Baumarkt")
+
+    assert step.title == "Baumarkt" and step.parent_id == plan.id
+    assert (step.start_at, step.due_at) == (plan.start_at, plan.start_at + timedelta(hours=1))
+    assert [(item.title, depth) for item, depth in planner.plan_tree(plan.id)["entries"]] == [("Baumarkt", 1)]
+    with pytest.raises(planner.PlannerError):
+        planner.attach_shopping_list(plan.id, "   ")
+
+
+def test_a_plan_is_done_when_every_step_is_done():
+    plan = _plan()
+    first = _step(plan.id, "first")
+    second = _step(plan.id, "second")
+
+    items_service.set_done(first.id, True)
+    assert items_service.get(plan.id).done is False
+
+    items_service.set_done(second.id, True)
+    done = items_service.get(plan.id)
+    assert done.done is True and done.done_at is not None
+
+    items_service.set_done(first.id, False)
+    reopened = items_service.get(plan.id)
+    assert reopened.done is False and reopened.done_at is None
+
+
+def test_a_nested_step_keeps_the_plan_open_until_it_is_done():
+    plan = _plan()
+    parent = _step(plan.id, "parent")
+    child = _step(plan.id, "child", parent_id=parent.id)
+
+    items_service.set_done(parent.id, True)
+    assert items_service.get(plan.id).done is False
+    items_service.set_done(child.id, True)
+    assert items_service.get(plan.id).done is True
+
+
+def test_a_new_step_reopens_a_done_plan_and_an_empty_plan_stays_open():
+    plan = _plan()
+    assert items_service.get(plan.id).done is False  # no steps: not done
+    step = _step(plan.id, "only")
+    items_service.set_done(step.id, True)
+    assert items_service.get(plan.id).done is True
+
+    _step(plan.id, "later")
+    assert items_service.get(plan.id).done is False
 
 
 def test_archiving_a_plan_releases_its_steps():

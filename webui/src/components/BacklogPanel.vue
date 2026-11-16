@@ -1,7 +1,8 @@
 <script setup>
 import {computed} from 'vue'
-import {store} from '../store'
+import {store, t} from '../store'
 import {isBacklogKey} from '../nav'
+import {usePanelResize} from '../panelResize'
 import PageHeader from './PageHeader.vue'
 import ItemsView from '../views/ItemsView.vue'
 import ShoppingView from '../views/ShoppingView.vue'
@@ -21,10 +22,18 @@ const viewByKey = {
 // the panel shows the list it showed last.
 const key = computed(() => (isBacklogKey(store.currentKey) ? store.currentKey : store.backlogKey))
 const current = computed(() => viewByKey[key.value] || viewByKey['nav.tasks'])
+
+// The backlog stands on the left, so its handle is on the right edge: drag
+// right to widen. The width is kept in the store and in the local storage.
+const {onPointerDown: onResize} = usePanelResize({
+  key: 'panelWidth', storage: 'guppi.panelWidth', edge: 'right', min: 340,
+})
 </script>
 
 <template>
   <section class="tile tile--shell page-tile backlog-panel">
+    <div :data-tip="t('panel.resize')" class="panel-resizer panel-resizer--right tip tip--right"
+         @mousedown="onResize"></div>
     <PageHeader backlog/>
     <div class="content-scroll list-scroll">
       <component :is="current.component" :key="key + ':' + store.viewTick" v-bind="current.props"/>

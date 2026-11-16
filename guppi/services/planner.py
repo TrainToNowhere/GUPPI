@@ -188,7 +188,13 @@ def candidates(limit: int | None = None) -> list[Item]:
 
 
 def attach(plan_id: int, item_id: int) -> Item:
-    """Put an existing entry under a plan. Nothing else about it changes."""
+    """Put an existing entry under a plan, due in the plan's first hour.
+
+    The drop is also a scheduling: the entry's due date moves to the end of the
+    plan's first hour (the plan starts at 00:00), so the Gantt bar reaches into
+    the plan instead of ending exactly on its left edge. Its start is kept
+    unless that would put it after the new due date.
+    """
     with session() as s:
         plan = s.get(Item, plan_id)
         if not _is_plan(plan) or plan.archived_at is not None:
@@ -197,8 +203,81 @@ def attach(plan_id: int, item_id: int) -> Item:
         if not is_candidate(item):
             raise PlannerError("the entry cannot be added to a plan")
         item.parent_id = plan_id
+        item.due_at = plan.start_at + timedelta(hours=1)
+        normalize_span(item)
+        _sync_plan_done(s, plan)
         s.flush()
         return item
+
+
+def attach_shopping_list(plan_id: int, title: str) -> Item:
+    """Put a whole shopping list into a plan as one step named after it.
+
+    The list itself stays in the shopping page; the plan gets a single task
+    whose title is the list's category ("Baumarkt"), scheduled in the plan's
+    first hour. Its shopping items are not copied into the plan: the step is
+    the errand, not the individual purchases.
+    """
+    title = (title or "").strip()
+    if not title:
+        raise PlannerError("a shopping list needs a name")
+    with session() as s:
+        plan = s.get(Item, plan_id)
+        if not _is_plan(plan) or plan.archived_at is not None:
+            raise PlannerError("not a plan")
+        item = Item(
+            type=ItemType.TASK,
+            title=title,
+            tags=[],
+            parent_id=plan_id,
+            start_at=plan.start_at,
+            due_at=plan.start_at + timedelta(hours=1),
+        )
+        s.add(item)
+        s.flush()
+        _sync_plan_done(s, plan)
+        s.flush()
+        return item
+
+
+def _sync_plan_done(s, plan: Item, now: datetime | None = None) -> Item:
+    """Mark a plan done once every live step below it is done (and back)."""
+    if not _is_plan(plan) or plan.archived_at is not None:
+        return plan
+    frontier = [plan.id]
+    steps: list[Item] = []
+    while frontier:
+        children = list(
+            s.scalars(
+                select(Item).where(Item.parent_id.in_(frontier), Item.archived_at.is_(None))
+            ).all()
+        )
+        frontier = [child.id for child in children]
+        steps.extend(children)
+    if not steps:
+        return plan  # an empty plan is not automatically done
+    done = all(step.done for step in steps)
+    if done and not plan.done:
+        plan.done = True
+        plan.done_at = now or datetime.now()
+    elif not done and plan.done:
+        plan.done = False
+        plan.done_at = None
+    return plan
+
+
+def sync_done(item_id: int, now: datetime | None = None) -> Item | None:
+    """Bring the plan above an entry in line with its steps' done state."""
+    with session() as s:
+        item = s.get(Item, item_id)
+        if item is None or _is_plan(item):
+            return None
+        plan = _root(s, item)
+        if plan is None:
+            return None
+        _sync_plan_done(s, plan, now)
+        s.flush()
+        return plan
 
 
 def archive_plan(plan_id: int) -> Item:
@@ -245,9 +324,15 @@ def set_parent(item_id: int, parent_id: int | None) -> Item:
         item = s.get(Item, item_id)
         if item is None:
             raise PlannerError("unknown entry")
+        previous = _root(s, item)
         if parent_id is not None:
             _check_parent(s, item, parent_id)
         item.parent_id = parent_id
+        if previous is not None:
+            _sync_plan_done(s, previous)
+        current = _root(s, item)
+        if current is not None and current is not previous:
+            _sync_plan_done(s, current)
         s.flush()
         return item
 
@@ -269,6 +354,8 @@ def update_item(item_id: int, **fields) -> Item | None:
         if item is None:
             return None
         previous_due = item.due_at
+        previous_plan = _root(s, item)
+        done_changed = "done" in fields
         for key, value in fields.items():
             setattr(item, key, value)
         if parent_id is not _UNSET:
@@ -282,6 +369,12 @@ def update_item(item_id: int, **fields) -> Item | None:
                 raise PlannerError("a plan cannot end before it starts")
         else:
             normalize_span(item, previous_due=previous_due)
+            if done_changed or parent_id is not _UNSET:
+                if previous_plan is not None:
+                    _sync_plan_done(s, previous_plan)
+                current = _root(s, item)
+                if current is not None and current is not previous_plan:
+                    _sync_plan_done(s, current)
         s.flush()
         return item
 
@@ -306,8 +399,11 @@ def detach(item_id: int) -> Item:
             raise PlannerError("unknown entry")
         if _is_plan(item):
             raise PlannerError("a plan cannot be detached from itself")
+        plan = _root(s, item)
         s.execute(update(Item).where(Item.parent_id == item_id).values(parent_id=item.parent_id))
         item.parent_id = None
+        if plan is not None:
+            _sync_plan_done(s, plan)
         s.flush()
         return item
 
@@ -426,6 +522,7 @@ def accept_suggestion(suggestion_id: int) -> Item:
                 item.start_at = _clamp(suggestion.start_at, plan.start_at, plan.due_at)
                 item.due_at = _clamp(suggestion.due_at, plan.start_at, plan.due_at)
                 normalize_span(item)
+            _sync_plan_done(s, plan)
         s.delete(suggestion)
         s.flush()
     # Raised outside the session block: the session rolls back on an exception,
