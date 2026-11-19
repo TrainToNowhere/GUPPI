@@ -4,7 +4,7 @@
 }
 
 html {
-    color-scheme: dark;
+    color-scheme: light;
     font-size: var(--root-size);
 }
 
@@ -15,10 +15,10 @@ html, body {
 }
 
 body {
-    background: var(--chrome);
-    color: var(--text);
-    font-family: var(--font);
-    font-size: var(--fs-2xl);
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    font-family: var(--ui-font);
+    font-size: var(--fs-base);
     line-height: var(--lh-body);
     -webkit-font-smoothing: antialiased;
 }
@@ -27,12 +27,12 @@ body {
    instead of its own font sizes, so the display window, page titles,
    Markdown headings and modal headers stay consistent. */
 h1, h2, h3 {
-    font-family: var(--heading);
+    font-family: var(--ui-font);
     font-weight: var(--heading-weight);
     line-height: var(--heading-line);
     letter-spacing: var(--heading-letter);
     margin: 0;
-    color: var(--text);
+    color: var(--ui-text);
 }
 
 h1 {
@@ -53,12 +53,12 @@ button, input, select, textarea {
 }
 
 select {
-    background-color: var(--surface-2) !important;
-    color: var(--text) !important;
-    color-scheme: dark;
+    background-color: var(--ui-raise) !important;
+    color: var(--ui-text) !important;
     -webkit-appearance: none;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c4bbb1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    /* colour-literal-ok: data URI cannot read a variable; %235d6470 is the hex of --ui-muted */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235d6470' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
     background-position: calc(100% - .625rem) 50%;
     background-size: .75rem .75rem;
     background-repeat: no-repeat;
@@ -66,12 +66,8 @@ select {
 }
 
 select option, select optgroup {
-    background-color: var(--surface-2) !important;
-    color: var(--text) !important;
-}
-
-input, textarea {
-    color-scheme: dark;
+    background-color: var(--ui-panel) !important;
+    color: var(--ui-text) !important;
 }
 
 button {
@@ -90,7 +86,7 @@ input, textarea, select {
     -webkit-user-select: text;
 }
 
-.linear-row, .shopping-row, .today-card-item, .agenda-item, .allday-chip,
+.linear-row, .shopping-row, .cal-event,
 .bubble, .bubble-copy, .markdown, .task-line, .meeting-readonly, .linear-list,
 .tile, .scope-option, .notice, .search-result, .empty {
     user-select: text;
@@ -98,35 +94,37 @@ input, textarea, select {
 }
 
 a {
-    color: var(--accent-300);
+    color: var(--ui-accent-text);
+}
+
+a:hover {
+    color: var(--ui-accent);
 }
 
 /* Selected text: the accent color instead of the turquoise default. */
 ::selection {
-    background: var(--accent-line);
-    color: var(--text);
+    background: var(--ui-accent);
+    color: var(--ui-text);
 }
 
 ::-moz-selection {
-    background: var(--accent-line);
-    color: var(--text);
+    background: var(--ui-accent);
+    color: var(--ui-text);
 }
 
 :focus-visible {
-    outline: var(--focus-w) solid var(--accent-strong);
+    outline: var(--focus-w) solid var(--ui-accent-text);
     outline-offset: var(--focus-offset);
     border-radius: var(--r-sm);
 }
 
 ::-webkit-scrollbar {
     width: var(--scrollbar-w);
-    height: 3.125rem;
+    height: var(--scrollbar-w);
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar);
-    border-radius: var(--r-pill);
-    border: 2px solid var(--bg);
+    background: var(--ui-line2);
 }
 
 ::-webkit-scrollbar-track {

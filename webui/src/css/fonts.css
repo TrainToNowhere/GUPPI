@@ -1,18 +1,25 @@
-/* Font faces used by the app. */
+/* Font faces used by the app: Geist (SIL Open Font License, see
+   guppi/web/assets/fonts/Geist-LICENSE.txt). */
 @font-face {
-    font-family: Inter;
-    src: url('/fonts/Inter-Regular.ttf') format('truetype');
+    font-family: Geist;
+    src: url('/fonts/Geist-Regular.woff2') format('woff2');
     font-weight: 400;
+    font-style: normal;
+    font-display: swap;
 }
 
 @font-face {
-    font-family: 'Inter Medium';
-    src: url('/fonts/Inter-Medium.ttf') format('truetype');
-    font-weight: var(--fw-medium);
+    font-family: Geist;
+    src: url('/fonts/Geist-Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
 }
 
 @font-face {
-    font-family: 'Inter SemiBold';
-    src: url('/fonts/Inter-Medium.ttf') format('truetype');
+    font-family: Geist;
+    src: url('/fonts/Geist-SemiBold.woff2') format('woff2');
     font-weight: 600;
+    font-style: normal;
+    font-display: swap;
 }

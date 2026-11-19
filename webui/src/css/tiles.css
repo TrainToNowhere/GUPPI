@@ -23,26 +23,6 @@
     --tile-head-pad-y: var(--tile-compact-pad-y);
 }
 
-/* Settings and guide: content without surface and without border. */
-.tile--frameless {
-    --tile-bg: transparent;
-    --tile-radius: 0;
-    --tile-shadow: none;
-    padding: 0;
-}
-
-/* The tiles that make up the window: page, editor, chat, search. */
-.tile--shell {
-    --tile-bg: var(--shell-bg);
-    --tile-shadow: var(--shell-shadow);
-    padding: 0;
-}
-
-/* No border: an alert tile shows a faint red tint instead. */
-.tile--alert {
-    --tile-bg: color-mix(in srgb, var(--error) 8%, var(--surface));
-}
-
 .tile--bare {
     --tile-bg: transparent;
     --tile-shadow: none;
@@ -55,7 +35,7 @@
     min-width: 0;
     padding: var(--tile-head-pad-y) var(--tile-head-pad-x) var(--tile-head-pad-bottom);
     /* Headers stand apart by their darker surface, not by a rule. */
-    background: var(--bg-header);
+    background: var(--ui-head);
     border-radius: var(--tile-radius) var(--tile-radius) 0 0;
     box-shadow: var(--shell-shadow);
 }
@@ -75,7 +55,7 @@
    comes from one of the data colors via --icon-color (modifiers below), so a
    page or tile keeps the same color wherever its icon appears. */
 .icon-ring {
-    --icon-color: var(--accent-300);
+    --icon-color: var(--ui-accent-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -157,20 +137,5 @@
 }
 
 .tile-body {
-    min-width: 0;
-}
-
-/* The tile grid: 20 columns of 5 % each. A tile spans its columns via
-   --tile-span. */
-.tile-grid {
-    display: grid;
-    grid-template-columns: repeat(var(--tile-cols), minmax(0, 1fr));
-    gap: var(--tile-gap);
-    align-items: var(--tile-align);
-    min-width: 0;
-}
-
-.tile-grid > * {
-    grid-column: span var(--tile-span);
     min-width: 0;
 }

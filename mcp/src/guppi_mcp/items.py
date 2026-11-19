@@ -1,4 +1,6 @@
 """GUPPI entries: query and write through the local API. Results are plain text for the model."""
+from datetime import date
+
 from .client import GuppiClient
 
 TYPES = ("TASK", "IDEA", "GOAL", "APPOINTMENT", "SHOPPING_ITEM", "NOTE")
@@ -100,11 +102,19 @@ def get_item(client: GuppiClient, item_id: int) -> str:
     return detail(client.request("GET", f"/api/items/{int(item_id)}"))
 
 
+def _due_by_today(rows: list[dict]) -> list[dict]:
+    """Open entries with a due date up to and including today (due or overdue)."""
+    today = date.today().isoformat()
+    return [r for r in rows if not r.get("done") and r.get("due_at") and str(r["due_at"])[:10] <= today]
+
+
 def today(client: GuppiClient) -> str:
     data = client.request("GET", "/api/today")
+    # Older backends have no open_closable; their "tasks" already are the due/overdue ones.
+    due = _due_by_today(data["open_closable"]) if "open_closable" in data else data.get("tasks", [])
     sections = [
         ("Termine heute", data.get("appointments", [])),
-        ("Aufgaben heute fällig / überfällig", data.get("tasks", [])),
+        ("Heute fällig / überfällig", due),
         ("Heute angelegt", data.get("created_today", [])),
         ("Heute erledigt", data.get("done_today", [])),
     ]

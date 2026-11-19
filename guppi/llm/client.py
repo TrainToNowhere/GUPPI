@@ -87,6 +87,7 @@ def log_inference(
     prompt_tokens: int | None,
     output_tokens: int | None,
     validation_retries: int = 0,
+    cost_usd: float | None = None,
 ) -> None:
     with session() as s:
         s.add(
@@ -97,6 +98,7 @@ def log_inference(
                 prompt_tokens=prompt_tokens,
                 output_tokens=output_tokens,
                 validation_retries=validation_retries,
+                cost_usd=cost_usd,
             )
         )
 

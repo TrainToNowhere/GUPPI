@@ -290,6 +290,9 @@ class InferenceLog(Base):
     prompt_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     validation_retries: Mapped[int] = mapped_column(Integer, default=0)
+    # What the provider charged, in USD. None = unknown (local model, or a row
+    # from before costs were recorded) - never an estimate.
+    cost_usd: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 

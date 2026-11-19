@@ -96,3 +96,37 @@ def test_set_done(server):
 def test_errors_come_back_as_text(server):
     respx.get(f"{BASE}/api/items/99").respond(404, json={"detail": "item not found"})
     assert _call(server, "guppi_get", item_id=99) == "Fehler: HTTP 404: Nicht gefunden"
+
+
+def _due(days: int) -> str:
+    import datetime
+    return (datetime.date.today() + datetime.timedelta(days=days)).isoformat() + "T10:00"
+
+
+@respx.mock
+def test_today_lists_open_entries_due_today_or_overdue(server):
+    def entry(i, kind, title, due):
+        return {"id": i, "type": kind, "title": title, "due_at": due, "done": False}
+
+    respx.get(f"{BASE}/api/today").respond(json={
+        "appointments": [], "tasks": [], "created_today": [], "done_today": [],
+        "open_closable": [
+            entry(1, "IDEA", "Gestern Idee", _due(-1)),
+            entry(2, "GOAL", "Heute Ziel", _due(0)),
+            entry(3, "GOAL", "Naechste Woche Ziel", _due(7)),
+            entry(4, "TASK", "Ohne Datum", None),
+        ],
+    })
+    out = _call(server, "guppi_today")
+    section = out.split("## Heute fällig / überfällig\n")[1].split("\n\n## ")[0]
+    assert "Gestern Idee" in section and "Heute Ziel" in section
+    assert "Naechste Woche Ziel" not in out and "Ohne Datum" not in out
+
+
+@respx.mock
+def test_today_falls_back_to_tasks_for_older_backend(server):
+    respx.get(f"{BASE}/api/today").respond(json={
+        "appointments": [], "created_today": [], "done_today": [],
+        "tasks": [{"id": 5, "type": "TASK", "title": "Alt", "due_at": _due(0), "done": False}],
+    })
+    assert "Alt" in _call(server, "guppi_today").split("## Heute fällig / überfällig\n")[1]

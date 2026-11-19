@@ -1,5 +1,5 @@
 <script setup>
-import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {t} from '../store'
 import {asDate, dateOnly, locale} from '../format'
 import Icon from './Icon.vue'
@@ -11,13 +11,13 @@ const props = defineProps({
   modelValue: {type: String, default: ''},
   ariaLabel: {type: String, default: ''},
   placeholder: {type: String, default: ''},
+  clearable: {type: Boolean, default: true},
+  // Opens the panel above the field (a field at the bottom of the page).
+  up: {type: Boolean, default: false},
 })
 const emit = defineEmits(['update:modelValue', 'change'])
 
 const open = ref(false)
-const triggerEl = ref(null)
-const menuEl = ref(null)
-const position = ref({top: 0, left: 0, minWidth: 0})
 
 const selected = computed(() => asDate(props.modelValue))
 const view = ref(monthStart(selected.value || new Date()))
@@ -63,21 +63,6 @@ function toggle() {
   open.value = !open.value
 }
 
-async function place() {
-  await nextTick()
-  const trigger = triggerEl.value
-  const menu = menuEl.value
-  if (!trigger || !menu) return
-  const rect = trigger.getBoundingClientRect()
-  const width = menu.offsetWidth
-  const height = menu.offsetHeight
-  const spaceBelow = window.innerHeight - rect.bottom
-  const openAbove = spaceBelow < height + 16 && rect.top > spaceBelow
-  const top = openAbove ? rect.top - height - 8 : rect.bottom + 8
-  const left = Math.min(rect.left, window.innerWidth - width - 12)
-  position.value = {top: Math.max(8, top), left: Math.max(8, left), minWidth: rect.width}
-}
-
 function pick(date) {
   const value = iso(date)
   emit('update:modelValue', value)
@@ -95,84 +80,55 @@ function clear() {
   open.value = false
 }
 
-function onDocumentPointerDown(event) {
-  if (!open.value) return
-  if (triggerEl.value?.contains(event.target) || menuEl.value?.contains(event.target)) return
+function onKeydown(event) {
+  if (event.key !== 'Escape') return
+  event.preventDefault()
   open.value = false
 }
 
-function onKeydown(event) {
-  if (event.key === 'Escape' && open.value) {
-    open.value = false
-    return
-  }
-  if ((event.key === 'Enter' || event.key === ' ') && document.activeElement === triggerEl.value) {
-    event.preventDefault()
-    open.value = !open.value
-  }
-}
-
-function onViewportChange() {
-  if (open.value) place()
-}
-
 watch(open, (value) => {
-  if (value) {
-    const date = selected.value
-    if (date) view.value = monthStart(date)
-    place()
-  }
-})
-
-onMounted(() => {
-  document.addEventListener('mousedown', onDocumentPointerDown)
-  document.addEventListener('keydown', onKeydown)
-  window.addEventListener('resize', onViewportChange)
-  window.addEventListener('scroll', onViewportChange, true)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('resize', onViewportChange)
-  window.removeEventListener('scroll', onViewportChange, true)
+  if (!value) return
+  const date = selected.value
+  view.value = monthStart(date || new Date())
 })
 </script>
 
 <template>
-  <span :class="{ open }" class="dropdown date-select">
-    <button ref="triggerEl" :aria-expanded="open" :aria-label="ariaLabel || t('item.date')"
-            :data-tip="ariaLabel || t('item.date')" aria-haspopup="dialog" class="dropdown-trigger tip" type="button"
-            @click="toggle">
-      <Icon :size="15" name="calendar"/>
-      <span class="dropdown-label">{{ label }}</span>
-      <span class="dropdown-caret"><Icon :size="14" name="chevron"/></span>
+  <span :class="{ open, up }" class="dropdown date-select" @keydown="open && onKeydown($event)">
+    <button :aria-expanded="open" :aria-label="ariaLabel || t('item.date')" aria-haspopup="dialog"
+            class="field-btn" type="button" @click="toggle">
+      <span :class="{ placeholder: !selected }" class="field-btn-label">{{ label }}</span>
+      <span class="field-btn-icon"><Icon :size="15" name="calendar"/></span>
     </button>
 
-    <Teleport to="body">
-      <div v-if="open" ref="menuEl"
-           :style="{ top: `${position.top}px`, left: `${position.left}px`, minWidth: `${position.minWidth}px` }"
-           class="dropdown-menu date-menu" role="dialog">
-        <div class="date-menu-head">
-          <button :data-tip="t('item.date.previous')" class="icon-btn tip" type="button" @click="shiftMonth(-1)">
+    <template v-if="open">
+      <div class="picker-backdrop" @click="open = false"></div>
+      <div class="picker-panel date-panel" role="dialog">
+        <div class="date-panel-head">
+          <button :aria-label="t('item.date.previous')" class="icon-btn icon-btn--row" type="button"
+                  @click="shiftMonth(-1)">
             <Icon :size="16" name="chevronLeft"/>
           </button>
-          <div class="date-menu-title">{{ monthLabel }}</div>
-          <button :data-tip="t('item.date.next')" class="icon-btn tip" type="button" @click="shiftMonth(1)">
+          <div class="date-panel-title">{{ monthLabel }}</div>
+          <button :aria-label="t('item.date.next')" class="icon-btn icon-btn--row" type="button"
+                  @click="shiftMonth(1)">
             <Icon :size="16" name="chevronRight"/>
           </button>
         </div>
-        <div class="date-menu-grid">
+        <div class="date-panel-grid">
           <span v-for="weekday in weekdays" :key="weekday" class="date-weekday">{{ weekday }}</span>
           <button v-for="day in days" :key="day.toISOString()"
                   :class="{ outside: day.getMonth() !== view.getMonth(), today: sameDay(day, new Date()), selected: sameDay(day, selected) }"
                   class="date-day" type="button" @click="pick(day)">{{ day.getDate() }}
           </button>
         </div>
-        <div class="date-menu-foot">
+        <div class="picker-foot">
           <button class="btn ghost small" type="button" @click="pick(new Date())">{{ t('item.date.today') }}</button>
-          <button v-if="modelValue" class="btn ghost small" type="button" @click="clear">{{ t('item.due.clear') }}</button>
+          <button v-if="clearable && modelValue" class="btn ghost small" type="button" @click="clear">
+            {{ t('picker.remove') }}
+          </button>
         </div>
       </div>
-    </Teleport>
+    </template>
   </span>
 </template>

@@ -1,55 +1,105 @@
 <script setup>
-import {computed, nextTick, onMounted, ref, watch} from 'vue'
-import {notify, openEditor, setPage, store, t, updateCounts} from '../store'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {notify, openEditor, store, t, updateCounts} from '../store'
 import {api} from '../api'
-import {asDate, dateTime, hasTextSelection, isLinkClick, locale, localIso} from '../format'
+import {
+  appointmentTimeParts,
+  asDate,
+  dateTime,
+  hasTextSelection,
+  isLinkClick,
+  locale,
+  localIso,
+  weekdayShort
+} from '../format'
 import Icon from '../components/Icon.vue'
-import WeekAgenda from '../components/WeekAgenda.vue'
 
-// The calendar page: one calendar month, one row per week. The grid runs from
-// the Monday on or before the 1st to the Sunday on or after the last day, so
-// every row is a full week; the days of the months around it are dimmed.
+// The calendar page, straight on the page background. From WIDE_MIN pixels it
+// is a grid of 35 day cards (five weeks from the Monday three weeks before the
+// current week); narrower it is an agenda of 14 days starting at the anchor.
+// The arrows shift by one screen (28 or 14 days).
+const WIDE_MIN = 1500 // bp-calendar-grid
+const GRID_DAYS = 35
+const AGENDA_DAYS = 14
+
 const items = ref([])
 const scopeChoice = ref(null)
+const root = ref(null)
+const wide = ref(true)
+let observer = null
 
-function firstOfMonth(value = new Date()) {
-  return new Date(value.getFullYear(), value.getMonth(), 1)
+function midnight(value) {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate())
 }
 
-// The month is set before anything loads, so the first visit asks once.
-if (!store.monthStart) store.monthStart = firstOfMonth()
-const month = computed(() => store.monthStart || firstOfMonth())
+function addDays(date, days) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+}
 
-const weeks = computed(() => {
-  const first = month.value
-  const start = new Date(first)
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0)
-  const rows = []
-  for (const d = new Date(start); d <= last || rows.at(-1)?.length < 7; d.setDate(d.getDate() + 1)) {
-    if (!rows.length || rows.at(-1).length === 7) rows.push([])
-    rows.at(-1).push(new Date(d))
-  }
-  return rows
+const todayStart = ref(midnight(new Date()))
+const anchor = computed(() => (store.calAnchor ? midnight(store.calAnchor) : todayStart.value))
+const length = computed(() => (wide.value ? GRID_DAYS : AGENDA_DAYS))
+const first = computed(() => {
+  if (!wide.value) return anchor.value
+  const monday = addDays(anchor.value, -((anchor.value.getDay() + 6) % 7))
+  return addDays(monday, -21)
 })
 
-// The badge counts the month's own appointments, not those of the dimmed days.
-const monthCount = computed(() => items.value.filter(item => asDate(item.due_at)?.getMonth() === month.value.getMonth()).length)
+// One entry per visible day: the date, its distance from today and the sorted
+// appointments of the day.
+const days = computed(() => {
+  const buckets = new Map()
+  for (const item of items.value) {
+    const due = asDate(item.due_at)
+    if (!due) continue
+    const key = due.toDateString()
+    if (!buckets.has(key)) buckets.set(key, [])
+    buckets.get(key).push(item)
+  }
+  return Array.from({length: length.value}, (_, index) => {
+    const date = addDays(first.value, index)
+    const offset = Math.round((date - todayStart.value) / 86400000)
+    const weekend = date.getDay() === 0 || date.getDay() === 6
+    const events = (buckets.get(date.toDateString()) || []).slice().sort((a, b) => {
+      if (Boolean(a.all_day) !== Boolean(b.all_day)) return a.all_day ? -1 : 1
+      return String(a.due_at).localeCompare(String(b.due_at))
+    })
+    return {
+      key: date.toISOString(),
+      date,
+      offset,
+      weekend,
+      events,
+      cls: {
+        'cal-day--today': offset === 0,
+        'cal-day--soon': offset > 0 && offset < 7,
+        'cal-day--past': offset < 0,
+        'cal-day--weekend': weekend,
+      },
+    }
+  })
+})
 
 const monthLabel = computed(() => new Intl.DateTimeFormat(locale(), {
   month: 'long',
   year: 'numeric'
-}).format(month.value))
+}).format(addDays(first.value, Math.floor(length.value / 2))))
 
-// Paging quickly starts several loads; only the newest one may fill the grid,
-// or a late answer for the month before would land in this month's rows.
+function dayParts(date) {
+  return {
+    weekday: weekdayShort(date).replace('.', ''),
+    month: new Intl.DateTimeFormat(locale(), {month: 'short'}).format(date).replace('.', ''),
+  }
+}
+
+// Paging quickly starts several loads; only the newest one may fill the view,
+// or a late answer for the screen before would land in this one.
 let latest = 0
 
 async function load() {
   const mine = ++latest
-  const start = weeks.value[0][0]
-  const end = new Date(weeks.value.at(-1)[6])
-  end.setDate(end.getDate() + 1)
+  const start = first.value
+  const end = addDays(start, length.value)
   let data
   try {
     data = await api(`/api/appointments?start=${encodeURIComponent(localIso(start))}&end=${encodeURIComponent(localIso(end))}`)
@@ -59,22 +109,19 @@ async function load() {
   }
   if (mine !== latest) return
   items.value = data.items || []
-  setPage({title: t('nav.calendar'), subtitle: monthLabel.value, count: monthCount.value})
   if (store.focusItemId) {
     await nextTick()
-    const row = document.querySelector(`.agenda-item[data-item-id="${store.focusItemId}"]`)
-        || document.querySelector(`.allday-chip[data-item-id="${store.focusItemId}"]`)
+    const row = document.querySelector(`.cal-event[data-item-id="${store.focusItemId}"]`)
     row?.scrollIntoView({block: 'center', behavior: 'smooth'})
   }
 }
 
-function shift(months) {
-  const d = month.value
-  store.monthStart = new Date(d.getFullYear(), d.getMonth() + months, 1)
+function shift(direction) {
+  store.calAnchor = addDays(anchor.value, direction * (wide.value ? 28 : 14))
 }
 
 function goToday() {
-  store.monthStart = firstOfMonth()
+  store.calAnchor = null
 }
 
 function edit(item, event) {
@@ -127,36 +174,71 @@ async function remove(item, scope = 'series') {
   await load()
 }
 
-onMounted(load)
+onMounted(() => {
+  wide.value = (root.value?.clientWidth || WIDE_MIN) >= WIDE_MIN
+  observer = new ResizeObserver(([entry]) => {
+    wide.value = entry.contentRect.width >= WIDE_MIN
+  })
+  observer.observe(root.value)
+  load()
+})
+onBeforeUnmount(() => observer?.disconnect())
 // The backend can change on its own — reload when it says so.
-watch(() => store.dataTick, load)
-watch(() => store.monthStart, load)
+watch(() => store.dataTick, () => {
+  todayStart.value = midnight(new Date())
+  load()
+})
+// The range is the grid or agenda start and its length.
+watch(() => `${first.value.getTime()}:${length.value}`, load)
 </script>
 
 <template>
-  <div class="calendar-page">
-    <!-- Turning the page belongs to the page header, next to month and count. -->
-    <Teleport defer to="#page-actions">
-      <div class="week-toolbar">
-        <div class="week-nav">
-          <button :aria-label="t('month.previous')" :data-tip="t('month.previous')" class="btn secondary small tip"
-                  @click="shift(-1)">
-            <Icon :size="18" name="chevronLeft"/>
-          </button>
-          <button :aria-label="t('month.next')" :data-tip="t('month.next')" class="btn secondary small tip"
-                  @click="shift(1)">
-            <Icon :size="18" name="chevronRight"/>
-          </button>
-        </div>
-        <button class="btn ghost small month-today" @click="goToday">{{ t('month.this') }}</button>
+  <div ref="root" :class="wide ? 'cal--grid' : 'cal--agenda'" class="calendar-page">
+    <div class="cal-toolbar on-bg">
+      <span class="cal-label">{{ monthLabel }}</span>
+      <button :aria-label="t('calendar.previous')" :data-tip="t('calendar.previous')"
+              class="icon-btn icon-btn--toolbar tip" type="button" @click="shift(-1)">
+        <Icon :size="18" name="chevronLeft"/>
+      </button>
+      <button :aria-label="t('calendar.next')" :data-tip="t('calendar.next')"
+              class="icon-btn icon-btn--toolbar tip" type="button" @click="shift(1)">
+        <Icon :size="18" name="chevronRight"/>
+      </button>
+      <button class="btn outlined" type="button" @click="goToday">{{ t('month.this') }}</button>
+    </div>
+    <div class="cal-scroll">
+      <div class="cal-days">
+        <section v-for="day in days" :key="day.key" :class="day.cls" class="cal-day">
+          <div class="cal-date">
+            <span class="cal-wd">{{ dayParts(day.date).weekday }}</span>
+            <span class="cal-num">{{ day.date.getDate() }}</span>
+            <span class="cal-mon">{{ dayParts(day.date).month }}</span>
+          </div>
+          <div class="cal-events">
+            <div v-for="item in day.events" :key="item.occurrence_id || `${item.id}:${item.due_at}`"
+                 :class="{focused: store.focusItemId === item.id}" :data-item-id="item.id" class="cal-event"
+                 @click="edit(item, $event)">
+              <span class="cal-time">
+                <span class="cal-time-start">{{ appointmentTimeParts(item).start }}</span>
+                <span v-if="appointmentTimeParts(item).end" class="cal-time-end">{{
+                    appointmentTimeParts(item).end
+                  }}</span>
+              </span>
+              <span class="cal-title">{{ item.title }}</span>
+              <span v-if="item.recurrence" class="cal-recurs">
+                <Icon :size="12" name="refresh"/>
+              </span>
+              <button :aria-label="t('appointments.delete')" :data-tip="t('appointments.delete')"
+                      class="icon-btn icon-btn--row cal-delete tip tip--right" type="button"
+                      @click.stop="requestDelete(item)">
+                <Icon :size="14" name="x"/>
+              </button>
+            </div>
+            <span v-if="!day.events.length" class="cal-empty">{{ wide ? '—' : t('calendar.empty') }}</span>
+          </div>
+        </section>
       </div>
-    </Teleport>
-    <section class="tile tile--flush tile--bare calendar-month">
-      <div class="tile-body month-weeks">
-        <WeekAgenda v-for="days in weeks" :key="days[0].toISOString()" :days="days" :items="items"
-                    :month="month.getMonth()" @delete="requestDelete" @edit="edit"/>
-      </div>
-    </section>
+    </div>
 
     <div v-if="scopeChoice" class="modal-backdrop" @click.self="scopeChoice = null">
       <div class="modal scope-modal">

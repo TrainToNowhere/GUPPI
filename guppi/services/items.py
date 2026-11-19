@@ -54,6 +54,17 @@ def list_active(
         return [item for item in s.scalars(q).all() if not recurrence.is_exception(item)]
 
 
+def list_archived(item_type: ItemType) -> list[Item]:
+    """The archived entries of one type, most recently archived first."""
+    with session() as s:
+        q = (
+            select(Item)
+            .where(Item.type == item_type, Item.archived_at.is_not(None))
+            .order_by(Item.archived_at.desc(), Item.id.desc())
+        )
+        return [item for item in s.scalars(q).all() if not recurrence.is_exception(item)]
+
+
 def search_all(item_type: ItemType, query: str) -> list[Item]:
     """Every unarchived entry of one type that matches, not just today's window.
 
@@ -166,6 +177,30 @@ def list_today(now: datetime | None = None) -> dict[str, list[Item]]:
     appointments = [item for item in appointments if not recurrence.is_exception(item)]
     tasks = [item for item in tasks if not recurrence.is_exception(item)]
     return {"appointments": appointments, "tasks": tasks}
+
+
+CLOSABLE = (ItemType.TASK, ItemType.GOAL, ItemType.SHOPPING_ITEM, ItemType.IDEA)
+
+
+def list_open_closable() -> list[Item]:
+    """Every open entry that can be ticked off: tasks, goals, shopping items, ideas.
+
+    Notes and appointments are never open, due or overdue, and neither are plans:
+    a plan is a container, only its steps are entries to tick off. One query feeds the
+    overview's due, overdue and priority tiles; the client sorts and groups.
+    """
+    with session() as s:
+        rows = s.scalars(
+            select(Item)
+            .where(
+                Item.type.in_(CLOSABLE),
+                Item.done.is_(False),
+                Item.archived_at.is_(None),
+                Item.plan_kind.is_(None),
+            )
+            .order_by(Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
+        ).all()
+    return [item for item in rows if not recurrence.is_exception(item)]
 
 
 def matches(item: Item, needle: str) -> bool:

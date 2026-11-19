@@ -1,0 +1,50 @@
+// Number formatting for the statistics page. Everything follows the language
+// of the UI (locale() in format.js); an unknown value is a dash, never a zero.
+import {asDate, locale, weekdayShort} from './format'
+import {store, t} from './store'
+
+const DASH = '—'
+
+export function num(value, digits = 0) {
+    if (value === null || value === undefined) return DASH
+    return Number(value).toLocaleString(locale(), {minimumFractionDigits: digits, maximumFractionDigits: digits})
+}
+
+// "3,1 T." — mean days with one decimal.
+export function days(value) {
+    if (value === null || value === undefined) return DASH
+    return t('stats.value.days', {value: num(value, 1)})
+}
+
+// Milliseconds as seconds with one decimal.
+export function seconds(ms) {
+    if (ms === null || ms === undefined) return DASH
+    return t('stats.value.seconds', {value: num(ms / 1000, 1)})
+}
+
+// Cost in US dollars: exact or unknown (null). Below one cent it is "<0,01 $"
+// so a real, tiny price does not read as zero.
+export function cost(value) {
+    if (value === null || value === undefined) return DASH
+    const amount = Number(value)
+    const text = amount > 0 && amount < 0.01 ? `<${num(0.01, 2)}` : num(amount, 2)
+    return store.language === 'de' ? `${text} $` : `$${text}`
+}
+
+// Change against the previous period as a signed whole percent; null when
+// there is nothing to compare with.
+export function change(current, previous) {
+    if (!previous) return null
+    const percent = Math.round(((current - previous) / previous) * 100)
+    return `${percent < 0 ? '−' : '+'}${Math.abs(percent).toLocaleString(locale())}`
+}
+
+// Labels under a bar chart: weekday names for the daily buckets of 7 days,
+// the week label otherwise; the year has 53 weeks, so only every fourth.
+export function bucketLabels(buckets, period) {
+    return buckets.map((bucket, index) => {
+        if (period === '7d') return weekdayShort(asDate(bucket.start))
+        if (period === 'year' && index % 4) return ''
+        return bucket.label
+    })
+}

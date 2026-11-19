@@ -1,49 +1,41 @@
 <script setup>
 import {computed} from 'vue'
-import {navigate, store, t} from '../store.js'
+import {navigate, store} from '../store.js'
 import {isBacklogKey} from '../nav.js'
 import Icon from '../components/Icon.vue'
 
-// The five lists (tasks, shopping, ideas, goals, wiki) share ONE entry in the
-// rail; the page header switches between them. The backend still sends all of
-// them, so the routing of the pages stays as it is.
-const BACKLOG_ENTRY = 'backlog'
+// The rail shows the entries the backend marks for it, in its order; a
+// divider stands where the group changes. The five lists share ONE entry
+// ("nav.entries"): it opens the list used last, the page header switches
+// between them.
+const ENTRIES = 'nav.entries'
 
-const navItems = computed(() => {
-  const entries = []
-  let placed = false
-  for (const item of store.nav) {
-    if (!isBacklogKey(item.key)) {
-      entries.push({...item, active: store.currentKey === item.key, target: item.key})
-    } else if (!placed) {
-      placed = true
-      // Its own group, so the lists are set off from today and the calendar.
-      entries.push({
-        key: BACKLOG_ENTRY,
-        label: t('nav.backlog'),
-        icon: 'backlog',
-        group: BACKLOG_ENTRY,
-        active: isBacklogKey(store.currentKey),
-        target: null,
-      })
-    }
-  }
-  return entries.map((item, index) => ({...item, break: index > 0 && item.group !== entries[index - 1].group}))
+const items = computed(() => {
+  const rail = store.nav.filter(entry => entry.rail)
+  return rail.map((entry, index) => ({
+    ...entry,
+    active: entry.key === ENTRIES ? isBacklogKey(store.currentKey) : store.currentKey === entry.key,
+    divider: index > 0 && entry.group !== rail[index - 1].group,
+  }))
 })
 
-function open(node) {
-  navigate(node.target || store.backlogKey)
+function open(item) {
+  navigate(item.key === ENTRIES ? store.backlogKey : item.key)
 }
 </script>
 
 <template>
-  <aside class="sidebar collapsed">
-    <div class="sidebar-nav">
-      <div v-for="node in navItems" :key="node.key" :aria-label="node.label"
-           :class="{ active: node.active, 'rail-break': node.break }"
-           :data-key="node.key" :data-tip="node.label" class="nav-item" @click="open(node)">
-        <span class="nav-icon"><Icon :name="node.icon" :size="23"/></span>
-      </div>
+  <nav class="rail on-bg">
+    <div aria-hidden="true" class="rail-logo">
+      <Icon :size="24" name="logo"/>
     </div>
-  </aside>
+    <template v-for="item in items" :key="item.key">
+      <span v-if="item.divider" class="rail-divider"></span>
+      <button :aria-current="item.active ? 'page' : null" :aria-label="item.label" :class="{ active: item.active }"
+              :data-key="item.key" :data-tip="item.label" class="rail-btn tip tip--side" type="button"
+              @click="open(item)">
+        <Icon :name="item.icon" :size="20"/>
+      </button>
+    </template>
+  </nav>
 </template>

@@ -53,6 +53,15 @@ class OpenRouterError(RuntimeError):
     unreadable body. The caller falls back to the local model on this."""
 
 
+def _cost(usage: dict) -> float | None:
+    """What OpenRouter charged for the call (usage.cost, USD). Missing or not a
+    number -> None: unknown is not free, and nothing is estimated."""
+    cost = usage.get("cost")
+    if isinstance(cost, bool) or not isinstance(cost, (int, float)):
+        return None
+    return float(cost)
+
+
 class OpenRouterClient(LlmClient):
     """Talks to OpenRouter's chat-completions endpoint.
 
@@ -131,6 +140,7 @@ class OpenRouterClient(LlmClient):
         return text, {
             "prompt_tokens": usage.get("prompt_tokens"),
             "output_tokens": usage.get("completion_tokens"),
+            "cost_usd": _cost(usage),
         }
 
     # --- the two calls the interface asks for -----------------------------
@@ -157,6 +167,7 @@ class OpenRouterClient(LlmClient):
             int((time.monotonic() - started) * 1000),
             stats["prompt_tokens"],
             stats["output_tokens"],
+            cost_usd=stats["cost_usd"],
         )
         return text
 
@@ -188,7 +199,7 @@ class OpenRouterClient(LlmClient):
         if response.status_code != 200:
             raise OpenRouterError(f"HTTP {response.status_code}: {response.text[:300]}")
         parts: list[str] = []
-        stats = {"prompt_tokens": None, "output_tokens": None}
+        stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None}
         with response:
             for raw in response.iter_lines():
                 if not raw:
@@ -214,6 +225,7 @@ class OpenRouterClient(LlmClient):
                 if usage:
                     stats["prompt_tokens"] = usage.get("prompt_tokens")
                     stats["output_tokens"] = usage.get("completion_tokens")
+                    stats["cost_usd"] = _cost(usage)
         return "".join(parts), stats
 
     def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
@@ -251,12 +263,12 @@ class OpenRouterClient(LlmClient):
             except ValidationError as second_error:
                 log_inference(
                     feature, self.label(), int((time.monotonic() - started) * 1000),
-                    stats["prompt_tokens"], stats["output_tokens"], retries,
+                    stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
                 )
                 raise SchemaValidationFailed(str(second_error)) from second_error
         log_inference(
             feature, self.label(), int((time.monotonic() - started) * 1000),
-            stats["prompt_tokens"], stats["output_tokens"], retries,
+            stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
         )
         return result
 

@@ -518,3 +518,97 @@ def test_an_unknown_price_is_not_invented():
 
     assert model.prompt_cost is None
     assert openrouter.format_cost(None) == "?"
+
+
+# --- exact cost per call ----------------------------------------------------
+
+
+def _last_log():
+    from guppi.db.engine import session
+    from guppi.db.models import InferenceLog
+
+    with session() as s:
+        return s.query(InferenceLog).order_by(InferenceLog.id.desc()).first()
+
+
+def _usage(cost) -> FakeResponse:
+    body = {
+        "choices": [{"message": {"content": "hi"}}],
+        "usage": {"prompt_tokens": 3, "completion_tokens": 2},
+    }
+    if cost is not ...:
+        body["usage"]["cost"] = cost
+    return FakeResponse(body)
+
+
+def test_openrouter_cost_is_logged(posted):
+    posted.state["response"] = _usage(0.0042)
+
+    openrouter.OpenRouterClient("k", "m").generate("chat", "s", "x", model="ignored")
+
+    assert _last_log().cost_usd == pytest.approx(0.0042)
+
+
+def test_a_streamed_call_logs_the_cost_of_the_usage_event(posted):
+    posted.state["response"] = StreamResponse(
+        ["a", "b"], usage={"prompt_tokens": 5, "completion_tokens": 7, "cost": 0.0123}
+    )
+
+    openrouter.OpenRouterClient("k", "m").generate("chat", "s", "x", "local", on_token=lambda _: None)
+
+    assert _last_log().cost_usd == pytest.approx(0.0123)
+
+
+def test_a_missing_cost_is_none_not_zero(posted):
+    posted.state["response"] = _usage(...)
+
+    openrouter.OpenRouterClient("k", "m").generate("chat", "s", "x", model="ignored")
+
+    assert _last_log().cost_usd is None
+
+
+def test_a_non_numeric_cost_is_none(posted):
+    posted.state["response"] = _usage("free")
+
+    openrouter.OpenRouterClient("k", "m").generate("chat", "s", "x", model="ignored")
+
+    assert _last_log().cost_usd is None
+
+
+def test_structured_logs_the_cost(posted):
+    posted.state["response"] = FakeResponse(
+        {
+            "choices": [{"message": {"content": '{"title": "Z", "tags": []}'}}],
+            "usage": {"prompt_tokens": 3, "completion_tokens": 2, "cost": 0.5},
+        }
+    )
+
+    openrouter.OpenRouterClient("k", "m").structured("wiki", "s", "u", Answer, "local")
+
+    assert _last_log().cost_usd == pytest.approx(0.5)
+
+
+def test_structured_repair_round_adds_up_the_cost(posted):
+    posted.state["response"] = _usage(0.25)
+    posted.state["response"]._body["choices"][0]["message"]["content"] = "no json"
+
+    with pytest.raises(client_module.SchemaValidationFailed):
+        openrouter.OpenRouterClient("k", "m").structured("wiki", "s", "u", Answer, "local")
+
+    assert _last_log().cost_usd == pytest.approx(0.5)
+
+
+def test_an_ollama_style_log_has_no_cost():
+    client_module.log_inference("chat", "qwen3:8b", 10, 1, 2)
+
+    assert _last_log().cost_usd is None
+
+
+def test_no_deprecated_usage_flags_are_sent(posted):
+    openrouter.OpenRouterClient("k", "m").generate("chat", "s", "x", model="ignored")
+    posted.state["response"] = StreamResponse(["a"])
+    openrouter.OpenRouterClient("k", "m").generate("chat", "s", "x", "l", on_token=lambda _: None)
+
+    for call in posted:
+        assert "usage" not in call["payload"]
+        assert "stream_options" not in call["payload"]

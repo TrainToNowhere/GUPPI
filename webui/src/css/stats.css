@@ -1,1106 +1,641 @@
-/* Statistics page: stat tiles, dashboards, charts, history list and
-   the GridStack tile grid. */
-.stat .num {
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-stat-num);
-    font-variant-numeric: tabular-nums;
-}
-
-.stat .lbl {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    text-transform: uppercase;
-    letter-spacing: var(--ls-label);
-}
-
-table.list {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--fs-body);
-}
-
-table.list th {
-    text-align: left;
-    color: var(--text-faint);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label-sm);
-    padding: var(--s2);
-    border-bottom: var(--border-w) solid var(--border);
-}
-
-table.list td {
-    padding: var(--s2);
-    border-bottom: var(--border-w) solid var(--border-soft);
-    color: var(--text-body);
-}
-
-table.list tr:last-child td {
-    border-bottom: 0;
-}
-
-.memory-row-block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s1);
-    margin-bottom: var(--gutter);
-}
-
-.memory-row-head {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-}
-
-.memory-row-head .name {
-    flex: 1;
-    min-width: 0;
-    font-size: var(--fs-content);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.memory-row-head .share {
-    font-size: var(--fs-body);
-    color: var(--accent-300);
-    font-variant-numeric: tabular-nums;
-}
-
-.memory-row-head .share.bad {
-    color: var(--error);
-}
-
-.memory-bar {
-    height: .375rem;
-    background: var(--border-soft);
-    border-radius: var(--r-pill);
-    flex: 1;
-    overflow: hidden;
-}
-
-.memory-bar span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    border-radius: var(--r-pill);
-}
-
-/* The statistics page is a GridStack grid: twenty columns holding
-   the tiles. The user rearranges them; the page only fixes the
-   tiles themselves. */
+/* Statistics page: toolbar on the window background, key figures, cards with
+   plain HTML/CSS bar charts, tables, the activity heat map and the lists. The
+   page is a bare page (no page header); its container is "page". */
 .stats-page {
-    width: 100%;
-}
-
-.inference-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.inference-head-text {
-    flex: 1;
-    min-width: 0;
-}
-
-.inference-sub {
-    color: var(--text-muted);
-    font-size: var(--fs-md);
-    line-height: var(--lh-snug);
-    margin-top: .1875rem;
-}
-
-.inference-stat .lbl {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label);
-    text-transform: uppercase;
-}
-
-.inference-stat .num {
-    margin-top: .4375rem;
-    font-size: var(--fs-stat-xl);
-    font-weight: var(--fw-bold);
-    line-height: var(--lh-stat);
-    letter-spacing: var(--ls-num);
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-}
-
-.inference-stat .num.warn {
-    color: var(--warning);
-}
-
-.inference-stat .stat-note {
-    margin-top: .4375rem;
-    color: var(--text-muted);
-    font-size: var(--fs-md);
-    line-height: var(--lh-tight);
-}
-
-/* --- statistics dashboard --------------------------------------------- */
-/* The two master dashboards: content on the left, infrastructure on the
-   right. The tab bar is the only place where the split is visible — inside
-   each dashboard everything belongs to one domain. */
-.stats-tabs {
-    display: flex;
-    gap: var(--s2);
-}
-
-.stats-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
-    padding: var(--s2) .875rem;
-    border: var(--border-w) solid var(--border-soft);
-    border-radius: var(--r-pill);
-    background: var(--surface);
-    color: var(--text-muted);
-    font-size: var(--fs-body);
-    font-weight: var(--fw-medium);
-    cursor: pointer;
-    transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-
-.stats-tab:hover {
-    color: var(--text);
-    border-color: var(--border);
-}
-
-.stats-tab.active {
-    color: var(--text);
-    border-color: var(--accent-border);
-    background: var(--accent-soft);
-}
-
-.stats-tab .tab-dot {
-    width: var(--type-dot-size);
-    height: var(--type-dot-size);
-    border-radius: 50%;
-    flex: 0 0 auto;
-}
-
-/* The KPI tiles carry their own colour — a thin stripe at the top says
-   which number this is without turning the tile into a poster. */
-.stats-kpis .inference-stat {
-    position: relative;
-    overflow: hidden;
-}
-
-.stats-kpis .inference-stat::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: var(--border-w-strong);
-    background: var(--tone, var(--accent-500));
-    opacity: .85;
-}
-
-.stats-kpis .inference-stat .num {
-    color: var(--tone, var(--text));
-}
-
-/* Bars for "entries by type" and "entries by category". The bar is the
-   count; the number next to it is the exact one. */
-.type-bar-row {
-    display: flex;
-    flex-direction: column;
-    gap: .3125rem;
-    margin: 0;
-    padding: 0 0 var(--gutter);
-}
-
-.type-bar-row + .type-bar-row {
-    border-top: var(--border-w) solid var(--border-soft);
-    padding-top: var(--gutter);
-}
-
-.type-bar-row:last-child {
-    padding-bottom: 0;
-}
-
-.type-bar-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--s2);
-}
-
-.type-bar-head .name {
-    flex: 1;
-    min-width: 0;
-    color: var(--text);
-    font-size: var(--fs-body);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.type-bar-head .share {
-    color: var(--text);
-    font-size: var(--fs-base);
-    font-variant-numeric: tabular-nums;
-}
-
-.type-bar-head .pct {
-    color: var(--text-faint);
-    font-size: var(--fs-xs);
-}
-
-.type-bar {
-    height: .4375rem;
-    background: var(--border-soft);
-    border-radius: var(--r-pill);
-    overflow: hidden;
-}
-
-.type-bar span {
-    display: block;
     height: 100%;
-    border-radius: var(--r-pill);
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
 }
 
-/* The pie chart of "entries by type": the whole circle stands for the total
-   of all entries, every type takes the share it has of it. The legend
-   beside it names the types and gives the exact numbers. */
-.pie-body {
+/* --- Toolbar: tabs left, period right ------------------------------------- */
+.stats-toolbar {
+    flex: none;
     display: flex;
-    align-items: stretch;
-    gap: var(--tile-gap);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: .125rem .125rem 0;
+}
+
+.stats-scroll {
     flex: 1;
     min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+    /* The dock never covers the last card. */
+    padding-bottom: var(--content-pad-bottom);
 }
 
-.pie-chart {
-    /* The ring gets a part of the width; how big it becomes decides the
-       height of the tile. */
-    flex: 0 0 42%;
-    min-width: 8.75rem;
+.stats-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
 }
 
-.donut {
-    /* The ring is a square as big as the smaller side of its box: it fills
-       the height of the tile and grows with it. */
+/* --- Key figures: two per row, four from 760px ----------------------------- */
+.stat-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3);
+}
+
+/* bp-stats-kpi-four */
+@container page (min-width: 760px) {
+    .stat-kpis {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.stat-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    min-width: 0;
+    padding: var(--sp-3) var(--sp-4);
+    overflow: hidden;
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+}
+
+.stat-kpi-label {
+    font-size: var(--fs-sm);
+    color: var(--ui-muted);
+}
+
+.stat-kpi-value {
+    font-size: var(--fs-3xl);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-title);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stat-kpi-value--danger {
+    color: var(--ui-danger);
+}
+
+.stat-kpi-sub {
+    min-height: var(--row-line);
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+}
+
+/* --- OpenRouter balance: a slim card --------------------------------------- */
+.stat-credits {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-4);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+    background: var(--ui-panel);
+    font-size: var(--fs-sm);
+}
+
+.stat-credits-label {
+    color: var(--ui-muted);
+}
+
+.stat-credits-value {
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-credits-refresh {
+    margin-left: auto;
+}
+
+/* --- The card grid: one column, two from 640px, three from 1000px ------------ */
+.stat-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+}
+
+/* bp-stats-two */
+@container page (min-width: 640px) {
+    .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* bp-stats-three */
+@container page (min-width: 1000px) {
+    .stat-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .stat-card--wide {
+        grid-column: span 2;
+    }
+}
+
+.stat-card {
+    --tile-radius: var(--r-lg);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: var(--border) solid var(--ui-line);
+}
+
+.stat-card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-2-5);
+    min-height: 2.875rem;
+    padding: var(--sp-2) var(--sp-4);
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.stat-card-icon {
     display: grid;
     place-items: center;
-    min-height: 0;
-    position: relative;
+    flex: none;
+    color: var(--ui-muted);
 }
 
-/* The tooltip of the ring: a small box of the app next to the pointer. */
-.donut-tip {
-    position: absolute;
-    z-index: 5;
-    display: flex;
-    gap: var(--s2);
-    align-items: baseline;
-    padding: .3125rem .5625rem;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    border: var(--border-w) solid var(--border);
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transform: translate(-50%, -100%);
-    transition: opacity var(--dur-fast) var(--ease);
+.stat-card--danger .stat-card-icon {
+    color: var(--ui-accent-text);
 }
 
-.donut-tip b {
-    color: var(--text);
-    font-weight: var(--fw-semibold);
-}
-
-.pie-legend {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11.875rem, 1fr));
-    align-content: center;
-    gap: var(--s2) var(--tile-gap);
+.stat-card-title {
     flex: 1;
-    min-width: 0;
-    max-width: 38.75rem;
+    margin: 0;
+    font-size: var(--tile-title-size);
+    font-weight: var(--tile-title-weight);
+    white-space: nowrap;
 }
 
-.pie-legend-row {
+.stat-card-legend {
     display: flex;
-    align-items: baseline;
-    gap: var(--s2);
-    min-width: 0;
-}
-
-.pie-legend-row .name {
-    flex: 1;
-    min-width: 0;
-    color: var(--text);
-    font-size: var(--fs-base);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.pie-legend-row .share {
-    color: var(--text);
-    font-size: var(--fs-base);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.pie-legend-row .pct {
-    color: var(--text-faint);
+    flex-wrap: wrap;
+    gap: var(--sp-3);
     font-size: var(--fs-xs);
+    color: var(--ui-muted);
 }
 
-/* The category list is long and flat — two columns keep it next to the type
-   list instead of pushing the page down. Two columns: 50 % each. */
-.category-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--tile-gap);
-}
-
-.category-list .type-bar-row {
-    padding-bottom: 0;
-}
-
-.category-list .type-bar-row + .type-bar-row {
-    border-top: 0;
-    padding-top: 0;
-}
-
-@container page (max-width: 900px) {
-    /* bp-page-narrow */
-    .category-list {
-        grid-template-columns: 1fr;
-    }
-}
-
-.type-bar-row.uncategorised {
-    padding-top: .625rem;
-    margin-top: 2px;
-    border-top: var(--border-w) dashed var(--border-soft) !important;
-}
-
-.type-bar-row.uncategorised .name {
-    color: var(--text-muted);
-    font-style: italic;
-}
-
-/* The OpenRouter credit panel: a ring for what is left, three figures for
-   the numbers behind it. */
-.credits-body {
-    display: flex;
+.stat-legend {
+    display: inline-flex;
     align-items: center;
-    gap: var(--s6);
+    gap: var(--sp-1);
+    white-space: nowrap;
 }
 
-.credit-ring {
-    position: relative;
-    width: 8.25rem;
-    height: 8.25rem;
-    flex: 0 0 auto;
+.stat-swatch {
+    width: .5625rem;
+    height: .5625rem;
+    background: var(--ui-bar);
 }
 
-.credit-ring svg {
-    width: 100%;
-    height: 100%;
-    transform: rotate(-90deg);
+.stat-swatch--accent {
+    background: var(--ui-accent);
 }
 
-.credit-ring .ring-track {
-    fill: none;
-    stroke: var(--border-soft);
-    stroke-width: 10;
-}
-
-.credit-ring .ring-value {
-    fill: none;
-    stroke: var(--data-2);
-    stroke-width: 10;
-    stroke-linecap: round;
-    transition: stroke-dasharray .4s var(--ease);
-}
-
-.credit-ring .ring-value.low {
-    stroke: var(--warning);
-}
-
-.ring-center {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
+.stat-empty {
+    margin: 0;
+    padding: var(--sp-8) var(--sp-4);
     text-align: center;
+    font-size: var(--fs-base);
+    color: var(--ui-faint);
 }
 
-.ring-num {
-    font-size: var(--fs-stat-xl);
-    font-weight: var(--fw-bold);
-    letter-spacing: var(--ls-num);
-    font-variant-numeric: tabular-nums;
+.stat-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
 }
 
-.ring-num.warn {
-    color: var(--warning);
+/* --- Bar charts ---------------------------------------------------------------
+   --buckets sets the number of columns; --p (0..1) is the share of the
+   maximum height of a bar. */
+.stat-chart {
+    --bar-gap: var(--sp-2);
+    padding: var(--sp-4) var(--sp-4) var(--sp-3);
 }
 
-.ring-label {
-    color: var(--text-faint);
-    font-size: var(--fs-2xs);
-    text-transform: uppercase;
-    letter-spacing: var(--ls-label);
-    margin-top: 2px;
-}
-
-/* Three figures side by side: 33 % each. */
-.credits-figures {
-    flex: 1;
+.stat-bars,
+.stat-axis {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--tile-gap);
+    grid-template-columns: repeat(var(--buckets), minmax(0, 1fr));
+    gap: var(--bar-gap);
 }
 
-.credits-figure .lbl {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label);
-    text-transform: uppercase;
+.stat-bars--dense {
+    --bar-gap: var(--sp-0-5);
 }
 
-.credits-figure .num {
-    margin-top: .375rem;
-    font-size: var(--fs-stat-md);
-    font-weight: var(--fw-bold);
-    line-height: var(--lh-stat);
-    letter-spacing: var(--ls-num);
-    font-variant-numeric: tabular-nums;
+.stat-bars {
+    align-items: end;
+    border-bottom: var(--border) solid var(--ui-line);
 }
 
-.credits-figure .num.warn {
-    color: var(--warning);
+.stat-bars--flow {
+    --bar-max: 10rem;
+    height: var(--bar-max);
 }
 
-.credits-refresh {
-    flex: 0 0 auto;
+.stat-bars--overdue {
+    --bar-max: 7.5rem;
+    height: calc(var(--bar-max) + var(--row-line));
 }
 
-.credits-updated {
-    margin-top: var(--gutter);
-    color: var(--text-faint);
-    font-size: var(--fs-xs);
+.stat-bars--ai {
+    --bar-max: 8.5rem;
+    height: calc(var(--bar-max) + var(--row-line));
 }
 
-@container page (max-width: 900px) {
-    /* bp-page-narrow */
-    .credits-body {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--tile-gap);
-    }
-
-    .credits-figures {
-        grid-template-columns: 1fr;
-        gap: var(--tile-gap);
-    }
+.stat-bar-pair {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: var(--sp-1);
+    height: 100%;
 }
 
-/* Budget: what the month cost, what the window cost, what one call cost. */
-/* Two figures side by side: 50 % each. */
-.budget-figures {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--tile-gap);
+.stat-bar {
+    display: block;
+    width: 42%;
+    max-width: 1.25rem;
+    height: calc(var(--bar-max) * var(--p));
+    min-height: 0;
 }
 
-.budget-figure {
-    padding-left: .6875rem;
-    border-left: var(--border-w-strong) solid var(--tone, var(--accent-500));
+.stat-bar--created {
+    background: var(--ui-bar);
 }
 
-.budget-figure .lbl {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label);
-    text-transform: uppercase;
+.stat-bar--closed {
+    background: var(--ui-accent);
 }
 
-.budget-figure .num {
-    margin-top: .375rem;
-    font-size: var(--fs-stat-md);
-    font-weight: var(--fw-bold);
-    line-height: var(--lh-stat);
-    letter-spacing: var(--ls-num);
-    font-variant-numeric: tabular-nums;
-}
-
-.budget-figure .stat-note {
-    margin-top: .375rem;
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-}
-
-.token-chart-plot {
-    display: grid;
-    grid-template-columns: minmax(2.75rem, var(--size-10)) minmax(0, 1fr);
-    gap: .625rem;
-}
-
-.token-chart-y {
-    height: 9.375rem;
-}
-
-.token-bars {
-    height: 9.375rem;
-}
-
-.token-bar {
-    flex: 1;
+.stat-bar-single {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    align-items: center;
+    gap: var(--sp-1);
     height: 100%;
-    min-height: 2px;
-}
-
-.token-bar span {
-    display: block;
-    width: 100%;
-}
-
-.token-bar .in {
-    background: var(--data-1);
-    border-radius: 0 0 .1875rem .1875rem;
-}
-
-.token-bar .out {
-    background: var(--data-2);
-    border-radius: .1875rem .1875rem 0 0;
-}
-
-.token-bar:hover .in {
-    background: var(--data-8);
-}
-
-/* The call chart of the last 24 hours gets the same two-colour language. */
-.calls-chart-body .bars-wrap .bar {
-    background: var(--data-1);
-}
-
-.calls-chart-body .bars-wrap .bar.now {
-    background: var(--data-8);
-}
-
-.calls-chart-body .bars-wrap .bar:hover {
-    background: var(--data-8);
-}
-
-.calls-chart-body .latency-line polyline {
-    stroke: var(--data-5);
-}
-
-/* The model matrix: one table for the spend and the health of a model. */
-.model-matrix td, .model-matrix th {
-    white-space: nowrap;
-}
-
-.model-matrix .model-name {
-    display: flex;
-    align-items: center;
-    gap: .4375rem;
-}
-
-.model-matrix .model-dot {
-    width: var(--type-dot-size);
-    height: var(--type-dot-size);
-    border-radius: 50%;
-    flex: 0 0 auto;
-}
-
-.model-matrix .features {
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.model-matrix .retry-rate {
-    display: block;
-    color: var(--text-faint);
-    font-size: var(--fs-2xs);
-}
-
-.legend-swatch {
-    width: .625rem;
-    height: .625rem;
-    border-radius: 2px;
-    display: inline-block;
-}
-
-.memory-row-block {
-    display: flex;
-    flex-direction: column;
-    gap: .3125rem;
-    margin: 0;
-    padding: 0 0 .875rem;
-}
-
-.memory-row-block + .memory-row-block {
-    border-top: var(--border-w) solid var(--border-soft);
-    padding-top: .875rem;
-}
-
-.memory-row-block:last-child {
-    padding-bottom: 0;
-}
-
-.memory-row-head {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-}
-
-.memory-row-head .name {
-    flex: 1;
     min-width: 0;
-    color: var(--text);
-    font-size: var(--fs-content);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
-.memory-row-head .share {
-    font-size: var(--fs-base);
-    color: var(--accent-300);
-    font-variant-numeric: tabular-nums;
+.stat-bar--overdue {
+    width: 62%;
+    max-width: 2.5rem;
+    background: var(--ui-bar);
 }
 
-.memory-row-head .share.bad {
-    color: var(--error);
+.stat-bar--danger {
+    background: var(--ui-danger);
 }
 
-.memory-bar {
-    height: .375rem;
-    background: var(--border-soft);
-    border-radius: var(--r-pill);
-    overflow: hidden;
-}
-
-.memory-bar span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    border-radius: var(--r-pill);
-}
-
-.memory-bar span.bad {
-    background: var(--error);
-}
-
-.memory-size {
-    color: var(--text-muted);
-    font-size: var(--fs-md);
-    font-variant-numeric: tabular-nums;
-}
-
-.memory-warning {
-    color: var(--error);
-    font-size: var(--fs-md);
-    line-height: var(--lh-snug);
-}
-
-.chart-legend {
-    display: flex;
-    align-items: center;
-    gap: .375rem;
-    color: var(--text-muted);
-    font-size: var(--fs-md);
-    flex-wrap: wrap;
-}
-
-.legend-line {
-    width: 1rem;
-    height: 2px;
-    background: var(--accent-300);
-    display: inline-block;
-    border-radius: 2px;
-}
-
-.chart-title {
+.stat-bar-value {
+    min-height: var(--fs-xs);
+    font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
-    font-size: var(--fs-3xl);
-    letter-spacing: var(--heading-letter);
-    color: var(--text);
-}
-
-.chart-body {
-    display: grid;
-    grid-template-columns: minmax(2.125rem, var(--size-05)) minmax(0, 1fr);
-    gap: .625rem;
-    padding: var(--header-pad-y) var(--header-pad-y) 0;
-}
-
-.chart-y {
-    height: 11.875rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-end;
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
+    line-height: 1;
     font-variant-numeric: tabular-nums;
+    color: var(--ui-muted);
 }
 
-.chart-plot {
-    position: relative;
-    height: 11.875rem;
+.stat-bar-value--danger {
+    color: var(--ui-danger);
+}
+
+.stat-stack {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--sp-0-5);
+    width: 52%;
+    max-width: 2rem;
+    height: calc(var(--bar-max) * var(--p));
+}
+
+.stat-stack > i {
+    display: block;
+    min-height: 1px;
+}
+
+.stat-axis {
+    padding-top: var(--sp-1-5);
+}
+
+.stat-axis-label {
+    justify-self: center;
+    width: max-content;
+    font-size: var(--fs-2xs);
+    color: var(--ui-muted);
+    white-space: nowrap;
+}
+
+/* --- Distribution bar ------------------------------------------------------------ */
+.stat-split {
+    display: flex;
+    gap: var(--sp-0-5);
+    height: .75rem;
+}
+
+.stat-split-part {
+    display: block;
+    min-width: 2px;
+}
+
+/* Entry types keep their colour everywhere (--type-*). */
+.stat-type--TASK {
+    --type-colour: var(--type-task);
+}
+
+.stat-type--APPOINTMENT {
+    --type-colour: var(--type-appointment);
+}
+
+.stat-type--SHOPPING_ITEM {
+    --type-colour: var(--type-shopping);
+}
+
+.stat-type--IDEA {
+    --type-colour: var(--type-idea);
+}
+
+.stat-type--GOAL {
+    --type-colour: var(--type-goal);
+}
+
+.stat-type--NOTE {
+    --type-colour: var(--type-note);
+}
+
+.stat-split-part[class*='stat-type--'],
+.stat-dot[class*='stat-type--'] {
+    background: var(--type-colour);
+}
+
+.stat-log-icon[class*='stat-type--'] {
+    color: var(--type-colour);
+}
+
+/* --- Tables (grid, no <table>) ----------------------------------------------------- */
+.stat-table {
+    display: grid;
+    column-gap: var(--sp-3);
+    font-size: var(--fs-sm);
+}
+
+.stat-table--types {
+    grid-template-columns: minmax(0, 1fr) 2.875rem 2.875rem 4rem;
+}
+
+.stat-table--models {
+    grid-template-columns: minmax(12rem, 1fr) 4.5rem 5.5rem 5.5rem 5rem 5.5rem minmax(6rem, .6fr);
+    min-width: 44rem;
+    column-gap: .875rem;
+}
+
+.stat-th {
+    padding: var(--sp-1) 0;
+    border-bottom: var(--border) solid var(--ui-line);
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--ui-muted);
+    white-space: nowrap;
+}
+
+.stat-td {
+    padding: var(--sp-1-5) 0;
+    border-bottom: var(--border) solid var(--ui-line);
     min-width: 0;
 }
 
-.chart-grid {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    pointer-events: none;
+.stat-table--models .stat-td {
+    padding: var(--sp-2) 0;
 }
 
-.chart-grid span {
-    border-top: var(--border-w) solid var(--border-soft);
-}
-
-.chart-plot .bars-wrap {
-    position: relative;
-    height: 100%;
-    z-index: 1;
-}
-
-.bars-wrap {
-    display: flex;
-    gap: 2px;
-    height: 11.875rem;
-    align-items: flex-end;
-}
-
-.bars-wrap .bar {
-    flex: 1;
-    background: var(--accent-line);
-    border-radius: .1875rem .1875rem 0 0;
-    min-height: 2px;
-}
-
-.bars-wrap .bar.now {
-    background: var(--accent);
-}
-
-.bars-wrap .bar:hover {
-    background: var(--accent-300);
-}
-
-.latency-line {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 2;
-    pointer-events: none;
-}
-
-.latency-line polyline {
-    fill: none;
-    stroke: var(--accent-300);
-    stroke-width: 1.5;
-    vector-effect: non-scaling-stroke;
-}
-
-.chart-labels {
-    display: flex;
-    gap: 2px;
-    margin: .375rem var(--header-pad-y) 0 3.875rem;
-}
-
-.chart-labels span {
-    flex: 1;
-    text-align: center;
-    color: var(--text-faint);
-    font-size: var(--fs-2xs);
+.stat-num {
+    text-align: right;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
 }
 
-.recent-list {
-    flex: 1;
+.stat-muted {
+    color: var(--ui-muted);
 }
 
-.num-cell {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+.stat-strong {
+    font-weight: var(--fw-semibold);
 }
 
-.mini-bar {
-    width: 3.875rem;
-    height: .1875rem;
-    margin: var(--s1) 0 0 auto;
-    border-radius: var(--r-pill);
-    background: var(--border);
+.stat-name {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.stat-dot {
+    flex: none;
+    display: inline-block;
+    width: .5625rem;
+    height: .5625rem;
+    background: var(--ui-bar-fill);
+}
+
+.stat-ellipsis {
+    min-width: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.mini-bar span {
+.stat-scroll-x {
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+    overflow-x: auto;
+}
+
+.stat-share {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.stat-share-track {
+    flex: 1;
+    height: .375rem;
+    background: var(--ui-bar);
+}
+
+.stat-share-track > i {
     display: block;
     height: 100%;
-    border-radius: var(--r-pill);
-    background: var(--accent);
 }
 
-.mini-bar.tps span {
-    background: var(--accent-300);
-}
-
-.retry-value {
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.retry-value.warn {
-    color: var(--warning);
-}
-
-.inference-recent .inference-card-head {
-    align-items: center;
-}
-
-.inference-live {
-    display: inline-flex;
-    align-items: center;
-    gap: .375rem;
-    color: var(--text-muted);
-    font-size: var(--fs-md);
-}
-
-/* The history list is a grid: time, function, model, status, duration. */
-.recent-head {
-    display: grid;
-    grid-template-columns: minmax(4.5rem, var(--size-10)) minmax(0, 1fr) minmax(4rem, var(--size-10)) minmax(2rem, var(--size-05)) minmax(2.5rem, var(--size-10));
-    gap: var(--s2);
-    align-items: center;
-    padding: 0 0 .4375rem;
-    border-bottom: var(--border-w) solid var(--border-soft);
-    color: var(--text-faint);
+.stat-share-value {
+    flex: none;
+    width: 2.5rem;
+    text-align: right;
     font-size: var(--fs-xs);
-    letter-spacing: var(--ls-label-sm);
-    text-transform: uppercase;
-}
-
-.recent-head .num {
-    text-align: right;
-}
-
-.recent-row {
-    display: grid;
-    grid-template-columns: minmax(4.5rem, var(--size-10)) minmax(0, 1fr) minmax(4rem, var(--size-10)) minmax(2rem, var(--size-05)) minmax(2.5rem, var(--size-10));
-    gap: var(--s2);
-    align-items: center;
-    padding: var(--s2) 0;
-    border-bottom: var(--border-w) solid var(--border-soft);
-}
-
-.recent-row:last-child {
-    border-bottom: 0;
-}
-
-.recent-row .feature {
-    color: var(--text);
-    font-size: var(--fs-body);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.recent-row .model {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.recent-row .time, .recent-row .duration {
-    font-family: var(--mono);
-    color: var(--accent-strong);
-    font-size: var(--fs-sm);
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
 }
 
-.recent-row .duration {
-    text-align: right;
+/* --- Feature rows ------------------------------------------------------------------ */
+.stat-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--sp-3);
+    align-items: center;
+    padding: var(--sp-1-5) 0;
+    border-bottom: var(--border) solid var(--ui-line);
+    font-size: var(--fs-sm);
 }
 
-.recent-row .duration.ok {
-    color: var(--text-muted);
+.stat-feature-cost {
+    width: 4.5rem;
 }
 
-.recent-row .duration.retry {
-    color: var(--warning);
-}
-
-.call-status {
-    width: var(--type-dot-size);
-    height: var(--type-dot-size);
-    border-radius: 50%;
-    background: var(--success);
-    justify-self: center;
-}
-
-.call-status.retry {
-    background: var(--warning);
-}
-
-/* --- GridStack: the chart grid --- */
-/* The statistics page is a GridStack: twenty columns holding the
-   tiles. The user moves them by the handle and resizes them at the
-   corner. GridStack brings its own dimensions; this only contains what
-   the app does differently from the defaults: the tiles look like all
-   other tiles of the app, the handle sits top right and the charts
-   fill their tile instead of having a fixed height. */
-.gs-board {
-    margin-top: var(--s2);
-    min-height: 7.5rem;
-}
-
-/* The tile carries the edge: no border, no shadow — the frame
-   lives in the tile itself. */
-.gs-board .grid-stack-item-content {
-    overflow: hidden;
-}
-
-/* A tile with a fixed height (the charts, the tables) fills its
-   grid slot; a tile that grows with its content is as tall as its
-   content. */
-.gs-board .grid-stack-item-content > .tile {
-    height: auto;
-}
-
-.gs-board .grid-stack-item-content > .tile.gs-fixed {
-    height: 100%;
-}
-
-/* No shadow: GridStack rounds a tile's slot up to whole rows, and the
-   shadow would show as a dark band in the leftover space below. */
-.gs-board .tile {
-    position: relative;
-    box-shadow: none;
-}
-
-/* The content of a fixed tile scrolls inside instead of bursting the
-   tile. */
-.gs-board .grid-stack-item:not(.size-to-content) .tile-body {
-    flex: 1;
-    min-height: 0;
+/* --- Lists: activity log and recent requests ------------------------------------------ */
+.stat-rows {
+    max-height: 20rem;
     overflow: auto;
 }
 
-/* The KPIs stand in a row — they must be equally tall. The
-   label sometimes wraps, so it gets exactly two lines and cuts off
-   the rest; the line below stays one line. */
-.gs-board .inference-stat .lbl {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    min-height: 2.375rem;
-    max-height: 2.375rem;
-}
-
-.gs-board .inference-stat .stat-note {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* The handle: it moves the tile. It always sits top right so the
-   controls look the same everywhere and nothing is in the way. */
-.gs-grip {
-    position: absolute;
-    top: .3125rem;
-    right: .3125rem;
-    z-index: 3;
-    display: inline-flex;
+.stat-row {
+    display: grid;
+    gap: var(--sp-2);
     align-items: center;
-    justify-content: center;
-    width: 1.25rem;
-    height: 1.25rem;
-    border-radius: var(--r-sm);
-    color: var(--text-faint);
-    cursor: grab;
-    opacity: 0;
-    transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+    width: 100%;
+    padding: var(--sp-2) var(--sp-3);
+    border: 0;
+    border-bottom: var(--border) solid var(--ui-line);
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    font-size: var(--fs-sm);
+    text-align: left;
 }
 
-.gs-board .grid-stack-item:hover .gs-grip,
-.gs-grip:focus-visible {
-    opacity: 1;
+.stat-row--log {
+    grid-template-columns: 6rem 1.125rem minmax(0, 1fr);
 }
 
-.gs-grip:hover {
-    color: var(--text);
-    background: var(--hover);
+.stat-row--recent {
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    gap: var(--sp-2-5);
 }
 
-.gs-grip:active {
-    cursor: grabbing;
+.stat-row--link {
+    cursor: pointer;
 }
 
-/* The tile header needs room for the handle. */
-.gs-board .tile-head {
-    padding-right: 1.875rem;
+.stat-row--link:hover {
+    background: var(--ui-hover);
 }
 
-/* The charts fill their tile: the height comes from the grid, not
-   from a fixed number in the stylesheet. */
-.gs-board .gs-chart .tile-body {
+.stat-time {
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.stat-log-icon {
+    display: grid;
+    place-items: center;
+    color: var(--ui-muted);
+}
+
+.stat-recent-text {
     display: flex;
     flex-direction: column;
+    min-width: 0;
 }
 
-.gs-board .gs-chart .chart-body,
-.gs-board .gs-chart .token-chart-plot {
-    flex: 1;
-    min-height: 0;
-    grid-template-rows: minmax(0, 1fr);
+.stat-recent-text .stat-muted {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    font-size: var(--fs-xs);
 }
 
-.gs-board .gs-chart .chart-plot,
-.gs-board .gs-chart .chart-y,
-.gs-board .gs-chart .bars-wrap,
-.gs-board .gs-chart .token-bars {
-    height: 100%;
+/* --- Heat map: rows Monday to Sunday, one column per week ---------------------------------- */
+.stat-heat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2-5);
+    padding: var(--sp-4);
 }
 
-/* The corner handle: the same glyph as in the original, only in the
-   app colour. */
-.gs-board .grid-stack-item > .ui-resizable-se {
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23a2988e' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' viewBox='0 0 20 20'><path d='m10 3 2 2H8l2-2v14l-2-2h4l-2 2'/></svg>");
+.stat-heat-grid {
+    --heat-gap: var(--sp-1);
+    --heat-cell-max: 2rem; /* cells grow with the card up to this size */
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, auto);
+    grid-template-columns: auto repeat(var(--weeks), minmax(0, var(--heat-cell-max)));
+    justify-content: start;
+    gap: var(--heat-gap);
 }
 
-/* --- the tab bar of the statistics page -------------------------------- */
-/* The hint tells the user that the tiles can be moved; the button puts the
-   arrangement back the way it was. */
-.stats-layout-hint {
-    margin-left: auto;
+.stat-heat-grid--dense {
+    --heat-gap: var(--sp-0-5);
+}
+
+.stat-heat-day {
     align-self: center;
-    color: var(--text-faint);
-    font-size: var(--fs-md);
+    padding-right: var(--sp-1);
+    font-size: var(--fs-2xs);
+    line-height: 1;
+    color: var(--ui-muted);
 }
 
-.stats-layout-reset {
-    align-self: center;
+.stat-heat-cell {
+    aspect-ratio: 1;
+}
+
+.stat-heat-legend {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    font-size: var(--fs-2xs);
+    color: var(--ui-muted);
+}
+
+.stat-heat-key {
+    width: .6875rem;
+    height: .6875rem;
+}
+
+.heat-0 {
+    background: var(--heat-0);
+}
+
+.heat-1 {
+    background: var(--heat-1);
+}
+
+.heat-2 {
+    background: var(--heat-2);
+}
+
+.heat-3 {
+    background: var(--heat-3);
+}
+
+.heat-4 {
+    background: var(--heat-4);
+}
+
+.heat-none {
+    background: transparent;
 }

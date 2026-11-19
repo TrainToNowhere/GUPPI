@@ -1,8 +1,7 @@
-// The row order of a plan, shared by the plan list and the chart so that both
-// show the same rows in the same order: first the appointments of the plan
-// period (read-only context), then the plan entries (depth-first, as the
-// backend sends them), then the AI suggestions in the order the model picked
-// them.
+// The row order of a plan card: first the appointments of the plan period
+// (read-only context, when the plan shows them), then the plan entries
+// (depth-first, as the backend sends them), then the AI suggestions in the
+// order the model picked them.
 //
 // A row is {kind: 'appointment' | 'entry' | 'suggestion', key, id, depth, item};
 // depth 1 is a direct child of the plan. Suggestions are flat: each points at
@@ -13,7 +12,7 @@
 // A year plan with a daily series would produce hundreds of appointment rows:
 // at most MAX_APPOINTMENT_ROWS are shown, the rest collapses into ONE final
 // row {kind: 'more', key: 'more', id: null, depth: 1, count}. It occupies one
-// row in the list and in the chart, so the two stay aligned.
+// row of the card.
 
 export const MAX_APPOINTMENT_ROWS = 30
 

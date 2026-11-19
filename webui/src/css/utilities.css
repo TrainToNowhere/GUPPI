@@ -1,61 +1,46 @@
 /* Text styles and helper classes. */
-.section-title {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    padding: var(--s6) 0 var(--s2);
-    color: var(--text);
-    font-size: var(--fs-3xl);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--heading-letter);
-}
-
-.section-title::before {
-    display: none;
-}
-
 .kicker {
-    color: var(--accent-strong);
-    font-size: var(--fs-sm);
+    color: var(--ui-accent-text);
+    font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label);
+    letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
 }
 
 .muted {
-    color: var(--text-muted);
-    font-size: var(--fs-body);
-}
-
-.faint {
-    color: var(--text-faint);
+    color: var(--ui-muted);
     font-size: var(--fs-sm);
 }
 
+.faint {
+    color: var(--ui-faint);
+    font-size: var(--fs-xs);
+}
+
 .hairline {
-    height: var(--border-w);
-    background: var(--border-soft);
-    margin: var(--s2) 0;
+    height: var(--border);
+    background: var(--ui-line);
+    margin: var(--sp-2) 0;
 }
 
 .empty {
-    color: var(--text-faint);
-    padding: var(--s8) var(--gutter);
+    color: var(--ui-faint);
+    padding: var(--sp-8) var(--gutter);
     text-align: center;
-    font-size: var(--fs-content);
+    font-size: var(--fs-base);
 }
 
 .empty-illust {
-    font-size: var(--fs-stat-num);
-    margin-bottom: var(--s2);
+    font-size: var(--fs-xl);
+    margin-bottom: var(--sp-2);
 }
 
 .spinner {
     width: .875rem;
     height: .875rem;
-    border: var(--border-w-strong) solid var(--neutral-800);
-    border-top-color: var(--accent);
-    border-radius: var(--r-pill);
+    border: var(--border-w-strong) solid var(--ui-bar);
+    border-top-color: var(--ui-accent);
+    border-radius: var(--r-full);
     display: inline-block;
     flex: 0 0 auto;
     animation: spin .8s linear infinite;
@@ -97,12 +82,12 @@ button:disabled .spinner {
     z-index: 800;
     max-width: min(24rem, calc(100vw - 1rem));
     padding: .3125rem .5625rem;
-    border: var(--border-w) solid var(--border);
+    border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-sm);
-    background: var(--surface-2);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
-    font-size: var(--fs-base);
+    background: var(--ui-raise);
+    color: var(--ui-text);
+    box-shadow: var(--shadow-fab);
+    font-size: var(--fs-sm);
     line-height: 1.3;
     overflow-wrap: anywhere;
     opacity: 0;

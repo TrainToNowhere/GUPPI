@@ -27,6 +27,7 @@ def due(now: datetime | None = None, limit: int | None = DEFAULT_LIMIT) -> list[
             Item.archived_at.is_(None),
             Item.done.is_(False),
             Item.due_at.is_(None),
+            Item.plan_kind.is_(None),
             Item.type.in_([ItemType.TASK, ItemType.IDEA, ItemType.GOAL]),
             Item.created_at <= cutoff,
             or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),

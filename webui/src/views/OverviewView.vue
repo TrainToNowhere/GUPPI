@@ -1,23 +1,17 @@
 <script setup>
-import {computed, onMounted, ref, watch} from 'vue'
-import {notify, openEditor, revealItem, setPage, store, t, updateCounts} from '../store'
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {notify, openEditor, store, t, updateCounts} from '../store'
 import {api} from '../api'
-import {dateOnly, hasTextSelection, isLinkClick, localIso, longDate, timeOnly} from '../format'
-import AppointmentRow from '../components/AppointmentRow.vue'
+import {appointmentTimeParts, asDate, dateOnly, hasTextSelection, isLinkClick, localIso, timeOnly} from '../format'
+import {useGroupDrag} from '../groupDrag'
 import Icon from '../components/Icon.vue'
 
-// The overview answers at a glance what today holds: appointments, tasks due
-// and overdue, the open tasks of each priority (high, medium, low), the
-// reminders, and what came in and was finished today. Nine cards in three rows
-// of three; an empty card keeps its place, so the layout stays put.
+// The overview answers at a glance what today holds: appointments, open entries
+// due and overdue, the open entries of each priority (high, medium, low), the
+// reminders, and what came in and was finished today. Nine tiles in a grid; an
+// empty tile keeps its place, so the layout stays put.
 const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: []})
-// All open tasks, grouped by priority in the three priority cards.
-const openTasks = ref([])
-const priorities = [
-  {key: 'HIGH', ring: 5},
-  {key: 'MEDIUM', ring: 3},
-  {key: 'LOW', ring: 1},
-]
+const priorities = ['HIGH', 'MEDIUM', 'LOW']
 // The type mark of a row: the same icons the editor and the chat bubbles use.
 const typeIcons = {
   TASK: 'tasks',
@@ -28,55 +22,40 @@ const typeIcons = {
   APPOINTMENT: 'appointments',
 }
 const typeIcon = item => typeIcons[item.type] || 'tasks'
+const tileHue = tile => (tile.hue === undefined ? tile.key : tile.hue)
 // "Today" is taken on every load: an overview left open past midnight must
 // not keep counting with yesterday.
 const todayKey = ref(localIso(new Date()).slice(0, 10))
 
 async function load() {
   try {
-    const [today, selection, tasks] = await Promise.all([
-      api('/api/today'), api('/api/selection'), api('/api/items?type=TASK&filter=open'),
-    ])
-    openTasks.value = tasks.items || []
+    const [today, selection] = await Promise.all([api('/api/today'), api('/api/selection')])
     todayKey.value = localIso(new Date()).slice(0, 10)
     data.value = {...today, selection: selection.items || []}
-    setPage({title: t('nav.today'), subtitle: longDate()})
   } catch (error) {
     notify(error.message, 'error')
   }
 }
 
 const appointments = computed(() => data.value.appointments || [])
-// Every open task with a due date, earliest first; the ones due in the current
-// calendar week (Monday to Sunday) are highlighted.
-const withDue = computed(() => openTasks.value
+// Open entries are the closable ones (task, goal, shopping item, idea) that are
+// not ticked off; the backend sends them in one list.
+const openEntries = computed(() => data.value.open_closable || [])
+// Every open entry with a due date, earliest first; today's rows are highlighted.
+const withDue = computed(() => openEntries.value
     .filter(item => !item.done && item.due_at)
     .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at))))
-const currentWeek = computed(() => {
-  const today = new Date(`${todayKey.value}T00:00`)
-  const monday = new Date(today)
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
-  const nextMonday = new Date(monday)
-  nextMonday.setDate(monday.getDate() + 7)
-  return {from: localIso(monday).slice(0, 10), to: localIso(nextMonday).slice(0, 10)}
-})
-
-function inCurrentWeek(item) {
-  const day = String(item.due_at).slice(0, 10)
-  return day >= currentWeek.value.from && day < currentWeek.value.to
-}
 
 function dueText(item) {
   return [dateOnly(item.due_at).slice(0, 5), taskTime(item)].filter(Boolean).join(' ')
 }
-const overdue = computed(() => (data.value.tasks || [])
-    .filter(item => !item.done && item.due_at && String(item.due_at).slice(0, 10) < todayKey.value)
+
+// Overdue: the due moment has passed (a task due at 09:00 is overdue at 09:01).
+const overdue = computed(() => withDue.value.filter(item => asDate(item.due_at) < now.value)
     .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at))))
 const createdToday = computed(() => [...(data.value.created_today || [])]
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))))
-const byPriority = computed(() => Object.fromEntries(priorities.map(({key}) => [
-  key, openTasks.value.filter(item => !item.done && item.priority === key),
-])))
+const byPriority = key => openEntries.value.filter(item => !item.done && item.priority === key)
 const doneToday = computed(() => data.value.done_today || [])
 
 function taskTime(item) {
@@ -84,15 +63,107 @@ function taskTime(item) {
   return raw && raw !== '00:00' ? timeOnly(item.due_at) : ''
 }
 
-function meta(item) {
-  return [item.category || '', item.priority ? t(`item.priority.${item.priority}`) : ''].filter(Boolean).join(' · ')
-}
-
-function reminderMeta(item) {
-  const parts = [item.category, ...(item.tags || []).map(tag => `#${tag}`)]
-  if (item.open_weeks) parts.unshift(t('selection.open_weeks', {n: item.open_weeks}))
+// The muted line under a title: category, priority, tags, then an extra.
+function meta(item, {prio = true, tags = false, extra = ''} = {}) {
+  const parts = [item.category || '']
+  if (prio && item.priority) parts.push(t(`item.priority.${item.priority}`))
+  if (tags) parts.push(...(item.tags || []).map(tag => `#${tag}`))
+  parts.push(extra)
   return parts.filter(Boolean).join(' · ')
 }
+
+// The clock, taken every minute: the next appointment follows the real time.
+const now = ref(new Date())
+let clock = null
+onMounted(() => {
+  clock = setInterval(() => {
+    now.value = new Date()
+  }, 60000)
+})
+onBeforeUnmount(() => clearInterval(clock))
+
+const timedStart = item => (item.all_day ? null : asDate(item.due_at))
+const nextAppointment = computed(() => appointments.value
+    .find(item => timedStart(item) && timedStart(item) >= now.value))
+
+function appointmentState(item) {
+  if (item === nextAppointment.value) return 'next'
+  const start = timedStart(item)
+  if (!start) return ''
+  return (asDate(item.end_at) || start) < now.value ? 'past' : ''
+}
+
+// Whole days since the due moment; under a day it reads "heute".
+function lateText(item) {
+  const days = Math.max(0, Math.floor((now.value - asDate(item.due_at)) / 86400000))
+  return days ? t('today.row.since', {n: days}) : t('today.row.since_today')
+}
+
+// Rows are described once and drawn by one template. Fields: lead (check,
+// icon, time), meta, right (+ tone), highlight, dim, actions.
+const row = (item, fields = {}) => ({item, ...fields})
+const tiles = computed(() => [
+  {
+    key: 'appointments', icon: 'calendar', rows: appointments.value.map(item => {
+      const state = appointmentState(item)
+      return row(item, {
+        lead: 'time', time: appointmentTimeParts(item), highlight: state === 'next', dim: state === 'past',
+        meta: meta(item, {
+          prio: false,
+          extra: state === 'next' ? t('today.row.next') : state === 'past' ? t('today.row.past') : ''
+        }),
+        id: item.occurrence_id || `${item.id}:${item.due_at}`,
+      })
+    }), empty: 'today.empty.appointments',
+  },
+  {
+    key: 'due', icon: 'clock', rows: withDue.value.map(item => {
+      const isToday = String(item.due_at).slice(0, 10) === todayKey.value
+      return row(item, {
+        lead: 'check',
+        meta: meta(item),
+        right: dueText(item),
+        tone: isToday ? 'accent' : '',
+        highlight: isToday
+      })
+    }), empty: 'today.empty.due',
+  },
+  {
+    key: 'overdue', icon: 'warning', rows: overdue.value.map(item => row(item, {
+      lead: 'check', meta: meta(item), right: lateText(item), tone: 'danger',
+    })), empty: 'today.empty.overdue',
+  },
+  ...priorities.map(key => ({
+    key: key.toLowerCase(), icon: 'tasks', rows: byPriority(key).map(item => row(item, {
+      lead: 'check', meta: meta(item, {prio: false}), right: item.due_at ? dateOnly(item.due_at).slice(0, 5) : '',
+    })), empty: 'today.empty.tasks',
+  })),
+  {
+    key: 'reminders',
+    hue: 'resurface',
+    icon: 'bell',
+    title: 'selection.title',
+    rows: data.value.selection.map(item => row(item, {
+      lead: 'icon', meta: meta(item, {
+        prio: false, tags: true, extra: item.open_weeks ? t('selection.open_weeks', {n: item.open_weeks}) : '',
+      }), actions: true,
+    })),
+    empty: 'selection.empty',
+  },
+  {
+    key: 'created', hue: 'new', icon: 'plus', rows: createdToday.value.map(item => row(item, {
+      lead: 'icon', meta: meta(item, {prio: false}), right: timeOnly(item.created_at),
+    })), empty: 'today.empty.created',
+  },
+  {
+    key: 'done', hue: null, icon: 'check', rows: doneToday.value.map(item => row(item, {
+      lead: 'icon', meta: meta(item, {prio: false}),
+    })), empty: 'today.empty.done',
+  },
+])
+
+// An entry dragged from a row can be dropped on the chat button.
+const {start: dragStart, end: dragEnd} = useGroupDrag({groupOf: () => null, accepts: () => false})
 
 async function toggleDone(item, done) {
   await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
@@ -100,15 +171,10 @@ async function toggleDone(item, done) {
   await load()
 }
 
-// Every entry on the overview opens where it lives — its list, or the
-// calendar in its month — with the editor next to it.
+// Every entry on the overview opens in the editor dialog over the page.
 async function open(item, event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
-  const full = await api(`/api/items/${item.id}`).catch(() => item)
-  // A recurring appointment shows today's occurrence: its month is the one to
-  // open, not the month the series started in.
-  revealItem({...full, due_at: item.due_at || full.due_at})
-  await openEditor(full)
+  await openEditor(item)
 }
 
 // The three answers of a reminder: done, later, archived.
@@ -124,177 +190,45 @@ watch(() => store.dataTick, load)
 </script>
 
 <template>
-  <div class="today-page tile-grid today-cards">
-    <section class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span class="tile-icon icon-ring icon-ring--2"><Icon :size="16" name="calendar"/></span>
-        <span class="tile-title today-card-title">{{ t('today.appointments') }}</span>
-        <span class="count-badge">{{ appointments.length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="appointments.length" class="today-card-list">
-          <AppointmentRow v-for="item in appointments" :key="item.occurrence_id || `${item.id}:${item.due_at}`"
-                          :item="item" @edit="open"/>
-        </div>
-        <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>
+  <div class="ov-grid">
+    <section v-for="tile in tiles" :key="tile.key" :class="`ov-tile--${tileHue(tile) || 'none'}`" class="ov-tile">
+      <div :data-tip="t(tile.title || `today.long.${tile.key}`)" class="ov-side tip">
+        <Icon :name="tile.icon" :size="17"/>
+        <span class="ov-count">{{ tile.rows.length }}</span>
+        <span class="ov-label" lang="de">{{ t(`today.short.${tile.key}`) }}</span>
       </div>
-    </section>
-
-    <section class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span class="tile-icon icon-ring icon-ring--3"><Icon :size="16" name="tasks"/></span>
-        <span class="tile-title today-card-title">{{ t('today.tasks') }}</span>
-        <span class="count-badge">{{ withDue.length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="withDue.length" class="today-card-list">
-          <div v-for="item in withDue" :key="item.id" :class="{ 'today-card-item--week': inCurrentWeek(item) }"
-               class="today-card-item" @click="open(item, $event)">
-            <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox"
-                   @change="toggleDone(item, $event.target.checked)" @click.stop>
-            <div class="today-card-body">
-              <div class="today-card-item-title">{{ item.title }}</div>
-              <div v-if="meta(item)" class="today-card-item-meta">{{ meta(item) }}</div>
-            </div>
-            <span :class="{ tip: inCurrentWeek(item) }" :data-tip="t('today.tasks.week')"
-                  class="today-card-time">{{
-                dueText(item)
-              }}</span>
+      <div class="ov-list">
+        <div v-for="r in tile.rows" :key="r.id || r.item.id" :class="{'ov-row--hl': r.highlight, 'ov-row--dim': r.dim}"
+             class="ov-row" draggable="true" @click="open(r.item, $event)" @dragend="dragEnd"
+             @dragstart="dragStart(r.item, $event)">
+          <input v-if="r.lead === 'check'" :aria-label="t('item.done')" :checked="r.item.done" class="checkbox ov-check"
+                 type="checkbox" @change="toggleDone(r.item, $event.target.checked)" @click.stop>
+          <span v-else-if="r.lead === 'icon'" :aria-label="t(`item.type.${r.item.type}`)"
+                :data-tip="t(`item.type.${r.item.type}`)" class="ov-type tip" role="img">
+            <Icon :name="typeIcon(r.item)" :size="15"/>
+          </span>
+          <span v-else-if="r.lead === 'time'" class="ov-time">
+            <span class="ov-time-start">{{ r.time.start }}</span>
+            <span v-if="r.time.end" class="ov-time-end">{{ r.time.end }}</span>
+          </span>
+          <div class="ov-body">
+            <span class="ov-title" lang="de">
+              <span v-if="r.lead === 'check' && r.item.type !== 'TASK'" :aria-label="t(`item.type.${r.item.type}`)"
+                    :data-tip="t(`item.type.${r.item.type}`)" class="ov-mark tip" role="img">
+                <Icon :name="typeIcon(r.item)" :size="13"/>
+              </span>{{ r.item.title }}</span>
+            <span v-if="r.meta" class="ov-meta">{{ r.meta }}</span>
+          </div>
+          <span v-if="r.right" :class="r.tone && `ov-right--${r.tone}`" class="ov-right">{{ r.right }}</span>
+          <div v-if="r.actions" class="ov-actions" @click.stop>
+            <button v-for="action in ['done', 'later', 'archive']" :key="action" :aria-label="t(`selection.${action}`)"
+                    :data-tip="t(`selection.${action}`)" class="icon-btn icon-btn--row ov-action tip" type="button"
+                    @click="remind(r.item, action)">
+              <Icon :name="action === 'done' ? 'check' : action === 'later' ? 'clock' : 'archive'" :size="16"/>
+            </button>
           </div>
         </div>
-        <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>
-      </div>
-    </section>
-
-    <section :class="{ 'tile--alert': overdue.length }" class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span class="tile-icon icon-ring icon-ring--5"><Icon :size="16" name="warning"/></span>
-        <span class="tile-title today-card-title">{{ t('today.overdue') }}</span>
-        <span class="count-badge">{{ overdue.length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="overdue.length" class="today-card-list">
-          <div v-for="item in overdue" :key="item.id" class="today-card-item" @click="open(item, $event)">
-            <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox"
-                   @change="toggleDone(item, $event.target.checked)" @click.stop>
-            <div class="today-card-body">
-              <div class="today-card-item-title">{{ item.title }}</div>
-              <div v-if="meta(item)" class="today-card-item-meta">{{ meta(item) }}</div>
-            </div>
-            <span class="today-card-time">{{ dateOnly(item.due_at).slice(0, 5) }}</span>
-          </div>
-        </div>
-        <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>
-      </div>
-    </section>
-
-    <section v-for="priority in priorities" :key="priority.key" class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span :class="`icon-ring--${priority.ring}`" class="tile-icon icon-ring"><Icon :size="16" name="tasks"/></span>
-        <span class="tile-title today-card-title">{{ t(`today.priority.${priority.key}`) }}</span>
-        <span class="count-badge">{{ byPriority[priority.key].length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="byPriority[priority.key].length" class="today-card-list">
-          <div v-for="item in byPriority[priority.key]" :key="item.id" class="today-card-item"
-               @click="open(item, $event)">
-            <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox"
-                   @change="toggleDone(item, $event.target.checked)" @click.stop>
-            <div class="today-card-body">
-              <div class="today-card-item-title">{{ item.title }}</div>
-              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
-            </div>
-            <span class="today-card-time">{{ item.due_at ? dateOnly(item.due_at).slice(0, 5) : '' }}</span>
-          </div>
-        </div>
-        <div v-else class="today-card-empty">{{ t('today.card.empty') }}</div>
-      </div>
-    </section>
-
-    <!-- The reminders: entries open for weeks first, then the day's pick of
-         open tasks, ideas and goals — with three answers each. -->
-    <section class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span class="tile-icon icon-ring icon-ring--4"><Icon :size="16" name="bell"/></span>
-        <span class="tile-title today-card-title">{{ t('selection.title') }}</span>
-        <span class="count-badge">{{ data.selection.length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="data.selection.length" class="today-card-list">
-          <div v-for="item in data.selection" :key="item.id" class="today-card-item selection-item"
-               @click="open(item, $event)">
-            <span :aria-label="t(`item.type.${item.type}`)" :class="`today-type-${item.type}`"
-                  :data-tip="t(`item.type.${item.type}`)" class="today-card-type tip" role="img">
-              <Icon :name="typeIcon(item)" :size="15"/>
-            </span>
-            <div class="today-card-body">
-              <div class="today-card-item-title">{{ item.title }}</div>
-              <div v-if="reminderMeta(item)" class="today-card-item-meta">{{ reminderMeta(item) }}</div>
-            </div>
-            <div class="selection-actions" @click.stop>
-              <button :aria-label="t('selection.done')" :data-tip="t('selection.done')" class="icon-btn tip"
-                      type="button" @click="remind(item, 'done')">
-                <Icon :size="16" name="check"/>
-              </button>
-              <button :aria-label="t('selection.later')" :data-tip="t('selection.later')" class="icon-btn tip"
-                      type="button" @click="remind(item, 'later')">
-                <Icon :size="16" name="clock"/>
-              </button>
-              <button :aria-label="t('selection.archive')" :data-tip="t('selection.archive')" class="icon-btn tip"
-                      type="button" @click="remind(item, 'archive')">
-                <Icon :size="16" name="archive"/>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div v-else class="today-card-empty">{{ t('selection.empty') }}</div>
-      </div>
-    </section>
-
-    <section class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span class="tile-icon icon-ring icon-ring--6"><Icon :size="16" name="plus"/></span>
-        <span class="tile-title today-card-title">{{ t('today.created') }}</span>
-        <span class="count-badge">{{ createdToday.length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="createdToday.length" class="today-card-list">
-          <div v-for="item in createdToday" :key="item.id" class="today-card-item" @click="open(item, $event)">
-            <span :aria-label="t(`item.type.${item.type}`)" :class="`today-type-${item.type}`"
-                  :data-tip="t(`item.type.${item.type}`)" class="today-card-type tip" role="img">
-              <Icon :name="typeIcon(item)" :size="15"/>
-            </span>
-            <div class="today-card-body">
-              <div class="today-card-item-title">{{ item.title }}</div>
-              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
-            </div>
-            <span class="today-card-time">{{ timeOnly(item.created_at) }}</span>
-          </div>
-        </div>
-        <div v-else class="today-card-empty">{{ t('today.card.none') }}</div>
-      </div>
-    </section>
-
-    <section class="tile tile--flush today-card">
-      <header class="tile-head today-card-head">
-        <span class="tile-icon icon-ring icon-ring--1"><Icon :size="16" name="check"/></span>
-        <span class="tile-title today-card-title">{{ t('today.done') }}</span>
-        <span class="count-badge">{{ doneToday.length }}</span>
-      </header>
-      <div class="tile-body">
-        <div v-if="doneToday.length" class="today-card-list">
-          <div v-for="item in doneToday" :key="item.id" class="today-card-item" @click="open(item, $event)">
-            <span :aria-label="t(`item.type.${item.type}`)" :class="`today-type-${item.type}`"
-                  :data-tip="t(`item.type.${item.type}`)" class="today-card-type tip" role="img">
-              <Icon :name="typeIcon(item)" :size="15"/>
-            </span>
-            <div class="today-card-body">
-              <div class="today-card-item-title">{{ item.title }}</div>
-              <div v-if="item.category" class="today-card-item-meta">{{ item.category }}</div>
-            </div>
-          </div>
-        </div>
-        <div v-else class="today-card-empty">{{ t('today.card.none') }}</div>
+        <div v-if="!tile.rows.length" class="ov-empty">{{ t(tile.empty) }}</div>
       </div>
     </section>
   </div>

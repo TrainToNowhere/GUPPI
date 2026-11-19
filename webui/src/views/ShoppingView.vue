@@ -5,27 +5,29 @@ import {
   isCollapsed,
   openEditor,
   openGroup,
-  setBacklogPage,
   store,
   t,
   toggleCollapsed,
   updateCounts
 } from '../store'
 import {api} from '../api'
-import {badgeCount, dateTime, hasTextSelection, isLinkClick} from '../format'
+import {badgeCount, hasTextSelection, isLinkClick} from '../format'
 import Icon from '../components/Icon.vue'
+import EntryRow from '../components/EntryRow.vue'
 import {SHOPPING_LIST_MIME, useGroupDrag} from '../groupDrag'
 
+// The shopping lists: every list (the category of its items) is a group, and
+// the group head is the whole list. `status` is the segment.
+const props = defineProps({status: {type: String, default: 'open'}})
 const items = ref([])
-const counts = ref({open: 0, today: 0, done: 0, all: 0})
-const filter = computed(() => store.filters.SHOPPING_ITEM || 'open')
-// The header badge counts the open purchases — what's left to buy.
-const openCount = computed(() => counts.value.open)
+
+const listOf = item => (item.category || '').trim() || t('shopping.default_list')
+
 const groups = computed(() => {
-  const visible = items.value.filter(item => filter.value === 'all' || (filter.value === 'open' ? !item.done : item.done))
   const map = new Map()
-  for (const item of visible) {
-    const key = (item.category || '').trim() || t('shopping.default_list')
+  const newestFirst = [...items.value].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+  for (const item of newestFirst) {
+    const key = listOf(item)
     if (!map.has(key)) map.set(key, [])
     map.get(key).push(item)
   }
@@ -33,21 +35,17 @@ const groups = computed(() => {
 })
 
 async function load() {
-  const params = new URLSearchParams({type: 'SHOPPING_ITEM', filter: 'all'})
+  const params = new URLSearchParams({type: 'SHOPPING_ITEM', filter: props.status})
+  if (store.entryQuery) params.set('query', store.entryQuery)
   const data = await api(`/api/items?${params}`)
   items.value = data.items
-  counts.value = data.counts
-  setBacklogPage({
-    title: t('nav.shopping'),
-    subtitle: t('shopping.subtitle', {lists: groups.value.length, open: counts.value.open}),
-    count: openCount.value,
-  })
+  store.entryHits = data.items.length
   if (store.focusItemId) {
     // An entry jumped to must not sit in a folded list.
     const focused = items.value.find(item => item.id === store.focusItemId)
-    if (focused) openGroup('SHOPPING_ITEM', (focused.category || '').trim() || t('shopping.default_list'))
+    if (focused) openGroup('SHOPPING_ITEM', listOf(focused))
     await nextTick()
-    document.querySelector(`.shopping-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
+    document.querySelector(`.entry-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
       block: 'center',
       behavior: 'smooth'
     })
@@ -56,7 +54,7 @@ async function load() {
 
 // The list name is free text, so every list takes a drop.
 const drag = useGroupDrag({
-  groupOf: item => (item.category || '').trim() || t('shopping.default_list'),
+  groupOf: listOf,
   accepts: () => true,
 })
 
@@ -68,20 +66,12 @@ function startList(name, event) {
   event.dataTransfer.setData(SHOPPING_LIST_MIME, JSON.stringify({title: name}))
 }
 
-function setFilter(key) {
-  store.filters.SHOPPING_ITEM = key
-}
-
-function toggleGroup(name) {
-  toggleCollapsed('SHOPPING_ITEM', name)
-}
-
 async function open(item, event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
-  // Clicking the open row again closes the editor — there is no X button,
+  // Clicking the open row again closes the detail — there is no X button,
   // the toggle is the way out.
   if (store.editor?.open && store.editor.item?.id === item.id) {
-    closeEditor();
+    closeEditor()
     return
   }
   await openEditor(item)
@@ -89,57 +79,34 @@ async function open(item, event) {
 
 async function toggleDone(item, done) {
   await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
-  await updateCounts();
+  await updateCounts()
   await load()
 }
 
 onMounted(load)
-// The backend can change on its own — reload when it says so.
-watch(() => store.dataTick, load)
+// The backend can change on its own, the segment and the search move the list.
+watch(() => [store.dataTick, props.status, store.entryQuery], load)
 </script>
 
 <template>
-  <div class="page-fill list-page">
-    <section class="list-pane">
-      <div v-if="!groups.length" class="empty">
-        <div class="empty-illust">○</div>
-        {{ t('shopping.empty') }}
+  <div v-if="!groups.length" class="entries-empty">{{ t('entries.empty') }}</div>
+  <template v-else>
+    <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
+         class="entry-group" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
+         @drop="drag.drop(name, $event)">
+      <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="entry-group-head" draggable="true"
+           @click="toggleCollapsed('SHOPPING_ITEM', name)" @dragstart="startList(name, $event)">
+        <h3>{{ name }}</h3>
+        <span class="pill">{{ badgeCount(list.length) }}</span>
+        <Icon :size="15" class="entry-group-chevron" name="chevron"/>
       </div>
-      <div v-else class="category-groups">
-        <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
-             class="group-list" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
-             @drop="drag.drop(name, $event)">
-          <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="group-head" draggable="true"
-               @click="toggleGroup(name)" @dragstart="startList(name, $event)">
-            <h3>{{ name }}</h3><span class="group-badge">{{ badgeCount(list.filter(i => !i.done).length) }}</span>
-            <span :style="{ transform: isCollapsed('SHOPPING_ITEM', name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
-                :size="18" name="chevron"/></span>
-          </div>
-          <template v-if="!isCollapsed('SHOPPING_ITEM', name)">
-            <div class="group-items">
-              <div v-for="item in list" :key="item.id" :class="{ focused: store.focusItemId === item.id, selected: store.editor?.open && store.editor.item?.id === item.id }"
-                   :data-item-id="item.id" class="shopping-row" draggable="true" @click="open(item, $event)"
-                   @dragend="drag.end" @dragstart="drag.start(item, $event)">
-                <input :aria-label="t('item.done')" :checked="item.done" class="checkbox" type="checkbox" @change="toggleDone(item, $event.target.checked)"
-                       @click.stop>
-                <div class="shopping-row-body">
-                  <div class="shopping-row-title">
-                    <span :class="{ done: item.done }" class="item-title">{{ item.title }}</span>
-                    <span v-if="item.parent_id != null" class="plan-badge">{{ t('planner.badge.planned') }}</span>
-                    <span v-if="item.priority" :class="item.priority" class="priority"><span
-                        class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
-                  </div>
-                  <div v-if="item.due_at" class="item-meta">
-                    <span v-if="item.due_at" class="shopping-row-meta-item"><Icon :size="13" name="calendar"/>{{
-                        dateTime(item.due_at)
-                      }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </template>
-        </div>
-      </div>
-    </section>
-  </div>
+      <template v-if="!isCollapsed('SHOPPING_ITEM', name)">
+        <EntryRow v-for="item in list" :key="item.id" :archived="status === 'archived'"
+                  :focused="store.focusItemId === item.id" :item="item"
+                  :selected="store.editor?.open && store.editor.item?.id === item.id"
+                  @dragend="drag.end" @dragstart="drag.start(item, $event)" @open="open(item, $event)"
+                  @toggle="toggleDone(item, $event)"/>
+      </template>
+    </div>
+  </template>
 </template>

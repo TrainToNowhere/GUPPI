@@ -1,24 +1,17 @@
 <script setup>
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
-import {notify, openEditor, revealItem, setPage, showItemIn, store, t, updateCounts} from '../store'
+import {CHAT_CONTEXT_MODES, notify, openEditor, refreshCurrent, store, t, updateCounts} from '../store'
 import {api} from '../api'
 import Icon from '../components/Icon.vue'
 import ChatTurn from '../components/ChatTurn.vue'
 import ContextBadge from '../components/ContextBadge.vue'
 import {ENTRY_MIME} from '../groupDrag'
-import DropdownSelect from '../components/DropdownSelect.vue'
 import {asDate, localIso, longDate} from '../format'
 
 const props = defineProps({embedded: {type: Boolean, default: false}})
 
-const modes = ['CAPTURE', 'ASK', 'REVIEW', 'RESEARCH', 'MEETING']
-const modeIcons = {CAPTURE: 'capture', ASK: 'ask', REVIEW: 'review', RESEARCH: 'research', MEETING: 'meeting'}
-const modeOptions = computed(() => modes.map((value) => ({
-  value,
-  icon: modeIcons[value],
-  label: t(`chat.mode.${value}`)
-})))
-const mode = ref(store.chatMode)
+// The mode is chosen in the header of the chat window (ChatPanelView).
+const mode = computed(() => store.chatMode)
 const turns = ref([])
 
 // The turns of one day sit under a line with that day's date.
@@ -31,7 +24,6 @@ function dayLabel(turn) {
   const date = asDate(turn.capture.created_at)
   return date ? longDate(date) : ''
 }
-const counts = ref({})
 const inputText = ref('')
 const inputEl = ref(null)
 const liveText = ref('')
@@ -78,20 +70,13 @@ function chatSignature(data) {
 
 async function load() {
   const data = await api(`/api/chat?mode=${mode.value}`)
-  store.chatMode = mode.value
   store.screenAuto = Number(data.screen_auto) || 0
   store.autoScreenSeconds = store.screenAuto || store.autoScreenSeconds || 60
   turns.value = data.turns
-  counts.value = data.counts || {}
   signature.value = chatSignature(data)
   seenResearch.clear()
   for (const id of researchIds(data.turns)) seenResearch.add(id)
   await openMeetingEditor(data)
-  if (!props.embedded) {
-    setPage({
-      title: t('nav.chat'), subtitle: '',
-    })
-  }
   await updateCounts()
   await nextTick();
   scrollBottom()
@@ -128,9 +113,7 @@ async function openMeetingEditor(data) {
     if (!itemId) continue
     try {
       const item = await api(`/api/items/${itemId}`)
-      // Mark the entry in its list and open it in the editor, not just land
-      // on the Wiki page next to it.
-      showItemIn(item.type, item.id)
+      refreshCurrent()
       await openEditor(item)
     } catch (error) {
       notify(error.message, 'error')
@@ -143,10 +126,9 @@ async function openMeetingEditor(data) {
 // context (services/capture.context_snapshot). The backend has the same limits;
 // they are checked here too, so a drop that would be refused is not accepted.
 const MAX_CONTEXT = 5
-const CONTEXT_MODES = ['CAPTURE', 'ASK', 'RESEARCH']
 const attachments = ref([])
 const dropActive = ref(false)
-const takesContext = computed(() => CONTEXT_MODES.includes(mode.value))
+const takesContext = computed(() => CHAT_CONTEXT_MODES.includes(mode.value))
 
 function isEntryDrag(event) {
   return [...(event.dataTransfer?.types || [])].includes(ENTRY_MIME)
@@ -172,12 +154,18 @@ function onContextDrop(event) {
     notify(t('chat.context.mode'), 'info')
     return
   }
+  // The chat window takes drops on its other parts too; this one is done.
+  event.stopPropagation()
   let entry
   try {
     entry = JSON.parse(event.dataTransfer.getData(ENTRY_MIME))
   } catch (_) {
     return
   }
+  addAttachment(entry)
+}
+
+function addAttachment(entry) {
   if (!entry?.id || attachments.value.some(existing => existing.id === entry.id)) return
   if (attachments.value.length >= MAX_CONTEXT) {
     notify(t('chat.context.limit', {n: MAX_CONTEXT}), 'error')
@@ -186,16 +174,19 @@ function onContextDrop(event) {
   attachments.value.push({id: entry.id, type: entry.type, title: entry.title})
 }
 
+// Entries dropped on the chat button or the chat window wait in the store.
+watch(() => store.chatContext.length, () => {
+  for (const entry of store.chatContext.splice(0)) addAttachment(entry)
+}, {immediate: true})
+
 function removeAttachment(entry) {
   attachments.value = attachments.value.filter(existing => existing.id !== entry.id)
 }
 
-// An attached entry opens where it lives — its list, its group, the filter
-// that shows it — and in the editor.
+// An attached entry opens in the editor dialog.
 async function openAttached(entry) {
   try {
     const item = await api(`/api/items/${entry.id}`)
-    revealItem(item)
     await openEditor(item)
   } catch (error) {
     notify(error.message, 'error')
@@ -206,7 +197,7 @@ async function openEntryFromChat(itemId) {
   if (!itemId) return
   try {
     const item = await api(`/api/items/${itemId}`)
-    showItemIn(item.type, item.id)
+    refreshCurrent()
     await openEditor(item)
   } catch (error) {
     notify(error.message, 'error')
@@ -229,12 +220,11 @@ function resizeInput() {
 
 watch(inputText, () => nextTick(resizeInput))
 
-function changeMode() {
-  store.chatMode = mode.value;
+watch(mode, () => {
   // A review or a meeting reads no attachment; it would be dropped silently.
   if (!takesContext.value) attachments.value = []
   load()
-}
+})
 
 async function startPoll() {
   poll = setInterval(async () => {
@@ -701,10 +691,6 @@ onUnmounted(() => {
                slide out to its left. -->
           <div :class="{ open: trayOpen }" class="composer-tray" @keydown.esc="trayOpen = false">
             <div :inert="!trayOpen" class="composer-tray-items">
-              <span :data-tip="t('chat.mode')" class="tip tip--up">
-                <DropdownSelect v-model="mode" :counts="counts" :options="modeOptions" variant="compact"
-                                @change="changeMode"/>
-              </span>
               <button :aria-label="t('chat.image')" :data-tip="t('chat.image')" class="icon-btn tip tip--up"
                       type="button" @click="trayAction(insertClipboard)">
                 <Icon :size="20" name="image"/>

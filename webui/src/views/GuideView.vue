@@ -1,27 +1,21 @@
 <script setup>
 import {onMounted, ref} from 'vue'
-import {setPage, t} from '../store'
 import {api} from '../api'
 import MarkdownContent from '../components/MarkdownContent.vue'
 
-const props = defineProps({embedded: {type: Boolean, default: false}})
+// The guide, shown inside the settings page: one card per section.
 const data = ref(null)
 
-async function load() {
+onMounted(async () => {
   data.value = await api('/api/guide')
-  if (!props.embedded) setPage({title: t('nav.guide'), subtitle: data.value.subtitle})
-}
-
-onMounted(load)
+})
 </script>
 
 <template>
-  <div v-if="data" class="page-wide guide-page">
-    <template v-for="section in data.sections" :key="section.key">
-      <div class="section-title">{{ section.title }}</div>
-      <div class="tile tile--frameless guide-block">
-        <MarkdownContent :source="section.body"/>
-      </div>
-    </template>
-  </div>
+  <template v-if="data">
+    <section v-for="section in data.sections" :key="section.key" class="settings-card guide-card">
+      <h2 class="settings-card-title">{{ section.title }}</h2>
+      <MarkdownContent :source="section.body"/>
+    </section>
+  </template>
 </template>

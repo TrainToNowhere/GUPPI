@@ -1,439 +1,234 @@
-/* Settings and inference pages. */
-/* Settings and guide need no frame — the sections stand freely
-   on the background, separated by lines and space. */
-.settings-block-title {
-    color: var(--tile-title-color);
-    font-size: var(--tile-title-size);
-    font-weight: var(--tile-title-weight);
-    letter-spacing: var(--heading-letter);
-    padding: var(--tile-head-pad-y) 0 var(--tile-head-pad-bottom);
-    border-bottom: var(--tile-head-rule-w) solid var(--tile-head-rule-color);
-}
-
+/* Settings page (bare page, no header): the section cards on the left, the
+   category navigation on the right. The guide is one more category and shows
+   its sections as cards of the same kind. */
 .settings-page {
-    width: 100%;
-}
-
-/* The settings are a grid: content on the left, navigation on the right. */
-.settings-layout {
-    --tile-cols: 20;
-    align-items: stretch;
-    min-height: calc(100vh - 11.875rem);
-}
-
-.settings-sidebar {
-    --tile-span: 4;
-    position: relative;
-    order: 2;
-    border-left: var(--border-w) solid var(--border-soft);
-    padding: 0 0 0 var(--tile-pad-x);
+    height: 100%;
+    min-height: 0;
     min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    gap: var(--sp-3);
 }
 
-.settings-sidebar-inner {
-    position: sticky;
-    top: 0;
-}
-
-.settings-sidebar-head {
-    color: var(--text-faint);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label);
-    text-transform: uppercase;
-    padding: 0 0 0 .625rem;
-}
-
-.settings-nav {
-    display: flex;
-    flex-direction: column;
-    gap: var(--grid-gap-xs);
-}
-
-.settings-nav-item {
-    position: relative;
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: .625rem var(--gutter);
-    border: 0;
-    border-radius: var(--r-md);
-    background: transparent;
-    color: var(--text-muted);
-    font-size: var(--fs-content);
-    font-weight: var(--fw-medium);
-    line-height: var(--lh-tight);
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.settings-nav-item:hover {
-    background: var(--hover);
-    color: var(--text);
-}
-
-.settings-nav-item.active {
-    background: var(--accent-surface);
-    color: var(--text);
-}
-
-.settings-content {
-    --tile-span: 16;
-    order: 1;
+.settings-scroll {
+    min-height: 0;
     min-width: 0;
     overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-color: var(--ui-line2) transparent;
     display: flex;
     flex-direction: column;
-    gap: var(--tile-gap);
+    gap: var(--sp-3);
+    /* The dock never covers the last card. */
+    padding-bottom: var(--content-pad-bottom);
 }
 
-.settings-block .setting:first-of-type {
+.settings-card {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    padding: var(--sp-1) var(--sp-5) var(--sp-1-5);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+}
+
+.settings-card-title {
+    margin: 0 calc(-1 * var(--sp-5));
+    padding: var(--sp-3) var(--sp-5);
+    border-bottom: var(--border) solid var(--ui-line2);
+    color: var(--ui-text);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0;
+}
+
+/* --- Rows: label and description left, control right --- */
+.setting {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--sp-2) var(--sp-8);
+    align-items: start;
+    padding: var(--sp-4) 0;
+    border-top: var(--border) solid var(--ui-line);
+}
+
+.settings-card-title + .setting {
     border-top: 0;
 }
 
-.settings-nav-divider {
-    height: var(--border-w);
-    background: var(--border-soft);
-    margin: var(--gutter) .625rem var(--s2);
-}
-
-.settings-content .setting {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--tile-gap);
-    padding: var(--tile-pad-y) 0;
-    align-items: start;
-}
-
-.settings-block .setting:last-child {
-    border-bottom: 0;
-}
-
-.settings-content .setting-context {
-    min-width: 0;
-}
-
-.settings-content .setting-label {
-    font-size: var(--fs-lg);
-    font-weight: var(--fw-medium);
-    line-height: var(--lh-tight);
-    color: var(--text);
-}
-
-.settings-content .setting .hint {
-    color: var(--text-faint);
-    font-size: var(--fs-base);
-    line-height: var(--lh-meta);
-    margin-top: .1875rem;
-}
-
-.settings-content .setting-control {
+.setting-context {
     display: flex;
     flex-direction: column;
-    gap: .375rem;
+    gap: var(--sp-1);
     min-width: 0;
+    padding-top: var(--sp-1-5);
 }
 
-.settings-content .setting-row {
-    display: flex;
-    gap: var(--s2);
-    align-items: center;
-}
-
-.settings-content .setting-row select, .settings-content .setting-row input {
-    flex: 1;
-    min-width: 0;
-}
-
-.settings-content .setting-row .dropdown {
-    flex: 1;
-    min-width: 0;
-}
-
-.settings-content .server-fields > * {
-    min-width: 0;
-}
-
-.settings-content .setting input, .settings-content .setting select {
-    width: 100%;
-    min-width: 0;
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--r-sm);
-    background: var(--bg);
-    color: var(--text);
-    padding: .4375rem .625rem;
-    outline: none;
-    font-size: var(--fs-content);
-}
-
-.settings-content .setting input:focus, .settings-content .setting select:focus, .settings-content .setting textarea:focus {
-    border-color: var(--border);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.settings-content .server-fields {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.3fr) minmax(0, 0.5fr);
-    gap: var(--s2);
-}
-
-.settings-content .switch-control {
-    display: flex;
-    align-items: center;
-    gap: .625rem;
-}
-
-.settings-content .switch-state {
-    color: var(--text-muted);
+.setting-label {
+    color: var(--ui-text);
     font-size: var(--fs-base);
     font-weight: var(--fw-medium);
 }
 
-.settings-content .settings-actions {
-    display: flex;
-    gap: var(--s2);
-    flex-wrap: wrap;
+.setting-hint, .setting-note {
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-snug);
 }
 
-.settings-content .status-line {
-    color: var(--text-faint);
-    font-size: var(--fs-md);
+.setting-note {
+    overflow-wrap: anywhere;
+}
+
+.setting-control {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1-5);
+    min-width: 0;
+}
+
+/* A control with a small icon button beside it (reload, show, folder). */
+.field-line {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    min-width: 0;
+}
+
+.field-line > .field-input, .field-line > .dropdown {
+    flex: 1;
+    min-width: 0;
+}
+
+.field-line > .icon-btn {
+    flex: none;
+}
+
+.setting .toggle-switch {
+    align-self: flex-start;
+    height: 2.125rem;
+    font-size: var(--fs-sm);
 }
 
 /* The backup folder row opens the file manager. */
-.settings-content .setting-openable {
+.setting-openable {
     cursor: pointer;
 }
 
-.settings-content .setting-openable:hover .setting-label {
-    color: var(--border);
-}
-
-.settings-guide .section-title {
-    font-size: var(--fs-3xl);
-    font-weight: var(--fw-semibold);
-    letter-spacing: 0;
-    color: var(--text);
-    padding: var(--header-pad-y) 0 var(--s2);
-}
-
-.settings-guide .section-title:first-child {
-    padding-top: 0;
-}
-
-.guide-page .tile {
-    width: 100%;
-    --tile-pad-x: var(--s2);
-    --tile-pad-y: 0;
-    padding: var(--tile-pad-y) var(--tile-pad-x);
-    padding-bottom: var(--s6);
-}
-
-.setting {
-    display: flex;
-    flex-direction: column;
-    gap: .375rem;
-}
-
-.setting label {
-    font-weight: var(--fw-medium);
-    font-size: var(--fs-content);
-}
-
-.setting .hint {
-    color: var(--text-faint);
-    font-size: var(--fs-base);
-}
-
-.setting input, .setting select, .setting textarea {
-    width: 100%;
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--r-sm);
-    background: var(--bg);
-    color: var(--text);
-    padding: .4375rem .625rem;
-    outline: none;
-    font-size: var(--fs-content);
-}
-
-.setting input:focus, .setting select:focus, .setting textarea:focus {
-    border-color: var(--border);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.setting-row {
-    display: flex;
-    gap: var(--s2);
+/* Host, port and security in one row. */
+.server-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, .7fr) minmax(0, 1.1fr);
+    gap: var(--sp-3);
     align-items: center;
-}
-
-.setting-row > select, .setting-row > input {
-    flex: 1;
-}
-
-.setting-row > input[type="checkbox"] {
-    flex: 0 0 auto;
-}
-
-.setting-row > .dropdown {
-    flex: 1;
-    min-width: 0;
-}
-
-/* A field with a button inside: the button sits on the right in the
-   field, the field stays a field. */
-.field-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-    flex: 1;
-    min-width: 0;
-}
-
-.field-wrap > input {
-    flex: 1;
-    min-width: 0;
-    padding-right: 2.125rem;
-}
-
-.field-wrap.boxed {
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--r-sm);
-    background: var(--bg);
-}
-
-.field-wrap.boxed .dropdown {
-    flex: 1;
-    min-width: 0;
-}
-
-.field-wrap.boxed .dropdown-trigger {
-    border: 0;
-    background: transparent;
-    padding-right: 2.125rem;
-}
-
-.field-wrap .field-icon {
-    position: absolute;
-    right: var(--s1);
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1.625rem;
-    height: 1.625rem;
-    display: inline-grid;
-    place-items: center;
-    border: 0;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--text-faint);
-    cursor: pointer;
-}
-
-.field-wrap .field-icon:hover:not(:disabled) {
-    background: var(--hover);
-    color: var(--accent-strong);
-}
-
-.field-wrap .field-icon:disabled {
-    opacity: .4;
-    cursor: default;
-}
-
-.field-wrap .spinner {
-    width: .875rem;
-    height: .875rem;
-}
-
-.switch {
-    width: 2.125rem;
-    height: 1.25rem;
-    border-radius: var(--r-pill);
-    background: var(--neutral-800);
-    position: relative;
-    cursor: pointer;
-    flex: 0 0 auto;
-    border: 0;
-}
-
-.switch::after {
-    content: '';
-    width: .875rem;
-    height: .875rem;
-    border-radius: var(--r-pill);
-    background: var(--neutral-500);
-    position: absolute;
-    top: .1875rem;
-    left: .1875rem;
-    transition: var(--dur-mid) var(--ease);
-}
-
-.switch.on {
-    background: var(--accent-strong);
-}
-
-.switch.on::after {
-    left: 1.0625rem;
-    background: var(--text-on-accent);
 }
 
 .settings-actions {
     display: flex;
-    gap: var(--s2);
     flex-wrap: wrap;
+    gap: var(--sp-1-5);
 }
 
-.status-line {
-    color: var(--text-faint);
-    font-size: var(--fs-md);
+.settings-actions .btn {
+    white-space: nowrap;
 }
 
-/* The settings adapt to the width of the page tile, not that of the
-   window — otherwise the grid breaks when the chat opens. */
+/* --- Category navigation --- */
+.settings-nav {
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    padding: var(--sp-3);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+}
+
+.settings-nav-head {
+    padding: var(--sp-1) var(--sp-2-5) var(--sp-2);
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+.settings-nav-item {
+    display: flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: var(--sp-1-5) var(--sp-2-5);
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.settings-nav-item:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.settings-nav-item.active {
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+}
+
+.settings-nav-divider {
+    height: var(--border);
+    margin: var(--sp-1-5) var(--sp-2-5);
+    background: var(--ui-line2);
+}
+
+/* --- Guide cards: the markdown body inside a card --- */
+.guide-card {
+    gap: var(--sp-2);
+    padding-bottom: var(--sp-5);
+}
+
+.guide-card .markdown {
+    font-size: var(--fs-base);
+}
+
+/* The settings adapt to the width of the page, not that of the window —
+   otherwise the grid breaks when the chat opens. */
 @container page (max-width: 1100px) {
     /* bp-page-wide */
-    .settings-content .setting {
-        grid-template-columns: 1fr;
-        gap: var(--tile-gap);
+    .setting {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
 @container page (max-width: 900px) {
     /* bp-page-narrow */
-    .settings-layout {
-        min-height: 0;
+    .settings-page {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        align-content: start;
+        overflow-y: auto;
+        padding-bottom: var(--content-pad-bottom);
     }
 
-    .settings-content,
-    .settings-sidebar {
-        --tile-span: 20;
-    }
-
-    .settings-sidebar {
-        order: 1;
-        border-left: 0;
-        border-bottom: var(--border-w) solid var(--border-soft);
-        padding: 0 0 var(--gutter);
-    }
-
-    .settings-content {
-        order: 2;
-    }
-
-    .settings-sidebar-inner {
-        position: static;
+    .settings-scroll {
+        overflow: visible;
+        padding-bottom: 0;
     }
 
     .settings-nav {
+        order: -1;
+        max-height: none;
         flex-direction: row;
         flex-wrap: wrap;
     }
 
-    .settings-nav-item {
-        width: auto;
-    }
-
-    .settings-nav-divider {
+    .settings-nav-head, .settings-nav-divider {
         display: none;
     }
 }
-

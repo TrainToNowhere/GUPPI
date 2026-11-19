@@ -1,43 +1,61 @@
-/* Search tile and search results. */
-.search-tile-body {
-    gap: var(--s2);
-    padding: var(--tile-pad-x);
+/* The search window: a toolbar (state filters, field, count) above the results. */
+.search-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.search-toolbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+}
+
+/* The state filters: a segmented control whose three states are icons — an
+   empty box (open), a ticked box (done) and the archive. */
+.search-toolbar .search-filters {
+    flex: 0 0 auto;
+}
+
+.search-toolbar .count-badge {
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .search-group-label {
-    padding-left: var(--tile-pad-x);
-    padding-right: var(--tile-pad-x);
+    padding-left: var(--sp-4);
+    padding-right: var(--sp-4);
 }
 
 .search-result {
-    padding-left: var(--tile-pad-x);
-    padding-right: var(--tile-pad-x);
+    padding-left: var(--sp-4);
+    padding-right: var(--sp-4);
 }
 
 .search-result:hover,
 .search-result:focus-within {
-    background: var(--hover);
-}
-
-.search-empty {
-    padding-left: var(--tile-pad-x);
-    padding-right: var(--tile-pad-x);
+    background: var(--ui-hover);
 }
 
 .search-field {
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: var(--s2);
-    padding: .5625rem var(--gutter);
-    background: var(--surface);
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--r-xl);
-    color: var(--text-faint);
+    gap: var(--sp-2);
+    padding: .3125rem var(--sp-3);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    color: var(--ui-faint);
 }
 
 .search-field:focus-within {
-    border-color: var(--border);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: var(--ui-line2);
+    box-shadow: 0 0 0 3px var(--ui-accent-soft);
 }
 
 .search-field input {
@@ -46,12 +64,12 @@
     border: 0;
     outline: none;
     background: transparent;
-    color: var(--text);
-    font-size: var(--fs-xl);
+    color: var(--ui-text);
+    font-size: var(--fs-base);
 }
 
 .search-field input::placeholder {
-    color: var(--text-faint);
+    color: var(--ui-faint);
 }
 
 .search-field input::-webkit-search-decoration, .search-field input::-webkit-search-cancel-button {
@@ -76,12 +94,12 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: var(--s2) 2px .3125rem;
-    background: var(--shell-bg);
-    color: var(--text-faint);
-    font-size: var(--fs-sm);
+    padding: var(--sp-2) var(--sp-4) .3125rem;
+    background: var(--ui-panel);
+    color: var(--ui-faint);
+    font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label-sm);
+    letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
 }
 
@@ -90,57 +108,13 @@
 }
 
 .search-empty {
-    padding: var(--s4) .375rem;
+    padding: var(--sp-4);
 }
 
 /* A search result jumps here: mark the row without opening the editor.
    The selected row has its own tone — independent of the hover colour.
    No frame around it: the tone alone marks the row. */
-.linear-row.focused, .shopping-row.focused, .agenda-item.focused, .allday-chip.focused,
+.linear-row.focused, .shopping-row.focused, .cal-event.focused,
 .linear-row.selected, .shopping-row.selected {
-    background: var(--selected);
-}
-
-/* Search hits are list entries: same row, same spacing,
-   same dot. */
-.search-field-head {
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: none;
-    margin-left: 0;
-    padding: .1875rem var(--s3);
-    /* As tall as the icon ring of the page header (2em of 1.125rem), so the
-       search head is as high as the page and chat heads. */
-    min-height: 2.25rem;
-}
-
-/* The result count stays on one line, so it never makes the head taller
-   than the page header. */
-.search-tile-head .count-badge {
-    flex: 0 0 auto;
-    white-space: nowrap;
-}
-
-.search-field-head input {
-    font-size: var(--fs-body);
-}
-
-/* The state filters sit in the header, left of the field: a small segmented
-   control whose three states are icons — an empty box (open), a ticked box
-   (done) and the archive. The label is the tooltip. */
-.search-tile-head .search-filters {
-    flex: 0 0 auto;
-    margin: 0;
-    gap: 0;
-}
-
-.search-filter {
-    width: 1.75rem;
-    height: 1.75rem;
-}
-
-.search-filter.active,
-.search-filter.active:hover {
-    background: var(--accent-surface);
-    color: var(--text-on-accent);
+    background: var(--ui-focus);
 }

@@ -41,7 +41,7 @@ next to them.
   due date at all. Categories and tags are filters, not search words: "was ist in der Kategorie Arbeit offen?" and
   "was habe ich mit #kunde?" cross the period with the category or tag instead of mixing everything together.
 - **Entries as context** — drag up to five list entries into the chat input; each becomes a small badge (✕ removes it, a
-  click opens the entry in its list and in the editor) and travels with the message (`captures.context_items`, migration
+  click opens the entry in the editor dialog) and travels with the message (`captures.context_items`, migration
   0013). Ask answers with them in a section of their own, Capture applies a change to an attached entry instead of
   searching for it by its words, Research takes them as background — and sends them along with the search request, to a
   cloud model too if one is set for research. Review and Meeting take none. A sent bubble keeps the badges; one whose
@@ -64,33 +64,56 @@ next to them.
   written in, the tasks/appointments/shopping items/notes it created are created here too, and nothing is echoed back.
   Changing or completing an entry sends a small update mail: the other instance changes the same entry and writes a line
   into its Verlauf. The wire format is the same one the Android app uses, so a phone and this desktop can share one
-  mailbox. Configured under Settings → Chat sync via email; off by default. A sync reports in the sidebar when it moved
+  mailbox. Configured under Settings → Chat sync via email; off by default. A sync reports in a message bottom left when
+  it moved
   entries or failed — a manual one always, an automatic one only when there is something to say.
 - **Review** — a Markdown report of what happened, for a status meeting or a standup.
-- **Overview** — today at a glance, in nine cards: today's appointments, tasks due today, overdue tasks, the open tasks
-  of each priority (high, medium, low), reminders, what came in today and what was finished today. An empty card keeps
-  its place, and a long list scrolls inside its card. The
+- **Overview** — today at a glance, in nine tiles with a colour bar and count: today's appointments (the next one
+  marked), open entries with a due date, overdue entries, the open entries of each priority (high, medium, low) — open
+  means a task, goal, shopping item or idea that is not ticked off; notes, appointments and plans (containers, only
+  their steps count) are never open, and overdue means the due moment has passed ("since 3 d", "today" under a day) —
+  reminders, what came in today and what was finished today. An empty tile keeps its place, and a long list scrolls
+  inside its tile. Every row can be dragged onto the chat button. The
   reminders put entries that have sat undated and undone for three weeks first ("open for 5 weeks"), then a daily pick
   of open tasks, ideas and goals; each answers with done, later (seven days) or archive. Later only takes an entry out
   of the reminders: a task due today or overdue stays in its card.
-- **Calendar** — its own page in the sidebar, one calendar month with a row per week. ‹ › turn a month, *This month*
-  comes back; the days of the neighbouring months are dimmed. An appointment opened from the search or a chat badge
-  lands in its month.
-- **Planner** — its own page in the sidebar, right below the Backlog: day, week, month and year plans, and open-ended
+- **Calendar** — its own page in the left rail, straight on the window background (no page header, like every page).
+  From 1500 px of width a grid of 35 day cards, five weeks from the Monday three weeks before the current week;
+  narrower, an agenda of 14 days from today. ‹ › shift by 28 or 14 days, *This month* comes back. Today's date strip is
+  accent-coloured, the following days are tinted. An appointment opened from the search or a chat badge brings its days
+  into view.
+- **Chat and search float** — the dock bottom right (two round buttons) opens them as windows above the page (search
+  left, chat right; one at a time). The windows resize on their left edge, top edge and top-left corner, and keep their
+  size. An entry dragged from a list onto the chat button or the open chat window is attached as context.
+- **Entries page** — one rail entry ("Einträge") for tasks, ideas, goals, shopping and the wiki; it opens the list used
+  last. Left a 25 rem list panel: a search field (title, tags and notes of the current type, with the hit count and a
+  clear button), a type chooser with the open count per type, the status segments Offen / Erledigt / Archiv / Alle
+  (`/api/items?filter=open|done|archived|all`) and the entries in folding category groups (the order of the category
+  list, "Unsortiert" last, empty groups hidden). A row shows the checkbox (not for wiki pages), the title, the capture
+  time with the tags and the priority; archived rows have no checkbox action — the status field in the detail pane
+  restores them. Right the detail pane with the entry's editor, or a hint while nothing is chosen.
+- **Planner** — its own page in the left rail, right below Entries: day, week, month and year plans, and open-ended
   projects. A plan is a goal with a period; its steps are ordinary entries belonging to it, so they show up on the
   overview, in the reminders and in the search like any other entry, and an entry belongs to at most one plan. The page
-  shows the plans as collapsible groups, each open plan with its own Gantt chart beside it (a folded group shows no
-  chart); the Backlog opens as a panel left of it — the same lists, with the same switcher, as on the Backlog pages.
+  shows one card per plan (foldable, remembered per plan) with its steps as bars on a shared timeline, switched between
+  day (an hour scale), week, month and year (the plan kind of an existing plan can be changed in the plan bar); the
+  entries list opens as a panel left of it — the same search, type chooser and groups as on the Entries page, showing
+  the open entries only.
   Entries get into a plan by dragging them from the
   panel onto it; one that is in a plan already carries an "In plan" mark and is not taken twice. New entries are created
-  in the backlog or the chat as always. In the chart, drag a bar to move it, drag its edge to make it longer or shorter,
-  zoom between hours, days and months; a milestone is a diamond. The AI creates nothing and takes no request: one button
+  on the Entries page or in the chat as always. Drag a bar to move it in whole days (in the day view in 15-minute steps;
+  a step that only had dates gets times then), drag its right edge to change the duration; the arrow keys do the same
+  (Shift = duration). All plans share one timeline header at the top of the page; opening the year view scrolls to
+  today. A milestone is a diamond. A click selects a step: the bar at the bottom edits its title, milestone flag, start
+  and duration, detaches it or opens it in the editor; the pencil on a plan opens the plan bar (name, appointments on or
+  off, archive). The AI creates nothing and takes no request: one button
   per plan, and the local model picks from the existing open entries — weighing priority, due date and age — around the
-  steps the plan already has and the appointments of the period. The picks arrive as suggestions, dashed in the chart;
+  steps the plan already has and the appointments of the period. The picks arrive as suggestions, dashed in the card;
   accepting one moves the entry into the plan, and an entry that already has a date keeps it, one without gets the
-  proposed dates. The appointments of the period (own and subscribed calendars, series expanded) are fixed bars above
-  the steps: not movable, not part of the plan, never changed by it. "Remove from plan" takes an entry out and keeps it
-  in the backlog; removing a plan archives it and its entries stay as normal entries (a restored plan comes back empty).
+  proposed dates. The appointments of the period (own and subscribed calendars, series expanded) can be shown per plan (
+  "Show appointments" in the plan bar, remembered per plan) as bars at their time of day above the steps: not movable,
+  not part of the plan, never changed by it. "Detach" takes an entry out and keeps it as a normal entry; archiving a
+  plan and its entries stay as normal entries (a restored plan comes back empty).
   A plan stands in the goals list with a "Plan" badge. Local by design: the Android app sees the steps as plain entries,
   without the plan around them, and there are no dependencies between steps yet. The JSON export and the daily backup
   carry the plans (open suggestions are not part of them). One draft runs at a time per plan. `make benchmark-plan`
@@ -113,27 +136,25 @@ next to them.
   diarization model, because the two channels already are the two sides of the call. Over speakers the microphone hears
   the other side too; that copy is subtracted from the microphone track before transcription, so nobody's sentence is
   written down twice — not even half of it under the wrong speaker.
-- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list and show the
-  open entries; what is ticked off is found through the search. The five lists (shopping included) share one
-  "Backlog" entry in the sidebar, which opens the list used last; the button on the left of a list's header slides out
-  the five lists to switch between them. A priority is a badge in the accent / warning / neutral tone of its level, so
-  "hoch" is seen before the
-  title is read. Appointments get a week grid where entries sharing an hour split the column between them, and every
-  block carries the ✕ that deletes that one appointment (with an Undo in the message). Recurring entries roll on their
-  own, and a series is projected into the week agenda for a rolling year ahead — one virtual occurrence per matching
-  week, without filling the database with copies. Editing or deleting asks whether it applies to one occurrence or the
-  whole series; a single edit becomes a detached appointment, a single deletion is a synchronised exception.
-- **Einkäufe under PLANEN** — pending purchases have their own page, grouped by list (the Android list name arrives in
-  the category), folded per list, with the checkbox that settles a purchase in place. Captures like "Milch, Brot und
-  Spülmittel" become shopping items, and the Android app's shopping entries now sync over instead of being folded onto
-  notes.
-- **Search that finds things** — the box in the header filters whatever list is on screen, notes included, so the Wiki
-  is searchable by its content and not just its titles; the overview filters too. A query belongs to the view it was
-  typed in and goes away with it, and a background refresh never empties the box under your cursor.
+- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals, shopping items and wiki pages are browsed
+  on the Entries page (status Offen shows the open ones, Erledigt and Archiv the rest); appointments live in the
+  calendar. A priority is a badge in the accent / warning / neutral tone of its level, so "hoch" is seen before the
+  title is read. Recurring entries roll on their own, and a series is projected into the calendar for a rolling year
+  ahead — one virtual occurrence per matching day, without filling the database with copies. Editing or deleting asks
+  whether it applies to one occurrence or the whole series; a single edit becomes a detached appointment, a single
+  deletion is a synchronised exception.
+- **Shopping** — pending purchases are entries of the type shopping item on the Entries page, grouped by list (the
+  Android list name arrives in the category), folded per list, with the checkbox that settles a purchase in place.
+  Captures like "Milch, Brot und Spülmittel" become shopping items, and the Android app's shopping entries sync over
+  instead of being folded onto notes.
+- **Search that finds things** — the search window (dock, bottom right) looks through all entries, notes included, so
+  the Wiki is searchable by its content and not just its titles; the Entries page has its own search field for the
+  current type. A query belongs to the place it was typed in, and a background refresh never empties the box under your
+  cursor.
 - **Calendar subscription** — point it at an `.ics` address (Outlook, Nextcloud, Google, iCloud and others publish
   calendars that way) and its appointments show up in the calendar and on the overview, refreshed every fifteen minutes,
-  and a pull
-  that changed the week says so in the sidebar. Series are expanded on arrival, so a moved occurrence is its own
+  and a pull that changed the week says so in a message bottom left. Series are expanded on arrival, so a moved
+  occurrence is its own
   appointment; cancellations and deletions follow along. One-way by nature: nothing is written back, and an appointment
   deleted here stays deleted.
 - **Jira & Confluence** — open issues and Confluence inline tasks assigned to you arrive as tasks, marked with the
@@ -174,16 +195,19 @@ next to them.
   from a dropdown with the five newest models each from Anthropic, OpenAI, Google, DeepSeek, Meta, MiniMax, MoonshotAI
   and Qwen, each row carrying its input/output price per 1M tokens; a "Test the connection" button answers the same
   question in a second.
-- **Messages in the sidebar, not over the composer** — "screenshot taken", "copied", "appointment deleted" used to
+- **Messages bottom left, not over the composer** — "screenshot taken", "copied", "appointment deleted" used to
   arrive as snackbars at the bottom of the window, exactly where the chat's input and a running recording's buttons sit.
-  They now stand at the lower end of the sidebar: a confirmation goes away by itself after a few seconds, an error stays
+  They now stand bottom left, right of the rail: a confirmation goes away by itself after a few seconds, an error stays
   until it is clicked, at most three stand at once, and one of them can carry the one action that belongs to it (the
   undo of a deletion). No snackbars are left in the app at all.
-- **Settings that explain themselves** — the form is a form: a field and the one line under it that says what the field
-  is for, one block per setting, spaced so each hint stays with its own field. **No Save button**: every control writes
+- **Settings that explain themselves** — the page has no header: one card per section on the left (a row is the label
+  with its muted description on the left and the control on the right), the category navigation on the right with the
+  **Anleitung** (guide) as its last entry; the chosen category is remembered. Each hint stays with its own field. **No
+  Save button**: every control writes
   its own setting the moment it changes — a dropdown or a switch at once, a text field as it is typed and tidied when it
   is left. The form is never rebuilt by its own saving, so the field being typed in keeps its focus. Everything longer
-  lives in the **Anleitung** (its own page in the sidebar), and every field that has a paragraph carries the ⓘ that
+  lives in the **Anleitung** (the last entry of the category navigation), and every field that has a paragraph carries
+  the ⓘ that
   shows that same paragraph on hover — one text, two ways to reach it, so the two cannot drift apart.
 - **One desktop app, one database** — everything in a single SQLite file next to the models, nothing behind a service.
 
@@ -257,8 +281,8 @@ make doctor                 # Zeile "on the gpu": welches Modell wieviel Prozent
 ollama ps                   # dieselbe Zahl direkt von Ollama (PROCESSOR-Spalte)
 ```
 
-und in der App unter **Statistik → „Gerade im Speicher"** (mit Balken, VRAM-Anteil und Kontext), sowie als Größenangabe
-neben den Modellfeldern in den Einstellungen — dort steht auch, wenn ein Modell die Karte füllt. Ein Hinweis am
+und als Größenangabe neben den Modellfeldern in den Einstellungen — dort steht auch, wenn ein Modell die Karte füllt.
+Ein Hinweis am
 Kontextfenster sagt, was ein kleineres Fenster bringt.
 
 Gemessen auf einer RTX 500 Ada (4 GB VRAM), Kontext 8192:
@@ -283,45 +307,43 @@ Was hilft, in dieser Reihenfolge:
 4. **Teilweise Auslagerung ist kein Fehler.** 58 % GPU ist immer noch schneller als 0 %; ein Modell, das überhaupt nicht
    passt, ist langsamer als ein kleineres, das ganz passt.
 
-### Statistik: was die App gemacht hat und was es gekostet hat
+### Statistics: what the app did and what it cost
 
-Das Dashboard (rechte Leiste → **Statistik**) ist in zwei Master-Ansichten geteilt, weil es zwei verschiedene Fragen
-beantwortet:
+The statistics page (left rail → **Statistik**) has no page header. On the window background the two tabs **Einträge**
+and **KI-Nutzung** stand on the left and the period **7 Tage / 30 Tage / 90 Tage / Jahr** on the right. The app
+remembers tab and period per browser in local storage (`guppi.stats.tab`, `guppi.stats.period`). The charts are plain
+HTML/CSS bars, there is no chart library.
 
-**Wissensbasis & Produktivität** — die Inhaltsseite. KPI-Leiste mit Gesamtzahl, Neuzugängen (heute/Woche/Monat) und
-Verarbeitungsstatus; links die granulare Aufteilung nach Typ (Termin, Notiz, Aufgabe, Idee, Einkauf, Ziel), rechts die
-Gewichtung nach Top-Kategorien (Kalender, Wiki, Gesundheit …) plus der Zähler für Einträge ohne Kategorie.
+**Einträge** — four key figures (captured, with a comparison to the previous period or "since 1 January" for the year;
+closed; average lead time; currently overdue), "created vs. closed" (daily for 7 days, otherwise weekly), "overdue over
+time", "types & lead times", the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens
+the entry).
 
-**KI-Infrastruktur & Performance** — die technisch-finanzielle Seite. Oben das OpenRouter-Guthaben als Ring
-(verbleibender Kredit, verbraucht, gesamt) daneben das Budget (Kosten im laufenden Monat, Kosten über 30 Tage, Kosten je
-Anfrage, Token gesamt). Mitte die Live-Performance (Anfragen heute, Ø Latenz, Durchsatz, Retries, Modelle) und die
-beiden Verläufe (Token und Kosten je Tag, Anfragen der letzten 24 h). Unten die **Modell-Matrix**: eine Tabelle, die je
-Modell Aufrufe, Token, Kosten, Ø Dauer, Durchsatz und Retries nebeneinander zeigt — das war vorher zwei getrennte
-Tabellen über dieselben Modelle. Der Hardware-Status („Gerade im Speicher") steht kompakt daneben.
+**KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored a small card
+with the remaining credit and a refresh button; "requests by model" (stacked bars), "feature" (by `feature`), the models
+table and the latest requests. Unknown costs show as "—", never as an estimate. A card without data in the period shows
+a placeholder text instead of an empty chart.
 
-Die Kacheln liegen in einem **GridStack**-Raster (Zwanzig-Spalten-Raster, `webui/src/components/GridBoard.vue`). Am
-Griff oben rechts verschiebt der Nutzer eine Kachel, an der Ecke rechts unten ändert er ihre Größe — die beiden Diagramme
-wachsen dann mit, statt einer festen Höhe zu gehorchen; die Listen und Tabellen passen sich ihrem Inhalt an. Die
-Anordnung merkt sich die App je Ansicht im lokalen Speicher des Fensters und stellt sie beim nächsten Öffnen wieder
-her; **Layout zurücksetzen** in der Reiterleiste bringt die Ausgangsanordnung zurück.
+How the numbers come about:
 
-Die Zahlen im Einzelnen:
+- **Entries.** Captured, closed, overdue and the type distribution come from the same table the lists read; the heatmap
+  and the activity log from `ItemEvent`.
+- **OpenRouter credit.** The remaining credit is fetched from `GET /api/v1/credits` whenever the page opens (2 minute
+  cache). Without a stored key, or with the cloud switched off, a state stands there instead of a number — no error, no
+  empty page. The refresh button forces a fresh request. The cloud switch is irrelevant here: it says whether inputs may
+  leave the machine, the credit belongs to the account.
+- **Tokens and cost per request.** The inference log records prompt and output tokens; the sums per period, model and
+  feature come from it. Costs are exact, never estimated: on every OpenRouter call (streamed ones too) the inference log
+  stores `usage.cost` from the response as `cost_usd` (migration 0016). Local models and rows from before 0016 have
+  `NULL` = unknown — not 0, because "nothing" and "not measured" are different things. Every cost figure on the page is
+  a sum of `cost_usd`; the catalogue price is never used to estimate.
+- **Period.** `GET /api/stats?period=7d|30d|90d|year` (default `30d`, `year` = since 1 January, anything else → HTTP
+    400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend), `ai` (key
+         figures, requests per model and bucket, features, models, latest requests) and `credits`. A cost is `null` when
+         no row of the group has a `cost_usd`.
 
-- **Nutzung.** Wie viele Einträge gibt es, wie viele wurden heute, diese Woche und diesen Monat angelegt, und wie
-  verteilen sie sich auf Typ und Kategorie? Die Zahlen kommen aus derselben Tabelle, aus der auch die Listen lesen —
-  archivierte Einträge zählen nicht mit.
-- **OpenRouter-Guthaben.** Der verbleibende Kredit wird bei jedem Öffnen der Seite über `GET /api/v1/credits` abgefragt
-  (2 Minuten Cache). Ohne hinterlegten Schlüssel oder bei ausgeschalteter Cloud steht dort ein Zustand statt einer
-  Zahl — kein Fehler, keine leere Seite. Der Knopf *Aktualisieren* erzwingt eine frische Abfrage. Der Cloud-Schalter ist
-  dabei ohne Bedeutung: er sagt, ob Eingaben hinausgehen dürfen — das Guthaben gehört zum Konto.
-- **Token und Kosten je Anfrage.** Das Inferenz-Log schreibt Prompt- und Ausgabe-Token mit; daraus werden Summen,
-  Tageswerte und die Modell-Matrix. Die Kosten sind eine Schätzung aus dem OpenRouter-Preiskatalog: lokale Modelle
-  kosten 0, ein Cloud-Aufruf wird mit dem Listenpreis des Modells bewertet. Wo der Preis nicht bekannt ist, steht „Preis
-  unbekannt" — nicht 0,00, weil „nichts" und „nicht gemessen" verschiedene Dinge sind.
-
-Farben trennen die Datenreihen: jede Typ-Art, jede Kategorie und jeder Datenstrom (Anfragen, Latenz, Eingabe-,
-Ausgabe-Token, Kosten) hat ihre eigene Farbe, und ein Typ behält sie überall. Die Palette liegt als `--data-1` bis
-`--data-8` in der CSS.
+Colours separate the data series: every type, every category and every model has its own colour, and a type keeps it
+everywhere. The palette is `--data-1` to `--data-11` in `webui/src/css/tokens.css`.
 
 ### A picture of the shared screen, when it matters
 
@@ -437,7 +459,7 @@ Zwei Dinge, die man vorher wissen sollte:
 - **Der veröffentlichte Link ist ein Geheimnis, keine Anmeldung.** Wer die URL hat, kann den Kalender lesen. Wenn das
   nicht in Frage kommt, bleibt der Datei-Weg oder eine Anbindung über die Microsoft-Graph-API (nicht eingebaut).
 - **Der Abgleich läuft in eine Richtung.** Was hier entsteht, landet nicht in Outlook; importierte Termine sind im
-  Wochenraster und in den Listen als „aus dem Kalender" gekennzeichnet, und sie hier zu löschen blendet sie nur aus — im
+  Kalender und in den Listen als „aus dem Kalender" gekennzeichnet, und sie hier zu löschen blendet sie nur aus — im
   Kalender bleiben sie stehen.
 
 ### Tasks from Jira and Confluence
@@ -499,12 +521,18 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
 
 ### Development notes
 
-- **Views** live in `webui/src/views/`: Today, Chat, Tasks/Ideas/Goals/Wiki, Shopping, Appointments, Settings,
-  Statistics and Guide.
-- **Shell components** (`PageHeader`, `EditorPanel`, `ToastStack`) live in
-  `webui/src/components/`.
+- **Views** live in `webui/src/views/`: `OverviewView`, `CalendarView`, `ItemsView` (the Entries page), `PlannerView`,
+  `StatsView`, `SettingsView` (with `GuideView`), plus the dock windows `ChatPanelView` / `SearchView` and the left rail
+  `LeftSidebarView`. There are no page headers.
+- **Shell components** live in `webui/src/components/`: `FloatingDock` / `FloatingWindow` (chat and search windows),
+  `EditorDialog` (modal editor on every page except Entries, saves on Escape, backdrop click and close), `EditorPanel`
+  (the detail pane of the Entries page), `BacklogPanel`, `EntryRow`, `PlanCard` and `ToastStack`; the editor shows
+  `ItemDetail`.
 - `webui/src/store.js` holds the small reactive app store; `webui/src/api.js` is the one HTTP boundary.
-- The Nocturne tokens and component CSS are in `webui/src/css/base.css`.
+- **Design**: one fixed theme, `nacht-sand` ("Fundus v6"). All tokens (colours, spacing, radii, type, data palette) are
+  in
+  `webui/src/css/tokens.css`; the component CSS is split by area next to it (`webui/src/css/`, import order in
+  `style.css`). The font is Geist, served locally from `guppi/web/assets/fonts/` (`fonts.css`).
 - `make run` (and therefore plain `make`) builds the Vue bundle before starting; `make build-webui` builds it without
   starting the app. The API restart picks up the new hashed bundle.
 
@@ -512,7 +540,8 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
 
 ```bash
 make test                              # pytest, installs the dev extra if needed
-make migrate                           # alembic upgrade head (the app does this at startup too)
+make migrate                           # alembic upgrade head (the app does this at startup too; after an upgrade it
+                                       # applies 0016, the cost_usd column of the inference log)
 make revision m="describe change"      # new migration from the models
 make build-webui                       # build the Vue frontend only
 make benchmark-parse                   # quick parse benchmark against the standard model (MODEL=... overrides)
@@ -521,5 +550,6 @@ make benchmark-parse                   # quick parse benchmark against the stand
 `make swap` is not part of the setup: it rebuilds the machine's swapfile (`sudo`, `SWAP_MB` MiB) to give local inference
 room to spill. Run it when you mean it.
 
-The design system and the rules the views are built to live in `webui/src/css/base.css` and the Vue components; the Python
+The design tokens live in `webui/src/css/tokens.css` and the rules the views are built to in the Vue components; the
+Python
 services are the source of truth for their data.

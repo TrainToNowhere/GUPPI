@@ -1,45 +1,69 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {closeEditor, notify, openEditor, refreshData, setPage, store, t} from '../store'
+import {closeEditor, notify, openEditor, refreshData, store, t} from '../store'
 import {api} from '../api'
 import {localIso} from '../format'
+import {dayPos, daysBetween, moveFields, parseLocal, resizeFields, spanOf, VIEW_NAMES, viewRange} from '../gantt'
 import Icon from '../components/Icon.vue'
 import DropdownSelect from '../components/DropdownSelect.vue'
 import DateSelect from '../components/DateSelect.vue'
-import PlanList from '../components/PlanList.vue'
-import GanttChart from '../components/GanttChart.vue'
-import {orderSuggestions} from '../planOrder.js'
+import PlanCard from '../components/PlanCard.vue'
+import PlanEditBar from '../components/PlanEditBar.vue'
+import StepEditBar from '../components/StepEditBar.vue'
+import TimelineHeader from '../components/TimelineHeader.vue'
 
-// The planner: the plans as groups (a plan is a GOAL with a plan_kind; the open
-// one lists its entries) and the timeline chart of the open plan. The plan list
-// and the chart sit in ONE scroll container (.planner-scroll), so their rows
-// stay aligned. The entries come from the backlog panel, which the workspace
-// puts left of this page (App.vue): its rows are dragged onto a plan.
-const LAST_PLAN_STORAGE = 'guppi.lastPlan'
+// The planner: one card per plan (a plan is a GOAL with a plan_kind; its steps
+// are the entries attached to it), all under one time range. The entries come
+// from the backlog panel, which the workspace puts left of this page (App.vue):
+// its rows are dragged onto a card. A plan or a step can be edited in the bar
+// at the bottom.
+const VIEW_STORAGE = 'guppi.planner.view'
+const OPEN_STORAGE = 'guppi.plan.open.'
+const EVENTS_STORAGE = 'guppi.plan.events.'
 const POLL_MS = 3000
-const KIND_ZOOM = {DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year', PROJECT: 'month'}
 
-// Every plan with its tree: the list and each plan's chart are one grid row, so
-// all of them are loaded together.
+// Every plan with its tree: the cards are one stack, so all of them are loaded
+// together.
 const trees = ref([])
 const loaded = ref(false)
-// The plans that are expanded. Each has its own chart, so several can be open.
-const openIds = ref([])
-// The zoom of the charts (day | week | month | year); every chart reads it.
-const zoom = ref('month')
+
+function readStored(key, fallback) {
+  try {
+    return localStorage.getItem(key) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeStored(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Not remembered — the next start uses the default.
+  }
+}
+
+// The view (day | week | month | year); every card reads it. A remembered view that
+// no longer exists (the old quarter view) falls back to month.
+const savedView = readStored(VIEW_STORAGE, 'month')
+const view = ref(VIEW_NAMES.includes(savedView) ? savedView : 'month')
+const range = computed(() => viewRange(view.value))
+// Per plan id: is the card open, are the appointments drawn. Kept in localStorage.
+const openMap = ref({})
+const eventsMap = ref({})
+// The plan being edited and the selected step ({planId, id}); only one of them.
+const editingId = ref(null)
+const selected = ref(null)
 // The plan a draft request is being sent for.
 const sendingId = ref(null)
 let pollTimer = null
 let loadToken = 0
 // The reload this page asked for itself (see run): its own watcher skips it.
 let ownTick = -1
+// The page has scrolled to today once after the first load.
+let positioned = false
 
-const zoomOptions = computed(() => [
-  {value: 'day', label: t('planner.zoom.day')},
-  {value: 'week', label: t('planner.zoom.week')},
-  {value: 'month', label: t('planner.zoom.month')},
-  {value: 'year', label: t('planner.zoom.year')},
-])
+const viewOptions = computed(() => VIEW_NAMES.map(name => ({value: name, label: t(`planner.view.${name}`)})))
 const kindOptions = computed(() => [
   {value: 'DAY', label: t('planner.kind.day')},
   {value: 'WEEK', label: t('planner.kind.week')},
@@ -53,49 +77,72 @@ const plans = computed(() => trees.value.map(tree => tree.plan))
 const details = computed(() => Object.fromEntries(trees.value.map(tree => [tree.plan.id, tree])))
 const drafting = computed(() => trees.value.some(
     tree => ['PENDING', 'RUNNING'].includes(tree.draft?.status)))
-// Steps across all plans, the badge in the page header.
-const totalSteps = computed(() => trees.value.reduce((sum, tree) => sum + tree.entries.length, 0))
+const editingPlan = computed(() => details.value[editingId.value]?.plan || null)
+const selectedItem = computed(() => {
+  if (!selected.value) return null
+  return (details.value[selected.value.planId]?.entries || []).find(entry => entry.id === selected.value.id) || null
+})
 
-// What a chart draws: the plan's own rows, in the order the list shows them.
-function chartData(plan) {
-  const tree = details.value[plan.id] || {}
-  return {
-    entries: tree.entries || [],
-    suggestions: orderSuggestions(tree.suggestions || []).map(row => row.item),
-    appointments: tree.appointments || [],
+function setView(name) {
+  view.value = name
+  writeStored(VIEW_STORAGE, name)
+  showToday()
+}
+
+// --- Scroll to today ----------------------------------------------------------
+// The year view is wider than the window: opening it (or the page in it) puts the
+// line of today in the middle. The other views stay where they are while today
+// is in sight, else they scroll to it too.
+const scroller = ref(null)
+const TODAY_MARGIN = 24 // px of air between the line and the edge of the visible timeline
+
+async function showToday() {
+  await nextTick()
+  const box = scroller.value
+  const track = box?.querySelector('.gt-head-time')
+  const side = box?.querySelector('.gt-head-left')
+  if (!track || !side) return
+  const line = dayPos(range.value, new Date()) * track.getBoundingClientRect().width / range.value.len
+  const visible = box.clientWidth - side.offsetWidth
+  const inSight = line >= box.scrollLeft + TODAY_MARGIN && line <= box.scrollLeft + visible - TODAY_MARGIN
+  if (view.value === 'year' || !inSight) box.scrollLeft = Math.max(0, line - visible / 2)
+}
+
+const isOpen = plan => openMap.value[plan.id] ?? true
+const eventsOn = plan => eventsMap.value[plan.id] ?? false
+
+// Read each plan's remembered state once, when the plan first shows up.
+function restoreStates() {
+  for (const plan of plans.value) {
+    if (!(plan.id in openMap.value)) {
+      openMap.value = {...openMap.value, [plan.id]: readStored(OPEN_STORAGE + plan.id, '1') !== '0'}
+    }
+    if (!(plan.id in eventsMap.value)) {
+      eventsMap.value = {...eventsMap.value, [plan.id]: readStored(EVENTS_STORAGE + plan.id, '0') === '1'}
+    }
   }
 }
 
-function zoomFor(plan) {
-  return KIND_ZOOM[plan?.plan_kind] || 'month'
+function setOpen(id, value) {
+  openMap.value = {...openMap.value, [id]: value}
+  writeStored(OPEN_STORAGE + id, value ? '1' : '0')
+}
+
+function setEvents(id, value) {
+  eventsMap.value = {...eventsMap.value, [id]: value}
+  writeStored(EVENTS_STORAGE + id, value ? '1' : '0')
 }
 
 // A stable pseudo-random colour per plan: the hue comes from the id (golden
-// angle, so neighbouring ids are far apart), the rest is fixed to fit the dark
-// theme. A plan therefore keeps its colour across reloads.
+// angle, so neighbouring ids are far apart), the rest is fixed to fit the light
+// cards. A plan therefore keeps its colour across reloads.
 function planColor(plan) {
   const hue = Math.round((Number(plan?.id) || 0) * 137.508) % 360
-  return `hsl(${hue} 60% 48%)`
+  return `oklch(0.56 0.09 ${hue})` // colour-literal-ok: computed hue, lightness/chroma fitted to light cards
 }
 
 function fail(error) {
   notify(error?.message || String(error), 'error')
-}
-
-function rememberPlan(id) {
-  try {
-    localStorage.setItem(LAST_PLAN_STORAGE, String(id))
-  } catch {
-    // Not remembered — the next start opens the first plan.
-  }
-}
-
-function lastPlan() {
-  try {
-    return Number(localStorage.getItem(LAST_PLAN_STORAGE)) || null
-  } catch {
-    return null
-  }
 }
 
 function stopPolling() {
@@ -110,33 +157,12 @@ function schedulePolling() {
   pollTimer = setTimeout(() => loadPlans(), POLL_MS)
 }
 
-function updateHeader() {
-  setPage({title: t('nav.planner'), subtitle: t('planner.subtitle'), count: totalSteps.value})
-}
-
-function openPlan(id) {
-  if (id == null || openIds.value.includes(id)) return
-  openIds.value = [...openIds.value, id]
-  rememberPlan(id)
-}
-
-// Keep the plans that are still there open; on a fresh page open the remembered
-// plan (or the first). `preferred` is a plan that was just created or asked for.
-function reconcileOpen(preferred) {
-  const ids = plans.value.map(plan => plan.id)
-  const kept = openIds.value.filter(id => ids.includes(id))
-  if (kept.length) {
-    openIds.value = kept
-  } else {
-    const wanted = [preferred, lastPlan()].find(id => id != null && ids.includes(id))
-    const first = wanted ?? ids[0] ?? null
-    openIds.value = first != null ? [first] : []
-    if (first != null) zoom.value = zoomFor(plans.value.find(plan => plan.id === first))
-  }
-  if (preferred != null && ids.includes(preferred) && !openIds.value.includes(preferred)) {
-    openIds.value = [...openIds.value, preferred]
-    rememberPlan(preferred)
-  }
+// A plan that was just created is open; a selection that no longer exists goes.
+function reconcile(preferred) {
+  restoreStates()
+  if (preferred != null && details.value[preferred]) setOpen(preferred, true)
+  if (editingId.value != null && !details.value[editingId.value]) editingId.value = null
+  if (selected.value && !selectedItem.value) selected.value = null
 }
 
 async function loadPlans(preferred = null) {
@@ -157,14 +183,17 @@ async function loadPlans(preferred = null) {
   } finally {
     loaded.value = true
   }
-  reconcileOpen(preferred)
+  reconcile(preferred)
+  if (!positioned && trees.value.length) {
+    positioned = true
+    showToday()
+  }
   // A draft that just finished without picking anything is worth a word.
   for (const tree of trees.value) {
     const before = previous.get(tree.plan.id)
     if ((before === 'PENDING' || before === 'RUNNING') && tree.draft?.status === 'DONE'
         && !tree.suggestions.length) notify(t('planner.draft.nothing'))
   }
-  updateHeader()
   schedulePolling()
 }
 
@@ -173,10 +202,7 @@ watch(() => store.dataTick, tick => {
   if (loaded.value && tick !== ownTick) loadPlans()
 })
 
-onMounted(() => {
-  updateHeader()
-  loadPlans()
-})
+onMounted(() => loadPlans())
 onBeforeUnmount(() => {
   loadToken += 1
   stopPolling()
@@ -186,8 +212,8 @@ onBeforeUnmount(() => {
 async function createDraft(id) {
   if (sendingId.value != null || ['PENDING', 'RUNNING'].includes(details.value[id]?.draft?.status)) return
   sendingId.value = id
-  // Open the plan so its suggestions are seen when the draft lands.
-  openPlan(id)
+  // Open the card so its suggestions are seen when the draft lands.
+  setOpen(id, true)
   try {
     await api(`/api/plans/${id}/draft`, {method: 'POST'})
     await loadPlans()
@@ -199,8 +225,8 @@ async function createDraft(id) {
   }
 }
 
-// --- The list's actions -----------------------------------------------------
-// After an error the lists may be stale (a suggestion the server dropped, an
+// --- The cards' actions -----------------------------------------------------
+// After an error the cards may be stale (a suggestion the server dropped, an
 // entry planned elsewhere): show the server's message, then reload everything.
 async function reloadAll() {
   await loadPlans()
@@ -226,14 +252,10 @@ async function run(request) {
   refreshBacklog()
 }
 
-// A plan head toggles its rows; several plans can be open at once, each with
-// its chart.
-const toggle = id => {
-  openIds.value = openIds.value.includes(id)
-      ? openIds.value.filter(open => open !== id)
-      : [...openIds.value, id]
-  if (openIds.value.includes(id)) rememberPlan(id)
-}
+const patch = (id, fields) => run(() => api(`/api/items/${id}`, {
+  method: 'PATCH',
+  body: JSON.stringify(fields),
+}))
 const attach = ({planId: target, itemId}) => run(() => api(`/api/plans/${target}/attach`, {
   method: 'POST',
   body: JSON.stringify({item_id: itemId}),
@@ -247,10 +269,7 @@ const toggleDone = ({id, done}) => run(() => api(`/api/items/${id}/done`, {
   method: 'POST',
   body: JSON.stringify({done}),
 }))
-const span = ({id, start_at, due_at}) => run(() => api(`/api/items/${id}`, {
-  method: 'PATCH',
-  body: JSON.stringify({start_at, due_at}),
-}))
+const span = ({id, fields}) => patch(id, fields)
 // A 409 here means the suggestion is gone (its entry is no longer available):
 // the error path of run() reloads and the row disappears.
 const accept = id => run(() => api(`/api/plan-suggestions/${id}/accept`, {method: 'POST'}))
@@ -258,12 +277,45 @@ const reject = id => run(() => api(`/api/plan-suggestions/${id}`, {method: 'DELE
 
 // Removing a plan archives it; its entries stay and return to the backlog.
 async function archivePlan(id) {
+  editingId.value = null
   try {
     await api(`/api/plans/${id}/archive`, {method: 'POST'})
   } catch (error) {
     fail(error)
   }
   await reloadAll()
+}
+
+// --- Selection and the two edit bars ------------------------------------------
+function editPlan(id) {
+  selected.value = null
+  editingId.value = editingId.value === id ? null : id
+}
+
+function selectStep(planId, id) {
+  editingId.value = null
+  selected.value = selected.value?.id === id ? null : {planId, id}
+}
+
+function stepStart(key) {
+  const item = selectedItem.value
+  const first = item && spanOf(item)?.first
+  const next = parseLocal(key)
+  if (!first || !next) return
+  const fields = moveFields(item, daysBetween(first, next))
+  if (Object.keys(fields).length) patch(item.id, fields)
+}
+
+function stepDuration(count) {
+  const item = selectedItem.value
+  const fields = item ? resizeFields(item, count) : {}
+  if (Object.keys(fields).length) patch(item.id, fields)
+}
+
+async function detachSelected() {
+  const id = selected.value?.id
+  selected.value = null
+  if (id != null) await detach(id)
 }
 
 async function openEntry(item) {
@@ -364,24 +416,21 @@ async function createPlan() {
 
 <template>
   <div class="planner-page">
-    <Teleport defer to="#page-actions">
-      <div class="planner-toolbar">
-        <template v-if="plans.length">
-          <div :aria-label="t('planner.zoom')" class="filters planner-zoom" role="group">
-            <button v-for="option in zoomOptions" :key="option.value" :aria-pressed="zoom === option.value"
-                    :class="{ active: zoom === option.value }" class="chip" type="button"
-                    @click="zoom = option.value">{{ option.label }}
-            </button>
-          </div>
-          <button class="btn secondary small" type="button" @click="openDialog">
-            <Icon :size="14" name="plus"/>
-            {{ t('planner.new') }}
-          </button>
-        </template>
+    <div v-if="plans.length" class="planner-toolbar on-bg">
+      <span class="planner-hint">{{ t('planner.hint') }}</span>
+      <div :aria-label="t('planner.view')" class="segmented segmented--text" role="group">
+        <button v-for="option in viewOptions" :key="option.value" :aria-pressed="view === option.value"
+                :class="{ active: view === option.value }" class="segment" type="button"
+                @click="setView(option.value)">{{ option.label }}
+        </button>
       </div>
-    </Teleport>
+      <button class="btn outlined" type="button" @click="openDialog">
+        <Icon :size="14" name="plus"/>
+        {{ t('planner.new') }}
+      </button>
+    </div>
 
-    <div v-if="loaded && !plans.length" class="empty planner-empty">
+    <div v-if="loaded && !plans.length" class="empty planner-empty on-bg">
       <div class="empty-illust">○</div>
       {{ t('planner.none') }}
       <div class="planner-empty-action">
@@ -392,21 +441,31 @@ async function createPlan() {
       </div>
     </div>
 
-    <!-- ONE scroll container: every plan is a grid row of list + chart, so the
-         two columns line up and each plan keeps its chart when collapsed. -->
-    <div v-else-if="plans.length" class="planner-scroll">
-      <div class="planner-body">
-        <PlanList :busy-id="sendingId" :details="details" :open-ids="openIds" :plans="plans"
-                  @accept="accept" @archive="archivePlan" @attach="attach" @detach="detach"
-                  @draft="createDraft" @open="open" @reject="reject" @toggle="toggle"
-                  @attach-list="attachList" @toggle-done="toggleDone">
-          <template #chart="{ plan }">
-            <GanttChart :color="planColor(plan)" :plan="plan" :zoom="zoom" v-bind="chartData(plan)"
-                        @open="open" @span="span"/>
-          </template>
-        </PlanList>
+    <!-- ONE scroll region for all cards: they share the range, so the days line
+         up and the cards scroll sideways together. -->
+    <div v-else-if="plans.length" ref="scroller" :aria-label="t('planner.list')"
+         :class="{ 'with-bar': editingPlan || selectedItem }" class="planner-scroll" role="region">
+      <div class="planner-stack">
+        <TimelineHeader :range="range"/>
+        <PlanCard v-for="plan in plans" :key="plan.id" :busy="sendingId === plan.id" :color="planColor(plan)"
+                  :editing="editingId === plan.id" :open="isOpen(plan)" :plan="plan" :range="range"
+                  :selected-id="selected?.planId === plan.id ? selected.id : null"
+                  :show-events="eventsOn(plan)" :tree="details[plan.id]"
+                  @accept="accept" @attach="attach" @draft="createDraft(plan.id)" @edit="editPlan(plan.id)"
+                  @open="open" @reject="reject" @select="selectStep(plan.id, $event)" @span="span"
+                  @toggle="setOpen(plan.id, !isOpen(plan))" @attach-list="attachList" @toggle-done="toggleDone"/>
       </div>
     </div>
+
+    <PlanEditBar v-if="editingPlan" :key="editingPlan.id" :kind-options="kindOptions" :plan="editingPlan"
+                 :show-events="eventsOn(editingPlan)" @archive="archivePlan(editingPlan.id)"
+                 @close="editingId = null" @kind="patch(editingPlan.id, { plan_kind: $event })"
+                 @rename="patch(editingPlan.id, { title: $event })"
+                 @update:show-events="setEvents(editingPlan.id, $event)"/>
+    <StepEditBar v-else-if="selectedItem" :key="selectedItem.id" :item="selectedItem" @close="selected = null"
+                 @detach="detachSelected" @duration="stepDuration"
+                 @milestone="patch(selectedItem.id, { is_milestone: $event })"
+                 @open="open(selectedItem.id)" @start="stepStart" @title="patch(selectedItem.id, { title: $event })"/>
 
     <div v-if="dialogOpen" class="modal-backdrop" @click.self="closeDialog" @keydown.esc="closeDialog">
       <form class="modal planner-modal" @submit.prevent="createPlan">
@@ -415,28 +474,29 @@ async function createPlan() {
           <Icon :size="20" name="x"/>
         </button>
         <h2>{{ t('planner.new.title') }}</h2>
-        <div class="planner-field">
-          <label for="planner-title">{{ t('planner.field.title') }}</label>
-          <input id="planner-title" ref="titleField" v-model="form.title" maxlength="500" type="text">
+        <div class="field planner-field">
+          <label class="field-label" for="planner-title">{{ t('planner.field.title') }}</label>
+          <input id="planner-title" ref="titleField" v-model="form.title" class="field-input" maxlength="500"
+                 type="text">
         </div>
-        <div class="planner-field">
-          <label for="planner-kind">{{ t('planner.field.kind') }}</label>
+        <div class="field planner-field">
+          <label class="field-label" for="planner-kind">{{ t('planner.field.kind') }}</label>
           <DropdownSelect id="planner-kind" :aria-label="t('planner.field.kind')" :model-value="form.kind"
                           :options="kindOptions" @update:model-value="applyKind"/>
         </div>
         <div class="planner-field-row">
-          <div class="planner-field">
-            <label>{{ t('planner.field.start') }}</label>
+          <div class="field planner-field">
+            <span class="field-label">{{ t('planner.field.start') }}</span>
             <DateSelect v-model="form.start" :aria-label="t('planner.field.start')"/>
           </div>
-          <div class="planner-field">
-            <label>{{ t('planner.field.end') }}</label>
+          <div class="field planner-field">
+            <span class="field-label">{{ t('planner.field.end') }}</span>
             <DateSelect v-model="form.end" :aria-label="t('planner.field.end')"/>
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn secondary" type="button" @click="closeDialog">{{ t('action.cancel') }}</button>
-          <button class="btn primary" type="submit">{{ t('planner.create') }}</button>
+          <button class="btn outlined btn--dialog" type="button" @click="closeDialog">{{ t('action.cancel') }}</button>
+          <button class="btn primary btn--dialog" type="submit">{{ t('planner.create') }}</button>
         </div>
       </form>
     </div>

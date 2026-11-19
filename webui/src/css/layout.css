@@ -1,220 +1,155 @@
-/* Layout: window frame, sidebars, workspace grid, page tile and page header. */
+/* Layout: window frame, rail, workspace grid, page tile, page header, floating windows and dock. */
 .app-shell {
     height: 100%;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
-    background: radial-gradient(75rem 45rem at 78% -10%, var(--app-glow), transparent 60%), var(--bg);
+    background: radial-gradient(75rem 45rem at 78% -10%, var(--app-glow), transparent 60%), var(--ui-bg);
     overflow: hidden;
 }
 
 .loading {
     margin: auto;
-    color: var(--text-muted);
-    font-family: var(--heading);
+    color: var(--ui-muted);
+    font-family: var(--ui-font);
 }
 
 .model-dot {
     width: .375rem;
     height: .375rem;
-    border-radius: var(--r-pill);
-    background: var(--accent);
+    border-radius: var(--r-full);
+    background: var(--ui-accent);
 }
 
-/* Sidebar on the left, workspace in the middle, rail with chat and
-   search on the right. */
+/* The rail on the left, the workspace right of it. The chat and the search are
+   not part of this grid: they float above it (see "Floating windows"). */
 .app-body {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
     align-items: stretch;
+    gap: var(--sp-3);
+    padding: var(--sp-3);
     min-height: 0;
-    background: var(--chrome);
+    background: var(--ui-bg);
     overflow-x: hidden;
 }
 
-/* The workspace between the sidebars is a grid of columns: the list
-   (or the page), the editor and either the chat or the search. The
-   panels are tiles and use the same steps of the size scale as the
+/* The workspace is a grid of columns: the list (or the page) and the detail
+   pane. The panels are tiles and use the same steps of the size scale as the
    tiles in the views.
 
-   The rule order is intentional: --with-list comes after
-   --with-editor, because a list always brings the editor. The
-   combinations with chat/search come last in each case and thus win
-   over the simpler rules.
+   The entries page always brings the detail pane; elsewhere an entry opens in
+   the editor dialog, not in the grid.
 
-   The workspace alone spaces the tiles: the shell margin to the window
-   and the rails, the tile gap between two tiles. The tiles carry no
-   margin, so every combination of columns gets the same distances. */
+   The grid alone spaces the tiles (the tile gap between two tiles); the tiles
+   carry no margin, so every combination of columns gets the same distances. */
 .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     gap: var(--tile-gap);
-    padding: var(--sidebar) 0;
     min-width: 0;
     min-height: 0;
-    background: var(--chrome);
+    background: var(--ui-bg);
 }
 
-/* Page + editor (without list): 25 % / 75 %. */
-.workspace.with-editor {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-}
-
-/* Page/list + chat or search, without editor. */
-.workspace.with-chat {
-    grid-template-columns: minmax(0, 1fr) var(--chat-track);
-}
-
-.workspace.with-search {
-    grid-template-columns: minmax(0, 1fr) var(--search-track);
-}
-
-/* Page + editor + chat/search: the editor stays the wide column. */
-.workspace.with-editor.with-chat {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) var(--chat-track);
-}
-
-.workspace.with-editor.with-search {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) var(--search-track);
-}
-
-/* List + editor: the list is 25 %, the editor takes the rest. This
-   rule comes after --with-editor and thus wins for list views. */
+/* Entries page: the list has a fixed column, the detail pane takes the rest;
+   both panels stand straight on the page background. */
 .workspace.with-list {
-    grid-template-columns: var(--list) minmax(0, 1fr);
-}
-
-/* List + editor + chat/search: 25 % / rest / 30 %. */
-.workspace.with-list.with-chat {
-    grid-template-columns: var(--list) minmax(0, 1fr) var(--chat-track);
-}
-
-.workspace.with-list.with-search {
-    grid-template-columns: var(--list) minmax(0, 1fr) var(--search-track);
+    grid-template-columns: 25rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--sp-3);
 }
 
 /* Backlog panel + page (the planner): the panel has the width of a list, the
-   page takes the rest. An opened entry shares that rest with the page. These
-   rules come last: with the editor open they must win over --with-editor. */
+   page takes the rest. */
 .workspace.with-backlog {
     grid-template-columns: var(--list) minmax(0, 1fr);
 }
 
-.workspace.with-backlog.with-chat {
-    grid-template-columns: var(--list) minmax(0, 1fr) var(--chat-track);
+/* --- Rail ---
+   The icon rail on the left sits directly on the window background, so it
+   reads the --bg-* colors (.on-bg). */
+.on-bg {
+    --ui-text: var(--bg-text);
+    --ui-muted: var(--bg-muted);
+    --ui-faint: var(--bg-muted);
+    --ui-line2: var(--bg-line);
+    --ui-raise: var(--bg-raise);
+    --ui-hover: var(--bg-hover);
+    --ui-focus: var(--bg-focus);
+    --ui-chip: var(--bg-chip);
+    --ui-seg: var(--bg-seg);
+    color: var(--ui-text);
 }
 
-.workspace.with-backlog.with-search {
-    grid-template-columns: var(--list) minmax(0, 1fr) var(--search-track);
-}
-
-.workspace.with-backlog.with-editor {
-    grid-template-columns: var(--list) minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.workspace.with-backlog.with-editor.with-chat {
-    grid-template-columns: var(--list) minmax(0, 1fr) minmax(0, 1fr) var(--chat-track);
-}
-
-.workspace.with-backlog.with-editor.with-search {
-    grid-template-columns: var(--list) minmax(0, 1fr) minmax(0, 1fr) var(--search-track);
-}
-
-/* --- Sidebars --- */
-.sidebar {
-    width: var(--sidebar);
-    background: var(--chrome);
+.rail {
     display: flex;
     flex-direction: column;
+    align-items: center;
+    gap: var(--sp-1-5);
     min-height: 0;
-    transition: width var(--dur-slow) var(--ease);
-    margin: var(--rail-margin);
 }
 
-.sidebar .nav-item {
-    justify-content: center;
-    margin: var(--s1) var(--s2);
-    padding: var(--s2) 0;
-}
-
-.sidebar-nav {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
-    /* The top icon starts on the top edge of the page header: the
-       workspace's shell margin and the tile's border, less the rail's own
-       margin and the icon's margin. */
-    padding-top: calc(var(--sidebar) - var(--rail-margin) + var(--tile-border-w) - var(--s1));
-    padding-bottom: var(--s2);
-}
-
-.nav-item {
-    margin: var(--s1) var(--s2) var(--s1) var(--s3);
-    padding: var(--s2) .625rem;
+/* The logo tile: the mark on the accent color, not a button. */
+.rail-logo {
+    width: var(--ctl-lg);
+    height: var(--ctl-lg);
+    display: grid;
+    place-items: center;
+    margin-bottom: var(--sp-2);
     border-radius: var(--r-md);
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    color: var(--text-muted);
-    cursor: pointer;
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+}
+
+.rail-btn {
+    width: var(--ctl-lg);
+    height: var(--ctl-lg);
+    display: grid;
+    place-items: center;
+    padding: 0;
     border: 0;
-    font-size: var(--fs-xl);
-}
-
-.nav-item:hover {
-    background: var(--hover);
-    color: var(--text);
-}
-
-.nav-item.active {
-    background: var(--accent-surface);
-    color: var(--text);
-    font-weight: var(--fw-medium);
-}
-
-.nav-item .nav-icon {
-    color: var(--text-faint);
-    width: 1.375rem;
-    height: 1.375rem;
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--r-sm);
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.nav-item:not(.active):hover .nav-icon {
-    color: var(--accent-strong);
+.rail-btn:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
 }
 
-.nav-item.active .nav-icon {
-    background: var(--accent-surface);
-    color: var(--accent-100);
+.rail-btn.active {
+    background: var(--ui-focus);
+    color: var(--ui-text);
+}
+
+.rail-divider {
+    width: 1.25rem;
+    height: var(--border);
+    margin: var(--sp-1-5) 0;
+    background: var(--ui-line2);
 }
 
 .count-badge {
-    background: var(--accent-strong);
-    color: var(--text-on-accent);
-    border-radius: var(--r-pill);
+    background: var(--ui-accent-text);
+    color: var(--ui-on-accent);
+    border-radius: var(--r-full);
     padding: 0 .4375rem;
-    font-size: var(--fs-md);
+    font-size: var(--fs-sm);
     font-variant-numeric: tabular-nums;
 }
 
-.nav-item.active .count-badge {
-    background: rgba(0, 0, 0, .30); /* badge on the accent surface */
-    color: var(--text-on-accent);
-}
-
 .notice {
-    border: var(--border-w) solid var(--border-soft);
-    border-left: var(--border-w-strong) solid var(--neutral-400);
+    border: var(--border) solid var(--ui-line);
+    border-left: var(--border-w-strong) solid var(--bg-line);
     border-radius: var(--r-sm);
-    background: var(--surface);
-    padding: .375rem var(--s2);
-    font-size: var(--fs-base);
-    color: var(--neutral-300);
+    background: var(--ui-panel);
+    padding: .375rem var(--sp-2);
+    font-size: var(--fs-sm);
+    color: var(--bg-muted);
     cursor: pointer;
     display: flex;
     gap: .375rem;
@@ -222,66 +157,246 @@
 }
 
 .notice.ok {
-    border-left-color: var(--accent);
-    color: var(--accent-200);
+    border-left-color: var(--ui-accent);
+    color: var(--ui-accent-text);
 }
 
 .notice.error {
-    border-left-color: var(--error);
-    color: var(--error);
+    border-left-color: var(--ui-danger);
+    color: var(--ui-danger);
 }
 
-/* --- Page tile and page header --- */
-/* The page tile holds the current page (overview, list, calendar, settings
-   ...): a grid with the header on top and the content below. Surface,
-   radius and shadow come from .tile--shell. */
-.page-tile {
+/* Overview and calendar: no page tile and no page header. The tiles stand on
+   the workspace itself; the container is the same "page" the queries use. */
+.page-bare {
     position: relative;
     min-width: 0;
     min-height: 0;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     container: page / inline-size;
     overflow: hidden;
 }
 
-/* Overview and calendar: the tiles stand on the workspace itself. The
-   variables stay as they are, because the tiles inside inherit them; only
-   the page tile's own surface goes. */
-.page-tile.page-tile--bare {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
+.page-bare > .content-scroll.bare-scroll {
+    padding: 0;
 }
 
-/* The header becomes a tile of its own above the others. */
-.page-tile--bare > .page-header {
-    border-radius: var(--tile-radius);
+/* --- Floating windows and dock ---
+   The chat and the search float bottom right above the page, over the dock:
+   a header with icon, title, an optional slot and the close button, a body
+   that scrolls inside, resize handles on the left edge, the top edge and the
+   top-left corner. The size is set inline by FloatingWindow.vue. */
+.float-window {
+    position: fixed;
+    right: var(--sp-6);
+    bottom: calc(var(--fab) + 2 * var(--sp-6));
+    z-index: var(--z-float);
+    display: flex;
+    flex-direction: column;
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
 }
 
-/* Without the page tile there is no frame to keep the content off: the
-   tiles run to the edges of the page tile like the editor and the chat
-   next to it, one tile gap below the header. */
-.page-tile--bare > .content-scroll.bare-scroll {
-    padding: var(--tile-gap) 0 0;
+.float-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    height: var(--sp-12);
+    padding: 0 var(--sp-2) 0 var(--sp-4);
+    background: var(--ui-head);
+    border-bottom: var(--border) solid var(--ui-line);
 }
 
-/* --- Chat tile and search tile --- */
-/* Both stand right of the page (and the editor): a column with the head on
-   top and the body below. */
-.chat-tile,
-.search-tile {
+.float-head-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    color: var(--ui-muted);
+}
+
+.float-title {
+    margin: 0;
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+}
+
+.float-head-slot {
+    flex: 1;
     min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--sp-1);
+}
+
+.float-head .icon-btn {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.float-body {
+    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    position: relative;
 }
 
-/* Drag handle on the edge of a workspace panel: the chat and the search stand
-   on the right with the handle on their left edge, the backlog on the left
-   with the handle on its right edge. */
+.float-resize {
+    position: absolute;
+    z-index: 3;
+    touch-action: none;
+}
+
+.float-resize--left {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: .375rem;
+    cursor: ew-resize;
+}
+
+.float-resize--top {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: .375rem;
+    cursor: ns-resize;
+}
+
+.float-resize--corner {
+    z-index: 4;
+    top: 0;
+    left: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    display: grid;
+    place-items: center;
+    cursor: nwse-resize;
+}
+
+.float-resize-grip {
+    width: .4375rem;
+    height: .4375rem;
+    border-left: var(--border-w-strong) solid var(--ui-faint);
+    border-top: var(--border-w-strong) solid var(--ui-faint);
+    border-top-left-radius: .1875rem;
+}
+
+body.resizing-window {
+    user-select: none;
+}
+
+/* The segmented control: a container with the active segment raised. */
+.segmented {
+    display: flex;
+    gap: var(--sp-0-5);
+    padding: var(--sp-0-5);
+    border-radius: var(--r-md);
+    background: var(--ui-chip);
+}
+
+.segment {
+    width: var(--ctl-sm);
+    height: var(--ctl-sm);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+}
+
+.segment:hover {
+    color: var(--ui-text);
+}
+
+.segment.active {
+    background: var(--ui-seg);
+    color: var(--ui-text);
+}
+
+/* Segments with a word instead of an icon. */
+.segmented--text .segment {
+    width: auto;
+    padding: 0 var(--sp-3);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+}
+
+/* While an entry is dragged, the open chat window says where to drop it. */
+.drop-overlay {
+    position: absolute;
+    inset: var(--sp-2);
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    border: var(--border-w-strong) dashed var(--ui-accent);
+    border-radius: var(--r-lg);
+    background: var(--ui-accent-soft);
+    backdrop-filter: blur(2px);
+}
+
+.drop-overlay-label {
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-md);
+    background: var(--ui-panel);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-semibold);
+    box-shadow: var(--shadow-fab);
+}
+
+/* The dock: search left, chat right. */
+.float-dock {
+    position: fixed;
+    right: var(--sp-6);
+    bottom: var(--sp-6);
+    z-index: var(--z-dock);
+    display: flex;
+    gap: var(--sp-3);
+}
+
+.dock-btn {
+    width: var(--fab);
+    height: var(--fab);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-full);
+    cursor: pointer;
+    box-shadow: var(--shadow-fab);
+    transition: box-shadow var(--dur-slow) var(--ease), filter var(--dur-fast) var(--ease);
+}
+
+.dock-btn:hover {
+    filter: brightness(1.08);
+}
+
+.dock-btn--search {
+    background: var(--bg-raise);
+    color: var(--bg-text);
+}
+
+.dock-btn--chat {
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+}
+
+/* An entry is being dragged: the chat button shows the ring it can be dropped on. */
+.dock-btn--chat.is-drop-ready {
+    box-shadow: var(--shadow-fab), 0 0 0 .5rem var(--ui-accent-soft);
+}
+
+/* Drag handle on the right edge of the backlog panel. */
 .panel-resizer {
     position: absolute;
     top: 0;
@@ -291,16 +406,12 @@
     z-index: 5;
 }
 
-.panel-resizer--left {
-    left: 0;
-}
-
 .panel-resizer--right {
     right: 0;
 }
 
 .panel-resizer:hover {
-    background: var(--accent-strong);
+    background: var(--ui-accent-text);
     opacity: .5;
 }
 
@@ -313,162 +424,20 @@ body.resizing-panel * {
     cursor: col-resize !important;
 }
 
-.chat-tile-head,
-.search-tile-head {
-    flex: 0 0 auto;
+.float-window .chat-messages {
+    padding: .375rem var(--sp-4) var(--sp-3);
 }
 
-/* The chat and search heads take the measures of the page header, so the
-   headers line up side by side: same height, same title size, same icon
-   gap. Doubled classes, because tiles.css comes later in the cascade. */
-.tile-head.chat-tile-head,
-.tile-head.search-tile-head {
-    gap: var(--grid-gap-sm);
-    padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) var(--grid-gap-sm);
+.float-window .chat-composer {
+    margin: 0 var(--sp-4) var(--sp-4);
 }
 
-.tile-title.chat-tile-title {
-    flex: 1;
-    font-size: var(--h1-size);
-}
-
-.chat-tile-body,
-.search-tile-body {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-.chat-tile .chat-messages {
-    padding: .375rem var(--s4) var(--s3);
-}
-
-.chat-tile .chat-composer {
-    margin: 0 var(--s4) var(--s4);
-}
-
-.chat-tile .bubble {
+.float-window .bubble {
     max-width: var(--size-90);
 }
 
-.chat-tile .chat-input {
-    font-size: var(--fs-xl);
-}
-
-/* The parts sit in fixed columns, so a missing one (the list switch, the
-   actions, the count) leaves its column empty instead of shifting the rest:
-   switch | icon | title | actions (takes the free width) | subtitle | count. */
-.page-header {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, max-content) minmax(0, 1fr) minmax(0, auto) auto;
-    align-items: center;
-    column-gap: var(--grid-gap-sm);
-    position: relative;
-    padding: var(--header-pad-y) var(--content-pad-x) var(--header-pad-bottom) 0;
-    background: var(--bg-header);
-    box-shadow: var(--shell-shadow);
-}
-
-/* Icon and title are grid items of the header themselves. */
-.page-title-row {
-    display: contents;
-}
-
-.page-title-icon {
-    grid-column: 2;
-    /* The ring is 2em wide, the icon (20px) sits inside it. */
-    font-size: 1.125rem;
-    margin-right: calc(.625rem - var(--grid-gap-sm));
-}
-
-.page-title {
-    grid-column: 3;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* The switch between the five lists: a toggle at the left edge and a panel
-   that slides out to the right of it, over the title. */
-.page-switch {
-    grid-column: 1;
-    position: relative;
-    display: flex;
-    align-items: center;
-    margin-left: 1.5em;
-}
-
-.page-switch-toggle svg {
-    transition: transform var(--dur-fast) var(--ease);
-}
-
-.page-switch-toggle.open svg {
-    transform: rotate(180deg);
-}
-
-.page-switch-panel {
-    position: absolute;
-    top: 50%;
-    left: 100%;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    gap: var(--s1);
-    margin-left: var(--s1);
-    padding: var(--s1);
-    border: var(--border-w) solid var(--border-soft);
-    border-radius: var(--r-pill);
-    background: var(--surface);
-    box-shadow: var(--tile-shadow, none);
-    opacity: 0;
-    visibility: hidden;
-    transform: translate(-.75rem, -50%);
-    clip-path: inset(0 100% 0 0);
-    transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease),
-    clip-path var(--dur-fast) var(--ease), visibility 0s var(--dur-fast);
-}
-
-.page-switch-panel.open {
-    opacity: 1;
-    visibility: visible;
-    transform: translate(0, -50%);
-    clip-path: inset(0 0 0 0);
-    transition-delay: 0s;
-}
-
-.page-switch-item {
-    border-radius: var(--r-pill);
-}
-
-.page-switch-item.active {
-    background: var(--accent-surface);
-    color: var(--text-on-accent);
-}
-
-/* The badge shows the number of entries in the current view — right
-   next to the title, so the heading and the counter are seen
-   together. */
-.page-count-badge {
-    background: var(--accent-strong);
-    color: var(--text-on-accent);
-    border-radius: var(--r-pill);
-    padding: 2px .625rem;
+.float-window .chat-input {
     font-size: var(--fs-base);
-    font-weight: var(--fw-semibold);
-    font-variant-numeric: tabular-nums;
-    line-height: var(--lh-badge);
-    grid-column: 6;
-    margin-left: var(--grid-gap-sm);
-}
-
-/* In the backlog panel the badge lines up with the group badges below it, which
-   stand left of the group head's padding and its chevron (18px icon). The
-   column gaps alone keep it off the title, so the title keeps that room. */
-.backlog-panel .page-count-badge {
-    margin-right: calc(.375rem + var(--s2) + 18px);
-    margin-left: 0;
 }
 
 /* The content area scrolls — the pages themselves are grids. */
@@ -486,11 +455,6 @@ body.resizing-panel * {
     padding: var(--content-pad-y) var(--content-pad-x) var(--content-pad-bottom);
 }
 
-.page-fill {
-    width: 100%;
-    min-height: 100%;
-}
-
 .page-wide {
     width: 100%;
     min-height: 100%;
@@ -498,23 +462,12 @@ body.resizing-panel * {
 
 @media (max-width: 760px) { /* bp-window-narrow */
     /* On narrow windows the workspace columns stack:
-       list, editor and chat go below each other. */
+       list and detail pane go below each other. */
     .workspace,
     .workspace.with-list,
-    .workspace.with-editor,
-    .workspace.with-chat,
-    .workspace.with-search,
-    .workspace.with-list.with-chat,
-    .workspace.with-list.with-search,
-    .workspace.with-editor.with-chat,
-    .workspace.with-editor.with-search,
-    .workspace.with-backlog,
-    .workspace.with-backlog.with-chat,
-    .workspace.with-backlog.with-search,
-    .workspace.with-backlog.with-editor,
-    .workspace.with-backlog.with-editor.with-chat,
-    .workspace.with-backlog.with-editor.with-search {
+    .workspace.with-backlog {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
         grid-auto-rows: min-content;
         overflow-y: auto;
     }
@@ -523,81 +476,4 @@ body.resizing-panel * {
 #app {
     height: 100%;
     overflow: hidden;
-}
-
-
-/* --- Search panel and tooltips --- */
-.sidebar.collapsed .nav-item .nav-icon {
-    width: var(--control-h-lg);
-}
-
-.nav-item.rail-break {
-    margin-top: .625rem;
-}
-
-.sidebar-right .nav-item {
-    margin: var(--s1) var(--s2);
-}
-
-/* Side tooltips for the fixed icon rails. Native title tooltips sit below the
-   cursor; these are anchored beside the icon instead. */
-.sidebar {
-    position: relative;
-    z-index: 10;
-}
-
-.sidebar .sidebar-nav {
-    overflow: visible;
-}
-
-.sidebar .nav-item {
-    position: relative;
-}
-
-.sidebar .nav-item::after {
-    content: attr(data-tip);
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 40;
-    padding: .3125rem .5625rem;
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
-    font-size: var(--fs-base);
-    line-height: 1.3;
-    white-space: nowrap;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity var(--dur-fast) var(--ease);
-}
-
-.sidebar:not(.sidebar-right) .nav-item::after {
-    left: calc(100% + .625rem);
-}
-
-.sidebar-right .nav-item::after {
-    right: calc(100% + .625rem);
-    left: auto;
-}
-
-.sidebar .nav-item:hover::after, .sidebar .nav-item:focus-visible::after {
-    opacity: 1;
-    visibility: visible;
-}
-
-
-/* Controls a view puts into its header (the calendar's month paging). */
-.page-actions {
-    grid-column: 4;
-    justify-self: end;
-    display: flex;
-    align-items: center;
-}
-
-.page-actions:empty {
-    display: none;
 }

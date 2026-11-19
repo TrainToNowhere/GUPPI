@@ -1,13 +1,26 @@
 <script setup>
 import {computed, onMounted, reactive, ref, watch} from 'vue'
-import {loadBootstrap, notify, refreshCurrent, setPage, store, t, updateCounts} from '../store'
+import {loadBootstrap, notify, refreshCurrent, store, t, updateCounts} from '../store'
 import {api} from '../api'
 import Icon from '../components/Icon.vue'
 import GuideView from './GuideView.vue'
 import DropdownSelect from '../components/DropdownSelect.vue'
+import ToggleSwitch from '../components/ToggleSwitch.vue'
+import SettingRow from '../components/settings/SettingRow.vue'
 
 const schema = ref(null)
-const activeKey = ref(null)
+const CATEGORY_KEY = 'guppi.settings.category'
+
+// The category stays selected across visits; storage can be blocked.
+function rememberedCategory() {
+  try {
+    return localStorage.getItem(CATEGORY_KEY) || null
+  } catch (_) {
+    return null
+  }
+}
+
+const activeKey = ref(rememberedCategory())
 const secrets = reactive({})
 const busy = reactive({})
 const fileInput = ref(null)
@@ -49,7 +62,6 @@ async function load() {
   const groups = schema.value.groups || []
   if (activeKey.value !== 'guide' && !groups.some((group) => group.key === activeKey.value)) activeKey.value = groups[0]?.key || null
   store.settings = schema.value
-  setPage({title: t('nav.settings'), subtitle: t('settings.subtitle')})
   await loadAutostart()
 }
 
@@ -83,6 +95,10 @@ async function toggleAutostart() {
 
 function selectGroup(key) {
   activeKey.value = key
+  try {
+    localStorage.setItem(CATEGORY_KEY, key)
+  } catch (_) { /* the choice is just not remembered */
+  }
 }
 
 async function save(key, value) {
@@ -272,251 +288,172 @@ watch(() => store.dataTick, load)
 
 <template>
   <div v-if="schema" class="settings-page">
-    <div class="tile-grid settings-layout">
-      <aside class="settings-sidebar">
-        <div class="settings-sidebar-inner">
-          <div class="settings-sidebar-head">{{ t('settings.categories') }}</div>
-          <div class="settings-nav-divider"></div>
-          <nav class="settings-nav">
-            <button
-                v-for="group in schema.groups"
-                :key="group.key"
-                :class="{ active: group.key === activeKey }"
-                class="settings-nav-item"
-                @click="selectGroup(group.key)"
-            >{{ group.label }}
-            </button>
-          </nav>
-          <div class="settings-nav-divider"></div>
-          <button
-              :class="{ active: showingGuide }"
-              class="settings-nav-item settings-nav-guide"
-              @click="selectGroup('guide')"
-          >{{ t('nav.guide') }}
-          </button>
-        </div>
-      </aside>
+    <div class="settings-scroll">
+      <GuideView v-if="showingGuide"/>
 
-      <section v-if="showingGuide" class="settings-content settings-guide">
-        <GuideView embedded/>
-      </section>
-
-      <section v-else-if="activeGroup" class="settings-content">
-        <div v-for="(block, blockIndex) in settingBlocks" :key="blockIndex" class="tile tile--frameless settings-block">
-          <div class="settings-block-title">{{ block.title }}</div>
-          <template v-for="field in block.fields" :key="field.key">
-            <div v-if="field.key === 'mail_sync_smtp_host'" class="setting">
-              <div class="setting-context">
-                <div class="setting-label">{{ t('settings.mail.host') }}</div>
-                <div class="hint">{{ t('settings.mail.server.hint') }}</div>
-              </div>
-              <div class="setting-control server-fields">
-                <input :aria-label="t('settings.mail.host')" :value="field.value || ''" placeholder="smtp.example.org"
-                       @change="save(field.key, $event.target.value)">
-                <input :aria-label="t('settings.mail.port')" :value="fieldByKey('mail_sync_smtp_port')?.value || ''"
-                       inputmode="numeric" placeholder="587" @change="save('mail_sync_smtp_port', $event.target.value)">
-                <DropdownSelect :aria-label="t('settings.mail.security')"
-                                :model-value="fieldByKey('mail_sync_smtp_security')?.value"
-                                :options="fieldByKey('mail_sync_smtp_security')?.options || []"
-                                @change="save('mail_sync_smtp_security', $event)"/>
-              </div>
+      <section v-for="(block, blockIndex) in (showingGuide ? [] : settingBlocks)" :key="blockIndex"
+               class="settings-card">
+        <h2 class="settings-card-title">{{ block.title }}</h2>
+        <template v-for="field in block.fields" :key="field.key">
+          <SettingRow v-if="field.key === 'mail_sync_smtp_host'" :hint="t('settings.mail.server.hint')"
+                      :label="t('settings.mail.host')">
+            <div class="server-fields">
+              <input :aria-label="t('settings.mail.host')" :value="field.value || ''" class="field-input"
+                     placeholder="smtp.example.org" @change="save(field.key, $event.target.value)">
+              <input :aria-label="t('settings.mail.port')" :value="fieldByKey('mail_sync_smtp_port')?.value || ''"
+                     class="field-input" inputmode="numeric" placeholder="587"
+                     @change="save('mail_sync_smtp_port', $event.target.value)">
+              <DropdownSelect :aria-label="t('settings.mail.security')"
+                              :model-value="fieldByKey('mail_sync_smtp_security')?.value"
+                              :options="fieldByKey('mail_sync_smtp_security')?.options || []"
+                              @change="save('mail_sync_smtp_security', $event)"/>
             </div>
+          </SettingRow>
 
-            <div v-else-if="field.key === 'mail_sync_imap_host'" class="setting">
-              <div class="setting-context">
-                <div class="setting-label">{{ t('settings.mail.host') }}</div>
-                <div class="hint">{{ t('settings.mail.server.hint') }}</div>
-              </div>
-              <div class="setting-control server-fields">
-                <input :aria-label="t('settings.mail.host')" :value="field.value || ''" placeholder="imap.example.com"
-                       @change="save(field.key, $event.target.value)">
-                <input :aria-label="t('settings.mail.port')" :value="fieldByKey('mail_sync_imap_port').value || ''"
-                       inputmode="numeric" placeholder="993" @change="save('mail_sync_imap_port', $event.target.value)">
-                <DropdownSelect :aria-label="t('settings.mail.security')"
-                                :model-value="fieldByKey('mail_sync_imap_security').value"
-                                :options="fieldByKey('mail_sync_imap_security').options || []"
-                                @change="save('mail_sync_imap_security', $event)"/>
-              </div>
+          <SettingRow v-else-if="field.key === 'mail_sync_imap_host'" :hint="t('settings.mail.server.hint')"
+                      :label="t('settings.mail.host')">
+            <div class="server-fields">
+              <input :aria-label="t('settings.mail.host')" :value="field.value || ''" class="field-input"
+                     placeholder="imap.example.com" @change="save(field.key, $event.target.value)">
+              <input :aria-label="t('settings.mail.port')" :value="fieldByKey('mail_sync_imap_port')?.value || ''"
+                     class="field-input" inputmode="numeric" placeholder="993"
+                     @change="save('mail_sync_imap_port', $event.target.value)">
+              <DropdownSelect :aria-label="t('settings.mail.security')"
+                              :model-value="fieldByKey('mail_sync_imap_security')?.value"
+                              :options="fieldByKey('mail_sync_imap_security')?.options || []"
+                              @change="save('mail_sync_imap_security', $event)"/>
             </div>
+          </SettingRow>
 
-            <div v-else-if="field.key === 'export_dir'" class="setting setting-openable"
-                 @click="openFolder(field.value)">
-              <div class="setting-context">
-                <label :for="`setting-${field.key}`" class="setting-label">{{ field.label }}</label>
-                <div v-if="field.hint" class="hint">{{ field.hint }}</div>
-              </div>
-              <div class="setting-control">
-                <div class="field-wrap">
-                  <input :id="`setting-${field.key}`" :placeholder="field.placeholder || ''" :value="field.value || ''"
-                         type="text" @change="save(field.key, $event.target.value)"
-                         @click.stop>
-                  <button :aria-label="t('settings.export_dir.pick')" :data-tip="t('settings.export_dir.pick')"
-                          class="field-icon tip tip--right" @click.stop="pickFolder(field)">
-                    <Icon :size="18" name="folder"/>
-                  </button>
-                </div>
-              </div>
+          <!-- A click on the row shows the backup folder in the file manager. -->
+          <SettingRow v-else-if="field.key === 'export_dir'" :for-id="`setting-${field.key}`" :hint="field.hint"
+                      :label="field.label" class="setting-openable" @click="openFolder(field.value)">
+            <div class="field-line">
+              <input :id="`setting-${field.key}`" :placeholder="field.placeholder || ''" :value="field.value || ''"
+                     class="field-input" type="text" @change="save(field.key, $event.target.value)" @click.stop>
+              <button :aria-label="t('settings.export_dir.pick')" :data-tip="t('settings.export_dir.pick')"
+                      class="icon-btn icon-btn--row tip tip--left" type="button" @click.stop="pickFolder(field)">
+                <Icon :size="18" name="folder"/>
+              </button>
             </div>
+          </SettingRow>
 
-            <div v-else-if="!serverParts.has(field.key) && field.key !== 'autostart'" class="setting">
-              <div class="setting-context">
-                <label :for="`setting-${field.key}`" class="setting-label">{{ field.label }}</label>
-                <div v-if="field.hint" class="hint">{{ field.hint }}</div>
-              </div>
-              <div class="setting-control">
-                <div v-if="field.kind === 'switch'" class="switch-control">
-                  <button :id="`setting-${field.key}`" :class="{ on: field.value === '1' }" :disabled="field.disabled"
-                          class="switch" @click="switchValue(field)"></button>
-                  <span class="switch-state">{{
-                      t(field.value === '1' ? 'settings.toggle.on' : 'settings.toggle.off')
-                    }}</span>
-                </div>
-                <div v-else-if="field.kind === 'select'" class="setting-row">
-                  <div class="field-wrap boxed">
-                    <DropdownSelect :id="`setting-${field.key}`" :model-value="field.value"
-                                    :options="field.options || []" @change="save(field.key, $event)"/>
-                    <button v-if="field.reloadable" :aria-label="t('settings.model.reload')"
-                            :data-tip="t('settings.model.reload')" :disabled="modelBusy(field.key)"
-                            class="field-icon tip tip--right" @click="reloadModels(field.key)">
-                      <span v-if="modelBusy(field.key)" class="spinner"></span>
-                      <Icon v-else :size="18" name="refresh"/>
-                    </button>
-                  </div>
-                </div>
-                <div v-else class="setting-row">
-                  <div class="field-wrap">
-                    <input :id="`setting-${field.key}`"
-                           :disabled="field.disabled"
-                           :placeholder="field.placeholder || ''" :type="field.kind === 'password' && !secrets[field.key] ? 'password' : 'text'" :value="field.value || ''"
-                           @change="save(field.key, $event.target.value)">
-                    <button v-if="field.kind === 'password'"
-                            :aria-label="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
-                            :data-tip="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
-                            class="field-icon tip tip--right" @click="toggleSecret(field.key)">
-                      <Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="18"/>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <!-- Autostart writes or removes the startup entry and then says where it is. -->
+          <SettingRow v-else-if="field.key === 'autostart'" :hint="field.hint" :label="field.label">
+            <ToggleSwitch :disabled="busy.autostart || !autostartState.supported" :label="field.label"
+                          :model-value="autostartState.enabled" @update:model-value="toggleAutostart"/>
+            <template #note>
+              {{ autostartState.enabled ? t('settings.autostart.on') : t('settings.autostart.off') }}
+              <template v-if="autostartState.path"> — {{
+                  t('settings.autostart.path', {path: autostartState.path})
+                }}
+              </template>
+            </template>
+          </SettingRow>
 
-            <!-- Autostart is a switch of its own: it writes or removes the
-                 startup entry and then says where it is. -->
-            <div v-if="field.key === 'autostart'" class="setting">
-              <div class="setting-context">
-                <label class="setting-label" for="setting-autostart">{{ field.label }}</label>
-                <div v-if="field.hint" class="hint">{{ field.hint }}</div>
-              </div>
-              <div class="setting-control">
-                <div class="switch-control">
-                  <button id="setting-autostart" :aria-checked="autostartState.enabled"
-                          :class="{ on: autostartState.enabled }"
-                          :disabled="busy.autostart || !autostartState.supported" class="switch" role="switch"
-                          @click="toggleAutostart"></button>
-                  <span class="switch-state">{{
-                      t(autostartState.enabled ? 'settings.toggle.on' : 'settings.toggle.off')
-                    }}</span>
-                </div>
-                <div class="status-line">
-                  {{ autostartState.enabled ? t('settings.autostart.on') : t('settings.autostart.off') }}
-                  <template v-if="autostartState.path"> — {{
-                      t('settings.autostart.path', {path: autostartState.path})
-                    }}
-                  </template>
-                </div>
-              </div>
+          <SettingRow v-else-if="!serverParts.has(field.key)"
+                      :for-id="field.kind === 'switch' ? '' : `setting-${field.key}`"
+                      :hint="field.hint" :label="field.label">
+            <ToggleSwitch v-if="field.kind === 'switch'" :disabled="field.disabled" :label="field.label"
+                          :model-value="field.value === '1'" @update:model-value="switchValue(field)"/>
+            <div v-else-if="field.kind === 'select'" class="field-line">
+              <DropdownSelect :id="`setting-${field.key}`" :model-value="field.value"
+                              :options="field.options || []" @change="save(field.key, $event)"/>
+              <button v-if="field.reloadable" :aria-label="t('settings.model.reload')"
+                      :data-tip="t('settings.model.reload')" :disabled="modelBusy(field.key)"
+                      class="icon-btn icon-btn--row tip tip--left" type="button" @click="reloadModels(field.key)">
+                <span v-if="modelBusy(field.key)" class="spinner"></span>
+                <Icon v-else :size="18" name="refresh"/>
+              </button>
             </div>
+            <div v-else class="field-line">
+              <input :id="`setting-${field.key}`" :disabled="field.disabled" :placeholder="field.placeholder || ''"
+                     :type="field.kind === 'password' && !secrets[field.key] ? 'password' : 'text'"
+                     :value="field.value || ''" class="field-input" @change="save(field.key, $event.target.value)">
+              <button v-if="field.kind === 'password'"
+                      :aria-label="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
+                      :data-tip="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
+                      class="icon-btn icon-btn--row tip tip--left" type="button" @click="toggleSecret(field.key)">
+                <Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="18"/>
+              </button>
+            </div>
+          </SettingRow>
 
-            <div v-if="field.key === 'openrouter_min_chars'" class="setting setting-action">
-              <div class="setting-context">
-                <div class="setting-label">{{ t('settings.cloud.test') }}</div>
-              </div>
-              <div class="setting-control">
-                <div class="settings-actions">
-                  <button :disabled="busy.cloud" class="btn secondary" @click="testCloud">
-                    <span v-if="busy.cloud" class="spinner"></span>
-                    {{ t('settings.cloud.test') }}
-                  </button>
-                </div>
-                <div class="status-line">{{ schema.status.cloud }}</div>
-              </div>
+          <SettingRow v-if="field.key === 'openrouter_min_chars'" :label="t('settings.cloud.test')">
+            <div class="settings-actions">
+              <button :disabled="busy.cloud" class="btn outlined" type="button" @click="testCloud">
+                <span v-if="busy.cloud" class="spinner"></span>
+                {{ t('settings.cloud.test') }}
+              </button>
             </div>
+            <template #note>{{ schema.status.cloud }}</template>
+          </SettingRow>
 
-            <div v-if="field.key === 'export_keep'" class="setting setting-action">
-              <div class="setting-context">
-                <div class="setting-label">{{ t('settings.export_auto') }}</div>
-                <div class="hint">{{ t('settings.transfer.hint') }}</div>
-              </div>
-              <div class="setting-control">
-                <div class="settings-actions">
-                  <button :disabled="busy.export" class="btn secondary" @click="exportJson">
-                    <span v-if="busy.export" class="spinner"></span>
-                    <Icon v-else :size="17" name="copy"/>
-                    {{ t('settings.export') }}
-                  </button>
-                  <button :disabled="busy.import" class="btn secondary" @click="fileInput?.click()">
-                    <span v-if="busy.import" class="spinner"></span>
-                    <Icon v-else :size="17" name="archive"/>
-                    {{ t('settings.import') }}
-                  </button>
-                  <button :disabled="busy.exportNow" class="btn secondary" @click="exportNow">
-                    <span v-if="busy.exportNow" class="spinner"></span>
-                    {{ t('settings.export_now') }}
-                  </button>
-                  <input ref="fileInput" accept="application/json,.json" class="hidden" type="file"
-                         @change="importFile">
-                </div>
-                <div class="status-line">{{ schema.status.export }}</div>
-              </div>
+          <SettingRow v-if="field.key === 'export_keep'" :hint="t('settings.transfer.hint')"
+                      :label="t('settings.export_auto')">
+            <div class="settings-actions">
+              <button :disabled="busy.export" class="btn outlined" type="button" @click="exportJson">
+                <span v-if="busy.export" class="spinner"></span>
+                <Icon v-else :size="17" name="copy"/>
+                {{ t('settings.export') }}
+              </button>
+              <button :disabled="busy.import" class="btn outlined" type="button" @click="fileInput?.click()">
+                <span v-if="busy.import" class="spinner"></span>
+                <Icon v-else :size="17" name="archive"/>
+                {{ t('settings.import') }}
+              </button>
+              <button :disabled="busy.exportNow" class="btn outlined" type="button" @click="exportNow">
+                <span v-if="busy.exportNow" class="spinner"></span>
+                {{ t('settings.export_now') }}
+              </button>
+              <input ref="fileInput" accept="application/json,.json" class="hidden" type="file" @change="importFile">
             </div>
+            <template #note>{{ schema.status.export }}</template>
+          </SettingRow>
 
-            <div v-if="field.key === 'ics_url'" class="setting setting-action">
-              <div class="setting-context">
-                <div class="setting-label">{{ t('settings.ics') }}</div>
-              </div>
-              <div class="setting-control">
-                <div class="settings-actions">
-                  <button :disabled="busy.ics" class="btn secondary" @click="syncIcs">
-                    <span v-if="busy.ics" class="spinner"></span>
-                    {{ t('settings.ics.sync') }}
-                  </button>
-                </div>
-                <div class="status-line">{{ schema.status.ics }}</div>
-              </div>
+          <SettingRow v-if="field.key === 'ics_url'" :label="t('settings.ics')">
+            <div class="settings-actions">
+              <button :disabled="busy.ics" class="btn outlined" type="button" @click="syncIcs">
+                <span v-if="busy.ics" class="spinner"></span>
+                {{ t('settings.ics.sync') }}
+              </button>
             </div>
+            <template #note>{{ schema.status.ics }}</template>
+          </SettingRow>
 
-            <div v-if="field.key === 'atlassian_sync_minutes'" class="setting setting-action">
-              <div class="setting-context">
-                <div class="setting-label">{{ t('settings.atlassian') }}</div>
-              </div>
-              <div class="setting-control">
-                <div class="settings-actions">
-                  <button :disabled="busy.atlassian" class="btn secondary" @click="syncAtlassian">
-                    <span v-if="busy.atlassian" class="spinner"></span>
-                    {{ t('settings.atlassian.sync') }}
-                  </button>
-                </div>
-                <div class="status-line">{{ schema.status.atlassian }}</div>
-              </div>
+          <SettingRow v-if="field.key === 'atlassian_sync_minutes'" :label="t('settings.atlassian')">
+            <div class="settings-actions">
+              <button :disabled="busy.atlassian" class="btn outlined" type="button" @click="syncAtlassian">
+                <span v-if="busy.atlassian" class="spinner"></span>
+                {{ t('settings.atlassian.sync') }}
+              </button>
             </div>
+            <template #note>{{ schema.status.atlassian }}</template>
+          </SettingRow>
 
-            <div v-if="field.key === 'mail_sync_secret'" class="setting setting-action">
-              <div class="setting-context">
-                <div class="setting-label">{{ t('settings.mail.now') }}</div>
-              </div>
-              <div class="setting-control">
-                <div class="settings-actions">
-                  <button :disabled="busy.mail" class="btn secondary" @click="syncMail">
-                    <span v-if="busy.mail" class="spinner"></span>
-                    {{ t('settings.mail.now') }}
-                  </button>
-                </div>
-                <div class="status-line">{{ schema.status.mail }}</div>
-              </div>
+          <SettingRow v-if="field.key === 'mail_sync_secret'" :label="t('settings.mail.now')">
+            <div class="settings-actions">
+              <button :disabled="busy.mail" class="btn outlined" type="button" @click="syncMail">
+                <span v-if="busy.mail" class="spinner"></span>
+                {{ t('settings.mail.now') }}
+              </button>
             </div>
-          </template>
-        </div>
+            <template #note>{{ schema.status.mail }}</template>
+          </SettingRow>
+        </template>
       </section>
     </div>
+
+    <nav :aria-label="t('settings.categories')" class="settings-nav">
+      <div class="settings-nav-head">{{ t('settings.categories') }}</div>
+      <button v-for="group in schema.groups" :key="group.key"
+              :class="{ active: !showingGuide && group.key === activeGroup?.key }" class="settings-nav-item"
+              type="button" @click="selectGroup(group.key)">{{ group.label }}
+      </button>
+      <div class="settings-nav-divider"></div>
+      <button :class="{ active: showingGuide }" class="settings-nav-item" type="button"
+              @click="selectGroup('guide')">{{ t('nav.guide') }}
+      </button>
+    </nav>
   </div>
 </template>

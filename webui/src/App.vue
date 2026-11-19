@@ -1,16 +1,18 @@
 <script setup>
 import {computed, onMounted, onUnmounted} from 'vue'
-import {loadBootstrap, navigate, pushNotice, refreshData, store, updateCounts} from './store'
+import {loadBootstrap, navigate, pushNotice, refreshData, store, t, updateCounts} from './store'
 import {api} from './api'
+import {isBacklogKey} from './nav'
 import {openLink} from './format'
 import SidebarView from './views/LeftSidebarView.vue'
-import RightSidebarView from './views/RightSidebarView.vue'
 import ChatPanelView from './views/ChatPanelView.vue'
 import SearchView from './views/SearchView.vue'
+import FloatingDock from './components/FloatingDock.vue'
+import FloatingWindow from './components/FloatingWindow.vue'
 import EditorPanel from './components/EditorPanel.vue'
+import EditorDialog from './components/EditorDialog.vue'
 import BacklogPanel from './components/BacklogPanel.vue'
 import ToastStack from './components/ToastStack.vue'
-import PageHeader from './components/PageHeader.vue'
 import OverviewView from './views/OverviewView.vue'
 import CalendarView from './views/CalendarView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -25,38 +27,26 @@ const viewByName = {
   'nav.settings': {component: SettingsView, props: {}},
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
-// The list views: the backlog panel is the page. The list fills its tile and
-// scrolls on its own. The editor is a column next to it — the list comes with
-// the editor, the two belong together.
-const listViews = new Set(['nav.tasks', 'nav.ideas', 'nav.goals', 'nav.wiki', 'nav.shopping'])
-const isListView = computed(() => listViews.has(store.currentKey))
-// Overview and calendar are made of tiles of their own: they sit straight on
-// the workspace, without the main tile around them. The overview's two rows
-// of cards share the height.
-const barePages = new Set(['nav.today', 'nav.calendar'])
-const isBarePage = computed(() => barePages.has(store.currentKey))
+// The entries page: the list panel on the left and the detail pane on the
+// right, both straight on the page background, without a page header. On every
+// other page an entry opens in the editor dialog.
+const isListView = computed(() => isBacklogKey(store.currentKey))
+// Every page except the entries page is made of cards of its own: they sit
+// straight on the workspace, without a page tile and without a page header.
 // The planner works from the backlog: the panel stands left of its page, and
 // entries are dragged from the one into the other.
 const backlogBeside = computed(() => store.currentKey === 'nav.planner')
-// The workspace between the sidebars: the list, the editor and
-// either the chat or the search. With the list the editor stands — without
-// a list (overview, settings) only when an entry is open.
-const editorOpen = computed(() => store.editor.open || isListView.value)
+// The workspace right of the rail: the entries page (list and detail) or a
+// page, with the list beside it on the planner. The chat and the search float
+// above it.
 const workspaceClasses = computed(() => ({
   'with-list': isListView.value,
   'with-backlog': backlogBeside.value,
-  'with-editor': editorOpen.value,
-  'with-chat': store.chatOpen,
-  'with-search': store.searchOpen,
 }))
-// The side panels are tiles of the workspace. Dragging their edge sets the
-// track (a CSS variable), not the element itself; the defaults live in
-// tokens.css.
-const workspaceStyle = computed(() => {
-  if (!store.panelWidth) return {}
-  const track = `${store.panelWidth}px`
-  return {'--chat-track': track, '--search-track': track, '--list': track}
-})
+// Beside the planner the entries panel is a column of the workspace. Dragging
+// its edge sets the track (a CSS variable), not the element itself; the default
+// lives in tokens.css.
+const workspaceStyle = computed(() => (store.panelWidth ? {'--list': `${store.panelWidth}px`} : {}))
 let poll = null
 
 // Links inside entries and chats belong to the web: they open in a new tab
@@ -115,26 +105,27 @@ onUnmounted(() => {
   <div v-if="store.bootstrap" class="app-shell">
     <div class="app-body">
       <SidebarView/>
-      <!-- The workspace between the sidebars: backlog panel, page, editor
-           and either chat or search. -->
+      <!-- The workspace right of the rail: entries list, page and detail pane. -->
       <div :class="workspaceClasses"
            :style="workspaceStyle"
            class="workspace">
         <BacklogPanel v-if="isListView || backlogBeside"/>
-        <main v-if="!isListView" :class="{ 'page-tile--bare': isBarePage }" class="tile tile--shell page-tile">
-          <PageHeader/>
-          <div
-              :class="{ 'fill-scroll': store.currentKey === 'nav.today', 'bare-scroll': isBarePage, 'planner-host': store.currentKey === 'nav.planner' }"
-              class="content-scroll">
+        <main v-if="!isListView" class="page-bare">
+          <div class="content-scroll fill-scroll bare-scroll">
             <component :is="current.component" :key="store.currentKey + ':' + store.viewTick" v-bind="current.props"/>
           </div>
         </main>
-        <EditorPanel v-if="editorOpen"/>
-        <ChatPanelView v-if="store.chatOpen"/>
-        <SearchView v-if="store.searchOpen"/>
+        <EditorPanel v-if="isListView"/>
       </div>
-      <RightSidebarView/>
     </div>
+    <!-- Chat and search float above the page; the dock opens them. -->
+    <ChatPanelView v-if="store.chatOpen"/>
+    <FloatingWindow v-if="store.searchOpen" :title="t('search.title')" icon="search"
+                    storage-key="guppi.window.search" @close="store.searchOpen = false">
+      <SearchView/>
+    </FloatingWindow>
+    <EditorDialog v-if="store.editor.open && !isListView"/>
+    <FloatingDock/>
     <ToastStack/>
   </div>
   <div v-else class="loading">GUPPI…</div>

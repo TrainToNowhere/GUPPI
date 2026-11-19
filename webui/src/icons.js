@@ -18,7 +18,7 @@ export const ICONS = {
     // opens to count things, not to watch a model run.
     stats: '<path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3.5" height="5" rx="1"/><rect x="13" y="8" width="3.5" height="9" rx="1"/><rect x="18" y="14" width="3" height="3" rx="1"/>',
     guide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.3-1.5 2.5M12 17h.01"/>',
-    settings: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--surface)"/><circle cx="16" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="17" r="2" fill="var(--surface)"/>',
+    settings: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--ui-panel)"/><circle cx="16" cy="12" r="2" fill="var(--ui-panel)"/><circle cx="10" cy="17" r="2" fill="var(--ui-panel)"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     wheelbarrow: '<path d="M3 5h3l2.6 10h11.4"/><path d="M8.6 8h10.5l-2.7 6.2H10.3"/><circle cx="8" cy="19" r="2"/><path d="M20 15h1.5"/>',
     chevron: '<path d="m7 10 5 5 5-5"/>',
@@ -32,7 +32,7 @@ export const ICONS = {
     // The Atlassian mark, for tasks that came from Jira or Confluence. A filled
     // logo in Atlassian blue, not a line icon: it keeps its own fill instead of
     // inheriting the row's text colour.
-    atlassian: '<path fill="#2684FF" stroke="none" d="M7.12 11.084a.683.683 0 0 0-1.16.126L.075 22.974a.703.703 0 0 0 .63 1.018h8.19a.678.678 0 0 0 .63-.39c1.767-3.65.696-9.203-2.406-12.52zM11.434.386a15.515 15.515 0 0 0-.906 15.317l3.95 7.9a.703.703 0 0 0 .628.388h8.19a.703.703 0 0 0 .63-1.017L12.63.38a.664.664 0 0 0-1.196.006z"/>',
+    atlassian: '<path fill="#2684FF" stroke="none" d="M7.12 11.084a.683.683 0 0 0-1.16.126L.075 22.974a.703.703 0 0 0 .63 1.018h8.19a.678.678 0 0 0 .63-.39c1.767-3.65.696-9.203-2.406-12.52zM11.434.386a15.515 15.515 0 0 0-.906 15.317l3.95 7.9a.703.703 0 0 0 .628.388h8.19a.703.703 0 0 0 .63-1.017L12.63.38a.664.664 0 0 0-1.196.006z"/>', // colour-literal-ok: Atlassian brand logo fill
     undo: '<path d="M9 7 4 12l5 5M4 12h9a6 6 0 0 1 0 12"/>',
     screen: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -47,6 +47,12 @@ export const ICONS = {
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
     warning: '<path d="M12 4 2.5 20h19z"/><path d="M12 9v5M12 17h.01"/>',
+    // The GUPPI mark: a golden-ratio spiral of four quarter-circle arcs (every
+    // radius is 1.618 times the next one, the whole spiral tilted by 25 degrees
+    // to fill the square) winding in to a filled four-pointed star. The star sits
+    // in the largest free space of the curl, so it is big and keeps a visible gap
+    // to the innermost arc. Same stroke width as every other icon.
+    logo: '<path d="M2.57 22.49A15.13 15.13 0 0 1 9.88 2.39A9.35 9.35 0 0 1 22.31 6.91A5.78 5.78 0 0 1 19.51 14.59A3.57 3.57 0 0 1 14.77 12.86"/><path fill="currentColor" stroke="none" d="M18.20 7.16Q19.12 9.29 21.25 10.20Q19.12 11.11 18.20 13.25Q17.29 11.11 15.16 10.20Q17.29 9.29 18.20 7.16Z"/>',
     // The sparkle mark of the AI action: the button asks for a draft, not for
     // a written label.
     ai: '<path d="m12 3-1.9 4.6a2 2 0 0 1-1.1 1.1L4.4 10.6a2 2 0 0 0 0 3.8l4.6 1.9a2 2 0 0 1 1.1 1.1L12 22l1.9-4.6a2 2 0 0 1 1.1-1.1l4.6-1.9a2 2 0 0 0 0-3.8l-4.6-1.9a2 2 0 0 1-1.1-1.1z"/><path d="M5 3v4M3 5h4M19 17v4M17 19h4"/>',

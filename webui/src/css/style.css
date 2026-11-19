@@ -8,21 +8,21 @@
    tokens     design tokens (:root) — every recurring value lives here
    base       element resets, typography, selection, scrollbars
    layout     app frame, sidebars, workspace grid, page tile, page header
-   editor     inline editor, item detail, editor tile
+   editor     item detail (dialog and detail pane), entries detail pane
    buttons    buttons, icon buttons, pill buttons
    tiles      tile primitives and the 20-column tile grid
    utilities  text styles, helper classes, spinner
-   lists      row lists (tasks, shopping), chips, filters
-   overview   overview page (six day cards, reminders)
-   calendar   calendar page (month of week rows)
+   lists      entries panel (search, groups, rows), chips, filters
+   overview   overview page (nine tiles)
+   calendar   calendar page (35-day grid, 14-day agenda)
    planner    planner page (plan list, draft bar, chart slot)
    gantt      Gantt chart of the planner
    chat       chat view and composer
-   pickers    dropdown, time and date pickers
+   pickers    dropdown, date and time pickers, switch
    markdown   rendered markdown
    settings   settings and guide pages
-   stats      statistics page, charts, GridStack board
-   dialogs    modals, toasts, context menu
+   stats      statistics page: key figures, cards, bar charts, heat map
+   dialogs    modals, editor dialog, toasts, context menu
    search     search panel and result highlighting */
 @import 'fonts.css';
 @import 'tokens.css';

@@ -34,6 +34,22 @@ def _step(client, plan, title, parent=None, **patch):
     return item
 
 
+def test_plan_kind_can_be_changed():
+    client = _client()
+    plan = _plan(client)
+    r = client.patch(f"/api/items/{plan['id']}", json={"plan_kind": "MONTH"})
+    assert r.status_code == 200 and r.json()["plan_kind"] == "MONTH"
+    assert r.json()["start_at"] == plan["start_at"] and r.json()["due_at"] == plan["due_at"]
+    assert client.patch(f"/api/items/{plan['id']}", json={"plan_kind": "QUARTER"}).status_code == 400
+    assert client.patch(f"/api/items/{plan['id']}", json={"plan_kind": None}).json()["plan_kind"] == "MONTH"
+
+
+def test_plan_kind_is_refused_on_plain_entries():
+    client = _client()
+    task = client.post("/api/items", json={"type": "TASK", "title": "x"}).json()
+    assert client.patch(f"/api/items/{task['id']}", json={"plan_kind": "WEEK"}).status_code == 400
+
+
 def test_planner_round_trip():
     client = _client()
     plan = _plan(client)
@@ -209,12 +225,6 @@ def test_a_task_is_not_a_plan():
     client = _client()
     task = client.post("/api/items", json={"type": "TASK", "title": "t"}).json()
     assert client.get(f"/api/plans/{task['id']}").status_code == 404
-
-
-def test_rail_lists_the_planner_after_the_lists():
-    keys = [entry["key"] for entry in _client().get("/api/bootstrap").json()["nav"]]
-    assert keys[-1] == "nav.planner"
-    assert keys.index("nav.planner") > keys.index("nav.wiki")
 
 
 def test_plan_kind_values_match_the_enum():

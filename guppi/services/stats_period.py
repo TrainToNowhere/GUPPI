@@ -1,0 +1,326 @@
+"""The period-based statistics payload: one window, two tabs.
+
+`entries` answers what the user did with their entries in the window, `ai`
+what the models did and cost. Both read the same window so the page can switch
+period without the two tabs disagreeing.
+
+Costs are never estimated: the AI tab sums `InferenceLog.cost_usd` and reports
+`None` for a group in which no row carries one.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy import select
+
+from guppi.db.engine import session
+from guppi.db.models import InferenceLog, Item, ItemEvent, ItemType
+from guppi.services import recurrence
+
+PERIODS = ("7d", "30d", "90d", "year")
+DEFAULT_PERIOD = "30d"
+_DAYS = {"7d": 7, "30d": 30, "90d": 90}
+LOG_LIMIT = 14
+RECENT_LIMIT = 10
+# Types that can be ticked off (user rule 2026-11-19); only these are ever
+# "open" (not ticked) or "overdue" (not ticked and past their due date).
+CLOSABLE = (ItemType.TASK, ItemType.GOAL, ItemType.SHOPPING_ITEM, ItemType.IDEA)
+
+
+class InvalidPeriod(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Window:
+    key: str
+    start: datetime  # midnight of the first day
+    end: datetime  # midnight after the last day (exclusive)
+    prev_start: datetime  # start of the equally long period before
+
+
+def window(period: str, now: datetime | None = None) -> Window:
+    if period not in PERIODS:
+        raise InvalidPeriod(period)
+    now = now or datetime.now()
+    end = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    if period == "year":
+        start = datetime(now.year, 1, 1)
+    else:
+        start = end - timedelta(days=_DAYS[period])
+    return Window(period, start, end, start - (end - start))
+
+
+def bucket_starts(win: Window) -> list[datetime]:
+    """7d: one per day. 30d/90d: 7-day steps from the start. year: ISO weeks."""
+    starts: list[datetime] = []
+    current = win.start
+    while current < win.end:
+        starts.append(current)
+        if win.key == "7d":
+            current += timedelta(days=1)
+        elif win.key == "year":
+            current += timedelta(days=7 - current.weekday())
+        else:
+            current += timedelta(days=7)
+    return starts
+
+
+def _bucket_bounds(win: Window) -> list[tuple[datetime, datetime]]:
+    starts = bucket_starts(win)
+    return list(zip(starts, starts[1:] + [win.end]))
+
+
+def _label(win: Window, start: datetime) -> str:
+    # Language-neutral: the UI can still format `start` itself.
+    if win.key == "7d":
+        return start.date().isoformat()
+    return f"W{start.isocalendar().week:02d}"
+
+
+def _mean(values: list[float]) -> float | None:
+    return round(sum(values) / len(values), 2) if values else None
+
+
+def _cost(values) -> float | None:
+    known = [v for v in values if v is not None]
+    return round(sum(known), 6) if known else None
+
+
+# --- entries -------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Row:
+    type: ItemType
+    created: datetime
+    closed: datetime | None  # done_at of a done item
+    done: bool
+    archived: datetime | None
+    due: datetime | None
+    is_plan: bool = False  # a plan is a container: it never counts as open or overdue
+
+    @property
+    def countable(self) -> bool:
+        return self.type in CLOSABLE and not self.is_plan
+
+    def open_at(self, moment: datetime) -> bool:
+        if self.created >= moment or (self.archived and self.archived < moment):
+            return False
+        return not self.done or (self.closed is not None and self.closed >= moment)
+
+    def overdue_at(self, moment: datetime) -> bool:
+        return (
+            self.countable and self.due is not None and self.due < moment and self.open_at(moment)
+        )
+
+
+def _item_rows() -> list[_Row]:
+    with session() as s:
+        return [
+            _Row(i.type, i.created_at, i.done_at, bool(i.done), i.archived_at, i.due_at, i.plan_kind is not None)
+            for i in s.scalars(select(Item)).all()
+            if not recurrence.is_exception(i)
+        ]
+
+
+def _between(value: datetime | None, start: datetime, end: datetime) -> bool:
+    return value is not None and start <= value < end
+
+
+def _lead_days(rows: list[_Row], win: Window) -> float | None:
+    return _mean(
+        [(r.closed - r.created).total_seconds() / 86400 for r in rows if _between(r.closed, win.start, win.end)]
+    )
+
+
+def _entry_kpis(rows: list[_Row], win: Window, now: datetime) -> dict:
+    return {
+        "created": sum(_between(r.created, win.start, win.end) for r in rows),
+        "created_prev": sum(_between(r.created, win.prev_start, win.start) for r in rows),
+        "closed": sum(_between(r.closed, win.start, win.end) for r in rows),
+        "lead_days": _lead_days(rows, win),
+        "overdue": sum(r.overdue_at(now) for r in rows),
+        "open": sum(r.countable and r.open_at(now) and not r.archived for r in rows),
+    }
+
+
+def _entry_buckets(rows: list[_Row], win: Window, now: datetime) -> list[dict]:
+    result = []
+    for start, end in _bucket_bounds(win):
+        result.append(
+            {
+                "label": _label(win, start),
+                "start": start.isoformat(),
+                "created": sum(_between(r.created, start, end) for r in rows),
+                "closed": sum(_between(r.closed, start, end) for r in rows),
+                "overdue": sum(r.overdue_at(min(end, now)) for r in rows),
+            }
+        )
+    return result
+
+
+def _entry_types(rows: list[_Row], win: Window, now: datetime) -> list[dict]:
+    result = []
+    for kind in ItemType:
+        mine = [r for r in rows if r.type == kind]
+        created = [r for r in mine if _between(r.created, win.start, win.end)]
+        if not created:
+            continue
+        result.append(
+            {
+                "type": kind.value,
+                "total": len(created),
+                "open": sum(r.countable and r.open_at(now) for r in created),
+                "lead_days": _lead_days(mine, win),
+            }
+        )
+    return sorted(result, key=lambda row: row["total"], reverse=True)
+
+
+def _heatmap(events: list[ItemEvent], win: Window) -> list[dict]:
+    per_day = Counter(e.at.date() for e in events if _between(e.at, win.start, win.end))
+    days = (win.end - win.start).days
+    return [
+        {"date": (win.start + timedelta(days=i)).date().isoformat(), "count": per_day[(win.start + timedelta(days=i)).date()]}
+        for i in range(days)
+    ]
+
+
+def _event_log(events: list[ItemEvent]) -> list[dict]:
+    latest = sorted(events, key=lambda e: (e.at, e.id), reverse=True)[:LOG_LIMIT]
+    ids = {e.item_id for e in latest if e.item_id is not None}
+    with session() as s:
+        kinds = {i.id: i.type.value for i in s.scalars(select(Item).where(Item.id.in_(ids))).all()} if ids else {}
+    return [
+        {
+            "at": e.at.isoformat(timespec="minutes"),
+            "kind": e.kind,
+            "title": e.title,
+            "item_id": e.item_id,
+            "type": kinds.get(e.item_id),
+        }
+        for e in latest
+    ]
+
+
+def entries(win: Window, now: datetime | None = None) -> dict:
+    now = now or datetime.now()
+    # A plan is a container (user decision 2026-11-19): only its steps count.
+    rows = [r for r in _item_rows() if not r.is_plan]
+    with session() as s:
+        events = list(s.scalars(select(ItemEvent)).all())
+        s.expunge_all()
+    return {
+        "kpis": _entry_kpis(rows, win, now),
+        "buckets": _entry_buckets(rows, win, now),
+        "types": _entry_types(rows, win, now),
+        "heatmap": _heatmap(events, win),
+        "log": _event_log(events),
+    }
+
+
+# --- AI ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Call:
+    at: datetime
+    feature: str
+    model: str
+    duration_ms: int
+    prompt: int
+    output: int
+    retries: int
+    cost: float | None
+
+
+def _calls(win: Window) -> list[_Call]:
+    with session() as s:
+        return [
+            _Call(
+                r.created_at, r.feature, r.model, int(r.duration_ms or 0), int(r.prompt_tokens or 0),
+                int(r.output_tokens or 0), int(r.validation_retries or 0), r.cost_usd,
+            )
+            for r in s.scalars(select(InferenceLog).where(InferenceLog.created_at >= win.start)).all()
+        ]
+
+
+def _avg_ms(calls: list[_Call]) -> float | None:
+    return round(sum(c.duration_ms for c in calls) / len(calls), 1) if calls else None
+
+
+def _group(calls: list[_Call], key) -> dict[str, list[_Call]]:
+    groups: dict[str, list[_Call]] = defaultdict(list)
+    for call in calls:
+        groups[key(call)].append(call)
+    return dict(sorted(groups.items(), key=lambda kv: len(kv[1]), reverse=True))
+
+
+def _ai_kpis(calls: list[_Call]) -> dict:
+    return {
+        "calls": len(calls),
+        "prompt_tokens": sum(c.prompt for c in calls),
+        "output_tokens": sum(c.output for c in calls),
+        "avg_ms": _avg_ms(calls),
+        "retries": sum(c.retries for c in calls),
+        "cost": _cost(c.cost for c in calls),
+    }
+
+
+def _ai_buckets(calls: list[_Call], win: Window) -> list[dict]:
+    result = []
+    for start, end in _bucket_bounds(win):
+        counts = Counter(c.model for c in calls if start <= c.at < end)
+        result.append({"label": _label(win, start), "start": start.isoformat(), "by_model": dict(counts)})
+    return result
+
+
+def _ai_models(calls: list[_Call]) -> list[dict]:
+    return [
+        {
+            "model": model,
+            "calls": len(group),
+            "prompt_tokens": sum(c.prompt for c in group),
+            "output_tokens": sum(c.output for c in group),
+            "avg_ms": _avg_ms(group),
+            "cost": _cost(c.cost for c in group),
+            "share": len(group) / len(calls),
+        }
+        for model, group in _group(calls, lambda c: c.model).items()
+    ]
+
+
+def _ai_features(calls: list[_Call]) -> list[dict]:
+    return [
+        {"feature": feature, "calls": len(group), "cost": _cost(c.cost for c in group)}
+        for feature, group in _group(calls, lambda c: c.feature).items()
+    ]
+
+
+def _ai_recent(calls: list[_Call]) -> list[dict]:
+    return [
+        {
+            "at": c.at.isoformat(timespec="minutes"),
+            "feature": c.feature,
+            "model": c.model,
+            "tokens": c.prompt + c.output,
+            "cost": c.cost,
+        }
+        for c in sorted(calls, key=lambda c: c.at, reverse=True)[:RECENT_LIMIT]
+    ]
+
+
+def ai(win: Window, credits: dict | None) -> dict:
+    calls = [c for c in _calls(win) if c.at < win.end]
+    return {
+        "kpis": _ai_kpis(calls),
+        "buckets": _ai_buckets(calls, win),
+        "features": _ai_features(calls),
+        "models": _ai_models(calls),
+        "recent": _ai_recent(calls),
+        "credits": credits,
+    }

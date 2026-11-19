@@ -1,66 +1,11 @@
-/* Lists: row lists (tasks, shopping, appointments), list filters and day
-   cards. */
-.content-scroll.list-scroll {
-    overflow: hidden;
-    padding-bottom: var(--s4);
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-}
+/* Lists: the entries panel (search, type chooser, status segments, category
+   groups, rows), the search result rows, checkboxes, priority badges and the
+   plan list's group heads. */
 
-.content-scroll.list-scroll > .page-fill {
-    min-height: 0;
-}
-
-/* The list view fills the page tile: the filters stay in place, the list
-   scrolls on its own. The editor is a separate window. */
-.list-page {
-    height: 100%;
-    min-height: 0;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--s2);
-}
-
-/* The pane reaches into the right padding of the page tile, so its scrollbar
-   sits at the right edge of the tile; the rows still end where the filters
-   end. */
-.list-pane {
-    min-width: 0;
-    min-height: 0;
-    overflow-y: auto;
-    margin-right: calc(-1 * var(--content-pad-x));
-    padding-right: calc(var(--content-pad-x) - var(--scrollbar-w));
-    /* The left padding too, so a group head can run edge to edge of the
-       tile: a scrolling pane clips whatever leaves it sideways. */
-    margin-left: calc(-1 * var(--content-pad-x));
-    padding-left: var(--content-pad-x);
-    /* The scrollbar's room is always kept, so the group heads and their
-       badges stay in place whether the list scrolls or not. */
-    scrollbar-gutter: stable;
-}
-
-.page-fill > .empty {
-    padding: 3rem var(--gutter);
-}
-
-.category-groups {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gutter);
-}
-
-.category-groups .group-list {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    margin: 0;
-}
-
-/* --- Row lists (tasks, shopping, appointments) --- */
+/* --- Search result rows --- */
 /* Borderless list — spacing alone separates the rows. The title sits on
    top, the meta line underneath; a list is a stack of readable paragraphs,
-   not a lined-up table. The dot and checkbox sit on the left of every
-   row, the body wraps title and meta in a column so they always line up. */
+   not a lined-up table. */
 .linear-list {
     display: flex;
     flex-direction: column;
@@ -80,11 +25,11 @@
 
 .linear-row:hover,
 .linear-row:focus-within {
-    background: var(--hover);
+    background: var(--ui-hover);
 }
 
 .linear-row .checkbox {
-    margin-top: var(--s1);
+    margin-top: var(--sp-1);
     flex: 0 0 auto;
 }
 
@@ -101,7 +46,7 @@
 .linear-row-title {
     display: flex;
     align-items: center;
-    gap: var(--s3);
+    gap: var(--sp-3);
     min-width: 0;
 }
 
@@ -117,7 +62,7 @@
 }
 
 .linear-row .row-title.done {
-    color: var(--text-faint);
+    color: var(--ui-faint);
     text-decoration: line-through;
     font-weight: 400;
 }
@@ -133,10 +78,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s1) var(--grid-gap-sm);
-    color: var(--text-muted);
-    font-size: var(--fs-body);
-    line-height: var(--lh-meta);
+    gap: var(--sp-1) var(--grid-gap-sm);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-body);
 }
 
 .linear-row-meta-item {
@@ -150,11 +95,11 @@
 }
 
 .linear-row-meta-item.time {
-    color: var(--accent-strong);
+    color: var(--ui-accent-text);
 }
 
 .linear-row-meta-item.category {
-    color: var(--text-faint);
+    color: var(--ui-faint);
 }
 
 .linear-row-meta-item.tags {
@@ -162,7 +107,7 @@
        tags do not fit. */
     display: block;
     max-width: 100%;
-    color: var(--text-muted);
+    color: var(--ui-muted);
 }
 
 .linear-row-meta-item .priority {
@@ -172,7 +117,7 @@
 .type-dot {
     width: var(--type-dot-size);
     height: var(--type-dot-size);
-    border-radius: var(--r-pill);
+    border-radius: var(--r-full);
     flex: 0 0 auto;
 }
 
@@ -205,7 +150,7 @@
     appearance: none;
     width: var(--checkbox-size);
     height: var(--checkbox-size);
-    border: var(--border-w-check) solid var(--neutral-700);
+    border: var(--border-w-check) solid var(--ui-faint);
     border-radius: var(--r-sm);
     background: transparent;
     display: inline-grid;
@@ -217,19 +162,19 @@
 }
 
 .checkbox:hover {
-    border-color: var(--border);
+    border-color: var(--ui-line2);
 }
 
 .checkbox:checked {
-    background: var(--accent-strong);
-    border-color: var(--border);
+    background: var(--ui-accent-text);
+    border-color: var(--ui-line2);
 }
 
 .checkbox:checked::after {
     content: '';
     width: .75rem;
     height: .75rem;
-    background: var(--text-on-accent);
+    background: var(--ui-on-accent);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
@@ -239,38 +184,38 @@
     align-items: center;
     gap: .3125rem;
     height: var(--row-line);
-    border-radius: var(--r-pill);
-    padding: 0 var(--s2);
+    border-radius: var(--r-full);
+    padding: 0 var(--sp-2);
     font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
-    letter-spacing: var(--ls-label-sm);
+    letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
     white-space: nowrap;
-    border: var(--border-w) solid transparent;
-    margin-right: var(--s6);
+    border: var(--border) solid transparent;
+    margin-right: var(--sp-6);
 }
 
 .priority.HIGH {
-    background: var(--error-soft);
-    color: var(--error);
-    border-color: var(--error-border);
+    background: var(--ui-danger-soft);
+    color: var(--ui-danger);
+    border-color: var(--ui-danger-line);
 }
 
 .priority.MEDIUM {
-    background: var(--warning-soft);
-    color: var(--warning);
-    border-color: var(--warning-border);
+    background: var(--ui-warning-soft);
+    color: var(--ui-warning);
+    border-color: var(--ui-warning);
 }
 
 .priority.LOW {
-    background: var(--border-soft);
-    color: var(--text-muted);
+    background: var(--ui-line);
+    color: var(--ui-muted);
 }
 
 .priority .dot {
     width: .3125rem;
     height: .3125rem;
-    border-radius: var(--r-pill);
+    border-radius: var(--r-full);
     background: currentColor;
 }
 
@@ -278,11 +223,11 @@
     display: inline-flex;
     align-items: center;
     height: var(--row-line);
-    background: var(--accent-strong);
-    color: var(--text-on-accent);
-    border-radius: var(--r-pill);
-    padding: 0 var(--s2);
-    font-size: var(--fs-sm);
+    background: var(--ui-accent-text);
+    color: var(--ui-on-accent);
+    border-radius: var(--r-full);
+    padding: 0 var(--sp-2);
+    font-size: var(--fs-xs);
     white-space: nowrap;
 }
 
@@ -291,19 +236,19 @@
     flex-wrap: wrap;
     gap: var(--grid-gap-xs);
     margin: var(--gutter) 0 var(--gutter) 0;
-    background: var(--surface);
-    border: var(--border-w) solid var(--border-soft);
-    border-radius: var(--r-pill);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-full);
     padding: .1875rem;
     width: fit-content;
 }
 
 .chip {
     background: transparent;
-    color: var(--text-muted);
-    border-radius: var(--r-pill);
+    color: var(--ui-muted);
+    border-radius: var(--r-full);
     padding: .3125rem var(--gutter);
-    font-size: var(--fs-body);
+    font-size: var(--fs-sm);
     font-weight: var(--fw-medium);
     cursor: pointer;
     border: 0;
@@ -311,43 +256,28 @@
 }
 
 .chip:hover {
-    background: var(--hover);
-    color: var(--accent-strong);
+    background: var(--ui-hover);
+    color: var(--ui-accent-text);
 }
 
 .chip.active {
-    background: var(--accent-surface);
-    color: var(--text-on-accent);
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
 }
 
 .chip.active:hover {
-    color: var(--text-on-accent);
+    color: var(--ui-on-accent);
 }
 
 .item-title {
     font-weight: var(--fw-medium);
-    font-size: var(--fs-lg);
+    font-size: var(--fs-base);
 }
 
 .item-title.done {
-    color: var(--text-faint);
+    color: var(--ui-faint);
     text-decoration: line-through;
     font-weight: 400;
-}
-
-.item-meta {
-    color: var(--accent-strong);
-    font-size: var(--fs-base);
-    margin-top: 2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.row-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--s1);
 }
 
 .group-list {
@@ -355,7 +285,7 @@
     border: 0;
     border-radius: 0;
     padding: 0;
-    margin-bottom: var(--s9);
+    margin-bottom: var(--sp-12);
 }
 
 /* A group head spans the whole tile, out over the padding of the list pane
@@ -364,8 +294,8 @@
 .group-head {
     display: flex;
     align-items: center;
-    gap: var(--s2);
-    margin: var(--s1) calc(-1 * (var(--content-pad-x) - var(--scrollbar-w))) var(--s1) calc(-1 * var(--content-pad-x));
+    gap: var(--sp-2);
+    margin: var(--sp-1) calc(-1 * (var(--content-pad-x) - var(--scrollbar-w))) var(--sp-1) calc(-1 * var(--content-pad-x));
     padding: .625rem calc(var(--content-pad-x) - var(--scrollbar-w) + .375rem) .625rem calc(var(--content-pad-x) + .375rem);
     cursor: pointer;
     position: sticky;
@@ -374,11 +304,11 @@
 }
 
 .group-head:hover {
-    background: var(--hover);
+    background: var(--ui-hover);
 }
 
 .group-head.open {
-    background: var(--chrome);
+    background: var(--ui-bg);
 }
 
 .group-head h3 {
@@ -388,8 +318,8 @@
 /* The group a dragged row would land in (groupDrag.js): its head carries the
    accent outline, so the target is clear even when the group is folded. */
 .group-list.drop-target .group-head {
-    background: var(--hover);
-    box-shadow: inset 0 0 0 2px var(--accent-strong);
+    background: var(--ui-hover);
+    box-shadow: inset 0 0 0 2px var(--ui-accent-text);
 }
 
 /* The counter of a group: one fixed width for every group, wide enough for
@@ -397,105 +327,373 @@
 .group-badge {
     flex: 0 0 auto;
     width: 2.75rem;
-    background: var(--accent-strong);
-    color: var(--text-on-accent);
-    border-radius: var(--r-pill);
+    background: var(--ui-accent-text);
+    color: var(--ui-on-accent);
+    border-radius: var(--r-full);
     font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
     font-variant-numeric: tabular-nums;
-    line-height: var(--lh-badge);
+    line-height: var(--lh-body);
     text-align: center;
 }
 
-.group-items {
+/* --- Entries panel --- */
+/* The list of the entries page and the planner's side list: a light panel
+   with the search, the type chooser and the status segments on top, and the
+   category groups scrolling below. */
+.entries-panel {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--grid-gap-xs);
-    padding-top: 2px;
+    overflow: hidden;
+    background: var(--shell-bg);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--shell-radius);
+    box-shadow: var(--shell-shadow);
 }
 
-/* The shopping list is borderless too: each item stands on its own, title
-   on top, due date and priority below, with some space in between. */
-.shopping-row {
+.entries-head {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.entries-search {
     display: flex;
     align-items: center;
-    gap: .625rem;
-    padding: var(--row-pad-y) .375rem;
+    gap: var(--sp-2);
+    margin: var(--sp-2-5) var(--sp-3) 0;
+    padding: 0 var(--sp-2-5);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-md);
+    color: var(--ui-muted);
+}
+
+.entries-search:focus-within {
+    border-color: var(--ui-accent);
+}
+
+.entries-search-input {
+    flex: 1;
+    min-width: 0;
+    padding: var(--sp-2) 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ui-text);
+    font-size: var(--fs-base);
+    appearance: none;
+}
+
+.entries-search-input::placeholder {
+    color: var(--ui-muted);
+}
+
+.entries-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.entries-search-hits {
+    flex: none;
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+}
+
+.entries-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+}
+
+.entries-types {
+    position: relative;
+    flex: none;
+    margin-left: calc(-1 * var(--sp-1-5));
+}
+
+.entries-type-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    height: var(--ctl-md);
+    padding: 0 var(--sp-2) 0 var(--sp-1-5);
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
     cursor: pointer;
-    font-size: var(--fs-content);
-    transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
-.shopping-row:hover,
-.shopping-row:focus-within {
-    background: var(--hover);
+.entries-type-btn:hover,
+.entries-type-btn.open {
+    background: var(--ui-hover);
 }
 
-.shopping-row-body {
+.entries-type-name {
+    color: var(--ui-text);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+}
+
+.entries-type-chevron {
+    transition: transform var(--dur-slow) var(--ease);
+}
+
+.entries-type-btn.open .entries-type-chevron {
+    transform: rotate(180deg);
+}
+
+.entries-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-menu);
+}
+
+.entries-menu {
+    position: absolute;
+    top: calc(100% + var(--sp-1-5));
+    left: calc(-1 * var(--sp-1-5));
+    z-index: calc(var(--z-menu) + 1);
+    min-width: 13rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    padding: var(--sp-1-5);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-dialog);
+}
+
+.entries-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2-5);
+    height: 2.25rem;
+    padding: 0 var(--sp-2-5);
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    font-size: var(--fs-base);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.entries-menu-item:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.entries-menu-item.active {
+    background: var(--ui-focus);
+    color: var(--ui-text);
+}
+
+.entries-menu-label {
+    flex: 1;
+}
+
+.entries-menu-count {
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.entries-menu-check {
+    flex: none;
+    width: .875rem;
+    display: grid;
+    place-items: center;
+    color: var(--ui-accent-text);
+}
+
+/* The status segments: a chip-coloured track, the active one lifted. */
+.entries-segments {
+    display: flex;
+    gap: var(--sp-0-5);
+    padding: var(--sp-1);
+    background: var(--ui-chip);
+    border-radius: var(--r-md);
+}
+
+.entries-segment {
+    padding: var(--sp-1) var(--sp-2);
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.entries-segment.active {
+    background: var(--ui-seg);
+    color: var(--ui-text);
+}
+
+.entries-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.entries-empty {
+    padding: var(--sp-4);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+}
+
+/* --- Groups and rows --- */
+/* The head sticks to the top of the scrolling list while its group is in
+   view. An opened group has a darker head and tinted rows. */
+.entry-group-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2-5) .875rem;
+    background: var(--ui-head);
+    border-bottom: var(--border) solid var(--ui-line2);
+    cursor: pointer;
+}
+
+.entry-group-head:hover {
+    background: var(--ui-hover);
+}
+
+.entry-group-head.open {
+    background: var(--ui-open-head);
+}
+
+.entry-group-head h3 {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--fs-base);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.entry-group-head .pill {
+    flex: none;
+}
+
+.entry-group-head.open .pill {
+    background: var(--ui-pill-open);
+}
+
+.entry-group-chevron {
+    flex: none;
+    color: var(--ui-muted);
+    transition: transform var(--dur-slow) var(--ease);
+}
+
+.entry-group-head.open .entry-group-chevron {
+    transform: rotate(180deg);
+}
+
+/* The group a dragged row would land in (groupDrag.js): its head carries the
+   accent outline, so the target is clear even when the group is folded. */
+.entry-group.drop-target .entry-group-head {
+    background: var(--ui-hover);
+    box-shadow: inset 0 0 0 var(--focus-w) var(--ui-accent-text);
+}
+
+.entry-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-2-5);
+    padding: var(--sp-2-5) .875rem;
+    background: var(--ui-open);
+    border-bottom: var(--border) solid var(--ui-line);
+    cursor: pointer;
+    user-select: text;
+    -webkit-user-select: text;
+    transition: background-color var(--dur-fast) var(--ease);
+}
+
+.entry-row:hover {
+    background: var(--ui-hover);
+}
+
+.entry-row.selected,
+.entry-row.focused {
+    background: var(--ui-focus);
+}
+
+.entry-row.selected {
+    box-shadow: inset .1875rem 0 0 var(--ui-accent);
+}
+
+.entry-row .checkbox {
+    margin-top: .1875rem;
+}
+
+.entry-row .checkbox:disabled {
+    cursor: default;
+    opacity: .6;
+}
+
+.entry-row-body {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: .1875rem;
+    gap: var(--sp-1);
 }
 
-/* Title and priority on one line: the priority sits at the right edge of
-   the row. */
-.shopping-row-title {
+.entry-row-head {
     display: flex;
     align-items: center;
-    gap: var(--s3);
+    gap: var(--sp-2);
     min-width: 0;
 }
 
-.shopping-row-title .priority {
-    flex: 0 0 auto;
-    margin-left: auto;
-}
-
-.shopping-row .item-title {
-    flex: 1;
+.entry-row-title {
+    flex: 0 1 auto;
     min-width: 0;
-    font-weight: var(--fw-medium);
-    font-size: var(--h3-size);
-    line-height: var(--lh-snug);
-    white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.shopping-row .item-title.done {
-    color: var(--text-faint);
-    text-decoration: line-through;
-    font-weight: 400;
-}
-
-.shopping-row .item-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s1) var(--grid-gap-sm);
-    padding-left: 0;
-    color: var(--text-muted);
+    color: var(--ui-text);
     font-size: var(--fs-base);
-}
-
-.shopping-row-meta-item {
-    display: inline-flex;
-    align-items: center;
-    gap: .3125rem;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
+    line-height: var(--lh-snug);
     text-overflow: ellipsis;
-    color: var(--accent-strong);
+    white-space: nowrap;
 }
 
-@container page (max-width: 900px) {
-    /* bp-page-narrow */
-    .content-scroll.list-scroll {
-        display: block;
-        overflow-y: auto;
-    }
+.entry-row-title.done {
+    color: var(--ui-muted);
+    text-decoration: line-through;
+}
+
+.entry-row-meta {
+    overflow: hidden;
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.entry-row-stamp {
+    font-variant-numeric: tabular-nums;
+}
+
+.entry-row-tags {
+    margin-left: var(--sp-1-5);
+    color: var(--ui-accent-text);
+}
+
+.entry-row-prio {
+    flex: none;
 }

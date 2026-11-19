@@ -1,326 +1,113 @@
-/* Planner page: plan list and Gantt chart (the backlog is a panel of its own).
-   List rows and chart rows share --planner-row; the head of the open plan and
-   the chart's date header share --planner-head (tokens.css), so the two
-   columns line up row by row. */
-
-/* The planner fills the page tile; the body scrolls on its own, the way the
-   list views do. */
-.content-scroll.planner-host {
-    overflow: hidden;
-    padding-bottom: var(--s4);
-    grid-template-rows: minmax(0, 1fr);
-}
+/* Planner page: the toolbar on the page background, the stack of plan cards
+   (gantt.css), the edit bar at the bottom and the new-plan dialog. The entries
+   panel stands beside the page (layout.css), it is not part of this file. */
 
 .planner-page {
     height: 100%;
     min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
 }
 
+/* --- Toolbar: hint, view, new plan ---------------------------------------- */
 .planner-toolbar {
+    flex: none;
     display: flex;
     align-items: center;
-    gap: var(--s3);
-    margin-left: auto;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    padding: .125rem .125rem 0;
 }
 
-/* The header is narrow: the zoom chips and the button keep to one line. */
-.planner-toolbar .filters {
-    margin: 0;
-    flex-wrap: nowrap;
+.planner-hint {
+    flex: 1 1 13.75rem;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    color: var(--ui-muted);
 }
 
-.planner-toolbar .btn,
-.planner-toolbar .chip {
+.planner-toolbar .btn {
     white-space: nowrap;
 }
 
 .planner-empty-action {
-    margin-top: var(--s4);
+    margin-top: var(--sp-4);
 }
 
-/* Small marker on a goal row that is the root of a plan. */
-.plan-badge {
-    flex: 0 0 auto;
-    background: var(--accent-soft);
-    border: var(--border-w) solid var(--accent-border);
-    color: var(--accent-strong);
-    border-radius: var(--r-pill);
-    padding: 0 var(--s2);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    line-height: var(--lh-badge);
-}
-
-/* --- Body: ONE scroll container for the list and the chart ---------------- */
+/* --- Body: one scroll region for all cards -------------------------------- */
 .planner-scroll {
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    margin-right: calc(-1 * var(--content-pad-x));
-    padding-right: calc(var(--content-pad-x) - var(--scrollbar-w));
-    scrollbar-gutter: stable;
-}
-
-.planner-body {
-    min-height: 100%;
-}
-
-/* The chart column scrolls sideways on its own. */
-.planner-chart {
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-}
-
-@container page (max-width: 900px) {
-    /* bp-page-narrow: list and chart of a plan stack instead of sitting side by side. */
-    .plan-list {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-/* --- Plan list ----------------------------------------------------------- */
-/* List and chart are the two columns of one grid: each plan is one row, its
-   group in the first cell and (when open) its chart in the second. Several
-   plans can be open; a collapsed row keeps the empty cell so the grid holds. */
-.plan-list {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: var(--planner-list) minmax(0, 1fr);
-    align-items: start;
-}
-
-.plan-list .group-head {
-    box-sizing: border-box;
-    height: var(--planner-head);
-    margin: 0;
-    padding: 0 var(--s2);
-    position: static;
-    background: var(--hover);
-}
-
-.plan-head-toggle {
     flex: 1;
-    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+    /* The dock never covers the last card. */
+    padding-bottom: var(--content-pad-bottom);
+}
+
+/* An edit bar stands below the cards: the dock sits over the bar, not them. */
+.planner-scroll.with-bar {
+    padding-bottom: var(--sp-1);
+}
+
+/* The cards are as wide as the range: the region scrolls sideways. */
+.planner-stack {
+    min-width: max-content;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    border-radius: var(--r-sm);
+    gap: var(--sp-3);
+    padding-bottom: var(--sp-1);
 }
 
-.plan-head-toggle:focus-visible,
-.plan-title:focus-visible {
-    outline: var(--focus-w) solid var(--accent-strong);
-    outline-offset: var(--focus-offset);
+/* --- Edit bar: the plan or the selected step ------------------------------- */
+.edit-bar {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    /* Room for the dock (two round buttons) on the right. */
+    padding-right: calc(2 * var(--fab) + var(--sp-3) + 2 * var(--sp-6));
+    margin-bottom: var(--sp-1);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+    color: var(--ui-text);
 }
 
-.plan-head-title,
-.plan-head-meta {
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.edit-field {
+    flex: 0 0 11rem;
 }
 
-.plan-head-title {
-    font-size: var(--fs-content);
-    font-weight: var(--fw-semibold);
-    line-height: var(--lh-snug);
+.edit-field--grow {
+    flex: 1 1 14rem;
 }
 
-.plan-head.done .plan-head-title {
-    color: var(--text-faint);
-    text-decoration: line-through;
+.edit-field--narrow {
+    flex-basis: 7.5rem;
 }
 
-.plan-head-meta {
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-}
-
-.plan-head-meta--error {
-    color: var(--error);
-}
-
-/* Narrower than the item lists' badge: the head also holds two buttons. */
-.plan-list .group-badge {
-    width: auto;
-    min-width: 1.75rem;
-    padding: 0 var(--s2);
-}
-
-.plan-head-ai {
-    flex: 0 0 auto;
-    justify-content: center;
-}
-
-.plan-head-ai:disabled {
-    cursor: default;
-}
-
-.planner-confirm-text {
-    margin: 0 0 var(--s3);
-    color: var(--text-muted);
-    overflow-wrap: anywhere;
-}
-
-.planner-row {
-    box-sizing: border-box;
-    height: var(--planner-row);
-    flex: 0 0 var(--planner-row);
+.edit-actions {
+    margin-left: auto;
     display: flex;
     align-items: center;
-    gap: var(--s2);
-    padding: 0 var(--s2) 0 calc(var(--s2) + var(--depth, 0) * var(--planner-indent));
-    border-bottom: var(--border-w) solid var(--border-soft);
-    position: relative;
-    min-width: 0;
-    transition: background-color var(--dur-fast) var(--ease);
+    gap: var(--sp-2);
 }
 
-.plan-row:hover,
-.plan-row:focus-within {
-    background: var(--hover);
-}
-
-/* Dot of an entry, diamond of a milestone — both drawn with CSS. */
-.plan-marker {
-    flex: 0 0 auto;
-    width: var(--planner-marker);
-    height: var(--planner-marker);
-    border-radius: var(--r-pill);
-    background: var(--type-task);
-}
-
-.plan-marker.milestone {
-    border-radius: 0;
-    transform: rotate(45deg);
-    background: var(--accent-strong);
-}
-
-.plan-title {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    text-align: left;
-    color: var(--text);
-    font: inherit;
-    font-size: var(--fs-content);
-    font-weight: var(--fw-medium);
-    line-height: var(--lh-snug);
+.edit-actions .btn {
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    border-radius: var(--r-sm);
 }
 
-.plan-row.done .plan-title {
-    color: var(--text-faint);
-    text-decoration: line-through;
-    font-weight: 400;
+.edit-confirm {
+    font-size: var(--fs-sm);
+    color: var(--ui-muted);
 }
 
-.plan-action {
-    flex: 0 0 auto;
-    position: relative;
-    display: inline-flex;
-}
-
-.plan-action .icon-btn {
-    width: var(--control-h-sm);
-    height: var(--control-h-sm);
-}
-
-/* Suggestions: set off by a dashed border and a muted look. */
-.plan-row--suggestion {
-    border: var(--border-w) dashed var(--border);
-    border-radius: var(--r-sm);
-    background: var(--selected);
-}
-
-/* Neighbouring suggestions share one dashed line. No negative margin here: it
-   would shift every following row against the chart's rows. */
-.plan-row--suggestion + .plan-row--suggestion {
-    border-top-width: 0;
-}
-
-.plan-row--suggestion .plan-title,
-.plan-row--suggestion .plan-marker {
-    opacity: .75;
-}
-
-.plan-row--suggestion .plan-marker {
-    background: var(--text-faint);
-}
-
-.plan-title--static {
-    cursor: default;
-}
-
-.plan-tag {
-    flex: 0 0 auto;
-    font-size: var(--fs-2xs);
-    letter-spacing: var(--ls-label-sm);
-    text-transform: uppercase;
-    color: var(--text-faint);
-}
-
-.plan-row--suggestion .btn {
-    flex: 0 0 auto;
-    padding-top: 0;
-    padding-bottom: 0;
-}
-
-.plan-empty {
-    padding: var(--s4) var(--s2);
-    color: var(--text-faint);
-    font-size: var(--fs-content);
-}
-
-/* Appointments: context, not plan steps — muted, no checkbox, no remove button.
-   The calendar icon and the item-type colour set them apart from the steps. */
-.plan-row--appointment {
-    cursor: pointer;
-    background: var(--selected);
-}
-
-.plan-row--appointment .plan-title {
-    font-weight: 400;
-    color: var(--text-muted);
-}
-
-.plan-appointment-icon {
-    width: 1.25rem;
-    height: 1.25rem;
-    border-width: .0625rem;
-}
-
-/* "+N more appointments": one muted row, same height as the others. */
-.plan-row--more {
-    color: var(--text-faint);
-    font-size: var(--fs-content);
-}
-
-.plan-row--more:hover {
-    background: transparent;
-}
-
-.plan-row--more .plan-title {
-    color: var(--text-faint);
-    font-style: italic;
+.edit-danger {
+    color: var(--ui-accent-text);
+    font-weight: var(--fw-semibold);
 }
 
 /* --- New plan dialog ------------------------------------------------------ */
@@ -329,46 +116,11 @@
 }
 
 .planner-field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s1);
-    margin-bottom: var(--s3);
-    min-width: 0;
-}
-
-.planner-field label {
-    font-size: var(--fs-body);
-    color: var(--text-muted);
+    margin-bottom: var(--sp-3);
 }
 
 .planner-field-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s3);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .planner-row {
-        transition: none;
-    }
-}
-
-/* --- Appointments in the chart ------------------------------------------- */
-/* A fixed bar: the item-type colour (themed in light and dark) instead of the
-   accent of the steps, solid unlike the dashed suggestions, pointer instead of
-   grab because it cannot be moved. Doubled class so it wins over .gantt-bar
-   (gantt.css) regardless of the load order. */
-.gantt-bar.gantt-bar--appointment {
-    background-color: var(--type-appointment);
-    border: var(--border-w-strong) solid var(--border-appointment);
-    opacity: .7;
-    cursor: pointer;
-    touch-action: auto;
-}
-
-/* No end: a small fixed marker at the start instead of a bar. */
-.gantt-bar.gantt-bar--marker {
-    min-width: 0;
-    width: var(--gantt-handle);
-    border-radius: var(--r-pill);
+    gap: var(--sp-3);
 }

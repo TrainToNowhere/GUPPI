@@ -1,0 +1,171 @@
+<script setup>
+import {computed} from 'vue'
+import {t} from '../../store'
+import {dateTimeShort} from '../../format'
+import {bucketLabels, cost, num, seconds} from '../../stats-format'
+import StatCard from './StatCard.vue'
+import StatKpi from './StatKpi.vue'
+import BarAxis from './BarAxis.vue'
+
+// Tab "KI-Nutzung": what the models did and cost in the period. Costs are the
+// exact `cost_usd` of OpenRouter or unknown (a dash); nothing is estimated.
+const props = defineProps({
+  ai: {type: Object, required: true},
+  period: {type: String, required: true},
+  creditsBusy: {type: Boolean, default: false},
+})
+const emit = defineEmits(['refresh-credits'])
+
+const DATA_COLOURS = 11
+
+const kpis = computed(() => props.ai.kpis)
+const credits = computed(() => props.ai.credits)
+const tokens = computed(() => kpis.value.prompt_tokens + kpis.value.output_tokens)
+const perCall = computed(() => (kpis.value.calls ? tokens.value / kpis.value.calls : null))
+const hasCalls = computed(() => kpis.value.calls > 0)
+const buckets = computed(() => props.ai.buckets)
+const labels = computed(() => bucketLabels(buckets.value, props.period))
+const grid = computed(() => ({'--buckets': buckets.value.length}))
+const dense = computed(() => buckets.value.length > 20)
+
+// A model keeps its colour across the legend, the bars and the table.
+const colours = computed(() => Object.fromEntries(
+    props.ai.models.map((row, index) => [row.model, `var(--data-${(index % DATA_COLOURS) + 1})`])))
+const bars = computed(() => {
+  const totals = buckets.value.map((b) => Object.values(b.by_model).reduce((sum, n) => sum + n, 0))
+  const peak = Math.max(1, ...totals)
+  return buckets.value.map((bucket, index) => ({
+    key: bucket.start,
+    total: totals[index],
+    height: totals[index] / peak,
+    parts: props.ai.models
+        .filter((row) => bucket.by_model[row.model])
+        .map((row) => ({model: row.model, calls: bucket.by_model[row.model]})),
+    tip: Object.entries(bucket.by_model).map(([model, calls]) => `${model}: ${num(calls)}`).join(' · '),
+  }))
+})
+
+function featureLabel(feature) {
+  const key = `stats.feature.${feature}`
+  const text = t(key)
+  return text === key ? feature : text
+}
+
+function featureColour(index) {
+  return `var(--data-${(index % DATA_COLOURS) + 1})`
+}
+
+function creditsText() {
+  const state = credits.value.state
+  if (state === 'ok') return credits.value.remaining === null ? t('stats.credits.unknown') : cost(credits.value.remaining)
+  if (state === 'error') return t('stats.credits.state.error')
+  return t('stats.credits.state.off')
+}
+</script>
+
+<template>
+  <div class="stat-kpis">
+    <StatKpi :label="t('stats.ai.cost')" :sub="t('stats.ai.cost.sub')" :value="cost(kpis.cost)"/>
+    <StatKpi :label="t('stats.ai.calls')"
+             :sub="`${t('stats.ai.calls.sub', {count: num(props.ai.models.length)})} · ${t('stats.ai.calls.retries', {count: num(kpis.retries)})}`"
+             :value="num(kpis.calls)"/>
+    <StatKpi :label="t('stats.ai.tokens')"
+             :sub="t('stats.ai.tokens.sub', {in: num(kpis.prompt_tokens), out: num(kpis.output_tokens)})"
+             :value="num(tokens)"/>
+    <StatKpi :label="t('stats.ai.avg')" :sub="t('stats.ai.avg.sub', {tokens: num(perCall, 0)})"
+             :value="seconds(kpis.avg_ms)"/>
+  </div>
+
+  <div v-if="credits" class="tile tile--flush stat-credits">
+    <span class="stat-credits-label">{{ t('stats.credits.title') }}</span>
+    <span class="stat-credits-value">{{ creditsText() }}</span>
+    <span v-if="credits.state === 'error' && credits.error" class="stat-muted stat-ellipsis">{{ credits.error }}</span>
+    <button :disabled="creditsBusy" class="btn outlined small stat-credits-refresh" type="button"
+            @click="emit('refresh-credits')">
+      {{ creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh') }}
+    </button>
+  </div>
+
+  <div class="stat-grid">
+    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.by_model')" icon="stats" wide>
+      <template #head>
+        <span v-for="row in props.ai.models" :key="row.model" class="stat-legend">
+          <i :style="{background: colours[row.model]}" class="stat-swatch"/>{{ row.model }}
+        </span>
+      </template>
+      <div class="stat-chart">
+        <div :class="{'stat-bars--dense': dense}" :style="grid" class="stat-bars stat-bars--ai">
+          <div v-for="bar in bars" :key="bar.key" :title="bar.tip" class="stat-bar-single">
+            <span class="stat-bar-value">{{ !dense && bar.total ? num(bar.total) : '' }}</span>
+            <div :style="{'--p': bar.height}" class="stat-stack">
+              <i v-for="part in bar.parts" :key="part.model"
+                 :style="{flex: `${part.calls} 0 0`, background: colours[part.model]}"/>
+            </div>
+          </div>
+        </div>
+        <BarAxis :class="{'stat-bars--dense': dense}" :labels="labels" :style="grid"/>
+      </div>
+    </StatCard>
+
+    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.features')" icon="ai">
+      <div class="stat-body">
+        <div class="stat-split">
+          <i v-for="(row, index) in props.ai.features" :key="row.feature"
+             :style="{flex: `${row.calls} 0 0`, background: featureColour(index)}"
+             :title="featureLabel(row.feature)" class="stat-split-part"/>
+        </div>
+        <div v-for="(row, index) in props.ai.features" :key="row.feature" class="stat-feature">
+          <span class="stat-name"><i :style="{background: featureColour(index)}"
+                                     class="stat-dot"/>{{ featureLabel(row.feature) }}</span>
+          <span class="stat-muted stat-num">{{ num(row.calls) }}</span>
+          <span class="stat-strong stat-num stat-feature-cost">{{ cost(row.cost) }}</span>
+        </div>
+      </div>
+    </StatCard>
+
+    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.models')" icon="backlog" wide>
+      <div class="stat-scroll-x">
+        <div class="stat-table stat-table--models">
+          <span class="stat-th">{{ t('stats.ai.models.model') }}</span>
+          <span class="stat-th stat-num">{{ t('stats.ai.models.calls') }}</span>
+          <span class="stat-th stat-num">{{ t('stats.ai.models.in') }}</span>
+          <span class="stat-th stat-num">{{ t('stats.ai.models.out') }}</span>
+          <span class="stat-th stat-num">{{ t('stats.ai.models.time') }}</span>
+          <span class="stat-th stat-num">{{ t('stats.ai.models.cost') }}</span>
+          <span class="stat-th">{{ t('stats.ai.models.share') }}</span>
+          <template v-for="row in props.ai.models" :key="row.model">
+            <span class="stat-td stat-name"><i :style="{background: colours[row.model]}" class="stat-dot"/><span
+                class="stat-ellipsis">{{ row.model }}</span></span>
+            <span class="stat-td stat-num">{{ num(row.calls) }}</span>
+            <span class="stat-td stat-num stat-muted">{{ num(row.prompt_tokens) }}</span>
+            <span class="stat-td stat-num stat-muted">{{ num(row.output_tokens) }}</span>
+            <span class="stat-td stat-num stat-muted">{{ seconds(row.avg_ms) }}</span>
+            <span class="stat-td stat-num stat-strong">{{ cost(row.cost) }}</span>
+            <span class="stat-td stat-share">
+              <span class="stat-share-track"><i
+                  :style="{width: `${row.share * 100}%`, background: colours[row.model]}"/></span>
+              <span class="stat-muted stat-share-value">{{ num(row.share * 100) }} %</span>
+            </span>
+          </template>
+        </div>
+      </div>
+    </StatCard>
+
+    <StatCard :empty="props.ai.recent.length ? '' : t('stats.empty.ai')" :title="t('stats.ai.recent')" icon="clock">
+      <div class="stat-rows">
+        <div v-for="(row, index) in props.ai.recent" :key="index" class="stat-row stat-row--recent">
+          <span class="stat-time">{{ dateTimeShort(row.at) }}</span>
+          <span class="stat-recent-text">
+            <span class="stat-ellipsis">{{ featureLabel(row.feature) }}</span>
+            <span class="stat-muted stat-ellipsis">
+              <i :style="{background: colours[row.model]}" class="stat-dot"/>{{
+                row.model
+              }} · {{ t('stats.ai.recent.tokens', {count: num(row.tokens)}) }}
+            </span>
+          </span>
+          <span class="stat-strong">{{ cost(row.cost) }}</span>
+        </div>
+      </div>
+    </StatCard>
+  </div>
+</template>

@@ -48,6 +48,7 @@ def candidates(now: datetime | None = None) -> list[Item]:
                     Item.archived_at.is_(None),
                     Item.done.is_(False),
                     Item.type.in_(TYPES),
+                    Item.plan_kind.is_(None),
                     or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),
                 )
                 .order_by(Item.due_at.is_(None), Item.due_at, Item.created_at.desc())

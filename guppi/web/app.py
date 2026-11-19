@@ -30,23 +30,27 @@ from guppi.llm import openrouter
 from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, ics_sync, items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
-from guppi.services import selection, settings as settings_service, stats as stats_service
+from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
 from guppi.services import stream, tasklist, taxonomy, transfer, voice
 from guppi.web import serializers, settings_schema
 from guppi.web.runtime import Runtime
 
-# The shell destinations, with an icon name the browser
-# maps to an inline SVG. The groups are translated server-side.
+# The shell destinations, with an icon name the browser maps to an inline SVG
+# and whether the left rail shows a button for it. The five lists carry no
+# rail button: "nav.entries" opens the one used last and the page header
+# switches between them. The groups are translated server-side.
 NAV = (
-    ("nav.today", "nav.group.plan", "overview"),
-    ("nav.calendar", "nav.group.plan", "calendar"),
-    ("nav.tasks", "nav.group.plan", "tasks"),
-    ("nav.shopping", "nav.group.plan", "shopping"),
-    ("nav.ideas", "nav.group.think", "ideas"),
-    ("nav.goals", "nav.group.think", "goals"),
-    ("nav.wiki", "nav.group.think", "wiki"),
-    # Last, so the rail shows it right below the Backlog entry.
-    ("nav.planner", "nav.group.plan", "planner"),
+    ("nav.today", "nav.group.plan", "overview", True),
+    ("nav.calendar", "nav.group.plan", "calendar", True),
+    ("nav.entries", "nav.group.plan", "backlog", True),
+    ("nav.planner", "nav.group.plan", "planner", True),
+    ("nav.statistics", "nav.group.system", "stats", True),
+    ("nav.settings", "nav.group.system", "settings", True),
+    ("nav.tasks", "nav.group.plan", "tasks", False),
+    ("nav.shopping", "nav.group.plan", "shopping", False),
+    ("nav.ideas", "nav.group.think", "ideas", False),
+    ("nav.goals", "nav.group.think", "goals", False),
+    ("nav.wiki", "nav.group.think", "wiki", False),
 )
 COUNTED = {
     "nav.tasks": ItemType.TASK,
@@ -105,6 +109,7 @@ class ItemPatch(BaseModel):
     start_at: str | None = None
     parent_id: int | None = None
     is_milestone: bool | None = None
+    plan_kind: str | None = None
 
 
 class PlanIn(BaseModel):
@@ -312,6 +317,14 @@ def _filter(items: list, key: str) -> list:
     return items
 
 
+def _raw_input(item) -> str | None:
+    """The capture text an item was made from, for the single-item payloads."""
+    if item.source_capture_id is None:
+        return None
+    source = capture_service.get(item.source_capture_id)
+    return source.raw_text if source is not None else None
+
+
 def _sorted(items: list) -> list:
     done = [item for item in items if item.done]
     done.sort(key=lambda item: item.done_at or item.updated_at, reverse=True)
@@ -402,8 +415,8 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             "title": t("app.title"),
             "model": _model_label(),
             "nav": [
-                {"key": key, "group": group, "group_label": t(group) if group else "", "label": t(key), "icon": icon}
-                for key, group, icon in NAV
+                {"key": key, "group": group, "group_label": t(group) if group else "", "label": t(key), "icon": icon, "rail": rail}
+                for key, group, icon, rail in NAV
             ],
             "counts": _counts(),
             "screen_auto": settings_service.get("screen_auto") or "60",
@@ -467,13 +480,15 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     def list_items(type: str, filter: str = "open", query: str = ""):
         kind = _item_type(type)
         rows = _sorted(items_service.list_active(kind, keep_done=True))
+        archived = items_service.list_archived(kind)
         # The chips describe the whole list, not the current query: searching
         # must not rewrite "Offen (5)" to "Offen (1)".
         counts = {
             key: len(_filter(rows, key))
             for key in ("open", "today", "done", "all")
         }
-        rows = _filter(rows, filter)
+        counts["archived"] = len(archived)
+        rows = archived if filter == "archived" else _filter(rows, filter)
         if query:
             rows = [item for item in rows if items_service.matches(item, query)]
         return {
@@ -506,7 +521,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         item = items_service.get(item_id)
         if item is None:
             raise HTTPException(404, "item not found")
-        return serializers.item(item)
+        return serializers.item(item, raw_input=_raw_input(item))
 
     @app.post("/api/items")
     def create_item(payload: ItemIn):
@@ -560,6 +575,13 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             fields["start_at"] = _moment(fields["start_at"])
         if fields.get("is_milestone", False) is None:
             del fields["is_milestone"]  # null means "not changed" for a flag
+        if "plan_kind" in fields:
+            if fields["plan_kind"] is None:
+                del fields["plan_kind"]  # null means "not changed"
+            elif existing.plan_kind is None:
+                raise HTTPException(400, "only a plan has a kind")
+            else:
+                fields["plan_kind"] = _plan_kind(fields["plan_kind"])
         # Through the planner: one transaction that keeps a plan's period, the
         # tree free of loops and a step's bar whole.
         try:
@@ -568,14 +590,14 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             raise HTTPException(400, str(error)) from error
         if item is None:
             raise HTTPException(404, "item not found")
-        return serializers.item(item)
+        return serializers.item(item, raw_input=_raw_input(item))
 
     @app.post("/api/items/{item_id}/occurrence")
     def edit_occurrence(item_id: int, payload: OccurrencePatch):
         occurrence_at = _moment(payload.occurrence_at)
         if occurrence_at is None:
             raise HTTPException(400, "occurrence_at is required")
-        fields = payload.model_dump(exclude_unset=True, exclude={"occurrence_at"})
+        fields = payload.model_dump(exclude_unset=True, exclude={"occurrence_at", "plan_kind"})
         if "due_at" in fields:
             fields["due_at"] = _moment(fields["due_at"])
         if "end_at" in fields:
@@ -781,12 +803,17 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
                 for key, rows in data.items()
             }
         created, done = _today_entries(query)
+        open_closable = [
+            item for item in items_service.list_open_closable()
+            if not query or items_service.matches(item, query)
+        ]
         return {
             "appointments": [serializers.item(item) for item in data["appointments"]],
             "tasks": [serializers.item(item) for item in data["tasks"]],
             "counts": {"appointments": len(data["appointments"]), "tasks": len(data["tasks"])},
             "created_today": [serializers.item(item) for item in created],
             "done_today": [serializers.item(item) for item in done],
+            "open_closable": [serializers.item(item) for item in open_closable],
         }
 
     @app.get("/api/selection")
@@ -1247,96 +1274,42 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         return stats()
 
     @app.get("/api/stats")
-    def stats():
-        """Statistics in two domains: what the app holds, and what it cost.
+    def stats(period: str = stats_period.DEFAULT_PERIOD):
+        """Statistics of one period, in the two tabs of the page.
 
-        The dashboard was split because the two questions are different and
-        have different readers: the content side ("was my work filed where it
-        belongs?") and the infrastructure side ("what did the models cost,
-        and are they still healthy?").
+        * `entries` - what the user did with their entries: key figures,
+          created/closed and overdue per bucket, types with lead times, the
+          activity heat map and the latest events.
+        * `ai` - what the models did and cost: key figures, requests per
+          model and bucket, purposes, the model table, the latest requests and
+          the OpenRouter balance (`null` without a key).
+        * `credits` - the OpenRouter balance as a state, never an error: a
+          missing key returns `state: "no_key"`.
 
-        * `usage` — entries by type (today, this week, this month), the top
-          categories and the captures processed. The content side.
-        * `credits` / `budget` — the OpenRouter balance, what the month cost
-          and what the whole window cost. The financial side.
-        * `performance` — today's calls, latency, throughput and retries,
-          plus the hourly curve. The live side.
-        * `models` — one row per model: tokens and price next to latency,
-          throughput and retries. The table that used to exist twice.
-        * `memory` / `gpu` — what is loaded on the card right now.
-
-        Every section stands on its own: a missing OpenRouter key returns
-        `state: "no_key"`, never an error.
+        `period` (`7d`, `30d`, `90d`, `year`; default `30d`) selects the window
+        of both tabs; anything else is a 400. Costs are the recorded
+        `cost_usd` only, never an estimate.
         """
-        from guppi.services import inference as inference_service
-
-        base_url = settings_service.get("ollama_base_url") or "http://localhost:11434"
-        loaded = ollama_check.loaded(base_url)
-        card = ollama_check.gpu()
+        try:
+            win = stats_period.window(period)
+        except stats_period.InvalidPeriod:
+            raise HTTPException(400, f"period must be one of {', '.join(stats_period.PERIODS)}") from None
 
         credits = stats_service.credits_snapshot()
-        tokens = stats_service.token_totals()
+        credits_payload = {
+            "state": credits.state,
+            "remaining": credits.remaining,
+            "total": credits.total,
+            "used": credits.used,
+            "currency": credits.currency,
+            "error": credits.error,
+        }
 
         return {
-            "subtitle": t("stats.subtitle"),
-            "usage": stats_service.item_counts(),
-            "captures": stats_service.captures_processed(),
-            "credits": {
-                "state": credits.state,
-                "remaining": credits.remaining,
-                "total": credits.total,
-                "used": credits.used,
-                "currency": credits.currency,
-                "error": credits.error,
-            },
-            "budget": stats_service.budget(),
-            "tokens": {
-                "total_prompt_tokens": tokens["total_prompt_tokens"],
-                "total_output_tokens": tokens["total_output_tokens"],
-                "total_tokens": tokens["total_tokens"],
-                "total_cost": tokens["total_cost"],
-                "remote_prompt_tokens": tokens["remote_prompt_tokens"],
-                "remote_output_tokens": tokens["remote_output_tokens"],
-                "remote_cost": tokens["remote_cost"],
-                "remote_calls": tokens["remote_calls"],
-            },
-            "token_history": stats_service.token_history(),
-            "models": stats_service.model_matrix(),
-            "performance": {
-                "today": inference_service.today_stats(),
-                "hourly": [
-                    {
-                        "hour": row["hour"].isoformat(timespec="minutes"),
-                        "calls": row["calls"],
-                        "avg_ms": row["avg_ms"],
-                    }
-                    for row in inference_service.hourly()
-                ],
-            },
-            "recent": [
-                {
-                    "feature": row.feature,
-                    "model": row.model,
-                    "duration_ms": row.duration_ms,
-                    "prompt_tokens": row.prompt_tokens,
-                    "output_tokens": row.output_tokens,
-                    "validation_retries": row.validation_retries,
-                    "created_at": row.created_at.isoformat(timespec="minutes"),
-                }
-                for row in inference_service.recent(20)
-            ],
-            "gpu": {"name": card[0], "vram": card[1]} if card is not None else None,
-            "memory": [
-                {
-                    "name": model.name,
-                    "size": model.size,
-                    "size_vram": model.size_vram,
-                    "gpu_share": model.gpu_share,
-                    "context": model.context,
-                    "on_cpu": model.on_cpu,
-                }
-                for model in loaded
-            ],
+            "period": win.key,
+            "entries": stats_period.entries(win),
+            "ai": stats_period.ai(win, None if credits.state == "no_key" else credits_payload),
+            "credits": credits_payload,
         }
 
     @app.post("/api/stats/credits")

@@ -11,30 +11,41 @@ export const store = reactive({
     nav: [],
     counts: {},
     currentKey: 'nav.today',
-    page: {title: '', subtitle: '', count: null},
-    // The backlog panel has a header of its own: it stands next to the planner,
-    // whose page owns `currentKey` and `page`. `backlogKey` is the list it shows
-    // there — the one used last.
+    // The entries panel stands next to the planner, whose page owns
+    // `currentKey`. `backlogKey` is the list it shows there — the one used last.
     backlogKey: lastBacklogKey(),
-    backlogPage: {title: '', subtitle: '', count: null},
-    filters: {TASK: 'open', IDEA: 'open', GOAL: 'open', NOTE: 'open', SHOPPING_ITEM: 'open'},
+    // The status segment of the entries page (open, done, archived, all), the
+    // search text (already debounced) and the number of rows it found. Shared
+    // by the panel on the entries page and the one beside the planner.
+    entryStatus: 'open',
+    entryQuery: '',
+    entryHits: 0,
     expanded: new Set(),
     // Opened category groups per list view: {TASK: Set(['Arbeit']), ...}.
     // Every group starts folded; only the ones opened are listed here.
     openGroups: {},
     // The category list tasks, ideas, goals and notes are filed under.
     categories: [],
+    // The chat and the search are floating windows opened by the dock; only
+    // one of them is open at a time.
     chatOpen: false,
     searchOpen: false,
-    // One width for the side panels (chat, search, backlog): dragging any of
-    // them sets the same width for the others, so they never differ.
+    // Entries dropped on the chat button, waiting for the chat to take them as
+    // context (ChatView empties the queue).
+    chatContext: [],
+    // True while a list entry is dragged: the dock and the chat window show
+    // that they take it.
+    entryDrag: false,
+    // The width of the backlog panel next to the planner and the lists
+    // (draggable); 0 = the default of tokens.css.
     panelWidth: 0,
     focusItemId: null,
     // The editor has its own window, like the chat and the search: the list
     // stays a list, the entry is shown next to it.
     editor: {open: false, item: null, occurrence: null},
-    // The month the calendar page shows (its 1st); null means this month.
-    monthStart: null,
+    // A day the calendar page shows around; null means today. The grid and
+    // the agenda derive their first day from it.
+    calAnchor: null,
     chatMode: 'CAPTURE',
     screenAuto: 60,
     autoScreenSeconds: 60,
@@ -111,6 +122,28 @@ export async function updateCounts() {
     }
 }
 
+export function toggleChat() {
+    store.searchOpen = false
+    store.chatOpen = !store.chatOpen
+}
+
+export function toggleSearch() {
+    store.chatOpen = false
+    store.searchOpen = !store.searchOpen
+}
+
+// The modes whose messages take entries as context (the backend has the same
+// list). Dropping an entry in any other mode switches to the question mode.
+export const CHAT_CONTEXT_MODES = ['CAPTURE', 'ASK', 'RESEARCH']
+
+// Open the chat with an entry attached as context.
+export function openChatWith(entry) {
+    store.searchOpen = false
+    store.chatOpen = true
+    if (!CHAT_CONTEXT_MODES.includes(store.chatMode)) store.chatMode = 'ASK'
+    store.chatContext.push(entry)
+}
+
 export function navigate(key) {
     store.currentKey = key
     if (isBacklogKey(key)) setBacklogKey(key)
@@ -121,10 +154,11 @@ export function navigate(key) {
     updateCounts()
 }
 
-// The editor window. It is opened from a list, the overview, the calendar,
-// the chat or the search, and closed by clicking the same entry again, by
-// Escape or by opening another one. It has no X button: it belongs to the
-// list, not to the window. ItemDetail shows the entry and edits it in place.
+// The editor. It opens from the overview, the calendar, the planner, the chat
+// and the search as a dialog over the page; on the list pages the same entry
+// opens in the detail column next to the list instead. It closes with
+// Escape, the backdrop, "Done" or by opening another entry. ItemDetail shows
+// the entry and edits it in place.
 // `occurrence` is one date of a series, edited on its own: the calendar entry
 // as the week shows it (occurrence_at, due_at, end_at).
 export async function openEditor(item, options = {}) {
@@ -156,12 +190,13 @@ export const NAV_BY_TYPE = {
 export function revealItem(item) {
     if (item.type === 'APPOINTMENT' && item.due_at) {
         const due = new Date(item.due_at)
-        if (!Number.isNaN(due.getTime())) store.monthStart = new Date(due.getFullYear(), due.getMonth(), 1)
-    } else if (item.type === 'NOTE') {
-        // The list opens the group of the focused entry itself (focusItemId).
-        store.expanded.add(item.id)
-    } else if (store.filters[item.type] !== undefined) {
-        store.filters[item.type] = item.done ? 'done' : 'open'
+        if (!Number.isNaN(due.getTime())) store.calAnchor = new Date(due.getFullYear(), due.getMonth(), due.getDate())
+    } else {
+        // The list opens the group of the focused entry itself (focusItemId);
+        // the status segment must show the entry, the search must not hide it.
+        if (item.type === 'NOTE') store.expanded.add(item.id)
+        store.entryStatus = item.archived_at ? 'archived' : item.done ? 'done' : 'open'
+        store.entryQuery = ''
     }
     navigate(NAV_BY_TYPE[item.type] || 'nav.today')
     store.focusItemId = item.id
@@ -176,15 +211,6 @@ export function showItemIn(type, id) {
     }
     navigate(key)
     store.focusItemId = id ?? null
-}
-
-export function setPage(page) {
-    store.page = {title: '', subtitle: '', count: null, ...page}
-}
-
-// The header of the backlog panel; the lists in it call this instead of setPage.
-export function setBacklogPage(page) {
-    store.backlogPage = {title: '', subtitle: '', count: null, ...page}
 }
 
 // The list the backlog panel shows, remembered for the next start.

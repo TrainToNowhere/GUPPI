@@ -35,8 +35,7 @@ def test_the_window_and_bootstrap_are_served(client):
     boot = client.get("/api/bootstrap").json()
     assert boot["language"] in ("de", "en")
     assert any(item["key"] == "nav.today" for item in boot["nav"])
-    nav_keys = {item["key"] for item in boot["nav"]}
-    assert not ({"nav.guide", "nav.statistics", "nav.settings"} & nav_keys)
+    assert "nav.guide" not in {item["key"] for item in boot["nav"]}
     assert boot["strings"]["nav.shopping"]
 
 
@@ -47,7 +46,14 @@ def test_the_bundle_and_fonts_are_served(client):
     asset = re.search(r'/vue-assets/assets/[^"\']+\.js', root)
     assert asset, root
     assert client.get(asset.group(0)).status_code == 200
-    assert client.get("/fonts/Inter-Regular.ttf").status_code == 200
+
+
+def test_geist_font_is_served(client):
+    names = [p.name for p in (paths.assets_dir() / "fonts").iterdir()]
+    assert any(n.startswith("Geist") for n in names)
+    assert not any(n.startswith("Inter") for n in names)
+    geist = next(n for n in names if n.startswith("Geist") and not n.endswith(".txt"))
+    assert client.get(f"/fonts/{geist}").status_code == 200
 
 
 def test_the_vue_bundle_is_the_frontend(client):
@@ -436,50 +442,21 @@ def test_a_copied_image_path_is_read_on_the_server(client, monkeypatch, tmp_path
     assert "text" in response.json()
 
 
-def test_guide_and_inference_pages_have_data(client):
+def test_guide_and_stats_pages_have_data(client):
     guide = client.get("/api/guide").json()
     assert guide["sections"] and guide["sections"][0]["title"]
 
     stats = client.get("/api/stats").json()
-    # Two domains: what the app holds, and what the models cost.
-    assert "usage" in stats and "budget" in stats
-    assert "credits" in stats and "performance" in stats
-    assert "today" in stats["performance"] and "hourly" in stats["performance"]
-    assert "models" in stats and "token_history" in stats
+    # One payload for both tabs of the page, plus the balance as a state.
+    assert stats["period"] == "30d"
+    assert "kpis" in stats["entries"] and "kpis" in stats["ai"]
+    assert "credits" in stats
 
 
 def test_the_legacy_inference_endpoint_still_answers(client):
     """Older builds ask for /api/inference; the alias must not break them."""
     legacy = client.get("/api/inference").json()
-    assert "performance" in legacy and "usage" in legacy
-
-
-def test_the_model_matrix_puts_spend_and_health_in_one_row(client):
-    """The matrix is the table that used to exist twice."""
-    from guppi.llm.client import log_inference
-
-    log_inference("parse_items", "qwen3:8b", 2000, 100, 40, validation_retries=1)
-
-    stats = client.get("/api/stats").json()
-    row = next(m for m in stats["models"] if m["model"] == "qwen3:8b")
-
-    assert row["calls"] == 1
-    assert row["total_tokens"] == 140
-    assert row["retries"] == 1
-    assert row["retry_rate"] == 1.0
-    assert row["avg_ms"] == 2000
-
-
-def test_the_budget_reports_the_month_and_the_window(client):
-    from guppi.llm.client import log_inference
-
-    log_inference("parse_items", "qwen3:8b", 2000, 100, 40)
-
-    stats = client.get("/api/stats").json()
-
-    assert stats["budget"]["month_calls"] == 1
-    assert stats["budget"]["total_calls"] == 1
-    assert stats["budget"]["total_tokens"] == 140
+    assert "entries" in legacy and "ai" in legacy
 
 
 def test_openrouter_model_endpoint_keeps_the_current_model(client, monkeypatch):
@@ -495,3 +472,15 @@ def test_the_calendar_has_its_own_nav_entry(client):
     keys = [entry["key"] for entry in client.get("/api/bootstrap").json()["nav"]]
 
     assert keys.index("nav.calendar") == keys.index("nav.today") + 1
+
+
+def test_bootstrap_nav_matches_the_rail(client):
+    nav = client.get("/api/bootstrap").json()["nav"]
+    rail = [entry["key"] for entry in nav if entry["rail"]]
+
+    assert [entry["key"] for entry in nav][:4] == ["nav.today", "nav.calendar", "nav.entries", "nav.planner"]
+    assert rail == ["nav.today", "nav.calendar", "nav.entries", "nav.planner", "nav.statistics", "nav.settings"]
+    # The five lists stay in the nav for the list switcher, but have no rail button.
+    assert {"nav.tasks", "nav.shopping", "nav.ideas", "nav.goals", "nav.wiki"} <= {
+        entry["key"] for entry in nav if not entry["rail"]
+    }

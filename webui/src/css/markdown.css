@@ -5,30 +5,30 @@
    grows with its level: h1 the widest, h3 the narrowest. This gives
    the preceding text room without tearing the paragraphs apart. */
 .markdown {
-    color: var(--text-body);
+    color: var(--ui-text);
     /* A long word wraps instead of running past the edge. */
     overflow-wrap: break-word;
 }
 
 .markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 {
-    color: var(--text);
+    color: var(--ui-text);
     margin: 0 0 var(--heading-space-bottom);
 }
 
 .markdown h1 {
-    color: var(--accent-strong);
+    color: var(--ui-accent-text);
     margin-top: var(--h1-space);
 }
 
 .markdown h2 {
-    color: var(--accent-strong);
+    color: var(--ui-accent-text);
     margin-top: var(--h2-space);
-    letter-spacing: var(--ls-label-sm);
+    letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
 }
 
 .markdown h3 {
-    color: var(--accent-strong);
+    color: var(--ui-accent-text);
     margin-top: var(--h3-space);
 }
 
@@ -36,7 +36,7 @@
    already has a "---" right before the heading, that line is enough. */
 .markdown > h2:not(:first-child) {
     padding-top: var(--h2-rule-space);
-    border-top: var(--border-w) solid var(--border-soft);
+    border-top: var(--border) solid var(--ui-line);
 }
 
 .markdown > hr + h2 {
@@ -50,18 +50,18 @@
 }
 
 .markdown p {
-    margin: var(--s2) 0;
-    color: var(--text-body);
+    margin: var(--sp-2) 0;
+    color: var(--ui-text);
     font-size: inherit;
-    line-height: var(--lh-relaxed);
+    line-height: var(--lh-body);
 }
 
 .markdown ul, .markdown ol {
-    margin: var(--s2) 0;
+    margin: var(--sp-2) 0;
     padding-left: 1.25rem;
-    color: var(--text-body);
+    color: var(--ui-text);
     font-size: inherit;
-    line-height: var(--lh-relaxed);
+    line-height: var(--lh-body);
 }
 
 .markdown ul {
@@ -85,7 +85,7 @@
 }
 
 .markdown strong {
-    color: var(--text);
+    color: var(--ui-text);
     font-weight: var(--fw-semibold);
 }
 
@@ -94,32 +94,32 @@
 }
 
 .markdown del {
-    color: var(--text-faint);
+    color: var(--ui-faint);
     text-decoration: line-through;
 }
 
 /* Text highlights: "==wichtig==" */
 .markdown mark {
-    background: var(--accent-soft);
-    color: var(--text);
+    background: var(--ui-accent-soft);
+    color: var(--ui-text);
     border-radius: .1875rem;
     padding: 0 .1875rem;
 }
 
 .markdown code {
-    color: var(--accent-300);
-    background: var(--border-soft);
-    padding: 0 var(--s1);
+    color: var(--ui-accent-text);
+    background: var(--ui-line);
+    padding: 0 var(--sp-1);
     border-radius: var(--r-sm);
     font-family: var(--mono);
-    font-size: var(--fs-base);
+    font-size: var(--fs-sm);
 }
 
 .markdown pre.md-code {
     margin: var(--gutter) 0;
     padding: var(--gutter) var(--tile-pad-x);
-    background: var(--bg);
-    border: var(--border-w) solid var(--border-soft);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line);
     border-radius: var(--r-md);
     overflow-x: auto;
 }
@@ -127,8 +127,8 @@
 .markdown pre.md-code code {
     padding: 0;
     background: none;
-    color: var(--text-body);
-    font-size: var(--fs-base);
+    color: var(--ui-text);
+    font-size: var(--fs-sm);
     line-height: var(--lh-snug);
     white-space: pre;
 }
@@ -137,8 +137,8 @@
 .markdown pre.mermaid {
     margin: var(--gutter) 0;
     padding: var(--gutter);
-    background: var(--bg);
-    border: var(--border-w) solid var(--border-soft);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line);
     border-radius: var(--r-md);
     overflow-x: auto;
     text-align: center;
@@ -150,14 +150,14 @@
 }
 
 .markdown pre.mermaid.mermaid-error {
-    color: var(--error);
+    color: var(--ui-danger);
     text-align: left;
     white-space: pre-wrap;
 }
 
 .markdown hr {
     border: 0;
-    border-top: var(--border-w) solid var(--border-soft);
+    border-top: var(--border) solid var(--ui-line);
     margin: var(--grid-gap-sm) 0;
 }
 
@@ -171,21 +171,21 @@
     max-width: 100%;
     border-radius: var(--r-md);
     display: block;
-    margin: var(--s2) 0;
+    margin: var(--sp-2) 0;
 }
 
 /* A URL has no place to break on its own (Teams links run for a whole
    line); it may break anywhere. */
 .markdown a, a.ext-link {
     overflow-wrap: anywhere;
-    color: var(--accent-strong);
+    color: var(--ui-accent-text);
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
 }
 
 .markdown a:hover, a.ext-link:hover {
-    color: var(--accent-300);
+    color: var(--ui-accent-text);
 }
 
 /* Task lists: "- [ ] something" (markdown-it-task-lists). */
@@ -194,39 +194,39 @@
     margin-left: -1.125rem;
     display: flex;
     align-items: flex-start;
-    gap: var(--s2);
+    gap: var(--sp-2);
 }
 
 .markdown li.task-list-item > input.task-list-item-checkbox {
-    margin-top: var(--s1);
-    accent-color: var(--accent-strong);
+    margin-top: var(--sp-1);
+    accent-color: var(--ui-accent-text);
     flex: 0 0 auto;
 }
 
 /* Quotes and callouts: "> [!NOTE]" */
 .markdown blockquote.md-quote {
     margin: var(--gutter) 0;
-    padding: var(--s2) var(--gutter);
-    border-left: var(--border-w-strong) solid var(--border);
-    color: var(--text-muted);
+    padding: var(--sp-2) var(--gutter);
+    border-left: var(--border-w-strong) solid var(--ui-line2);
+    color: var(--ui-muted);
 }
 
 .markdown .md-callout {
     margin: var(--gutter) 0;
     padding: var(--gutter) var(--tile-pad-x);
-    background: var(--surface-2);
-    border: var(--border-w) solid var(--border-soft);
-    border-left: var(--border-w-strong) solid var(--accent-strong);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line);
+    border-left: var(--border-w-strong) solid var(--ui-accent-text);
     border-radius: var(--r-md);
 }
 
 .markdown .md-callout-title {
-    font-size: var(--fs-sm);
+    font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
     text-transform: uppercase;
-    letter-spacing: var(--ls-label);
-    color: var(--accent-strong);
-    margin-bottom: var(--s1);
+    letter-spacing: var(--tracking-caps);
+    color: var(--ui-accent-text);
+    margin-bottom: var(--sp-1);
 }
 
 .markdown .md-callout-body > :first-child {
@@ -238,7 +238,7 @@
 }
 
 .markdown .md-callout-info {
-    border-left-color: var(--accent-strong);
+    border-left-color: var(--ui-accent-text);
 }
 
 .markdown .md-callout-tip {
@@ -250,11 +250,11 @@
 }
 
 .markdown .md-callout-warning {
-    border-left-color: var(--warning);
+    border-left-color: var(--ui-warning);
 }
 
 .markdown .md-callout-caution {
-    border-left-color: var(--error);
+    border-left-color: var(--ui-danger);
 }
 
 /* Tables */
@@ -271,17 +271,17 @@
 
 .markdown .md-table th, .markdown .md-table td {
     padding: .4375rem .625rem;
-    border-bottom: var(--border-w) solid var(--border-soft);
+    border-bottom: var(--border) solid var(--ui-line);
     text-align: left;
     vertical-align: top;
 }
 
 .markdown .md-table th {
-    color: var(--text-faint);
-    font-size: var(--fs-sm);
+    color: var(--ui-faint);
+    font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
     text-transform: uppercase;
-    letter-spacing: var(--ls-label-sm);
+    letter-spacing: var(--tracking-caps);
     white-space: nowrap;
 }
 

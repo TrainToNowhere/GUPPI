@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def assets_dir() -> Path:
-    """Static files the web UI serves — the bundled Inter font files."""
+    """Static files the web UI serves — the bundled Geist font files."""
     return PROJECT_ROOT / "guppi" / "web" / "assets"
 
 

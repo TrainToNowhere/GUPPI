@@ -1,4 +1,4 @@
-/* Dialogs: modal backdrop, item editor layout and copy menu. */
+/* Dialogs: modal backdrop, editor dialog, toasts and scope chooser. */
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -14,11 +14,11 @@
     width: min(var(--modal-width), var(--size-90));
     max-height: var(--size-90);
     overflow-y: auto;
-    background: var(--surface-2);
-    border: var(--border-w) solid var(--border);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-lg);
     padding: var(--modal-pad-y) var(--modal-pad-x);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+    box-shadow: var(--shadow-dialog);
 }
 
 .modal h2 {
@@ -41,19 +41,19 @@
 .modal-actions {
     display: flex;
     justify-content: flex-end;
-    gap: var(--s2);
+    gap: var(--sp-2);
     margin-top: var(--grid-gap-sm);
     padding-top: var(--gutter);
-    border-top: var(--border-w) solid var(--border-soft);
+    border-top: var(--border) solid var(--ui-line);
 }
 
 .toast-stack {
     position: fixed;
-    right: var(--s4);
-    bottom: var(--s4);
+    left: calc(var(--rail-w) + var(--sp-6));
+    bottom: var(--sp-6);
     display: flex;
     flex-direction: column;
-    gap: var(--s2);
+    gap: var(--sp-2);
     z-index: var(--z-toast);
 }
 
@@ -61,18 +61,19 @@
     display: flex;
     align-items: center;
     gap: .625rem;
-    background: var(--surface-2);
-    border: var(--border-w) solid var(--border);
+    background: var(--toast-bg);
+    color: var(--toast-fg);
+    border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-md);
-    padding: var(--s2) .875rem;
-    font-size: var(--fs-body);
+    padding: var(--sp-2) .875rem;
+    font-size: var(--fs-sm);
     max-width: 23.75rem;
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-dialog);
     cursor: default;
 }
 
 .toast.error {
-    border-color: var(--error-border);
+    border-color: var(--ui-danger-line);
 }
 
 .toast-action {
@@ -80,13 +81,13 @@
     flex: 0 0 auto;
     border: 0;
     background: transparent;
-    color: var(--accent-300);
+    color: var(--ui-accent-text);
     font-weight: var(--fw-medium);
-    padding: 2px var(--s1);
+    padding: 2px var(--sp-1);
 }
 
 .toast-action:hover {
-    color: var(--accent-strong);
+    color: var(--ui-accent-text);
 }
 
 .scope-modal {
@@ -97,29 +98,29 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--s1);
+    gap: var(--sp-1);
     width: 100%;
-    padding: var(--s3) var(--tile-pad-x);
+    padding: var(--sp-3) var(--tile-pad-x);
     text-align: left;
     background: var(--tile-bg);
-    border: var(--tile-border-w) solid var(--border);
+    border: var(--tile-border-w) solid var(--ui-line2);
     border-radius: var(--tile-radius);
-    color: var(--text);
+    color: var(--ui-text);
 }
 
 .scope-option:hover {
-    background: var(--hover);
-    border-color: var(--border);
+    background: var(--ui-hover);
+    border-color: var(--ui-line2);
 }
 
 .scope-option strong {
-    font-size: var(--fs-content);
+    font-size: var(--fs-base);
     font-weight: var(--fw-semibold);
 }
 
 .scope-option span {
-    color: var(--text-muted);
-    font-size: var(--fs-base);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
 }
 
 /* --- Recurrence: choose occurrence or series --- */
@@ -128,9 +129,67 @@
 }
 
 .scope-modal .scope-item-date {
-    margin-bottom: var(--s4);
+    margin-bottom: var(--sp-4);
 }
 
 .scope-modal .scope-options {
-    gap: var(--s2);
+    gap: var(--sp-2);
+}
+
+/* --- Editor dialog: header, scrolling body, footer ---
+   No transform on the dialog: the pickers inside use a fixed backdrop. */
+.editor-dialog-backdrop {
+    display: block;
+    overflow: hidden;
+}
+
+.editor-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(42.5rem, 100% - 2rem);
+    max-height: 88vh;
+    margin: 6vh auto 0;
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-dialog);
+    overflow: hidden;
+}
+
+.editor-dialog-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: .625rem .75rem .625rem var(--sp-5);
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.editor-dialog-kicker {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-right: auto;
+    color: var(--ui-accent-text);
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+.editor-dialog-body {
+    flex: 1;
+    /* Tall enough for a picker panel opened from the field grid: the panel
+       hangs inside this scrolling body and would be cut off otherwise. */
+    min-height: min(31rem, 78vh);
+    overflow: auto;
+    padding: 1.125rem var(--sp-5);
+}
+
+.editor-dialog-foot {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--sp-3) var(--sp-5);
+    border-top: var(--border) solid var(--ui-line);
 }

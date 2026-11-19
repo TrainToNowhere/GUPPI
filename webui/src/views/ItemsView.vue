@@ -6,49 +6,46 @@ import {
   loadCategories,
   openEditor,
   openGroup,
-  setBacklogPage,
   store,
   t,
   toggleCollapsed,
   updateCounts
 } from '../store'
 import {api} from '../api'
-import {badgeCount, hasTextSelection, isLinkClick, itemFacts, itemTags, itemTime} from '../format'
+import {badgeCount, hasTextSelection, isLinkClick} from '../format'
 import Icon from '../components/Icon.vue'
+import EntryRow from '../components/EntryRow.vue'
 import {useGroupDrag} from '../groupDrag'
 
-const props = defineProps({kind: {type: String, required: true}})
+// Tasks, ideas, goals and notes: the entries of one type, filed by category.
+// `status` is the segment (open, done, archived, all); the search text comes
+// from the store.
+const props = defineProps({
+  kind: {type: String, required: true},
+  status: {type: String, default: 'open'},
+})
 const items = ref([])
-const counts = ref({open: 0, today: 0, done: 0, all: 0})
-const info = computed(() => ({
-  TASK: {subtitle: 'tasks.subtitle', newKey: 'tasks.new', nav: 'nav.tasks'},
-  IDEA: {subtitle: 'ideas.subtitle', newKey: 'ideas.new', nav: 'nav.ideas'},
-  GOAL: {subtitle: 'goals.subtitle', newKey: 'goals.new', nav: 'nav.goals'},
-  NOTE: {subtitle: 'wiki.subtitle', newKey: 'wiki.new', nav: 'nav.wiki'},
-}[props.kind]))
 
-// The header badge counts the open entries in this view — the number that
-// still needs attention, not every entry ever created.
-const openCount = computed(() => counts.value.open ?? items.value.filter(item => !item.done).length)
-
-// Category groups, alphabetical, with the unsorted entries last. An entry
-// without a category is grouped under '' and labelled "Unsortiert"; a
-// category that is not on the list (an Android import) gets a group of its own
-// rather than disappearing.
+// Category groups in the order of the category list; a category that is not
+// on the list (an Android import) gets a group of its own behind them rather
+// than disappearing, and the unsorted entries come last. Newest entries first.
 const groups = computed(() => {
+  const known = store.categories
   const map = new Map()
-  for (const item of items.value) {
+  const newestFirst = [...items.value].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+  for (const item of newestFirst) {
     const key = (item.category || '').trim()
     if (!map.has(key)) map.set(key, [])
     map.get(key).push(item)
   }
-  return [...map.entries()].sort(([a], [b]) => (a === '') - (b === '') || a.localeCompare(b))
+  const rank = name => (name === '' ? 2 : known.includes(name) ? 0 : 1)
+  return [...map.entries()].sort(([a], [b]) => rank(a) - rank(b)
+      || (rank(a) === 0 ? known.indexOf(a) - known.indexOf(b) : a.localeCompare(b)))
 })
 
 // A row moves to "Unsortiert" or to a category on the list. A group of a
-// category that is not on the list (an Android import) takes no drop: the
-// backend would refuse the value, and the list must not grow behind the
-// user's back.
+// category that is not on the list takes no drop: the backend would refuse the
+// value, and the list must not grow behind the user's back.
 const drag = useGroupDrag({
   groupOf: item => (item.category || '').trim(),
   accepts: name => name === '' || store.categories.includes(name),
@@ -58,27 +55,18 @@ function groupLabel(name) {
   return name || t('taxonomy.category.none')
 }
 
-function groupCount(list) {
-  // Notes are never done, so their groups count entries rather than open ones.
-  return badgeCount(props.kind === 'NOTE' ? list.length : list.filter(item => !item.done).length)
-}
-
 async function load() {
-  const params = new URLSearchParams({type: props.kind, filter: 'open'})
+  const params = new URLSearchParams({type: props.kind, filter: props.status})
+  if (store.entryQuery) params.set('query', store.entryQuery)
   const data = await api(`/api/items?${params}`)
   items.value = data.items
-  counts.value = data.counts
-  setBacklogPage({
-    title: t(info.value.nav),
-    subtitle: t(info.value.subtitle),
-    count: openCount.value,
-  })
+  store.entryHits = data.items.length
   if (store.focusItemId) {
     // An entry jumped to must not sit in a folded group.
     const focused = items.value.find(item => item.id === store.focusItemId)
     if (focused) openGroup(props.kind, (focused.category || '').trim())
     await nextTick()
-    document.querySelector(`.linear-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
+    document.querySelector(`.entry-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
       block: 'center',
       behavior: 'smooth'
     })
@@ -87,16 +75,16 @@ async function load() {
 
 async function toggleDone(item, done) {
   await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
-  await updateCounts();
+  await updateCounts()
   await load()
 }
 
 async function open(item, event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
-  // Clicking the same row that is already open closes the editor — there is
-  // no X button, the toggle is the way out.
+  // Clicking the row that is already open closes the detail — there is no X
+  // button, the toggle is the way out.
   if (store.editor?.open && store.editor.item?.id === item.id) {
-    closeEditor();
+    closeEditor()
     return
   }
   await openEditor(item)
@@ -108,57 +96,28 @@ onMounted(() => {
   if (!store.categories.length) loadCategories().catch(() => {
   })
 })
-// The backend can change on its own — reload when it says so.
-watch(() => store.dataTick, load)
+// The backend can change on its own, the segment and the search move the list.
+watch(() => [store.dataTick, props.status, store.entryQuery], load)
 </script>
 
 <template>
-  <div class="page-fill list-page">
-    <section class="list-pane">
-      <div v-if="!items.length" class="empty">
-        <div class="empty-illust">○</div>
-        {{ t('list.empty') }}
+  <div v-if="!groups.length" class="entries-empty">{{ t('entries.empty') }}</div>
+  <template v-else>
+    <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
+         class="entry-group" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
+         @drop="drag.drop(name, $event)">
+      <div :class="{ open: !isCollapsed(kind, name) }" class="entry-group-head" @click="toggleCollapsed(kind, name)">
+        <h3>{{ groupLabel(name) }}</h3>
+        <span class="pill">{{ badgeCount(list.length) }}</span>
+        <Icon :size="15" class="entry-group-chevron" name="chevron"/>
       </div>
-      <div v-else class="category-groups">
-        <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
-             class="group-list" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
-             @drop="drag.drop(name, $event)">
-          <div :class="{ open: !isCollapsed(kind, name) }" class="group-head" @click="toggleCollapsed(kind, name)">
-            <h3>{{ groupLabel(name) }}</h3><span class="group-badge">{{ groupCount(list) }}</span>
-            <span :style="{ transform: isCollapsed(kind, name) ? '' : 'rotate(180deg)' }" class="chevron"><Icon
-                :size="18" name="chevron"/></span>
-          </div>
-          <div v-if="!isCollapsed(kind, name)" class="linear-list">
-            <div v-for="item in list" :key="item.id"
-                 :class="{ focused: store.focusItemId === item.id, selected: store.editor?.open && store.editor.item?.id === item.id, 'no-checkbox': item.type === 'NOTE' }"
-                 :data-item-id="item.id" class="linear-row" draggable="true" @click="open(item, $event)"
-                 @dragend="drag.end" @dragstart="drag.start(item, $event)">
-              <input v-if="item.type !== 'NOTE'" :aria-label="t('item.done')" :checked="item.done" class="checkbox"
-                     type="checkbox" @change="toggleDone(item, $event.target.checked)" @click.stop>
-              <div class="linear-row-body">
-                <div class="linear-row-title">
-                  <span :class="{ done: item.done }" class="row-title">{{ item.title }}</span>
-                  <span v-if="item.plan_kind" class="plan-badge">{{ t('planner.badge') }}</span>
-                  <span v-else-if="item.parent_id != null" class="plan-badge">{{ t('planner.badge.planned') }}</span>
-                  <span v-if="item.priority && item.type !== 'IDEA' && item.type !== 'NOTE'" :class="item.priority"
-                        class="priority"><span class="dot"></span>{{ t(`item.priority.${item.priority}`) }}</span>
-                </div>
-                <div v-if="itemTime(item) || itemFacts(item).length || itemTags(item)" class="linear-row-meta">
-                  <span v-if="itemTime(item)" class="linear-row-meta-item time"><Icon :size="13" name="calendar"/>{{
-                      itemTime(item)
-                    }}</span>
-                  <span v-for="fact in itemFacts(item)" :key="fact.icon" :data-tip="fact.title"
-                        class="linear-row-meta-item tip">
-                    <Icon :name="fact.icon" :size="13"/>
-                    <span v-if="fact.text">{{ fact.text }}</span>
-                  </span>
-                  <span v-if="itemTags(item)" class="linear-row-meta-item tags">{{ itemTags(item) }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  </div>
+      <template v-if="!isCollapsed(kind, name)">
+        <EntryRow v-for="item in list" :key="item.id" :archived="status === 'archived'"
+                  :checkable="item.type !== 'NOTE'" :focused="store.focusItemId === item.id" :item="item"
+                  :selected="store.editor?.open && store.editor.item?.id === item.id"
+                  @dragend="drag.end" @dragstart="drag.start(item, $event)" @open="open(item, $event)"
+                  @toggle="toggleDone(item, $event)"/>
+      </template>
+    </div>
+  </template>
 </template>

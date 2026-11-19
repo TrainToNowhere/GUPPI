@@ -20,7 +20,14 @@ def _iso(value: datetime | date | None) -> str | None:
     return value.isoformat()
 
 
-def item(item: Item) -> dict:
+def item(item: Item, raw_input: str | None = None) -> dict:
+    """One entry as JSON.
+
+    raw_input is the text of the capture the entry came from. It is passed in
+    rather than looked up here: this module never reads the database, and a
+    lookup per row would add a query to every list payload. Only the
+    single-item endpoints (get, patch) fill it; list payloads carry None.
+    """
     return {
         "id": item.id,
         "type": item.type.value,
@@ -45,6 +52,7 @@ def item(item: Item) -> dict:
         "is_milestone": bool(item.is_milestone),
         "created_at": _iso(item.created_at),
         "updated_at": _iso(item.updated_at),
+        "raw_input": raw_input,
     }
 
 
