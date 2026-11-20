@@ -539,15 +539,35 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
 
 ### Development notes
 
-- **Views** live in `webui/src/views/`: `OverviewView`, `CalendarView`, `ItemsView` (the Entries page), `PlannerView`,
-  `StatsView`, `SettingsView` (with `GuideView`), plus the dock windows `ChatPanelView` / `SearchView` and the left rail
-  `LeftSidebarView`. There are no page headers.
-- **Shell components** live in `webui/src/components/`: `FloatingDock` / `FloatingWindow` (chat and search windows),
-  `EditorDialog` (modal editor on every page except Entries, saves on Escape, backdrop click and close), `EditorPanel`
-  (the detail pane of the Entries page), `BacklogPanel`, `EntryRow`, `PlanCard` and `ToastStack`; the editor shows
-  `ItemDetail`. Leaving an entry that is being edited (another entry, another page, Escape in the Entries pane) saves it
-  first; a failed save keeps the entry open. Closing the chat window while recording stops the recording and uploads it.
-- `webui/src/store.js` holds the small reactive app store; `webui/src/api.js` is the one HTTP boundary.
+- **Views** (routed pages only) live in `webui/src/views/`: `OverviewView`, `CalendarView`, `PlannerView`, `StatsView`,
+  `SettingsView`. There are no page headers. Everything else is in `webui/src/components/` by area: `layout/`
+  (`NavRail`, `FloatingDock`, `FloatingWindow`, `ToastStack`), `windows/` (`ChatWindow`, `SearchWindow`), `chat/`
+  (`ChatPanel`, `ChatTurn`, `ContextBadge`), `search/` (`SearchPanel`), `entries/` (`EntriesPanel`, `EntryListHead`,
+  `EntryGroupList` for all five lists, `EntryRow`, `EntryDetailPane`, `EntryDialog`, `EntryDetail`), `calendar/`
+  (`ScopeChoiceDialog`), `planner/` (`PlanCard` with the rows `PlanRowStep`, `PlanRowEvent`, `PlanRowSuggestion`,
+  `PlannerToolbar`, `NewPlanDialog`, `EditBar` with `PlanEditBar` and `StepEditBar`, `TimelineHeader`), `settings/`
+  (`SettingRow`, `GuideSection`), `stats/` and `ui/` (`Icon`, selects, `ToggleSwitch`, `MarkdownContent`,
+  `ModalDialog`, `ConfirmDialog`, `EmptyState`, `LoadError`, `CommitInput`). `composables/` holds `useEntryList`
+  (loading, grouping, drag and focus reveal of `EntryGroupList`), `usePlannerState` (view and per-plan open/events
+  state), `useBarDrag` (drag and arrow keys on plan bars) and `useConfirm`.
+- Dialogs: every modal is a `ModalDialog` (backdrop, close button, focus trap, Escape). Questions that used to be
+  browser `confirm()` calls go through `useConfirm()` (`const confirm = useConfirm()`, then
+  `await confirm({title, body, confirmLabel})`); the one `ConfirmDialog` is mounted in `App.vue`.
+- The planner: `plannerApi.js` holds its requests, `ganttGeometry.js` the pure geometry of the plan card rows (tested in
+  `webui/tests/ganttGeometry.test.js` against outputs recorded from the pre-split code).
+- `EntryDialog` is the modal editor on every page except Entries (saves on Escape, backdrop click and close);
+  `EntryDetailPane` is the detail pane of the Entries page; both show `EntryDetail`. Leaving an entry that is being
+  edited (another entry, another page, Escape in the Entries pane) saves it first; a failed save keeps the entry open.
+  Closing the chat window while recording stops the recording and uploads it.
+- `webui/src/store.js` holds the small reactive app store (state, `t`, bootstrap, `setDone`); the actions around it live
+  next to it: `editor.js` (open/close/toggle the editor and its leave guard), `notify.js` (notices), `categories.js`
+  and `navigation.js` (`navigate`, `showItemIn`); `nav.js` holds the page and entry-type tables. `webui/src/api.js` is
+  the one HTTP boundary.
+- Shared helpers: `dates.js` (all local date math and formatting of API values), `storage.js` (local storage that never
+  throws), `dom.js` (click, link and key guards), `timing.js` (shared delays and limits), `markdown/` (renderer, shared
+  markdown-it config, linkify). Modules that the Node tests load (`dates.js`, `gantt.js`, `timing.js`,
+  `ganttGeometry.js`, `markdown/linkify.js`, `api.js`, `panelWidth.js`) import each other with a `.js` extension and
+  import no Vue or store; everywhere else imports have no extension.
 - **Design**: one fixed theme, `nacht-sand` ("Fundus v6"). All tokens (colours, spacing, radii, type, data palette) are
   in
   `webui/src/css/tokens.css`; the component CSS is split by area next to it (`webui/src/css/`, import order in

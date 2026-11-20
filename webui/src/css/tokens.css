@@ -38,7 +38,7 @@
    bp-window-narrow   @media (max-width: 760px)               workspace columns stack
    bp-overview-two    @container page (min-width: 580px)      overview: two columns
    bp-overview-three  @container page (min-width: 1000px)     overview: three columns, rows fill the height
-   bp-calendar-grid   1500px (CalendarView.vue, WIDE_MIN)     calendar: 35-day grid from this width, else agenda
+   bp-calendar-grid   1500px (CalendarView.vue, WIDE_MIN)     calendar: month grid from this width, else agenda
    bp-stats-kpi-four  @container page (min-width: 760px)      statistics: four key figures per row, else two
    bp-stats-two       @container page (min-width: 640px)      statistics: cards in two columns
    bp-stats-three     @container page (min-width: 1000px)     statistics: cards in three columns
@@ -89,12 +89,9 @@
     --fs-3xl: 2.125rem; /* key figures */
 
     /* --- Typography: headings ----------------------------------------
-     h1 matches the row heading of the list (what is the text heading in
-     the display window); h2 and h3 step down one level each. Every
+     h1 is the largest heading; h2 and h3 step down one level each. Every
      component uses these variables — own font-size values for h1/h2/h3
      are therefore unnecessary. */
-    --h-xl: 1.8rem;
-    --h0-size: 1.6rem;
     --h1-size: 1.4rem;
     --h2-size: 1.2rem;
     --h3-size: 1rem;
@@ -172,7 +169,6 @@
     --ui-line: rgba(27, 36, 53, .08);
     --ui-line2: rgba(27, 36, 53, .15);
     --ui-text: #1e2633;
-    --panel-text: #1e2633;
     --ui-muted: #5d6470;
     --ui-faint: #80858e;
     --ui-bar: #d6cebf;
@@ -190,16 +186,13 @@
     --ui-danger-line: color-mix(in oklab, var(--ui-danger) 25%, transparent);
     --ui-danger-border: color-mix(in oklab, var(--ui-danger) 35%, transparent);
     --ui-danger-chat: color-mix(in oklab, var(--ui-danger) 14%, var(--ui-panel)); /* error bubble */
-    --ui-danger-deep: color-mix(in srgb, var(--ui-danger) 8%, var(--ui-panel)); /* overdue tile */
 
     /* Amber = warning / medium, green = success (tile hues) */
     --ui-warning: oklch(var(--tile-lc) var(--hue-medium));
     --ui-warning-soft: oklch(var(--tile-lc) var(--hue-medium) / var(--tile-soft-a));
-    --ui-success: oklch(var(--tile-lc) var(--hue-low));
 
     /* Dimmed window behind dialogs; badge on the accent surface */
     --backdrop: color-mix(in srgb, var(--ui-bg) 66%, transparent);
-    --on-accent-chip: color-mix(in srgb, var(--ui-text) 30%, transparent);
 
     /* --- Colors: elements directly on the dark window background --- */
     --bg-text: #e4e8ef;
@@ -262,8 +255,6 @@
     --data-9: oklch(var(--tile-lc) 320); /* dark violet */
     --data-10: oklch(var(--tile-lc) 335); /* dark pink */
     --data-11: oklch(var(--tile-lc) 55); /* light orange */
-    --border-appointment: var(--data-10);
-    --border-todo: var(--data-11);
 
     /* --- Colors: type dots in the lists --- */
     --type-task: oklch(var(--tile-lc) var(--hue-due));
@@ -285,15 +276,8 @@
     --app-glow: oklch(0.38 0.045 55 / .28); /* warm glow top right */
 
     /* --- Grid: size scale --------------------------------------------
-     All widths and heights follow the same scheme: 5 % to 90 %.
-     A tile takes one step, a column another — so the tiles in
-     stats, settings, chat and search look the same. */
-    --size-05: 5%;
-    --size-10: 10%;
-    --size-15: 15%;
-    --size-25: 25%;
-    --size-30: 30%;
-    --size-50: 50%;
+     Only the 90 % step is used: the maximum width and height of a modal
+     or a chat bubble within its container. */
     --size-90: 90%;
 
     /* --- Grid: app proportions -------------------------------------
@@ -301,8 +285,7 @@
      values only where a surface needs a minimum width. */
     --grid-gap-xs: var(--sp-2); /* gap between two values */
     --grid-gap-sm: var(--sp-4); /* gap within a row */
-    --grid-gap: var(--sp-6); /* gap between the columns */
-    --list: 25rem; /* entries panel on the left (draggable) */
+    --entries-w: 25rem; /* entries panel on the left (draggable) */
 
     /* --- Grid: surface padding ------------------------------ */
     --content-pad-x: 1.75rem;
@@ -310,14 +293,11 @@
     --content-pad-bottom: calc(var(--fab) + 2 * var(--sp-6)); /* the dock never covers the last row */
     --toolbar-h: var(--ctl-lg); /* page toolbar on the window background (calendar, planner, statistics) */
     --edge-y: var(--toolbar-h); /* free strip above and below the workspace, as high as a page toolbar (no top strip on toolbar pages) */
-    --header-pad-y: 1.125rem;
-    --header-pad-bottom: 1rem;
     --gutter: var(--sp-3); /* compact spacing within a surface */
     --row-pad-y: var(--sp-4); /* vertical padding of a list row */
-    --row-pad-y-compact: var(--sp-2); /* vertical padding of a row in a tile */
 
     /* --- Tiles: the shared toolkit -------------------------------
-     Every tile reads surface, border, radius, padding, header and grid
+     Every tile reads surface, border, radius, padding and title
      from these variables. Variants only override variables, never the
      properties themselves. This keeps a tile fully controllable. */
     --tile-bg: var(--ui-panel);
@@ -328,24 +308,10 @@
     --tile-pad-x: var(--sp-6);
     --tile-pad-y: var(--sp-4);
     --tile-gap: var(--sp-4); /* gap between two tiles */
-    --tile-compact-pad-y: var(--sp-3);
 
-    /* The header of a tile: same spacing, same rule, same title. */
-    --tile-head-pad-x: var(--sp-4);
-    --tile-head-pad-y: var(--sp-4);
-    --tile-head-pad-bottom: var(--sp-3);
-    --tile-head-gap: var(--sp-2);
-    --tile-head-rule-w: var(--border);
-    --tile-head-rule-color: var(--ui-line);
+    /* The title of a tile. */
     --tile-title-size: var(--fs-md);
     --tile-title-weight: var(--fw-semibold);
-    --tile-title-color: var(--ui-text);
-
-    /* The tile grid: 20 columns of 5 % each, matching the size scale.
-     A tile occupies a number of columns via --tile-span. */
-    --tile-cols: 20;
-    --tile-span: var(--tile-cols);
-    --tile-align: stretch;
 
     /* Tiles that carry the window (page, editor, chat, search):
      own background, larger radius, shadow. */
@@ -356,7 +322,6 @@
     --modal-width: 75rem;
     --modal-pad-x: 1.75rem;
     --modal-pad-y: 1.5rem;
-    --panel-pad: var(--sp-4);
 
     /* --- Planner: the plan cards ------------------------------------------
        One column of --gantt-left (sticky, the names) and the timeline; every

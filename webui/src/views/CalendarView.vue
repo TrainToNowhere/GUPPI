@@ -1,10 +1,16 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {notify, openEditor, store, t, updateCounts} from '../store'
+import {store, t, updateCounts} from '../store'
+import {notify} from '../notify'
+import {openEditor} from '../editor'
 import {api} from '../api'
-import {appointmentTimeParts, dateTime, hasTextSelection, isLinkClick, locale, localIso, weekdayShort} from '../format'
+import {appointmentTimeParts, dateTime, locale, weekdayShort} from '../format'
+import {hasTextSelection, isLinkClick} from '../dom'
+import {addDays, daysBetween, startOfDay, toIsoLocal} from '../dates'
 import {coveredDays} from '../gantt'
-import Icon from '../components/Icon.vue'
+import {ICON_SIZE} from '../icons'
+import Icon from '../components/ui/Icon.vue'
+import ScopeChoiceDialog from '../components/calendar/ScopeChoiceDialog.vue'
 
 // The calendar page, straight on the page background. From WIDE_MIN pixels it
 // is a month grid: one card per day of the anchor's month, under the weekday
@@ -20,16 +26,8 @@ const root = ref(null)
 const wide = ref(true)
 let observer = null
 
-function midnight(value) {
-  return new Date(value.getFullYear(), value.getMonth(), value.getDate())
-}
-
-function addDays(date, days) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
-}
-
-const todayStart = ref(midnight(new Date()))
-const anchor = computed(() => (store.calAnchor ? midnight(store.calAnchor) : todayStart.value))
+const todayStart = ref(startOfDay(new Date()))
+const anchor = computed(() => (store.calAnchor ? startOfDay(store.calAnchor) : todayStart.value))
 const first = computed(() => (wide.value
     ? new Date(anchor.value.getFullYear(), anchor.value.getMonth(), 1)
     : anchor.value))
@@ -53,7 +51,7 @@ const days = computed(() => {
   }
   return Array.from({length: length.value}, (_, index) => {
     const date = addDays(first.value, index)
-    const offset = Math.round((date - todayStart.value) / 86400000)
+    const offset = daysBetween(todayStart.value, date)
     const weekend = date.getDay() === 0 || date.getDay() === 6
     const events = (buckets.get(date.toDateString()) || []).slice().sort((a, b) => {
       if (Boolean(a.all_day) !== Boolean(b.all_day)) return a.all_day ? -1 : 1
@@ -97,7 +95,7 @@ async function load() {
   const end = addDays(start, length.value)
   let data
   try {
-    data = await api(`/api/appointments?start=${encodeURIComponent(localIso(start))}&end=${encodeURIComponent(localIso(end))}`)
+    data = await api(`/api/appointments?start=${encodeURIComponent(toIsoLocal(start))}&end=${encodeURIComponent(toIsoLocal(end))}`)
   } catch (error) {
     if (mine === latest) notify(error.message, 'error')
     return
@@ -193,7 +191,7 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect())
 // The backend can change on its own — reload when it says so.
 watch(() => store.dataTick, () => {
-  todayStart.value = midnight(new Date())
+  todayStart.value = startOfDay(new Date())
   load()
 })
 // The range is the grid or agenda start and its length.
@@ -201,16 +199,16 @@ watch(() => `${first.value.getTime()}:${length.value}`, load)
 </script>
 
 <template>
-  <div ref="root" :class="wide ? 'cal--grid' : 'cal--agenda'" class="calendar-page">
+  <div ref="root" :class="wide ? 'cal--grid' : 'cal--agenda'" class="cal-page">
     <div class="cal-toolbar on-bg">
       <span class="cal-label">{{ monthLabel }}</span>
       <button :aria-label="t('calendar.previous')" :data-tip="t('calendar.previous')"
               class="icon-btn icon-btn--toolbar tip" type="button" @click="shift(-1)">
-        <Icon :size="18" name="chevronLeft"/>
+        <Icon :size="ICON_SIZE.toolbar" name="chevronLeft"/>
       </button>
       <button :aria-label="t('calendar.next')" :data-tip="t('calendar.next')"
               class="icon-btn icon-btn--toolbar tip" type="button" @click="shift(1)">
-        <Icon :size="18" name="chevronRight"/>
+        <Icon :size="ICON_SIZE.toolbar" name="chevronRight"/>
       </button>
       <button class="btn outlined" type="button" @click="goToday">{{ t('month.this') }}</button>
     </div>
@@ -235,12 +233,12 @@ watch(() => `${first.value.getTime()}:${length.value}`, load)
               </span>
               <span class="cal-title">{{ item.title }}</span>
               <span v-if="item.recurrence" class="cal-recurs">
-                <Icon :size="12" name="refresh"/>
+                <Icon :size="ICON_SIZE.badge" name="refresh"/>
               </span>
               <button :aria-label="t('appointments.delete')" :data-tip="t('appointments.delete')"
                       class="icon-btn icon-btn--row cal-delete tip tip--right" type="button"
                       @click.stop="requestDelete(item)">
-                <Icon :size="14" name="x"/>
+                <Icon :size="ICON_SIZE.toolbar" name="x"/>
               </button>
             </div>
             <span v-if="!day.events.length" class="cal-empty">{{ wide ? '—' : t('calendar.empty') }}</span>
@@ -249,30 +247,6 @@ watch(() => `${first.value.getTime()}:${length.value}`, load)
       </div>
     </div>
 
-    <div v-if="scopeChoice" class="modal-backdrop" @click.self="scopeChoice = null">
-      <div class="modal scope-modal">
-        <button :data-tip="t('action.close')" class="icon-btn modal-close tip tip--right" @click="scopeChoice = null">
-          <Icon :size="20" name="x"/>
-        </button>
-        <h2>{{
-            t(scopeChoice.action === 'edit' ? 'recurrence.scope.edit_title' : 'recurrence.scope.delete_title')
-          }}</h2>
-        <div class="muted scope-item-title">{{ scopeChoice.item.title }}</div>
-        <div class="faint scope-item-date">{{ dateTime(scopeChoice.item.due_at) }}</div>
-        <div class="setting scope-options">
-          <button class="scope-option" @click="chooseScope('occurrence')">
-            <strong>{{ t('recurrence.scope.occurrence') }}</strong>
-            <span>{{ dateTime(scopeChoice.item.due_at) }}</span>
-          </button>
-          <button class="scope-option" @click="chooseScope('series')">
-            <strong>{{ t('recurrence.scope.series') }}</strong>
-            <span>{{ t('recurrence.scope.series_hint') }}</span>
-          </button>
-        </div>
-        <div class="modal-actions">
-          <button class="btn secondary" @click="scopeChoice = null">{{ t('action.cancel') }}</button>
-        </div>
-      </div>
-    </div>
+    <ScopeChoiceDialog v-if="scopeChoice" :choice="scopeChoice" @choose="chooseScope" @close="scopeChoice = null"/>
   </div>
 </template>

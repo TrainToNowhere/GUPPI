@@ -2,11 +2,13 @@
 import {computed} from 'vue'
 import {t} from '../../store'
 import {dateTimeShort} from '../../format'
-import {bucketLabels, cost, costPrecise, num, seconds} from '../../stats-format'
-import Icon from '../Icon.vue'
+import {cost, costPrecise, num, seconds} from '../../statsFormat'
+import {ICON_SIZE} from '../../icons'
+import {useBucketChart} from '../../composables/useBucketChart'
+import Icon from '../ui/Icon.vue'
 import StatCard from './StatCard.vue'
 import StatKpi from './StatKpi.vue'
-import BarAxis from './BarAxis.vue'
+import StatBarChart from './StatBarChart.vue'
 
 // Tab "KI-Nutzung": what the models did and cost in the period. Costs are the
 // exact `cost_usd` of OpenRouter or unknown (a dash); nothing is estimated.
@@ -17,21 +19,18 @@ const props = defineProps({
 })
 const emit = defineEmits(['refresh-credits'])
 
-const DATA_COLOURS = 11
+const DATA_COLORS = 11
 
 const kpis = computed(() => props.ai.kpis)
 const credits = computed(() => props.ai.credits)
 const tokens = computed(() => kpis.value.prompt_tokens + kpis.value.output_tokens)
 const perCall = computed(() => (kpis.value.calls ? tokens.value / kpis.value.calls : null))
 const hasCalls = computed(() => kpis.value.calls > 0)
-const buckets = computed(() => props.ai.buckets)
-const labels = computed(() => bucketLabels(buckets.value, props.period))
-const grid = computed(() => ({'--buckets': buckets.value.length}))
-const dense = computed(() => buckets.value.length > 20)
+const {buckets, labels, grid, dense} = useBucketChart(props, 'ai')
 
-// A model keeps its colour across the legend, the bars and the table.
-const colours = computed(() => Object.fromEntries(
-    props.ai.models.map((row, index) => [row.model, `var(--data-${(index % DATA_COLOURS) + 1})`])))
+// A model keeps its color across the legend, the bars and the table.
+const colors = computed(() => Object.fromEntries(
+    props.ai.models.map((row, index) => [row.model, `var(--data-${(index % DATA_COLORS) + 1})`])))
 const bars = computed(() => {
   const totals = buckets.value.map((b) => Object.values(b.by_model).reduce((sum, n) => sum + n, 0))
   const peak = Math.max(1, ...totals)
@@ -83,8 +82,8 @@ function featureLabel(feature) {
   return text === key ? feature : text
 }
 
-function featureColour(index) {
-  return `var(--data-${(index % DATA_COLOURS) + 1})`
+function featureColor(index) {
+  return `var(--data-${(index % DATA_COLORS) + 1})`
 }
 
 // The balance lives in the line below the cost; without a key the line keeps
@@ -110,7 +109,7 @@ function creditsText() {
                 :data-tip="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
                 :disabled="creditsBusy" class="icon-btn icon-btn--row stat-kpi-action tip tip--left" type="button"
                 @click="emit('refresh-credits')">
-          <Icon :class="{'stat-spin': creditsBusy}" :size="14" name="refresh"/>
+          <Icon :class="{'stat-spin': creditsBusy}" :size="ICON_SIZE.button" name="refresh"/>
         </button>
       </template>
     </StatKpi>
@@ -129,21 +128,18 @@ function creditsText() {
               icon="stats" wide>
       <template #head>
         <span v-for="row in props.ai.models" :key="row.model" class="stat-legend">
-          <i :style="{background: colours[row.model]}" class="stat-swatch"/>{{ row.model }}
+          <i :style="{background: colors[row.model]}" class="stat-swatch"/>{{ row.model }}
         </span>
       </template>
-      <div class="stat-chart">
-        <div :class="{'stat-bars--dense': dense}" :style="grid" class="stat-bars stat-bars--ai">
-          <div v-for="bar in bars" :key="bar.key" :title="bar.tip" class="stat-bar-single">
-            <span class="stat-bar-value">{{ !dense && bar.total ? num(bar.total) : '' }}</span>
-            <div :style="{'--p': bar.height}" class="stat-stack">
-              <i v-for="part in bar.parts" :key="part.model"
-                 :style="{flex: `${part.calls} 0 0`, background: colours[part.model]}"/>
-            </div>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="ai">
+        <div v-for="bar in bars" :key="bar.key" :data-tip="bar.tip" class="stat-bar-single tip">
+          <span class="stat-bar-value">{{ !dense && bar.total ? num(bar.total) : '' }}</span>
+          <div :style="{'--p': bar.height}" class="stat-stack">
+            <i v-for="part in bar.parts" :key="part.model"
+               :style="{flex: `${part.calls} 0 0`, background: colors[part.model]}"/>
           </div>
         </div>
-        <BarAxis :class="{'stat-bars--dense': dense}" :labels="labels" :style="grid"/>
-      </div>
+      </StatBarChart>
     </StatCard>
 
     <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.features')" class="stat-card--fixed"
@@ -151,11 +147,11 @@ function creditsText() {
       <div class="stat-body stat-body--scroll">
         <div class="stat-split">
           <i v-for="(row, index) in props.ai.features" :key="row.feature"
-             :style="{flex: `${row.calls} 0 0`, background: featureColour(index)}"
-             :title="featureLabel(row.feature)" class="stat-split-part"/>
+             :style="{flex: `${row.calls} 0 0`, background: featureColor(index)}"
+             :data-tip="featureLabel(row.feature)" class="stat-split-part tip"/>
         </div>
         <div v-for="(row, index) in props.ai.features" :key="row.feature" class="stat-feature">
-          <span class="stat-name"><i :style="{background: featureColour(index)}"
+          <span class="stat-name"><i :style="{background: featureColor(index)}"
                                      class="stat-dot"/>{{ featureLabel(row.feature) }}</span>
           <span class="stat-muted stat-num">{{ num(row.calls) }}</span>
           <span class="stat-strong stat-num stat-feature-cost">{{ cost(row.cost) }}</span>
@@ -168,7 +164,7 @@ function creditsText() {
         <div :style="callGrid" class="stat-bars stat-bars--ai stat-bars--calls">
           <div v-for="bar in callBars" :key="bar.key" :data-tip="bar.tip" class="stat-bar-single tip">
             <div :style="{'--p': bar.height}" class="stat-stack">
-              <i :style="{flex: '1 0 0', background: colours[bar.model]}"/>
+              <i :style="{flex: '1 0 0', background: colors[bar.model]}"/>
             </div>
           </div>
         </div>
@@ -176,21 +172,18 @@ function creditsText() {
     </StatCard>
 
     <StatCard :empty="hasCosts ? '' : t('stats.empty.cost')" :title="t('stats.ai.cost_by_period')" icon="stats">
-      <div class="stat-chart">
-        <div :class="{'stat-bars--dense': dense}" :style="grid" class="stat-bars stat-bars--ai">
-          <div v-for="bar in costBars" :key="bar.key" :title="bar.tip" class="stat-bar-single">
-            <span class="stat-bar-value">{{ !dense && bar.total ? cost(bar.total) : '' }}</span>
-            <div :style="{'--p': bar.height}" class="stat-stack">
-              <i v-for="part in bar.parts" :key="part.model"
-                 :style="{flex: `${part.cost} 0 0`, background: colours[part.model]}"/>
-            </div>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="ai">
+        <div v-for="bar in costBars" :key="bar.key" :data-tip="bar.tip" class="stat-bar-single tip">
+          <span class="stat-bar-value">{{ !dense && bar.total ? cost(bar.total) : '' }}</span>
+          <div :style="{'--p': bar.height}" class="stat-stack">
+            <i v-for="part in bar.parts" :key="part.model"
+               :style="{flex: `${part.cost} 0 0`, background: colors[part.model]}"/>
           </div>
         </div>
-        <BarAxis :class="{'stat-bars--dense': dense}" :labels="labels" :style="grid"/>
-      </div>
+      </StatBarChart>
     </StatCard>
 
-    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.models')" icon="backlog" wide>
+    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.models')" icon="entries" wide>
       <div class="stat-scroll-x">
         <div class="stat-table stat-table--models">
           <span class="stat-th">{{ t('stats.ai.models.model') }}</span>
@@ -201,7 +194,7 @@ function creditsText() {
           <span class="stat-th stat-num">{{ t('stats.ai.models.cost') }}</span>
           <span class="stat-th">{{ t('stats.ai.models.share') }}</span>
           <template v-for="row in props.ai.models" :key="row.model">
-            <span class="stat-td stat-name"><i :style="{background: colours[row.model]}" class="stat-dot"/><span
+            <span class="stat-td stat-name"><i :style="{background: colors[row.model]}" class="stat-dot"/><span
                 class="stat-ellipsis">{{ row.model }}</span></span>
             <span class="stat-td stat-num">{{ num(row.calls) }}</span>
             <span class="stat-td stat-num stat-muted">{{ num(row.prompt_tokens) }}</span>
@@ -210,7 +203,7 @@ function creditsText() {
             <span class="stat-td stat-num stat-strong">{{ cost(row.cost) }}</span>
             <span class="stat-td stat-share">
               <span class="stat-share-track"><i
-                  :style="{width: `${row.share * 100}%`, background: colours[row.model]}"/></span>
+                  :style="{width: `${row.share * 100}%`, background: colors[row.model]}"/></span>
               <span class="stat-muted stat-share-value">{{ num(row.share * 100) }} %</span>
             </span>
           </template>
@@ -225,7 +218,7 @@ function creditsText() {
           <span class="stat-recent-text">
             <span class="stat-ellipsis">{{ featureLabel(row.feature) }}</span>
             <span class="stat-muted stat-ellipsis">
-              <i :style="{background: colours[row.model]}" class="stat-dot"/>{{
+              <i :style="{background: colors[row.model]}" class="stat-dot"/>{{
                 row.model
               }} · {{ t('stats.ai.recent.tokens', {count: num(row.tokens)}) }}
             </span>

@@ -1,7 +1,7 @@
 /* Statistics page: toolbar on the window background, key figures, cards with
    plain HTML/CSS bar charts, tables, the activity heat map and the lists. The
    page is a bare page (no page header); its container is "page". */
-.stats-page {
+.stat-page {
     height: 100%;
     min-height: 0;
     min-width: 0;
@@ -383,38 +383,38 @@
     min-width: 2px;
 }
 
-/* Entry types keep their colour everywhere (--type-*). */
+/* Entry types keep their color everywhere (--type-*). */
 .stat-type--TASK {
-    --type-colour: var(--type-task);
+    --type-color: var(--type-task);
 }
 
 .stat-type--APPOINTMENT {
-    --type-colour: var(--type-appointment);
+    --type-color: var(--type-appointment);
 }
 
 .stat-type--SHOPPING_ITEM {
-    --type-colour: var(--type-shopping);
+    --type-color: var(--type-shopping);
 }
 
 .stat-type--IDEA {
-    --type-colour: var(--type-idea);
+    --type-color: var(--type-idea);
 }
 
 .stat-type--GOAL {
-    --type-colour: var(--type-goal);
+    --type-color: var(--type-goal);
 }
 
 .stat-type--NOTE {
-    --type-colour: var(--type-note);
+    --type-color: var(--type-note);
 }
 
 .stat-split-part[class*='stat-type--'],
 .stat-dot[class*='stat-type--'] {
-    background: var(--type-colour);
+    background: var(--type-color);
 }
 
 .stat-log-icon[class*='stat-type--'] {
-    color: var(--type-colour);
+    color: var(--type-color);
 }
 
 /* --- Tables (grid, no <table>) ----------------------------------------------------- */

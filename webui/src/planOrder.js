@@ -14,15 +14,15 @@
 // row {kind: 'more', key: 'more', id: null, depth: 1, count}. It occupies one
 // row of the card.
 
-export const MAX_APPOINTMENT_ROWS = 30
+const MAX_APPOINTMENT_ROWS = 30
 
-export function orderSuggestions(suggestions) {
+function orderSuggestions(suggestions) {
     return [...(suggestions || [])]
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
         .map(item => ({kind: 'suggestion', key: `s-${item.id}`, id: item.id, depth: 1, item}))
 }
 
-export function orderAppointments(appointments) {
+function orderAppointments(appointments) {
     const all = appointments || []
     const rows = all.slice(0, MAX_APPOINTMENT_ROWS)
         .map(item => ({kind: 'appointment', key: `a-${item.id}-${item.start_at}`, id: item.id, depth: 1, item}))

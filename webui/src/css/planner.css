@@ -33,16 +33,12 @@
     white-space: nowrap;
 }
 
-.planner-empty-action {
-    margin-top: var(--sp-4);
-}
-
 /* --- Body: the entries panel left, the cards (and the edit bar) right ------ */
 .planner-body {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: var(--list) minmax(0, 1fr);
+    grid-template-columns: var(--entries-w) minmax(0, 1fr);
     gap: var(--tile-gap);
 }
 
@@ -88,7 +84,7 @@
 }
 
 /* --- Edit bar: the plan or the selected step ------------------------------- */
-.edit-bar {
+.plan-bar {
     flex: none;
     display: flex;
     align-items: flex-end;
@@ -104,39 +100,39 @@
     color: var(--ui-text);
 }
 
-.edit-field {
+.plan-bar-field {
     flex: 0 0 11rem;
 }
 
-.edit-field--grow {
+.plan-bar-field--grow {
     flex: 1 1 14rem;
 }
 
-.edit-field--narrow {
+.plan-bar-field--narrow {
     flex-basis: 7.5rem;
 }
 
-.edit-actions {
+.plan-bar-actions {
     margin-left: auto;
     display: flex;
     align-items: center;
     gap: var(--sp-2);
 }
 
-.edit-actions .btn {
+.plan-bar-actions .btn {
     white-space: nowrap;
 }
 
 /* --- New plan dialog ------------------------------------------------------ */
-.planner-modal {
+.plan-dialog {
     width: min(32rem, var(--size-90));
 }
 
-.planner-field {
+.plan-dialog-field {
     margin-bottom: var(--sp-3);
 }
 
-.planner-field-row {
+.plan-dialog-field-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--sp-3);

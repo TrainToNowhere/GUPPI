@@ -1,8 +1,8 @@
 /* Calendar page: a toolbar on the page background and day cards. From 1500px
-   (bp-calendar-grid) the cards form a grid of 35 days in seven columns; below
+   (bp-calendar-grid) the cards form a month grid in seven columns; below
    that they are the rows of a 14-day agenda. CalendarView.vue switches with
    .cal--grid / .cal--agenda. */
-.calendar-page {
+.cal-page {
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);

@@ -1,12 +1,16 @@
 <script setup>
 import {computed} from 'vue'
-import {openEditor, t} from '../../store'
+import {t} from '../../store'
+import {openEditor} from '../../editor'
+import {typeIcon} from '../../nav'
 import {dateTimeShort} from '../../format'
-import {bucketLabels, change, days, num} from '../../stats-format'
-import Icon from '../Icon.vue'
+import {change, days, num} from '../../statsFormat'
+import {ICON_SIZE} from '../../icons'
+import {useBucketChart} from '../../composables/useBucketChart'
+import Icon from '../ui/Icon.vue'
 import StatCard from './StatCard.vue'
 import StatKpi from './StatKpi.vue'
-import BarAxis from './BarAxis.vue'
+import StatBarChart from './StatBarChart.vue'
 import ActivityHeatmap from './ActivityHeatmap.vue'
 
 // Tab "Einträge": what the user did with their entries in the period.
@@ -15,21 +19,10 @@ const props = defineProps({
   period: {type: String, required: true},
 })
 
-const TYPE_ICONS = {
-  TASK: 'tasks',
-  NOTE: 'wiki',
-  IDEA: 'ideas',
-  GOAL: 'goals',
-  APPOINTMENT: 'appointments',
-  SHOPPING_ITEM: 'shopping',
-}
 const LOG_KINDS = ['changed', 'sync_mail', 'sync_ics', 'sync_atlassian']
 
 const kpis = computed(() => props.entries.kpis)
-const buckets = computed(() => props.entries.buckets)
-const labels = computed(() => bucketLabels(buckets.value, props.period))
-const grid = computed(() => ({'--buckets': buckets.value.length}))
-const dense = computed(() => buckets.value.length > 20)
+const {buckets, labels, grid, dense} = useBucketChart(props, 'entries')
 
 const createdSub = computed(() => {
   if (props.period === 'year') return t('stats.entries.created.year')
@@ -42,7 +35,6 @@ const hasData = computed(() => props.entries.types.some((row) => row.total > 0)
 const peakFlow = computed(() => Math.max(1, ...buckets.value.flatMap((b) => [b.created, b.closed])))
 const peakOverdue = computed(() => Math.max(1, ...buckets.value.map((b) => b.overdue)))
 const hasOverdue = computed(() => buckets.value.some((b) => b.overdue > 0))
-const typeTotal = computed(() => props.entries.types.reduce((sum, row) => sum + row.total, 0))
 const typeRows = computed(() => props.entries.types.filter((row) => row.total > 0))
 const hasHeat = computed(() => props.entries.heatmap.some((day) => day.count > 0))
 
@@ -77,43 +69,38 @@ function repeatsLabel(row) {
             t('stats.entries.flow.closed')
           }}</span>
       </template>
-      <div class="stat-chart">
-        <div :class="{'stat-bars--dense': dense}" :style="grid" class="stat-bars stat-bars--flow">
-          <div v-for="bucket in buckets" :key="bucket.start" class="stat-bar-pair">
-            <i :style="{'--p': bucket.created / peakFlow}"
-               :title="t('stats.entries.flow.created.tip', {count: bucket.created})"
-               class="stat-bar stat-bar--created"/>
-            <i :style="{'--p': bucket.closed / peakFlow}"
-               :title="t('stats.entries.flow.closed.tip', {count: bucket.closed})"
-               class="stat-bar stat-bar--closed"/>
-          </div>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="flow">
+        <div v-for="bucket in buckets" :key="bucket.start" class="stat-bar-pair">
+          <i :style="{'--p': bucket.created / peakFlow}"
+             :data-tip="t('stats.entries.flow.created.tip', {count: bucket.created})"
+             class="stat-bar stat-bar--created tip"/>
+          <i :style="{'--p': bucket.closed / peakFlow}"
+             :data-tip="t('stats.entries.flow.closed.tip', {count: bucket.closed})"
+             class="stat-bar stat-bar--closed tip"/>
         </div>
-        <BarAxis :class="{'stat-bars--dense': dense}" :labels="labels" :style="grid"/>
-      </div>
+      </StatBarChart>
     </StatCard>
 
     <StatCard :empty="hasOverdue ? '' : t('stats.empty.overdue')" :title="t('stats.entries.overdue.trend')" danger
               icon="warning">
-      <div class="stat-chart">
-        <div :class="{'stat-bars--dense': dense}" :style="grid" class="stat-bars stat-bars--overdue">
-          <div v-for="(bucket, index) in buckets" :key="bucket.start" class="stat-bar-single">
-            <span :class="{'stat-bar-value--danger': index === buckets.length - 1}" class="stat-bar-value">
-              {{ !dense || index === buckets.length - 1 ? bucket.overdue : '' }}
-            </span>
-            <i :class="{'stat-bar--danger': index === buckets.length - 1}"
-               :style="{'--p': bucket.overdue / peakOverdue}"
-               :title="t('stats.entries.overdue.tip', {count: bucket.overdue})" class="stat-bar stat-bar--overdue"/>
-          </div>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="overdue">
+        <div v-for="(bucket, index) in buckets" :key="bucket.start" class="stat-bar-single">
+          <span :class="{'stat-bar-value--danger': index === buckets.length - 1}" class="stat-bar-value">
+            {{ !dense || index === buckets.length - 1 ? bucket.overdue : '' }}
+          </span>
+          <i :class="{'stat-bar--danger': index === buckets.length - 1}"
+             :style="{'--p': bucket.overdue / peakOverdue}"
+             :data-tip="t('stats.entries.overdue.tip', {count: bucket.overdue})"
+             class="stat-bar stat-bar--overdue tip"/>
         </div>
-        <BarAxis :class="{'stat-bars--dense': dense}" :labels="labels" :style="grid"/>
-      </div>
+      </StatBarChart>
     </StatCard>
 
-    <StatCard :empty="typeRows.length ? '' : t('stats.empty.types')" :title="t('stats.entries.types')" icon="backlog">
+    <StatCard :empty="typeRows.length ? '' : t('stats.empty.types')" :title="t('stats.entries.types')" icon="entries">
       <div class="stat-body">
         <div class="stat-split">
           <i v-for="row in typeRows" :key="row.type" :class="`stat-type--${row.type}`" :style="{flex: `${row.total} 0 0`}"
-             :title="typeLabel(row.type)" class="stat-split-part"/>
+             :data-tip="typeLabel(row.type)" class="stat-split-part tip"/>
         </div>
         <div class="stat-table stat-table--types">
           <span class="stat-th">{{ t('stats.entries.types.type') }}</span>
@@ -143,7 +130,7 @@ function repeatsLabel(row) {
                    class="stat-row stat-row--log" @click="row.item_id && openEditor({id: row.item_id})">
           <span class="stat-time">{{ dateTimeShort(row.at) }}</span>
           <span :class="row.type ? `stat-type--${row.type}` : ''" class="stat-log-icon">
-            <Icon :name="TYPE_ICONS[row.type] || 'history'" :size="14"/>
+            <Icon :name="typeIcon(row.type, 'history')" :size="ICON_SIZE.row"/>
           </span>
           <span class="stat-ellipsis">
             <template v-if="repeatsLabel(row)"><strong>{{ row.title }}</strong></template>

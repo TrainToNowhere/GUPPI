@@ -1,0 +1,134 @@
+<script setup>
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
+import {store, t} from '../../store'
+import {openEditor} from '../../editor'
+import {api} from '../../api'
+import {SEARCH_DELAY_MS} from '../../timing'
+import {appointmentSpan, itemMeta} from '../../format'
+import {hasTextSelection, isLinkClick} from '../../dom'
+import {ICON_SIZE} from '../../icons'
+import Icon from '../ui/Icon.vue'
+import EmptyState from '../ui/EmptyState.vue'
+
+const query = ref('')
+const results = ref([])
+const loading = ref(false)
+const inputEl = ref(null)
+// The archive is hidden everywhere else, so it has to be reachable here.
+const filter = ref('open')
+let timer = null
+let requestId = 0
+
+// The status filter as icons: an empty box, a ticked box
+// and the archive. The label is the tooltip.
+const filters = [
+  {key: 'open', label: 'search.filter.open', icon: 'checkbox'},
+  {key: 'done', label: 'search.filter.done', icon: 'checkboxChecked'},
+  {key: 'archived', label: 'search.filter.archived', icon: 'archive'},
+]
+
+const typeOrder = ['APPOINTMENT', 'TASK', 'SHOPPING_ITEM', 'IDEA', 'GOAL', 'NOTE']
+const groups = computed(() => typeOrder
+    .map(type => ({type, items: results.value.filter(item => item.type === type)}))
+    .filter(group => group.items.length))
+const total = computed(() => results.value.length)
+
+async function runSearch() {
+  const needle = query.value.trim()
+  const current = ++requestId
+  clearTimeout(timer)
+  if (!needle) {
+    results.value = []
+    loading.value = false
+    return
+  }
+  loading.value = true
+  try {
+    const data = await api(`/api/search?query=${encodeURIComponent(needle)}&filter=${filter.value}`)
+    if (current === requestId) results.value = data.items || []
+  } catch (_) {
+    if (current === requestId) results.value = []
+  } finally {
+    if (current === requestId) loading.value = false
+  }
+}
+
+watch(query, () => {
+  clearTimeout(timer)
+  timer = setTimeout(runSearch, SEARCH_DELAY_MS)
+})
+
+watch(filter, runSearch)
+
+function clearQuery() {
+  clearTimeout(timer)
+  requestId += 1
+  query.value = ''
+  results.value = []
+  loading.value = false
+  inputEl.value?.focus()
+}
+
+function resultMeta(item) {
+  return item.type === 'APPOINTMENT' ? appointmentSpan(item) : itemMeta(item, {created: false})
+}
+
+function choose(item, event) {
+  if (hasTextSelection(event) || isLinkClick(event)) return
+  // The entry opens in the editor dialog, so the search leads to the entry
+  // itself and not only to its title.
+  openEditor(item)
+}
+
+onMounted(() => {
+  inputEl.value?.focus()
+})
+
+onUnmounted(() => clearTimeout(timer))
+</script>
+
+<template>
+  <div class="search-view">
+    <div class="search-toolbar">
+      <div :aria-label="t('search.filter.label')" class="segmented search-filters" role="group">
+        <button v-for="entry in filters" :key="entry.key" :aria-label="t(entry.label)"
+                :aria-pressed="filter === entry.key" :class="{ active: filter === entry.key }"
+                :data-tip="t(entry.label)" class="segment tip" type="button" @click="filter = entry.key">
+          <Icon :name="entry.icon" :size="ICON_SIZE.control"/>
+        </button>
+      </div>
+      <label class="search-field">
+        <Icon :size="ICON_SIZE.control" name="search"/>
+        <input ref="inputEl" v-model="query" :placeholder="t('search.placeholder')" type="search"
+               @keydown.esc="store.searchOpen = false">
+        <button v-if="query" :aria-label="t('search.clear')" :data-tip="t('search.clear')"
+                class="icon-btn search-clear tip" type="button" @click="clearQuery">
+          <Icon :size="ICON_SIZE.row" name="x"/>
+        </button>
+      </label>
+      <span class="count-badge">{{ t('search.results', {n: total}) }}</span>
+    </div>
+    <div class="search-results">
+      <EmptyState v-if="!query.trim()" class="search-empty">{{ t('search.hint') }}</EmptyState>
+      <EmptyState v-else-if="loading" class="search-empty">{{ t('search.loading') }}</EmptyState>
+      <EmptyState v-else-if="!results.length" class="search-empty">{{ t('list.empty.search', {query}) }}</EmptyState>
+      <template v-for="group in groups" :key="group.type">
+        <div class="search-group-label">{{ t(`item.type.${group.type}`) }}</div>
+        <!-- The hits look like the list they come from: the same rows, the
+             same spacing, the same type dot. -->
+        <div v-for="item in group.items" :key="item.id" class="search-row"
+             @click="choose(item, $event)">
+          <span :class="`type-${item.type}`" class="type-dot search-type-dot"></span>
+          <div class="search-row-body">
+            <div class="search-row-head">
+              <span :class="{ done: item.done }" class="search-row-title">{{ item.title }}</span>
+            </div>
+            <div v-if="resultMeta(item)" class="search-row-meta">
+              <span class="search-row-meta-item">{{ resultMeta(item) }}</span>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>

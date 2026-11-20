@@ -1,4 +1,4 @@
-/* Overview: nine tiles, each a colour bar with the count on the left and a
+/* Overview: nine tiles, each a color bar with the count on the left and a
    scrolling list of rows on the right. */
 .ov-grid {
     display: grid;

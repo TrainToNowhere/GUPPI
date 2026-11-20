@@ -43,7 +43,7 @@ from guppi.web.runtime import Runtime
 NAV = (
     ("nav.today", "nav.group.plan", "overview", True),
     ("nav.calendar", "nav.group.plan", "calendar", True),
-    ("nav.entries", "nav.group.plan", "backlog", True),
+    ("nav.entries", "nav.group.plan", "entries", True),
     ("nav.planner", "nav.group.plan", "planner", True),
     ("nav.statistics", "nav.group.system", "stats", True),
     ("nav.settings", "nav.group.system", "settings", True),
@@ -318,14 +318,6 @@ def _filter(items: list, key: str) -> list:
     return items
 
 
-def _raw_input(item) -> str | None:
-    """The capture text an item was made from, for the single-item payloads."""
-    if item.source_capture_id is None:
-        return None
-    source = capture_service.get(item.source_capture_id)
-    return source.raw_text if source is not None else None
-
-
 def _sorted(items: list) -> list:
     done = [item for item in items if item.done]
     done.sort(key=lambda item: item.done_at or item.updated_at, reverse=True)
@@ -523,7 +515,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         item = items_service.get(item_id)
         if item is None:
             raise HTTPException(404, "item not found")
-        return serializers.item(item, raw_input=_raw_input(item))
+        return serializers.item(item)
 
     @app.post("/api/items")
     def create_item(payload: ItemIn):
@@ -592,7 +584,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
             raise HTTPException(400, str(error)) from error
         if item is None:
             raise HTTPException(404, "item not found")
-        return serializers.item(item, raw_input=_raw_input(item))
+        return serializers.item(item)
 
     @app.post("/api/items/{item_id}/occurrence")
     def edit_occurrence(item_id: int, payload: OccurrencePatch):

@@ -30,16 +30,6 @@
     padding-right: var(--sp-4);
 }
 
-.search-result {
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-}
-
-.search-result:hover,
-.search-result:focus-within {
-    background: var(--ui-hover);
-}
-
 .search-field {
     flex: 1 1 auto;
     min-width: 0;
@@ -83,7 +73,7 @@
     border-radius: 50%;
 }
 
-.search-results {
+.search-rows {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -103,7 +93,7 @@
     text-transform: uppercase;
 }
 
-.search-result .type-dot {
+.search-row .type-dot {
     margin-top: .375rem;
 }
 
@@ -112,9 +102,9 @@
 }
 
 /* A search result jumps here: mark the row without opening the editor.
-   The selected row has its own tone — independent of the hover colour.
+   The selected row has its own tone — independent of the hover color.
    No frame around it: the tone alone marks the row. */
-.linear-row.focused, .cal-event.focused,
-.linear-row.selected {
+.search-row.focused, .cal-event.focused,
+.search-row.selected {
     background: var(--ui-focus);
 }

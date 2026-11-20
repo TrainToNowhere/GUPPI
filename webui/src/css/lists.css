@@ -1,34 +1,33 @@
 /* Lists: the entries panel (search, type chooser, status segments, category
-   groups, rows), the search result rows, checkboxes, priority badges and the
-   plan list's group heads. */
+   groups, rows), the search result rows and checkboxes. */
 
 /* --- Search result rows --- */
 /* Borderless rows — spacing alone separates them. The title sits on top, the
    meta line underneath; a list is a stack of readable paragraphs, not a
    lined-up table. */
 
-.linear-row {
+.search-row {
     display: flex;
     align-items: flex-start;
     gap: .625rem;
-    padding: var(--row-pad-y) .375rem;
+    padding: var(--row-pad-y) var(--sp-4);
     border-radius: var(--r-md);
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
     min-width: 0;
 }
 
-.linear-row:hover,
-.linear-row:focus-within {
+.search-row:hover,
+.search-row:focus-within {
     background: var(--ui-hover);
 }
 
-.linear-row .checkbox {
+.search-row .checkbox {
     margin-top: var(--sp-1);
     flex: 0 0 auto;
 }
 
-.linear-row-body {
+.search-row-body {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -36,16 +35,15 @@
     gap: .375rem;
 }
 
-/* Title and priority on one line: the priority sits at the right edge of
-   the row. */
-.linear-row-title {
+/* The title line of a search result row. */
+.search-row-head {
     display: flex;
     align-items: center;
     gap: var(--sp-3);
     min-width: 0;
 }
 
-.linear-row .row-title {
+.search-row-title {
     flex: 1;
     min-width: 0;
     font-size: var(--h3-size);
@@ -56,20 +54,15 @@
     text-overflow: ellipsis;
 }
 
-.linear-row .row-title.done {
+.search-row-title.done {
     color: var(--ui-faint);
     text-decoration: line-through;
     font-weight: 400;
 }
 
-.linear-row-title .priority {
-    flex: 0 0 auto;
-    margin-left: auto;
-}
-
 /* The meta line sits directly below the title, aligned, with its own line
    spacing so the list has room to breathe between rows. */
-.linear-row-meta {
+.search-row-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -79,7 +72,7 @@
     line-height: var(--lh-body);
 }
 
-.linear-row-meta-item {
+.search-row-meta-item {
     display: inline-flex;
     align-items: center;
     gap: .3125rem;
@@ -87,26 +80,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.linear-row-meta-item.time {
-    color: var(--ui-accent-text);
-}
-
-.linear-row-meta-item.category {
-    color: var(--ui-faint);
-}
-
-.linear-row-meta-item.tags {
-    /* A block, not a flex box: only a block shows the ellipsis when the
-       tags do not fit. */
-    display: block;
-    max-width: 100%;
-    color: var(--ui-muted);
-}
-
-.linear-row-meta-item .priority {
-    flex: 0 0 auto;
 }
 
 .type-dot {
@@ -172,134 +145,6 @@
     background: var(--ui-on-accent);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-.priority {
-    display: inline-flex;
-    align-items: center;
-    gap: .3125rem;
-    height: var(--row-line);
-    border-radius: var(--r-full);
-    padding: 0 var(--sp-2);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
-    white-space: nowrap;
-    border: var(--border) solid transparent;
-    margin-right: var(--sp-6);
-}
-
-.priority.HIGH {
-    background: var(--ui-danger-soft);
-    color: var(--ui-danger);
-    border-color: var(--ui-danger-line);
-}
-
-.priority.MEDIUM {
-    background: var(--ui-warning-soft);
-    color: var(--ui-warning);
-    border-color: var(--ui-warning);
-}
-
-.priority.LOW {
-    background: var(--ui-line);
-    color: var(--ui-muted);
-}
-
-.priority .dot {
-    width: .3125rem;
-    height: .3125rem;
-    border-radius: var(--r-full);
-    background: currentColor;
-}
-
-.tag {
-    display: inline-flex;
-    align-items: center;
-    height: var(--row-line);
-    background: var(--ui-accent-text);
-    color: var(--ui-on-accent);
-    border-radius: var(--r-full);
-    padding: 0 var(--sp-2);
-    font-size: var(--fs-xs);
-    white-space: nowrap;
-}
-
-.filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--grid-gap-xs);
-    margin: var(--gutter) 0 var(--gutter) 0;
-    background: var(--ui-panel);
-    border: var(--border) solid var(--ui-line);
-    border-radius: var(--r-full);
-    padding: .1875rem;
-    width: fit-content;
-}
-
-.chip {
-    background: transparent;
-    color: var(--ui-muted);
-    border-radius: var(--r-full);
-    padding: .3125rem var(--gutter);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-medium);
-    cursor: pointer;
-    border: 0;
-    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-
-.chip:hover {
-    background: var(--ui-hover);
-    color: var(--ui-accent-text);
-}
-
-.chip.active {
-    background: var(--ui-accent);
-    color: var(--ui-on-accent);
-}
-
-.chip.active:hover {
-    color: var(--ui-on-accent);
-}
-
-.item-title {
-    font-weight: var(--fw-medium);
-    font-size: var(--fs-base);
-}
-
-.item-title.done {
-    color: var(--ui-faint);
-    text-decoration: line-through;
-    font-weight: 400;
-}
-
-/* A group head spans the whole tile, out over the padding of the list pane
-   to the tile's edges (the scrollbar on the right); its text stays aligned
-   with the rows. An opened group keeps the hover veil as its mark. */
-.group-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin: var(--sp-1) calc(-1 * (var(--content-pad-x) - var(--scrollbar-w))) var(--sp-1) calc(-1 * var(--content-pad-x));
-    padding: .625rem calc(var(--content-pad-x) - var(--scrollbar-w) + .375rem) .625rem calc(var(--content-pad-x) + .375rem);
-    cursor: pointer;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-}
-
-.group-head:hover {
-    background: var(--ui-hover);
-}
-
-.group-head.open {
-    background: var(--ui-bg);
-}
-
-.group-head h3 {
-    flex: 1;
 }
 
 /* --- Entries panel --- */
@@ -481,7 +326,7 @@
     color: var(--ui-accent-text);
 }
 
-/* The status segments: a chip-coloured track, the active one lifted. */
+/* The status segments: a chip-colored track, the active one lifted. */
 .entries-segments {
     display: flex;
     gap: var(--sp-0-5);

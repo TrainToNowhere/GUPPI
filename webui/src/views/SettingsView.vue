@@ -1,12 +1,16 @@
 <script setup>
 import {computed, onMounted, reactive, ref, watch} from 'vue'
-import {loadBootstrap, notify, refreshCurrent, store, t, updateCounts} from '../store'
+import {loadBootstrap, refreshData, store, t, updateCounts} from '../store'
+import {notify} from '../notify'
 import {api} from '../api'
-import Icon from '../components/Icon.vue'
-import GuideView from './GuideView.vue'
-import DropdownSelect from '../components/DropdownSelect.vue'
-import ToggleSwitch from '../components/ToggleSwitch.vue'
+import {readStored, writeStored} from '../storage'
+import {ICON_SIZE} from '../icons'
+import Icon from '../components/ui/Icon.vue'
+import GuideSection from '../components/settings/GuideSection.vue'
+import DropdownSelect from '../components/ui/DropdownSelect.vue'
+import ToggleSwitch from '../components/ui/ToggleSwitch.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
+import LoadError from '../components/ui/LoadError.vue'
 
 const schema = ref(null)
 const loadError = ref('')
@@ -14,18 +18,11 @@ const loadError = ref('')
 // The background reload replaces the schema; a field with a draft keeps its
 // text instead of being overwritten by the server's value.
 const drafts = reactive({})
-const CATEGORY_KEY = 'guppi.settings.category'
+const GROUP_STORAGE = 'guppi.settings.category' // storage key kept so the last group survives
+const GUIDE_KEY = 'guide'
 
-// The category stays selected across visits; storage can be blocked.
-function rememberedCategory() {
-  try {
-    return localStorage.getItem(CATEGORY_KEY) || null
-  } catch (_) {
-    return null
-  }
-}
-
-const activeKey = ref(rememberedCategory())
+// The group stays selected across visits.
+const activeKey = ref(readStored(GROUP_STORAGE) || null)
 const secrets = reactive({})
 const busy = reactive({})
 const fileInput = ref(null)
@@ -37,7 +34,7 @@ const serverParts = new Set([
   'mail_sync_imap_host', 'mail_sync_imap_port', 'mail_sync_imap_security',
 ])
 
-const showingGuide = computed(() => activeKey.value === 'guide')
+const showingGuide = computed(() => activeKey.value === GUIDE_KEY)
 const activeGroup = computed(() => {
   if (showingGuide.value) return null
   const groups = schema.value?.groups || []
@@ -73,8 +70,7 @@ async function load() {
   }
   loadError.value = ''
   const groups = schema.value.groups || []
-  if (activeKey.value !== 'guide' && !groups.some((group) => group.key === activeKey.value)) activeKey.value = groups[0]?.key || null
-  store.settings = schema.value
+  if (activeKey.value !== GUIDE_KEY && !groups.some((group) => group.key === activeKey.value)) activeKey.value = groups[0]?.key || null
   await loadAutostart()
 }
 
@@ -134,23 +130,19 @@ async function toggleAutostart() {
 
 function selectGroup(key) {
   activeKey.value = key
-  try {
-    localStorage.setItem(CATEGORY_KEY, key)
-  } catch (_) { /* the choice is just not remembered */
-  }
+  writeStored(GROUP_STORAGE, key)
 }
 
 // Saves one setting; resolves to true when the server took it.
 async function save(key, value) {
   try {
     schema.value = await api('/api/settings', {method: 'PATCH', body: JSON.stringify({key, value})})
-    store.settings = schema.value
     const field = fieldByKey(key)
     // A secret never goes back into the schema (the server reports only is_set).
     if (field && field.kind !== 'password') field.value = value
     if (key === 'language') {
       await loadBootstrap()
-      refreshCurrent()
+      refreshData()
     }
     return true
   } catch (error) {
@@ -186,13 +178,11 @@ async function reloadModels(key) {
         if (field) field.options = result.options
       } else {
         schema.value = await api('/api/settings')
-        store.settings = schema.value
       }
       notify(t('settings.cloud.model.reloaded', {n: result.options.length}), 'ok')
       return
     }
     schema.value = await api('/api/settings')
-    store.settings = schema.value
     notify(t('settings.models.reloaded'), 'ok')
   } catch (error) {
     notify(error.message, 'error')
@@ -332,15 +322,10 @@ watch(() => store.dataTick, load)
 </script>
 
 <template>
-  <div v-if="!schema && loadError" class="empty" role="alert">
-    {{ t('error.load', {error: loadError}) }}
-    <div>
-      <button class="btn outlined" type="button" @click="load">{{ t('action.retry') }}</button>
-    </div>
-  </div>
+  <LoadError v-if="!schema && loadError" :error="loadError" @retry="load"/>
   <div v-else-if="schema" class="settings-page">
     <div class="settings-scroll">
-      <GuideView v-if="showingGuide"/>
+      <GuideSection v-if="showingGuide"/>
 
       <section v-for="(block, blockIndex) in (showingGuide ? [] : settingBlocks)" :key="blockIndex"
                class="settings-card">
@@ -382,7 +367,7 @@ watch(() => store.dataTick, load)
                      type="text" v-bind="textBind(field.key, field.value)" @click.stop>
               <button :aria-label="t('settings.export_dir.pick')" :data-tip="t('settings.export_dir.pick')"
                       class="icon-btn icon-btn--row tip tip--left" type="button" @click.stop="pickFolder(field)">
-                <Icon :size="18" name="folder"/>
+                <Icon :size="ICON_SIZE.toolbar" name="folder"/>
               </button>
             </div>
           </SettingRow>
@@ -412,7 +397,7 @@ watch(() => store.dataTick, load)
                       :data-tip="t('settings.model.reload')" :disabled="modelBusy(field.key)"
                       class="icon-btn icon-btn--row tip tip--left" type="button" @click="reloadModels(field.key)">
                 <span v-if="modelBusy(field.key)" class="spinner"></span>
-                <Icon v-else :size="18" name="refresh"/>
+                <Icon v-else :size="ICON_SIZE.toolbar" name="refresh"/>
               </button>
             </div>
             <div v-else class="field-line">
@@ -425,7 +410,7 @@ watch(() => store.dataTick, load)
                       :aria-label="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
                       :data-tip="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
                       class="icon-btn icon-btn--row tip tip--left" type="button" @click="toggleSecret(field.key)">
-                <Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="18"/>
+                <Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="ICON_SIZE.toolbar"/>
               </button>
             </div>
           </SettingRow>
@@ -445,12 +430,12 @@ watch(() => store.dataTick, load)
             <div class="settings-actions">
               <button :disabled="busy.export" class="btn outlined" type="button" @click="exportJson">
                 <span v-if="busy.export" class="spinner"></span>
-                <Icon v-else :size="17" name="copy"/>
+                <Icon v-else :size="ICON_SIZE.button" name="copy"/>
                 {{ t('settings.export') }}
               </button>
               <button :disabled="busy.import" class="btn outlined" type="button" @click="fileInput?.click()">
                 <span v-if="busy.import" class="spinner"></span>
-                <Icon v-else :size="17" name="archive"/>
+                <Icon v-else :size="ICON_SIZE.button" name="archive"/>
                 {{ t('settings.import') }}
               </button>
               <button :disabled="busy.exportNow" class="btn outlined" type="button" @click="exportNow">
@@ -503,7 +488,7 @@ watch(() => store.dataTick, load)
       </button>
       <div class="settings-nav-divider"></div>
       <button :class="{ active: showingGuide }" class="settings-nav-item" type="button"
-              @click="selectGroup('guide')">{{ t('nav.guide') }}
+              @click="selectGroup(GUIDE_KEY)">{{ t('nav.guide') }}
       </button>
     </nav>
   </div>

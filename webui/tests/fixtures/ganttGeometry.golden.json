@@ -1,0 +1,5322 @@
+{
+  "de-DE|day": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666674,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 4,
+        "x": -0.9791666666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.3958333333333333,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1.0000000000000002,
+        "x": 1.0208333333333333,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666663,
+        "x": 0.71875,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1.0208333333333335,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3.0208333333333335,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-06T00:00",
+        "n": 5,
+        "x": 103.02083333333333,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": -1.03125,
+        "milestone": false,
+        "visible": true,
+        "label": "23:15–23:15",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.34375,
+        "milestone": false,
+        "visible": true,
+        "label": "08:15–10:45",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 0.96875,
+        "milestone": false,
+        "visible": true,
+        "label": "23:15–23:15",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666674,
+        "x": 0.6666666666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "16:00–17:00",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 0.96875,
+        "milestone": true,
+        "visible": true,
+        "label": "11:15",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 2.96875,
+        "milestone": true,
+        "visible": false,
+        "label": "11:15",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-28T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 102.96875,
+        "milestone": false,
+        "visible": false,
+        "label": "23:15–23:15",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 4.041666666666666,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "00:00–01:00",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.14583333333333337,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "09:00–12:30",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1.0416666666666665,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–01:00",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.08333333333333337,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "16:45–18:45",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1.0416666666666665,
+        "milestone": true,
+        "visible": false,
+        "label": "13:00",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3.0416666666666665,
+        "milestone": true,
+        "visible": false,
+        "label": "13:00",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-06T00:00",
+        "n": 5.041666666666671,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–01:00",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 3.9895833333333335,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "00:00–23:45",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.09375,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "09:00–11:15",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 0.9895833333333335,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–23:45",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.03125,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "16:45–17:30",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 0.9895833333333333,
+        "milestone": true,
+        "visible": true,
+        "label": "11:45",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 2.9895833333333335,
+        "milestone": true,
+        "visible": false,
+        "label": "11:45",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 4.989583333333329,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–23:45",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666674,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 0.4166666666666667,
+        "n": 0.04166666666666663,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 0.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 1,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": false
+      },
+      "allDayEndTime": {
+        "x": 1,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": false
+      },
+      "allDayOne": {
+        "x": 4,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": false
+      },
+      "outside": {
+        "x": 75.41666666666667,
+        "n": 0.04166666666665719,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Mi 10:00",
+      "timedNoEnd": "Mi 08:15",
+      "allDay": "Do",
+      "allDayEndTime": "Do",
+      "allDayOne": "So",
+      "outside": "Mo 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": -1,
+        "n": 4
+      },
+      "one": {
+        "x": -1,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-16T23:30",
+        "due_at": "2026-11-20T23:30"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-17T00:15",
+        "due_at": "2026-11-21T00:15"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-17T00:45",
+        "due_at": "2026-11-21T00:45"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-20T23:30"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T00:15"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-21T00:45"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-18T08:30",
+        "due_at": "2026-11-18T11:00"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-18T09:15",
+        "due_at": "2026-11-18T11:45"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-18T09:45",
+        "due_at": "2026-11-18T12:15"
+      },
+      "timed|resize|-2": {
+        "due_at": "2026-11-18T11:00"
+      },
+      "timed|resize|1": {
+        "due_at": "2026-11-18T11:45"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-18T12:15"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-18T23:30"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-19T00:15"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-19T00:45"
+      },
+      "lone|resize|-2": {
+        "due_at": "2026-11-19T23:30",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:15",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-20T00:45",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-18T16:15"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-18T17:00"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-18T17:30"
+      },
+      "loneTime|resize|-2": {
+        "due_at": "2026-11-18T17:15",
+        "start_at": "2026-11-18T16:45"
+      },
+      "loneTime|resize|1": {
+        "due_at": "2026-11-18T18:00",
+        "start_at": "2026-11-18T16:45"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-18T18:30",
+        "start_at": "2026-11-18T16:45"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-19T12:15"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-19T12:45"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-21T12:15"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-21T12:45"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-28T23:30",
+        "due_at": "2027-03-05T23:30"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-01T00:15",
+        "due_at": "2027-03-06T00:15"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-01T00:45",
+        "due_at": "2027-03-06T00:45"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-05T23:30"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T00:15"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-06T00:45"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 0.6041666666666666,
+    "todayXOut": null
+  },
+  "de-DE|week": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 4,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 4,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 4,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 7,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-03T00:00",
+        "last": "2027-03-07T00:00",
+        "n": 5,
+        "x": 107,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-14T00:00",
+        "last": "2026-11-17T00:00",
+        "n": 4,
+        "x": -2,
+        "milestone": false,
+        "visible": true,
+        "label": "14.11.–17.11. · 4 d",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": -1,
+        "milestone": false,
+        "visible": false,
+        "label": "15.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 0,
+        "milestone": false,
+        "visible": true,
+        "label": "16.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": -1,
+        "milestone": false,
+        "visible": false,
+        "label": "15.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 0,
+        "milestone": true,
+        "visible": true,
+        "label": "16.11.",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": true,
+        "visible": true,
+        "label": "18.11.",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-26T00:00",
+        "last": "2027-03-02T00:00",
+        "n": 5,
+        "x": 102,
+        "milestone": false,
+        "visible": false,
+        "label": "26.02.–02.03. · 5 d",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-24T00:00",
+        "n": 8,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "17.11.–24.11. · 8 d",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11.–22.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 5,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "19.11.–23.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11.–22.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 7,
+        "milestone": true,
+        "visible": false,
+        "label": "23.11.",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-25T00:00",
+        "last": "2026-11-25T00:00",
+        "n": 1,
+        "x": 9,
+        "milestone": true,
+        "visible": false,
+        "label": "25.11.",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-09T00:00",
+        "n": 9,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "01.03.–09.03. · 9 d",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 3,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "17.11.–19.11. · 3 d",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "19.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": true,
+        "visible": true,
+        "label": "18.11.",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 4,
+        "milestone": true,
+        "visible": true,
+        "label": "20.11.",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-04T00:00",
+        "n": 4,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "01.03.–04.03. · 4 d",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 2.4166666666666665,
+        "n": 0.04166666666666696,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 2.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 3,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": true
+      },
+      "allDayEndTime": {
+        "x": 3,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": true
+      },
+      "allDayOne": {
+        "x": 6,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": true
+      },
+      "outside": {
+        "x": 77.41666666666667,
+        "n": 0.04166666666665719,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Mi 10:00",
+      "timedNoEnd": "Mi 08:15",
+      "allDay": "Do",
+      "allDayEndTime": "Do",
+      "allDayOne": "So",
+      "outside": "Mo 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": 1,
+        "n": 4
+      },
+      "one": {
+        "x": 1,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-15T00:00",
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-18T00:00",
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-20T00:00",
+        "due_at": "2026-11-23T23:59"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-23T23:59"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-16T09:00",
+        "due_at": "2026-11-16T11:30"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-19T09:00",
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-21T09:00",
+        "due_at": "2026-11-21T11:30"
+      },
+      "timed|resize|-2": {},
+      "timed|resize|1": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-17T00:00"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-20T00:00"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "lone|resize|-2": {},
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-22T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-16T16:45"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-19T16:45"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-21T16:45"
+      },
+      "loneTime|resize|-2": {},
+      "loneTime|resize|1": {
+        "due_at": "2026-11-19T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-21T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-17T12:00"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-20T12:00"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-22T12:00"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-19T00:00"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-24T00:00"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-27T00:00",
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-02T00:00",
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-04T00:00",
+        "due_at": "2027-03-08T23:59"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-08T23:59"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 2.6041666666666665,
+    "todayXOut": null
+  },
+  "de-DE|month": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 4,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 16,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 16,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 19,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-03T00:00",
+        "last": "2027-03-07T00:00",
+        "n": 5,
+        "x": 119,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-14T00:00",
+        "last": "2026-11-17T00:00",
+        "n": 4,
+        "x": 10,
+        "milestone": false,
+        "visible": true,
+        "label": "14.11.–17.11. · 4 d",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 11,
+        "milestone": false,
+        "visible": true,
+        "label": "15.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 12,
+        "milestone": false,
+        "visible": true,
+        "label": "16.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 11,
+        "milestone": false,
+        "visible": true,
+        "label": "15.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 12,
+        "milestone": true,
+        "visible": true,
+        "label": "16.11.",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": true,
+        "visible": true,
+        "label": "18.11.",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-26T00:00",
+        "last": "2027-03-02T00:00",
+        "n": 5,
+        "x": 114,
+        "milestone": false,
+        "visible": false,
+        "label": "26.02.–02.03. · 5 d",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-24T00:00",
+        "n": 8,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "17.11.–24.11. · 8 d",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11.–22.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 5,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "19.11.–23.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11.–22.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 19,
+        "milestone": true,
+        "visible": true,
+        "label": "23.11.",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-25T00:00",
+        "last": "2026-11-25T00:00",
+        "n": 1,
+        "x": 21,
+        "milestone": true,
+        "visible": true,
+        "label": "25.11.",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-09T00:00",
+        "n": 9,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "01.03.–09.03. · 9 d",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 3,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "17.11.–19.11. · 3 d",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "19.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": true,
+        "visible": true,
+        "label": "18.11.",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 16,
+        "milestone": true,
+        "visible": true,
+        "label": "20.11.",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-04T00:00",
+        "n": 4,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "01.03.–04.03. · 4 d",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 14.416666666666666,
+        "n": 0.04166666666666785,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 14.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 15,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": true
+      },
+      "allDayEndTime": {
+        "x": 15,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": true
+      },
+      "allDayOne": {
+        "x": 18,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": true
+      },
+      "outside": {
+        "x": 89.41666666666667,
+        "n": 0.04166666666665719,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Mi 10:00",
+      "timedNoEnd": "Mi 08:15",
+      "allDay": "Do",
+      "allDayEndTime": "Do",
+      "allDayOne": "So",
+      "outside": "Mo 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": 13,
+        "n": 4
+      },
+      "one": {
+        "x": 13,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-15T00:00",
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-18T00:00",
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-20T00:00",
+        "due_at": "2026-11-23T23:59"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-23T23:59"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-16T09:00",
+        "due_at": "2026-11-16T11:30"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-19T09:00",
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-21T09:00",
+        "due_at": "2026-11-21T11:30"
+      },
+      "timed|resize|-2": {},
+      "timed|resize|1": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-17T00:00"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-20T00:00"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "lone|resize|-2": {},
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-22T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-16T16:45"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-19T16:45"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-21T16:45"
+      },
+      "loneTime|resize|-2": {},
+      "loneTime|resize|1": {
+        "due_at": "2026-11-19T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-21T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-17T12:00"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-20T12:00"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-22T12:00"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-19T00:00"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-24T00:00"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-27T00:00",
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-02T00:00",
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-04T00:00",
+        "due_at": "2027-03-08T23:59"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-08T23:59"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 14.5,
+    "todayXOut": null
+  },
+  "de-DE|year": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 4,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 323,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 323,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 326,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-03T00:00",
+        "last": "2027-03-07T00:00",
+        "n": 5,
+        "x": 426,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-14T00:00",
+        "last": "2026-11-17T00:00",
+        "n": 4,
+        "x": 317,
+        "milestone": false,
+        "visible": true,
+        "label": "14.11.–17.11. · 4 d",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 318,
+        "milestone": false,
+        "visible": true,
+        "label": "15.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 319,
+        "milestone": false,
+        "visible": true,
+        "label": "16.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 318,
+        "milestone": false,
+        "visible": true,
+        "label": "15.11. · 1 d",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 319,
+        "milestone": true,
+        "visible": true,
+        "label": "16.11.",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": true,
+        "visible": true,
+        "label": "18.11.",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-26T00:00",
+        "last": "2027-03-02T00:00",
+        "n": 5,
+        "x": 421,
+        "milestone": false,
+        "visible": false,
+        "label": "26.02.–02.03. · 5 d",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-24T00:00",
+        "n": 8,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "17.11.–24.11. · 8 d",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11.–22.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 5,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "19.11.–23.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11.–22.11. · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 326,
+        "milestone": true,
+        "visible": true,
+        "label": "23.11.",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-25T00:00",
+        "last": "2026-11-25T00:00",
+        "n": 1,
+        "x": 328,
+        "milestone": true,
+        "visible": true,
+        "label": "25.11.",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-09T00:00",
+        "n": 9,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "01.03.–09.03. · 9 d",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 3,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "17.11.–19.11. · 3 d",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "19.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18.11. · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": true,
+        "visible": true,
+        "label": "18.11.",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 323,
+        "milestone": true,
+        "visible": true,
+        "label": "20.11.",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-04T00:00",
+        "n": 4,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "01.03.–04.03. · 4 d",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 321.4166666666667,
+        "n": 0.04166666666662877,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 321.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 322,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": true
+      },
+      "allDayEndTime": {
+        "x": 322,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": true
+      },
+      "allDayOne": {
+        "x": 325,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": true
+      },
+      "outside": {
+        "x": 396.4166666666667,
+        "n": 0.04166666666662877,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Mi 10:00",
+      "timedNoEnd": "Mi 08:15",
+      "allDay": "Do",
+      "allDayEndTime": "Do",
+      "allDayOne": "So",
+      "outside": "Mo 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": 320,
+        "n": 4
+      },
+      "one": {
+        "x": 320,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-15T00:00",
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-18T00:00",
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-20T00:00",
+        "due_at": "2026-11-23T23:59"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-23T23:59"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-16T09:00",
+        "due_at": "2026-11-16T11:30"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-19T09:00",
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-21T09:00",
+        "due_at": "2026-11-21T11:30"
+      },
+      "timed|resize|-2": {},
+      "timed|resize|1": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-17T00:00"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-20T00:00"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "lone|resize|-2": {},
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-22T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-16T16:45"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-19T16:45"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-21T16:45"
+      },
+      "loneTime|resize|-2": {},
+      "loneTime|resize|1": {
+        "due_at": "2026-11-19T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-21T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-17T12:00"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-20T12:00"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-22T12:00"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-19T00:00"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-24T00:00"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-27T00:00",
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-02T00:00",
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-04T00:00",
+        "due_at": "2027-03-08T23:59"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-08T23:59"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 321.5,
+    "todayXOut": null
+  },
+  "en-GB|day": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666674,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 4,
+        "x": -0.9791666666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.3958333333333333,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1.0000000000000002,
+        "x": 1.0208333333333333,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666663,
+        "x": 0.71875,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1.0208333333333335,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3.0208333333333335,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-06T00:00",
+        "n": 5,
+        "x": 103.02083333333333,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": -1.03125,
+        "milestone": false,
+        "visible": true,
+        "label": "23:15–23:15",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.34375,
+        "milestone": false,
+        "visible": true,
+        "label": "08:15–10:45",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 0.96875,
+        "milestone": false,
+        "visible": true,
+        "label": "23:15–23:15",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666674,
+        "x": 0.6666666666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "16:00–17:00",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 0.96875,
+        "milestone": true,
+        "visible": true,
+        "label": "11:15",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 2.96875,
+        "milestone": true,
+        "visible": false,
+        "label": "11:15",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-28T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 102.96875,
+        "milestone": false,
+        "visible": false,
+        "label": "23:15–23:15",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 4.041666666666666,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "00:00–01:00",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.14583333333333337,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "09:00–12:30",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1.0416666666666665,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–01:00",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.08333333333333337,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "16:45–18:45",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1.0416666666666665,
+        "milestone": true,
+        "visible": false,
+        "label": "13:00",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3.0416666666666665,
+        "milestone": true,
+        "visible": false,
+        "label": "13:00",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-06T00:00",
+        "n": 5.041666666666671,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–01:00",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 3.9895833333333335,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "00:00–23:45",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.09375,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "09:00–11:15",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 0.9895833333333335,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–23:45",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.03125,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "16:45–17:30",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 0.9895833333333333,
+        "milestone": true,
+        "visible": true,
+        "label": "11:45",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 2.9895833333333335,
+        "milestone": true,
+        "visible": false,
+        "label": "11:45",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 4.989583333333329,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "00:00–23:45",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": -1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.10416666666666669,
+        "x": 0.375,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 0.04166666666666674,
+        "x": 0.6979166666666666,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 1,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 103,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 0.4166666666666667,
+        "n": 0.04166666666666663,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 0.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 1,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": false
+      },
+      "allDayEndTime": {
+        "x": 1,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": false
+      },
+      "allDayOne": {
+        "x": 4,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": false
+      },
+      "outside": {
+        "x": 75.41666666666667,
+        "n": 0.04166666666665719,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Wed 10:00",
+      "timedNoEnd": "Wed 08:15",
+      "allDay": "Thu",
+      "allDayEndTime": "Thu",
+      "allDayOne": "Sun",
+      "outside": "Mon 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": -1,
+        "n": 4
+      },
+      "one": {
+        "x": -1,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-16T23:30",
+        "due_at": "2026-11-20T23:30"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-17T00:15",
+        "due_at": "2026-11-21T00:15"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-17T00:45",
+        "due_at": "2026-11-21T00:45"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-20T23:30"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T00:15"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-21T00:45"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-18T08:30",
+        "due_at": "2026-11-18T11:00"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-18T09:15",
+        "due_at": "2026-11-18T11:45"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-18T09:45",
+        "due_at": "2026-11-18T12:15"
+      },
+      "timed|resize|-2": {
+        "due_at": "2026-11-18T11:00"
+      },
+      "timed|resize|1": {
+        "due_at": "2026-11-18T11:45"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-18T12:15"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-18T23:30"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-19T00:15"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-19T00:45"
+      },
+      "lone|resize|-2": {
+        "due_at": "2026-11-19T23:30",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:15",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-20T00:45",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-18T16:15"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-18T17:00"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-18T17:30"
+      },
+      "loneTime|resize|-2": {
+        "due_at": "2026-11-18T17:15",
+        "start_at": "2026-11-18T16:45"
+      },
+      "loneTime|resize|1": {
+        "due_at": "2026-11-18T18:00",
+        "start_at": "2026-11-18T16:45"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-18T18:30",
+        "start_at": "2026-11-18T16:45"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-19T12:15"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-19T12:45"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-21T12:15"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-21T12:45"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-28T23:30",
+        "due_at": "2027-03-05T23:30"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-01T00:15",
+        "due_at": "2027-03-06T00:15"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-01T00:45",
+        "due_at": "2027-03-06T00:45"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-05T23:30"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T00:15"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-06T00:45"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 0.6041666666666666,
+    "todayXOut": null
+  },
+  "en-GB|week": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 4,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 4,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 4,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 7,
+        "milestone": true,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-03T00:00",
+        "last": "2027-03-07T00:00",
+        "n": 5,
+        "x": 107,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-14T00:00",
+        "last": "2026-11-17T00:00",
+        "n": 4,
+        "x": -2,
+        "milestone": false,
+        "visible": true,
+        "label": "14/11–17/11 · 4 d",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": -1,
+        "milestone": false,
+        "visible": false,
+        "label": "15/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 0,
+        "milestone": false,
+        "visible": true,
+        "label": "16/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": -1,
+        "milestone": false,
+        "visible": false,
+        "label": "15/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 0,
+        "milestone": true,
+        "visible": true,
+        "label": "16/11",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": true,
+        "visible": true,
+        "label": "18/11",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-26T00:00",
+        "last": "2027-03-02T00:00",
+        "n": 5,
+        "x": 102,
+        "milestone": false,
+        "visible": false,
+        "label": "26/02–02/03 · 5 d",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-24T00:00",
+        "n": 8,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "17/11–24/11 · 8 d",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11–22/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 5,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "19/11–23/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11–22/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 7,
+        "milestone": true,
+        "visible": false,
+        "label": "23/11",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-25T00:00",
+        "last": "2026-11-25T00:00",
+        "n": 1,
+        "x": 9,
+        "milestone": true,
+        "visible": false,
+        "label": "25/11",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-09T00:00",
+        "n": 9,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "01/03–09/03 · 9 d",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 3,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "17/11–19/11 · 3 d",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "19/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": true,
+        "visible": true,
+        "label": "18/11",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 4,
+        "milestone": true,
+        "visible": true,
+        "label": "20/11",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-04T00:00",
+        "n": 4,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "01/03–04/03 · 4 d",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 1,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 2,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 3,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 5,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 105,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 2.4166666666666665,
+        "n": 0.04166666666666696,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 2.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 3,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": true
+      },
+      "allDayEndTime": {
+        "x": 3,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": true
+      },
+      "allDayOne": {
+        "x": 6,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": true
+      },
+      "outside": {
+        "x": 77.41666666666667,
+        "n": 0.04166666666665719,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Wed 10:00",
+      "timedNoEnd": "Wed 08:15",
+      "allDay": "Thu",
+      "allDayEndTime": "Thu",
+      "allDayOne": "Sun",
+      "outside": "Mon 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": 1,
+        "n": 4
+      },
+      "one": {
+        "x": 1,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-15T00:00",
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-18T00:00",
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-20T00:00",
+        "due_at": "2026-11-23T23:59"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-23T23:59"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-16T09:00",
+        "due_at": "2026-11-16T11:30"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-19T09:00",
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-21T09:00",
+        "due_at": "2026-11-21T11:30"
+      },
+      "timed|resize|-2": {},
+      "timed|resize|1": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-17T00:00"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-20T00:00"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "lone|resize|-2": {},
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-22T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-16T16:45"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-19T16:45"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-21T16:45"
+      },
+      "loneTime|resize|-2": {},
+      "loneTime|resize|1": {
+        "due_at": "2026-11-19T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-21T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-17T12:00"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-20T12:00"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-22T12:00"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-19T00:00"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-24T00:00"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-27T00:00",
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-02T00:00",
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-04T00:00",
+        "due_at": "2027-03-08T23:59"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-08T23:59"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 2.6041666666666665,
+    "todayXOut": null
+  },
+  "en-GB|month": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 4,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 16,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 16,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 19,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-03T00:00",
+        "last": "2027-03-07T00:00",
+        "n": 5,
+        "x": 119,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-14T00:00",
+        "last": "2026-11-17T00:00",
+        "n": 4,
+        "x": 10,
+        "milestone": false,
+        "visible": true,
+        "label": "14/11–17/11 · 4 d",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 11,
+        "milestone": false,
+        "visible": true,
+        "label": "15/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 12,
+        "milestone": false,
+        "visible": true,
+        "label": "16/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 11,
+        "milestone": false,
+        "visible": true,
+        "label": "15/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 12,
+        "milestone": true,
+        "visible": true,
+        "label": "16/11",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": true,
+        "visible": true,
+        "label": "18/11",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-26T00:00",
+        "last": "2027-03-02T00:00",
+        "n": 5,
+        "x": 114,
+        "milestone": false,
+        "visible": false,
+        "label": "26/02–02/03 · 5 d",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-24T00:00",
+        "n": 8,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "17/11–24/11 · 8 d",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11–22/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 5,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "19/11–23/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11–22/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 19,
+        "milestone": true,
+        "visible": true,
+        "label": "23/11",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-25T00:00",
+        "last": "2026-11-25T00:00",
+        "n": 1,
+        "x": 21,
+        "milestone": true,
+        "visible": true,
+        "label": "25/11",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-09T00:00",
+        "n": 9,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "01/03–09/03 · 9 d",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 3,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "17/11–19/11 · 3 d",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "19/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": true,
+        "visible": true,
+        "label": "18/11",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 16,
+        "milestone": true,
+        "visible": true,
+        "label": "20/11",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-04T00:00",
+        "n": 4,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "01/03–04/03 · 4 d",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 13,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 14,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 15,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 17,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 117,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 14.416666666666666,
+        "n": 0.04166666666666785,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 14.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 15,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": true
+      },
+      "allDayEndTime": {
+        "x": 15,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": true
+      },
+      "allDayOne": {
+        "x": 18,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": true
+      },
+      "outside": {
+        "x": 89.41666666666667,
+        "n": 0.04166666666665719,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Wed 10:00",
+      "timedNoEnd": "Wed 08:15",
+      "allDay": "Thu",
+      "allDayEndTime": "Thu",
+      "allDayOne": "Sun",
+      "outside": "Mon 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": 13,
+        "n": 4
+      },
+      "one": {
+        "x": 13,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-15T00:00",
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-18T00:00",
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-20T00:00",
+        "due_at": "2026-11-23T23:59"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-23T23:59"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-16T09:00",
+        "due_at": "2026-11-16T11:30"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-19T09:00",
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-21T09:00",
+        "due_at": "2026-11-21T11:30"
+      },
+      "timed|resize|-2": {},
+      "timed|resize|1": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-17T00:00"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-20T00:00"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "lone|resize|-2": {},
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-22T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-16T16:45"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-19T16:45"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-21T16:45"
+      },
+      "loneTime|resize|-2": {},
+      "loneTime|resize|1": {
+        "due_at": "2026-11-19T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-21T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-17T12:00"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-20T12:00"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-22T12:00"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-19T00:00"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-24T00:00"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-27T00:00",
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-02T00:00",
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-04T00:00",
+        "due_at": "2027-03-08T23:59"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-08T23:59"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 14.5,
+    "todayXOut": null
+  },
+  "en-GB|year": {
+    "step": {
+      "none|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "none|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "none|undated": null,
+      "move|ranged": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 4,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|timed": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 323,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|lone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|loneTime": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 323,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestone": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|milestoneDate": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 326,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "move|outside": {
+        "first": "2027-03-03T00:00",
+        "last": "2027-03-07T00:00",
+        "n": 5,
+        "x": 426,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "move|undated": null,
+      "moveDrag|ranged": {
+        "first": "2026-11-14T00:00",
+        "last": "2026-11-17T00:00",
+        "n": 4,
+        "x": 317,
+        "milestone": false,
+        "visible": true,
+        "label": "14/11–17/11 · 4 d",
+        "dragging": true
+      },
+      "moveDrag|timed": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 318,
+        "milestone": false,
+        "visible": true,
+        "label": "15/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|lone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 319,
+        "milestone": false,
+        "visible": true,
+        "label": "16/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|loneTime": {
+        "first": "2026-11-15T00:00",
+        "last": "2026-11-15T00:00",
+        "n": 1,
+        "x": 318,
+        "milestone": false,
+        "visible": true,
+        "label": "15/11 · 1 d",
+        "dragging": true
+      },
+      "moveDrag|milestone": {
+        "first": "2026-11-16T00:00",
+        "last": "2026-11-16T00:00",
+        "n": 1,
+        "x": 319,
+        "milestone": true,
+        "visible": true,
+        "label": "16/11",
+        "dragging": true
+      },
+      "moveDrag|milestoneDate": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": true,
+        "visible": true,
+        "label": "18/11",
+        "dragging": true
+      },
+      "moveDrag|outside": {
+        "first": "2027-02-26T00:00",
+        "last": "2027-03-02T00:00",
+        "n": 5,
+        "x": 421,
+        "milestone": false,
+        "visible": false,
+        "label": "26/02–02/03 · 5 d",
+        "dragging": true
+      },
+      "moveDrag|undated": null,
+      "resizeDrag|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-24T00:00",
+        "n": 8,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "17/11–24/11 · 8 d",
+        "dragging": true
+      },
+      "resizeDrag|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11–22/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 5,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "19/11–23/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-22T00:00",
+        "n": 5,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11–22/11 · 5 d",
+        "dragging": true
+      },
+      "resizeDrag|milestone": {
+        "first": "2026-11-23T00:00",
+        "last": "2026-11-23T00:00",
+        "n": 1,
+        "x": 326,
+        "milestone": true,
+        "visible": true,
+        "label": "23/11",
+        "dragging": true
+      },
+      "resizeDrag|milestoneDate": {
+        "first": "2026-11-25T00:00",
+        "last": "2026-11-25T00:00",
+        "n": 1,
+        "x": 328,
+        "milestone": true,
+        "visible": true,
+        "label": "25/11",
+        "dragging": true
+      },
+      "resizeDrag|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-09T00:00",
+        "n": 9,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "01/03–09/03 · 9 d",
+        "dragging": true
+      },
+      "resizeDrag|undated": null,
+      "resizeShrink|ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 3,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "17/11–19/11 · 3 d",
+        "dragging": true
+      },
+      "resizeShrink|timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "19/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "18/11 · 1 d",
+        "dragging": true
+      },
+      "resizeShrink|milestone": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": true,
+        "visible": true,
+        "label": "18/11",
+        "dragging": true
+      },
+      "resizeShrink|milestoneDate": {
+        "first": "2026-11-20T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 1,
+        "x": 323,
+        "milestone": true,
+        "visible": true,
+        "label": "20/11",
+        "dragging": true
+      },
+      "resizeShrink|outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-04T00:00",
+        "n": 4,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "01/03–04/03 · 4 d",
+        "dragging": true
+      },
+      "resizeShrink|undated": null
+    },
+    "ghost": {
+      "ranged": {
+        "first": "2026-11-17T00:00",
+        "last": "2026-11-20T00:00",
+        "n": 4,
+        "x": 320,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "timed": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "lone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "loneTime": {
+        "first": "2026-11-18T00:00",
+        "last": "2026-11-18T00:00",
+        "n": 1,
+        "x": 321,
+        "milestone": false,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestone": {
+        "first": "2026-11-19T00:00",
+        "last": "2026-11-19T00:00",
+        "n": 1,
+        "x": 322,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "milestoneDate": {
+        "first": "2026-11-21T00:00",
+        "last": "2026-11-21T00:00",
+        "n": 1,
+        "x": 324,
+        "milestone": true,
+        "visible": true,
+        "label": "",
+        "dragging": false
+      },
+      "outside": {
+        "first": "2027-03-01T00:00",
+        "last": "2027-03-05T00:00",
+        "n": 5,
+        "x": 424,
+        "milestone": false,
+        "visible": false,
+        "label": "",
+        "dragging": false
+      },
+      "undated": null
+    },
+    "appt": {
+      "timed": {
+        "x": 321.4166666666667,
+        "n": 0.04166666666662877,
+        "time": "10:00",
+        "tip": "Dentist · 10:00–11:00",
+        "visible": true
+      },
+      "timedNoEnd": {
+        "x": 321.34375,
+        "n": 0,
+        "time": "08:15",
+        "tip": "Call · 08:15",
+        "visible": true
+      },
+      "allDay": {
+        "x": 322,
+        "n": 2,
+        "time": "",
+        "tip": "Holiday",
+        "visible": true
+      },
+      "allDayEndTime": {
+        "x": 322,
+        "n": 2,
+        "time": "",
+        "tip": "Fair",
+        "visible": true
+      },
+      "allDayOne": {
+        "x": 325,
+        "n": 1,
+        "time": "",
+        "tip": "Birthday",
+        "visible": true
+      },
+      "outside": {
+        "x": 396.4166666666667,
+        "n": 0.04166666666662877,
+        "time": "10:00",
+        "tip": "Later · 10:00–11:00",
+        "visible": false
+      },
+      "none": null
+    },
+    "apptMeta": {
+      "timed": "Wed 10:00",
+      "timedNoEnd": "Wed 08:15",
+      "allDay": "Thu",
+      "allDayEndTime": "Thu",
+      "allDayOne": "Sun",
+      "outside": "Mon 10:00",
+      "none": ""
+    },
+    "summary": {
+      "several": {
+        "x": 320,
+        "n": 4
+      },
+      "one": {
+        "x": 320,
+        "n": 4
+      },
+      "none": null,
+      "empty": null
+    },
+    "fields": {
+      "ranged|move|-2": {
+        "start_at": "2026-11-15T00:00",
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|move|1": {
+        "start_at": "2026-11-18T00:00",
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|move|3": {
+        "start_at": "2026-11-20T00:00",
+        "due_at": "2026-11-23T23:59"
+      },
+      "ranged|resize|-2": {
+        "due_at": "2026-11-18T23:59"
+      },
+      "ranged|resize|1": {
+        "due_at": "2026-11-21T23:59"
+      },
+      "ranged|resize|3": {
+        "due_at": "2026-11-23T23:59"
+      },
+      "timed|move|-2": {
+        "start_at": "2026-11-16T09:00",
+        "due_at": "2026-11-16T11:30"
+      },
+      "timed|move|1": {
+        "start_at": "2026-11-19T09:00",
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|move|3": {
+        "start_at": "2026-11-21T09:00",
+        "due_at": "2026-11-21T11:30"
+      },
+      "timed|resize|-2": {},
+      "timed|resize|1": {
+        "due_at": "2026-11-19T11:30"
+      },
+      "timed|resize|3": {
+        "due_at": "2026-11-21T11:30"
+      },
+      "lone|move|-2": {
+        "due_at": "2026-11-17T00:00"
+      },
+      "lone|move|1": {
+        "due_at": "2026-11-20T00:00"
+      },
+      "lone|move|3": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "lone|resize|-2": {},
+      "lone|resize|1": {
+        "due_at": "2026-11-20T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "lone|resize|3": {
+        "due_at": "2026-11-22T00:00",
+        "start_at": "2026-11-19T00:00"
+      },
+      "loneTime|move|-2": {
+        "due_at": "2026-11-16T16:45"
+      },
+      "loneTime|move|1": {
+        "due_at": "2026-11-19T16:45"
+      },
+      "loneTime|move|3": {
+        "due_at": "2026-11-21T16:45"
+      },
+      "loneTime|resize|-2": {},
+      "loneTime|resize|1": {
+        "due_at": "2026-11-19T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "loneTime|resize|3": {
+        "due_at": "2026-11-21T16:45",
+        "start_at": "2026-11-18T00:00"
+      },
+      "milestone|move|-2": {
+        "due_at": "2026-11-17T12:00"
+      },
+      "milestone|move|1": {
+        "due_at": "2026-11-20T12:00"
+      },
+      "milestone|move|3": {
+        "due_at": "2026-11-22T12:00"
+      },
+      "milestone|resize|-2": {},
+      "milestone|resize|1": {},
+      "milestone|resize|3": {},
+      "milestoneDate|move|-2": {
+        "due_at": "2026-11-19T00:00"
+      },
+      "milestoneDate|move|1": {
+        "due_at": "2026-11-22T00:00"
+      },
+      "milestoneDate|move|3": {
+        "due_at": "2026-11-24T00:00"
+      },
+      "milestoneDate|resize|-2": {},
+      "milestoneDate|resize|1": {},
+      "milestoneDate|resize|3": {},
+      "outside|move|-2": {
+        "start_at": "2027-02-27T00:00",
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|move|1": {
+        "start_at": "2027-03-02T00:00",
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|move|3": {
+        "start_at": "2027-03-04T00:00",
+        "due_at": "2027-03-08T23:59"
+      },
+      "outside|resize|-2": {
+        "due_at": "2027-03-03T23:59"
+      },
+      "outside|resize|1": {
+        "due_at": "2027-03-06T23:59"
+      },
+      "outside|resize|3": {
+        "due_at": "2027-03-08T23:59"
+      }
+    },
+    "previewOf": {
+      "dragMove|1": {
+        "mode": "move",
+        "steps": 2,
+        "dragging": true
+      },
+      "dragMove|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragMove|9": null,
+      "dragResize|1": {
+        "mode": "resize",
+        "steps": 3,
+        "dragging": true
+      },
+      "dragResize|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragResize|9": null,
+      "dragIdle|1": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      },
+      "dragIdle|2": {
+        "mode": "move",
+        "steps": 1,
+        "dragging": false
+      },
+      "dragIdle|9": null,
+      "idle|3": {
+        "mode": "move",
+        "steps": 0,
+        "dragging": false
+      }
+    },
+    "todayX": 321.5,
+    "todayXOut": null
+  }
+}

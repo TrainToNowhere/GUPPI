@@ -29,6 +29,10 @@
     margin-bottom: var(--sp-2);
 }
 
+.empty-action {
+    margin-top: var(--sp-4);
+}
+
 .spinner {
     width: .875rem;
     height: .875rem;

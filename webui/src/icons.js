@@ -11,8 +11,8 @@ export const ICONS = {
     ideas: '<path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.8.7-1.5 1.6-1.5 2.5h-4c0-.9-.7-1.8-1.5-2.5Z"/>',
     goals: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     wiki: '<path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1-2-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-    // Nested list (Lucide list-tree): the Backlog entry that holds the five lists.
-    backlog: '<path d="M21 12h-8M21 6H8M21 18h-8M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>',
+    // Nested list (Lucide list-tree): the Entries entry that holds the five lists.
+    entries: '<path d="M21 12h-8M21 6H8M21 18h-8M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>',
     inference: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 10l2-2 2 3 3-4 3 3"/>',
     // The statistics page: bars of different height — the dashboard the user
     // opens to count things, not to watch a model run.
@@ -31,8 +31,8 @@ export const ICONS = {
     refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
     // The Atlassian mark, for tasks that came from Jira or Confluence. A filled
     // logo in Atlassian blue, not a line icon: it keeps its own fill instead of
-    // inheriting the row's text colour.
-    atlassian: '<path fill="#2684FF" stroke="none" d="M7.12 11.084a.683.683 0 0 0-1.16.126L.075 22.974a.703.703 0 0 0 .63 1.018h8.19a.678.678 0 0 0 .63-.39c1.767-3.65.696-9.203-2.406-12.52zM11.434.386a15.515 15.515 0 0 0-.906 15.317l3.95 7.9a.703.703 0 0 0 .628.388h8.19a.703.703 0 0 0 .63-1.017L12.63.38a.664.664 0 0 0-1.196.006z"/>', // colour-literal-ok: Atlassian brand logo fill
+    // inheriting the row's text color.
+    atlassian: '<path fill="#2684FF" stroke="none" d="M7.12 11.084a.683.683 0 0 0-1.16.126L.075 22.974a.703.703 0 0 0 .63 1.018h8.19a.678.678 0 0 0 .63-.39c1.767-3.65.696-9.203-2.406-12.52zM11.434.386a15.515 15.515 0 0 0-.906 15.317l3.95 7.9a.703.703 0 0 0 .628.388h8.19a.703.703 0 0 0 .63-1.017L12.63.38a.664.664 0 0 0-1.196.006z"/>', // color-literal-ok: Atlassian brand logo fill
     undo: '<path d="M9 7 4 12l5 5M4 12h9a6 6 0 0 1 0 12"/>',
     screen: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -75,4 +75,19 @@ export const ICONS = {
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     // Der Griff zum Verschieben einer Kachel im Raster.
     grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>',
+}
+
+// Icon sizes in px by role, so the same kind of icon looks the same everywhere.
+export const ICON_SIZE = {
+    badge: 12,     // inside a small badge or chip
+    row: 14,       // in a list row, a picker, a chevron, a gantt bar
+    button: 14,    // next to the text of a button
+    control: 16,   // in a field, a menu, a card or tile head, a search box
+    toolbar: 18,   // an icon button
+    modal: 20,     // the close button of a modal
+    rail: 20,      // the left rail
+    composer: 20,  // the chat composer buttons
+    dock: 22,      // the floating dock
+    logo: 24,
+    hero: 28,      // the empty state of the detail pane
 }

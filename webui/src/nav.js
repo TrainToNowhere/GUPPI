@@ -1,8 +1,9 @@
-// The icon of every page. The header and the left rail must show the same
-// symbol for the same page.
-export const NAV_ICONS = {
+import {readStored, writeStored} from './storage'
+
+// The icon of every page, in the left rail and the entry list switcher.
+const NAV_ICONS = {
     'nav.today': 'overview',
-    'nav.entries': 'backlog',
+    'nav.entries': 'entries',
     'nav.tasks': 'tasks',
     'nav.shopping': 'shopping',
     'nav.ideas': 'ideas',
@@ -17,50 +18,47 @@ export function navIcon(key, fallback = 'overview') {
     return NAV_ICONS[key] || fallback
 }
 
-// Every page has its own color — the ring around its icon in the header and
-// the tiles. The numbers pick one of the data colors (.icon-ring--N).
-export const NAV_COLORS = {
-    'nav.today': 1,
-    'nav.calendar': 2,
-    'nav.tasks': 3,
-    'nav.shopping': 4,
-    'nav.ideas': 5,
-    'nav.goals': 6,
-    'nav.planner': 3,
-    'nav.wiki': 7,
-    'nav.statistics': 2,
-    'nav.settings': 6,
-}
-
-export function navColor(key, fallback = 1) {
-    return NAV_COLORS[key] || fallback
-}
-
 // The five lists behind the single "Entries" entry of the left rail, in the
 // order of the switcher in their page header.
-export const BACKLOG_KEYS = ['nav.tasks', 'nav.shopping', 'nav.ideas', 'nav.goals', 'nav.wiki']
-const LAST_BACKLOG_STORAGE = 'guppi.lastBacklog'
+const ENTRY_LIST_KEYS = ['nav.tasks', 'nav.shopping', 'nav.ideas', 'nav.goals', 'nav.wiki']
+const LAST_ENTRIES_STORAGE = 'guppi.lastEntries'
+const LEGACY_ENTRIES_STORAGE = 'guppi.lastBacklog'
 
-export function isBacklogKey(key) {
-    return BACKLOG_KEYS.includes(key)
+export function isEntriesKey(key) {
+    return ENTRY_LIST_KEYS.includes(key)
 }
 
 // The Entries entry opens the list used last. Storage can be blocked (private
-// window), so every access falls back to the tasks.
-export function lastBacklogKey() {
-    try {
-        const key = localStorage.getItem(LAST_BACKLOG_STORAGE)
-        if (isBacklogKey(key)) return key
-    } catch {
-        // Storage not available — the default applies.
-    }
-    return BACKLOG_KEYS[0]
+// window), so the tasks are the fallback.
+export function lastEntriesKey() {
+    const key = readStored(LAST_ENTRIES_STORAGE) || readStored(LEGACY_ENTRIES_STORAGE)
+    return isEntriesKey(key) ? key : ENTRY_LIST_KEYS[0]
 }
 
-export function rememberBacklogKey(key) {
-    try {
-        localStorage.setItem(LAST_BACKLOG_STORAGE, key)
-    } catch {
-        // Not remembered — the next start opens the tasks.
-    }
+export function rememberEntriesKey(key) {
+    writeStored(LAST_ENTRIES_STORAGE, key)
+}
+
+// Where an entry of this type lives. A changed type moves the entry there.
+export const NAV_BY_TYPE = {
+    TASK: 'nav.tasks',
+    IDEA: 'nav.ideas',
+    GOAL: 'nav.goals',
+    NOTE: 'nav.wiki',
+    SHOPPING_ITEM: 'nav.shopping',
+    APPOINTMENT: 'nav.calendar',
+}
+
+// The icon of every entry type: on rows, in the editor, in the chat bubbles.
+export const TYPE_ICONS = {
+    TASK: 'tasks',
+    IDEA: 'ideas',
+    GOAL: 'goals',
+    SHOPPING_ITEM: 'shopping',
+    NOTE: 'wiki',
+    APPOINTMENT: 'appointments',
+}
+
+export function typeIcon(type, fallback = 'tasks') {
+    return TYPE_ICONS[type] || fallback
 }

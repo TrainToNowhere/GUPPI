@@ -138,12 +138,12 @@
 
 /* --- Editor dialog: header, scrolling body, footer ---
    No transform on the dialog: the pickers inside use a fixed backdrop. */
-.editor-dialog-backdrop {
+.entry-dialog-backdrop {
     display: block;
     overflow: hidden;
 }
 
-.editor-dialog {
+.entry-dialog {
     display: flex;
     flex-direction: column;
     width: min(42.5rem, 100% - 2rem);
@@ -156,7 +156,7 @@
     overflow: hidden;
 }
 
-.editor-dialog-head {
+.entry-dialog-head {
     flex: none;
     display: flex;
     align-items: center;
@@ -165,7 +165,7 @@
     border-bottom: var(--border) solid var(--ui-line);
 }
 
-.editor-dialog-kicker {
+.entry-dialog-kicker {
     display: flex;
     align-items: center;
     gap: var(--sp-2);
@@ -177,7 +177,7 @@
     text-transform: uppercase;
 }
 
-.editor-dialog-body {
+.entry-dialog-body {
     flex: 1;
     /* Tall enough for a picker panel opened from the field grid: the panel
        hangs inside this scrolling body and would be cut off otherwise. */
@@ -186,7 +186,7 @@
     padding: 1.125rem var(--sp-5);
 }
 
-.editor-dialog-foot {
+.entry-dialog-foot {
     flex: none;
     display: flex;
     justify-content: flex-end;

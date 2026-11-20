@@ -32,16 +32,6 @@
     filter: brightness(1.08);
 }
 
-.btn.secondary {
-    background: transparent;
-    border-color: var(--ui-line2);
-    color: var(--ui-text);
-}
-
-.btn.secondary:hover {
-    background: var(--ui-hover);
-}
-
 .btn.outlined {
     height: var(--ctl-md);
     padding: 0 var(--sp-3);

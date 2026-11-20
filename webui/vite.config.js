@@ -2,7 +2,7 @@ import {defineConfig} from 'vite'
 import vue from '@vitejs/plugin-vue'
 import Markdown from 'unplugin-vue-markdown/vite'
 import {fileURLToPath, URL} from 'node:url'
-import {configureMarkdown} from './src/markdown-config.js'
+import {configureMarkdown} from './src/markdown/config.js'
 
 export default defineConfig({
     plugins: [

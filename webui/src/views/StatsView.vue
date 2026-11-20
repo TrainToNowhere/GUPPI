@@ -1,9 +1,12 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {notify, store, t} from '../store'
+import {store, t} from '../store'
+import {notify} from '../notify'
 import {api} from '../api'
+import {readStored, removeStored, writeStored} from '../storage'
 import EntriesTab from '../components/stats/EntriesTab.vue'
 import AiTab from '../components/stats/AiTab.vue'
+import LoadError from '../components/ui/LoadError.vue'
 
 // Statistics: two tabs (entries, AI usage) over one period. The period and
 // the tab are remembered per window.
@@ -15,19 +18,8 @@ const PERIOD_KEY = 'guppi.stats.period'
 const OLD_KEYS = ['guppi.stats.content', 'guppi.stats.infrastructure']
 
 function remembered(key, allowed, fallback) {
-  try {
-    const value = localStorage.getItem(key)
-    return allowed.includes(value) ? value : fallback
-  } catch (_) {
-    return fallback
-  }
-}
-
-function remember(key, value) {
-  try {
-    localStorage.setItem(key, value)
-  } catch (_) { /* a window without storage just forgets */
-  }
+  const value = readStored(key)
+  return allowed.includes(value) ? value : fallback
 }
 
 const tab = ref(remembered(TAB_KEY, TABS, 'entries'))
@@ -72,19 +64,16 @@ async function refreshCredits() {
 
 function pickTab(value) {
   tab.value = value
-  remember(TAB_KEY, value)
+  writeStored(TAB_KEY, value)
 }
 
 function pickPeriod(value) {
   period.value = value
-  remember(PERIOD_KEY, value)
+  writeStored(PERIOD_KEY, value)
 }
 
 onMounted(() => {
-  try {
-    OLD_KEYS.forEach((key) => localStorage.removeItem(key))
-  } catch (_) { /* nothing to clean up */
-  }
+  OLD_KEYS.forEach(removeStored)
   load()
 })
 onBeforeUnmount(() => {
@@ -96,7 +85,7 @@ watch(() => store.dataTick, load)
 </script>
 
 <template>
-  <div class="stats-page">
+  <div class="stat-page">
     <div class="stats-toolbar on-bg">
       <div :aria-label="t('stats.tabs')" class="segmented segmented--text" role="group">
         <button v-for="option in tabs" :key="option.value" :aria-pressed="tab === option.value"
@@ -112,12 +101,7 @@ watch(() => store.dataTick, load)
         </button>
       </div>
     </div>
-    <div v-if="loadError" class="empty" role="alert">
-      {{ t('error.load', {error: loadError}) }}
-      <div>
-        <button class="btn outlined" type="button" @click="load">{{ t('action.retry') }}</button>
-      </div>
-    </div>
+    <LoadError v-if="loadError" :error="loadError" @retry="load"/>
     <div v-if="data" class="stats-scroll">
       <div class="stats-stack">
         <EntriesTab v-if="tab === 'entries'" :entries="data.entries" :period="data.period"/>

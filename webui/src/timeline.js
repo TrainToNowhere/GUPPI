@@ -3,7 +3,8 @@
 // of gantt.js. Positions (x, n) are in days from the range start.
 import {t} from './store'
 import {locale} from './format'
-import {addDays, DAY_NUMBER, DAY_WIDE, daysBetween, isMonday, isoWeek, isWeekend, startOfDay} from './gantt'
+import {DAY_NUMBER, DAY_WIDE} from './gantt'
+import {addDays, daysBetween, isMonday, isoWeek, isWeekend, startOfDay} from './dates'
 
 // One cell per column unit: {id, x, n, label, wide, weekend, line, today}. Days
 // in the week and month views, the hours of the one day in the day view, the

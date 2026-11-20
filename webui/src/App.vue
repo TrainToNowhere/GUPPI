@@ -1,18 +1,21 @@
 <script setup>
 import {computed, onMounted, onUnmounted, ref} from 'vue'
-import {loadBootstrap, navigate, pushNotice, refreshData, store, t, updateCounts} from './store'
+import {loadBootstrap, refreshData, store, updateCounts} from './store'
+import {pushNotice} from './notify'
+import {navigate} from './navigation'
 import {api} from './api'
-import {isBacklogKey} from './nav'
-import {openLink} from './format'
-import SidebarView from './views/LeftSidebarView.vue'
-import ChatPanelView from './views/ChatPanelView.vue'
-import SearchView from './views/SearchView.vue'
-import FloatingDock from './components/FloatingDock.vue'
-import FloatingWindow from './components/FloatingWindow.vue'
-import EditorPanel from './components/EditorPanel.vue'
-import EditorDialog from './components/EditorDialog.vue'
-import BacklogPanel from './components/BacklogPanel.vue'
-import ToastStack from './components/ToastStack.vue'
+import {EVENT_POLL_MS} from './timing'
+import {isEntriesKey} from './nav'
+import {openLink} from './dom'
+import NavRail from './components/layout/NavRail.vue'
+import ChatWindow from './components/windows/ChatWindow.vue'
+import SearchWindow from './components/windows/SearchWindow.vue'
+import FloatingDock from './components/layout/FloatingDock.vue'
+import EntryDetailPane from './components/entries/EntryDetailPane.vue'
+import EntryDialog from './components/entries/EntryDialog.vue'
+import EntriesPanel from './components/entries/EntriesPanel.vue'
+import ToastStack from './components/layout/ToastStack.vue'
+import ConfirmDialog from './components/ui/ConfirmDialog.vue'
 import OverviewView from './views/OverviewView.vue'
 import CalendarView from './views/CalendarView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -20,27 +23,25 @@ import PlannerView from './views/PlannerView.vue'
 import StatsView from './views/StatsView.vue'
 
 const viewByName = {
-  'nav.today': {component: OverviewView, props: {}},
-  'nav.calendar': {component: CalendarView, props: {}},
-  'nav.planner': {component: PlannerView, props: {}},
-  'nav.statistics': {component: StatsView, props: {}},
-  'nav.settings': {component: SettingsView, props: {}},
+  'nav.today': OverviewView,
+  'nav.calendar': CalendarView,
+  'nav.planner': PlannerView,
+  'nav.statistics': StatsView,
+  'nav.settings': SettingsView,
 }
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
 // The entries page: the list panel on the left and the detail pane on the
 // right, both straight on the page background, without a page header. On every
 // other page an entry opens in the editor dialog.
-const isListView = computed(() => isBacklogKey(store.currentKey))
-// Every page except the entries page is made of cards of its own: they sit
-// straight on the workspace, without a page tile and without a page header.
+const isEntriesPage = computed(() => isEntriesKey(store.currentKey))
 // The workspace right of the rail: the entries page (list and detail) or a
-// page. The planner puts the entries panel into its own page. The chat and the
-// search float above it.
-const workspaceClasses = computed(() => ({'with-list': isListView.value}))
+// page made of cards of its own, straight on the workspace. The planner puts
+// the entries panel into its own page. The chat and the search float above it.
+const workspaceClasses = computed(() => ({'with-list': isEntriesPage.value}))
 // Dragging the entries panel's edge sets the list track (a CSS variable, also
 // read by the planner page), not the element itself; the default lives in
 // tokens.css.
-const workspaceStyle = computed(() => (store.panelWidth ? {'--list': `${store.panelWidth}px`} : {}))
+const workspaceStyle = computed(() => (store.panelWidth ? {'--entries-w': `${store.panelWidth}px`} : {}))
 let poll = null
 // A failed start (the bootstrap request) is shown instead of the app.
 const startError = ref('')
@@ -86,7 +87,7 @@ onMounted(async () => {
   try {
     await loadBootstrap()
     navigate('nav.today')
-    poll = setInterval(pollEvents, 10000)
+    poll = setInterval(pollEvents, EVENT_POLL_MS)
   } catch (error) {
     startError.value = error.message || String(error)
   }
@@ -100,28 +101,26 @@ onUnmounted(() => {
 <template>
   <div v-if="store.bootstrap" class="app-shell">
     <div class="app-body">
-      <SidebarView/>
+      <NavRail/>
       <!-- The workspace right of the rail: entries list, page and detail pane. -->
       <div :class="workspaceClasses"
            :style="workspaceStyle"
            class="workspace">
-        <BacklogPanel v-if="isListView"/>
-        <main v-if="!isListView" class="page-bare">
+        <EntriesPanel v-if="isEntriesPage"/>
+        <main v-if="!isEntriesPage" class="page-bare">
           <div class="content-scroll fill-scroll bare-scroll">
-            <component :is="current.component" :key="store.currentKey + ':' + store.viewTick" v-bind="current.props"/>
+            <component :is="current" :key="store.currentKey + ':' + store.viewTick"/>
           </div>
         </main>
-        <EditorPanel v-if="isListView"/>
+        <EntryDetailPane v-if="isEntriesPage"/>
       </div>
     </div>
     <!-- Chat and search float above the page; the dock opens them. -->
-    <ChatPanelView v-if="store.chatOpen"/>
-    <FloatingWindow v-if="store.searchOpen" :title="t('search.title')" icon="search"
-                    storage-key="guppi.window.search" @close="store.searchOpen = false">
-      <SearchView/>
-    </FloatingWindow>
-    <EditorDialog v-if="store.editor.open && !isListView"/>
+    <ChatWindow v-if="store.chatOpen"/>
+    <SearchWindow v-if="store.searchOpen"/>
+    <EntryDialog v-if="store.editor.open && !isEntriesPage"/>
     <FloatingDock/>
+    <ConfirmDialog/>
     <ToastStack/>
   </div>
   <div v-else-if="startError" class="empty" role="alert">{{ startError }}</div>

@@ -1,10 +1,17 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {notify, openEditor, store, t, updateCounts} from '../store'
+import {typeIcon} from '../nav'
+import {setDone, store, t, updateCounts} from '../store'
+import {notify} from '../notify'
+import {openEditor} from '../editor'
 import {api} from '../api'
-import {appointmentTimeParts, asDate, dateOnly, hasTextSelection, isLinkClick, localIso, timeOnly} from '../format'
-import {useGroupDrag} from '../groupDrag'
-import Icon from '../components/Icon.vue'
+import {CLOCK_TICK_MS} from '../timing'
+import {appointmentTimeParts, dateOnly, timeOnly} from '../format'
+import {hasTextSelection, isLinkClick} from '../dom'
+import {asDate, DAY_MS, isoDate, isoTime, toDateKey} from '../dates'
+import {startEntryDrag} from '../groupDrag'
+import {ICON_SIZE} from '../icons'
+import Icon from '../components/ui/Icon.vue'
 
 // The overview answers at a glance what today holds: appointments, open entries
 // due and overdue, the open entries of each priority (high, medium, low), the
@@ -12,25 +19,15 @@ import Icon from '../components/Icon.vue'
 // empty tile keeps its place, so the layout stays put.
 const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: []})
 const priorities = ['HIGH', 'MEDIUM', 'LOW']
-// The type mark of a row: the same icons the editor and the chat bubbles use.
-const typeIcons = {
-  TASK: 'tasks',
-  IDEA: 'ideas',
-  GOAL: 'goals',
-  SHOPPING_ITEM: 'shopping',
-  NOTE: 'wiki',
-  APPOINTMENT: 'appointments',
-}
-const typeIcon = item => typeIcons[item.type] || 'tasks'
 const tileHue = tile => (tile.hue === undefined ? tile.key : tile.hue)
 // "Today" is taken on every load: an overview left open past midnight must
 // not keep counting with yesterday.
-const todayKey = ref(localIso(new Date()).slice(0, 10))
+const todayKey = ref(toDateKey(new Date()))
 
 async function load() {
   try {
     const [today, selection] = await Promise.all([api('/api/today'), api('/api/selection')])
-    todayKey.value = localIso(new Date()).slice(0, 10)
+    todayKey.value = toDateKey(new Date())
     data.value = {...today, selection: selection.items || []}
   } catch (error) {
     notify(error.message, 'error')
@@ -51,15 +48,14 @@ function dueText(item) {
 }
 
 // Overdue: the due moment has passed (a task due at 09:00 is overdue at 09:01).
-const overdue = computed(() => withDue.value.filter(item => asDate(item.due_at) < now.value)
-    .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at))))
+const overdue = computed(() => withDue.value.filter(item => asDate(item.due_at) < now.value))
 const createdToday = computed(() => [...(data.value.created_today || [])]
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))))
 const byPriority = key => openEntries.value.filter(item => !item.done && item.priority === key)
 const doneToday = computed(() => data.value.done_today || [])
 
 function taskTime(item) {
-  const raw = item.due_at ? String(item.due_at).slice(11, 16) : ''
+  const raw = isoTime(item.due_at)
   return raw && raw !== '00:00' ? timeOnly(item.due_at) : ''
 }
 
@@ -78,7 +74,7 @@ let clock = null
 onMounted(() => {
   clock = setInterval(() => {
     now.value = new Date()
-  }, 60000)
+  }, CLOCK_TICK_MS)
 })
 onBeforeUnmount(() => clearInterval(clock))
 
@@ -95,7 +91,7 @@ function appointmentState(item) {
 
 // Whole days since the due moment; under a day it reads "heute".
 function lateText(item) {
-  const days = Math.max(0, Math.floor((now.value - asDate(item.due_at)) / 86400000))
+  const days = Math.max(0, Math.floor((now.value - asDate(item.due_at)) / DAY_MS))
   return days ? t('today.row.since', {n: days}) : t('today.row.since_today')
 }
 
@@ -118,7 +114,7 @@ const tiles = computed(() => [
   },
   {
     key: 'due', icon: 'clock', rows: withDue.value.map(item => {
-      const isToday = String(item.due_at).slice(0, 10) === todayKey.value
+      const isToday = isoDate(item.due_at) === todayKey.value
       return row(item, {
         lead: 'check',
         meta: meta(item),
@@ -162,22 +158,16 @@ const tiles = computed(() => [
   },
 ])
 
-// An entry dragged from a row can be dropped on the chat button.
-const {start: dragStart, end: dragEnd} = useGroupDrag({groupOf: () => null, accepts: () => false})
-
 // A failed request puts the checkbox back (it is not bound to the item).
 async function toggleDone(item, event) {
   const box = event.target
   const done = box.checked
   try {
-    await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
+    await setDone(item, done)
   } catch (error) {
     box.checked = !done
     notify(error.message, 'error')
-    return
   }
-  await updateCounts()
-  await load()
 }
 
 // A row opens with Enter or Space while the row itself has the focus (Space on
@@ -216,19 +206,19 @@ watch(() => store.dataTick, load)
   <div class="ov-grid">
     <section v-for="tile in tiles" :key="tile.key" :class="`ov-tile--${tileHue(tile) || 'none'}`" class="ov-tile">
       <div :data-tip="t(tile.title || `today.long.${tile.key}`)" class="ov-side tip">
-        <Icon :name="tile.icon" :size="17"/>
+        <Icon :name="tile.icon" :size="ICON_SIZE.control"/>
         <span class="ov-count">{{ tile.rows.length }}</span>
         <span class="ov-label" lang="de">{{ t(`today.short.${tile.key}`) }}</span>
       </div>
       <div class="ov-list">
         <div v-for="r in tile.rows" :key="r.id || r.item.id" :class="{'ov-row--hl': r.highlight, 'ov-row--dim': r.dim}"
              class="ov-row" draggable="true" role="button" tabindex="0" @click="open(r.item, $event)"
-             @dragend="dragEnd" @dragstart="dragStart(r.item, $event)" @keydown="openByKey(r.item, $event)">
+             @dragstart="startEntryDrag(r.item, $event)" @keydown="openByKey(r.item, $event)">
           <input v-if="r.lead === 'check'" :aria-label="t('item.done')" :checked="r.item.done" class="checkbox ov-check"
                  type="checkbox" @change="toggleDone(r.item, $event)" @click.stop>
           <span v-else-if="r.lead === 'icon'" :aria-label="t(`item.type.${r.item.type}`)"
                 :data-tip="t(`item.type.${r.item.type}`)" class="ov-type tip" role="img">
-            <Icon :name="typeIcon(r.item)" :size="15"/>
+            <Icon :name="typeIcon(r.item.type)" :size="ICON_SIZE.row"/>
           </span>
           <span v-else-if="r.lead === 'time'" class="ov-time">
             <span class="ov-time-start">{{ r.time.start }}</span>
@@ -238,7 +228,7 @@ watch(() => store.dataTick, load)
             <span class="ov-title" lang="de">
               <span v-if="r.lead === 'check' && r.item.type !== 'TASK'" :aria-label="t(`item.type.${r.item.type}`)"
                     :data-tip="t(`item.type.${r.item.type}`)" class="ov-mark tip" role="img">
-                <Icon :name="typeIcon(r.item)" :size="13"/>
+                <Icon :name="typeIcon(r.item.type)" :size="ICON_SIZE.row"/>
               </span>{{ r.item.title }}</span>
             <span v-if="r.meta" class="ov-meta">{{ r.meta }}</span>
           </div>
@@ -247,7 +237,8 @@ watch(() => store.dataTick, load)
             <button v-for="action in ['done', 'later', 'archive']" :key="action" :aria-label="t(`selection.${action}`)"
                     :data-tip="t(`selection.${action}`)" class="icon-btn icon-btn--row ov-action tip" type="button"
                     @click="remind(r.item, action)">
-              <Icon :name="action === 'done' ? 'check' : action === 'later' ? 'clock' : 'archive'" :size="16"/>
+              <Icon :name="action === 'done' ? 'check' : action === 'later' ? 'clock' : 'archive'"
+                    :size="ICON_SIZE.toolbar"/>
             </button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 /* GUPPI stylesheet entry point.
-   Linear-inspired quiet theme: flat, row-based, mouse-first. No palette, no inbox.
+   Linear-inspired quiet theme: flat, row-based, mouse-first.
 
    The import order is part of the cascade: later files may override earlier
    ones with selectors of equal specificity. Keep it when adding files.
@@ -10,11 +10,11 @@
    layout     app frame, sidebars, workspace grid, page tile, page header
    editor     item detail (dialog and detail pane), entries detail pane
    buttons    buttons, icon buttons, pill buttons
-   tiles      tile primitives and the 20-column tile grid
+   tiles      tile primitives and variants
    utilities  text styles, helper classes, spinner
    lists      entries panel (search, groups, rows), chips, filters
    overview   overview page (nine tiles)
-   calendar   calendar page (35-day grid, 14-day agenda)
+   calendar   calendar page (month grid, 14-day agenda)
    planner    planner page (plan list, draft bar, chart slot)
    gantt      Gantt chart of the planner
    chat       chat view and composer

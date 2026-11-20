@@ -1,4 +1,4 @@
-/* Tiles: the shared tile primitive, its variants and the 20-column tile grid. */
+/* Tiles: the shared tile primitive, and its variants. */
 /* All tiles in the app share the same structure. The primitives read
    surface, radius, spacing and title from the --tile-* variables. A
    variant changes these variables; only the borderless variants set the
@@ -16,9 +16,8 @@
     padding: 0;
 }
 
-/* A colored icon in a round frame: tile heads and page headers. The color
-   comes from one of the data colors via --icon-color (modifiers below), so a
-   page or tile keeps the same color wherever its icon appears. */
+/* A colored icon in a round frame. The color comes from --icon-color; the
+   type modifiers below set it to the color of an entry type. */
 .icon-ring {
     --icon-color: var(--ui-accent-text);
     display: inline-flex;
@@ -32,39 +31,7 @@
     color: var(--icon-color);
 }
 
-.icon-ring--1 {
-    --icon-color: var(--data-1);
-}
-
-.icon-ring--2 {
-    --icon-color: var(--data-2);
-}
-
-.icon-ring--3 {
-    --icon-color: var(--data-3);
-}
-
-.icon-ring--4 {
-    --icon-color: var(--data-4);
-}
-
-.icon-ring--5 {
-    --icon-color: var(--data-5);
-}
-
-.icon-ring--6 {
-    --icon-color: var(--data-6);
-}
-
-.icon-ring--7 {
-    --icon-color: var(--data-7);
-}
-
-.icon-ring--8 {
-    --icon-color: var(--data-8);
-}
-
-/* Type marks keep the colour of their entry type, including a ring. */
+/* Type marks keep the color of their entry type, including a ring. */
 .icon-ring--type-TASK {
     --icon-color: var(--type-task);
 }

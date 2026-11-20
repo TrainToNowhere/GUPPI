@@ -1,12 +1,13 @@
 // Drag a list row onto another category group to move it there. Shared by the
-// grouped list views (ItemsView, ShoppingView): each says which group an entry
+// grouped list views (EntryGroupList): each says which group an entry
 // sits in and which groups take a drop; moving is a PATCH of the category,
 // the same write as saving it in the editor. No notice and no undo — dragging
 // the row back is the way back.
 
 import {ref} from 'vue'
 import {api} from './api'
-import {notify, refreshCurrent} from './store'
+import {refreshData} from './store'
+import {notify} from './notify'
 
 // The drag format of a list entry; the chat input takes it as an attachment.
 export const ENTRY_MIME = 'application/x-guppi-entry'
@@ -22,6 +23,46 @@ export function isPlannable(item) {
     return item.type !== 'NOTE' && !item.done && !item.archived_at && item.parent_id == null && !item.plan_kind
 }
 
+function dragTypes(event) {
+    return Array.from(event.dataTransfer?.types || [])
+}
+
+// True while a list entry is dragged over a target (the data itself can only
+// be read on drop).
+export function carriesEntry(event) {
+    return dragTypes(event).includes(ENTRY_MIME)
+}
+
+// An entry that a plan can take.
+export function carriesPlannableEntry(event) {
+    const types = dragTypes(event)
+    return types.includes(ENTRY_MIME) && !types.includes(UNPLANNABLE_MIME)
+}
+
+export function carriesShoppingList(event) {
+    return dragTypes(event).includes(SHOPPING_LIST_MIME)
+}
+
+// The payload of a drop: {id, type, title} of an entry, {title} of a shopping
+// list (mime). null when it is missing or unreadable — a drag from another
+// window carries nothing readable here.
+export function readDroppedEntry(event, mime = ENTRY_MIME) {
+    try {
+        return JSON.parse(event.dataTransfer.getData(mime))
+    } catch {
+        return null
+    }
+}
+
+// Start dragging an entry: it moves onto another category group, copies into
+// the chat input as context, or into a plan.
+export function startEntryDrag(item, event) {
+    event.dataTransfer.effectAllowed = 'copyMove'
+    event.dataTransfer.setData('text/plain', String(item.id))
+    event.dataTransfer.setData(ENTRY_MIME, JSON.stringify({id: item.id, type: item.type, title: item.title}))
+    if (!isPlannable(item)) event.dataTransfer.setData(UNPLANNABLE_MIME, '1')
+}
+
 export function useGroupDrag({groupOf, accepts, categoryFor = name => name || null}) {
     const dragged = ref(null)
     const target = ref(null)
@@ -32,11 +73,7 @@ export function useGroupDrag({groupOf, accepts, categoryFor = name => name || nu
 
     function start(item, event) {
         dragged.value = item
-        // Move onto another group, or copy into the chat input as context.
-        event.dataTransfer.effectAllowed = 'copyMove'
-        event.dataTransfer.setData('text/plain', String(item.id))
-        event.dataTransfer.setData(ENTRY_MIME, JSON.stringify({id: item.id, type: item.type, title: item.title}))
-        if (!isPlannable(item)) event.dataTransfer.setData(UNPLANNABLE_MIME, '1')
+        startEntryDrag(item, event)
     }
 
     function end() {
@@ -71,7 +108,7 @@ export function useGroupDrag({groupOf, accepts, categoryFor = name => name || nu
             notify(error.message, 'error')
             return
         }
-        refreshCurrent()
+        refreshData()
     }
 
     return {dragged, target, start, end, over, leave, drop}

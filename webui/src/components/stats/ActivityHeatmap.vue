@@ -1,10 +1,11 @@
 <script setup>
 import {computed} from 'vue'
 import {t} from '../../store'
-import {asDate, localIso, weekdayShort} from '../../format'
+import {weekdayShort} from '../../format'
+import {asDate, toDateKey} from '../../dates'
 
 // Rows Monday to Sunday, one column per week of the period. A day after today
-// has no cell colour; the five levels are relative to the busiest day.
+// has no cell color; the five levels are relative to the busiest day.
 const props = defineProps({days: {type: Array, required: true}})
 
 const LEVELS = 4
@@ -18,7 +19,7 @@ const weekdays = computed(() => Array.from({length: 7}, (_, index) => {
 
 const columns = computed(() => {
   if (!props.days.length) return []
-  const today = localIso(new Date()).slice(0, 10)
+  const today = toDateKey(new Date())
   const peak = Math.max(1, ...props.days.map((day) => day.count))
   const offset = (asDate(props.days[0].date).getDay() + 6) % 7
   const cells = Array(offset).fill(null)
@@ -44,7 +45,7 @@ const columns = computed(() => {
       <template v-for="(week, w) in columns" :key="w">
         <span v-for="(cell, d) in week" :key="d"
               :class="cell && cell.level !== null ? `heat-${cell.level}` : 'heat-none'"
-              :title="cell ? cell.title : ''" class="stat-heat-cell"/>
+              :data-tip="cell ? cell.title : ''" class="stat-heat-cell tip"/>
       </template>
     </div>
     <div class="stat-heat-legend">

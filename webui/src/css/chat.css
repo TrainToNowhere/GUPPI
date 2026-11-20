@@ -217,7 +217,7 @@
     box-shadow: 0 0 0 3px var(--ui-accent-soft);
 }
 
-/* A list entry dragged over the input (ChatView: attachments). */
+/* A list entry dragged over the input (ChatPanel: attachments). */
 .chat-composer.drop-active {
     border-color: var(--ui-accent-text);
     box-shadow: 0 0 0 3px var(--ui-accent-soft);
@@ -383,7 +383,7 @@ button.context-badge-name:hover {
 
 /* The last sentence of a capture answer when no category fit: a hint where
    to file the entry, set off from the list above it. */
-.bubble .chat-uncategorised {
+.bubble .chat-uncategorized {
     margin-top: var(--sp-2);
     color: var(--ui-muted);
 }

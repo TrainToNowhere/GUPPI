@@ -3,13 +3,13 @@
 // (--dw, rem per day). Dates are local time ("YYYY-MM-DDTHH:MM", no timezone),
 // the same shape the API uses.
 
-const pad = (n) => String(n).padStart(2, '0')
-const DAY_MS = 86400000
+import {addDays, daysBetween, parseLocal, startOfDay, toIsoLocal} from './dates.js'
+import {QUARTER_MINUTES} from './timing.js'
 
 // The four views: first day (days from today, null = this week's Monday, 'year' =
 // 1 January of this year), number of days (null = the days of that year) and the
 // width of one day in rem. The day view is one day wide enough for its hours.
-export const VIEWS = {
+const VIEWS = {
     day: {offset: 0, len: 1, dw: 72},
     week: {offset: null, len: 7, dw: 9.375},
     month: {offset: -14, len: 56, dw: 1.625},
@@ -21,59 +21,6 @@ export const VIEW_NAMES = Object.keys(VIEWS)
 export const DAY_WIDE = 6.25
 // From this day width on a day cell shows its number / the week its date range.
 export const DAY_NUMBER = 1.125
-
-// "2026-11-04T08:30" (or a plain date) -> Date, null when empty or invalid.
-export function parseLocal(iso) {
-    if (!iso) return null
-    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(iso))
-    if (!m) return null
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0))
-}
-
-export function toIsoLocal(date) {
-    if (!date) return null
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-// "YYYY-MM-DD" of a date, the value of a DateSelect.
-export function toDateKey(date) {
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-export function startOfDay(date) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-// Moves a date by whole calendar days; the time of day stays (DST safe).
-export function addDays(date, n) {
-    const d = new Date(date.getTime())
-    d.setDate(d.getDate() + n)
-    return d
-}
-
-// Whole calendar days from a to b (both read as days, the time is ignored).
-export function daysBetween(a, b) {
-    const from = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())
-    const to = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())
-    return Math.round((to - from) / DAY_MS)
-}
-
-export function isWeekend(date) {
-    const day = date.getDay()
-    return day === 0 || day === 6
-}
-
-export function isMonday(date) {
-    return date.getDay() === 1
-}
-
-// ISO week number (Monday based, week 1 holds the first Thursday).
-export function isoWeek(date) {
-    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
-    d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7))
-    const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1)
-    return Math.ceil(((d.getTime() - yearStart) / DAY_MS + 1) / 7)
-}
 
 // The range of a view: {view, start (a day), len, dw, days: [Date]}.
 export function viewRange(view, today = new Date()) {
@@ -104,9 +51,8 @@ function isWholeDay(date) {
     return minutes === 0 || minutes === 1439
 }
 
-// The day view moves and resizes in steps of QUARTER minutes.
-export const QUARTER = 15
-export const QUARTERS_PER_DAY = 1440 / QUARTER
+// The day view moves and resizes in steps of QUARTER_MINUTES minutes.
+export const QUARTERS_PER_DAY = 1440 / QUARTER_MINUTES
 
 const addMinutes = (date, minutes) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes() + minutes)
 
@@ -141,7 +87,7 @@ export function timedInterval(item) {
 export function quarterLength(item) {
     const interval = timedInterval(item)
     if (!interval || item.is_milestone) return 0
-    return Math.max(1, Math.round((interval.end - interval.start) / (QUARTER * 60000)))
+    return Math.max(1, Math.round((interval.end - interval.start) / (QUARTER_MINUTES * 60000)))
 }
 
 // The PATCH fields that move an item by `steps` quarter hours (the day view); {}
@@ -151,7 +97,7 @@ export function moveQuarterFields(item, steps) {
     const interval = timedInterval(item)
     const fields = {}
     if (!interval || !steps) return fields
-    const minutes = steps * QUARTER
+    const minutes = steps * QUARTER_MINUTES
     const start = addMinutes(interval.start, minutes)
     if (item.is_milestone) {
         if (item.start_at) fields.start_at = toIsoLocal(start)
@@ -172,27 +118,12 @@ export function resizeQuarterFields(item, steps) {
     const interval = timedInterval(item)
     const fields = {}
     if (!interval || item.is_milestone) return fields
-    const end = addMinutes(interval.end, steps * QUARTER)
-    const least = addMinutes(interval.start, QUARTER)
+    const end = addMinutes(interval.end, steps * QUARTER_MINUTES)
+    const least = addMinutes(interval.start, QUARTER_MINUTES)
     if (steps === 0) return fields
     fields.due_at = toIsoLocal(end < least ? least : end)
     if (!item.start_at) fields.start_at = toIsoLocal(interval.start)
     return fields
-}
-
-// The cells of the week row: every ISO week that touches the range, clipped to
-// it. {key, from (day index), days, monday (Date)}.
-export function weekCells(range) {
-    const cells = []
-    for (let i = 0; i < range.len; i++) {
-        const day = range.days[i]
-        if (cells.length && !isMonday(day)) {
-            cells.at(-1).days += 1
-        } else {
-            cells.push({key: i, from: i, days: 1, monday: addDays(day, -((day.getDay() + 6) % 7))})
-        }
-    }
-    return cells
 }
 
 // The days an item covers on the bar: {first, last} (both days), null for an

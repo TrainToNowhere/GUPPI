@@ -1,52 +1,13 @@
 import {store, t} from './store'
-import {escapeHtml, renderInline, renderMarkdown} from './markdown'
-import {linkify} from './linkify'
+import {escapeHtml} from './markdown'
+import {linkify} from './markdown/linkify'
+import {asDate, daysBetween, isoDate} from './dates'
 
 export const locale = () => store.language === 'de' ? 'de-DE' : 'en-GB'
-
-export {escapeHtml}
 
 // Plain text with links turned into anchors — for chat bubbles and notes.
 export function richText(value) {
     return linkify(escapeHtml(value))
-}
-
-// The inline markdown of a text: emphasis, code, highlights and links.
-// The full renderer in markdown.js knows all of them.
-export function inlineMarkdown(value) {
-    return renderInline(value)
-}
-
-// True when the user has marked text with the mouse — clicks on rows must
-// not open the editor then, otherwise the selection would be lost at once.
-// The selection has to lie inside the clicked element, an old one somewhere
-// else must not block the row.
-export function hasTextSelection(event) {
-    const selection = window.getSelection?.()
-    if (!selection || selection.isCollapsed) return false
-    if (!selection.toString().trim()) return false
-    const node = selection.anchorNode
-    const host = event?.currentTarget
-    if (node && host && typeof host.contains === 'function') return host.contains(node)
-    return true
-}
-
-// True when the click landed on a link inside the row.
-export function isLinkClick(event) {
-    return Boolean(event?.target?.closest?.('a'))
-}
-
-// Links inside the app open in a new tab — in this tab they would replace the
-// app itself.
-export function openLink(url) {
-    if (url) window.open(url, '_blank', 'noopener')
-}
-
-export function asDate(iso) {
-    if (!iso) return null
-    const text = String(iso)
-    const value = new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00` : text)
-    return Number.isNaN(value.getTime()) ? null : value
 }
 
 export function dateOnly(iso) {
@@ -75,15 +36,6 @@ export function dateTimeShort(iso) {
     }).format(d)
 }
 
-export function inputValue(iso) {
-    return iso ? String(iso).slice(0, 16) : ''
-}
-
-export function localIso(date) {
-    const pad = (value) => String(value).padStart(2, '0')
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
 export function longDate(d = new Date()) {
     return new Intl.DateTimeFormat(locale(), {
         weekday: 'long',
@@ -97,28 +49,15 @@ export function weekdayShort(d) {
     return new Intl.DateTimeFormat(locale(), {weekday: 'short'}).format(d)
 }
 
-export function weekdayLong(d) {
-    return new Intl.DateTimeFormat(locale(), {weekday: 'long'}).format(d)
-}
-
 export function dueLabel(iso) {
     if (!iso) return ''
     const d = asDate(iso)
     if (!d) return ''
-    const now = new Date()
-    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    const diff = Math.round((day - today) / 86400000)
+    const diff = daysBetween(new Date(), d)
     if (diff < 0) return t('due.overdue', {date: dateOnly(iso)})
     if (diff === 0) return t('due.today')
     if (diff === 1) return t('due.tomorrow')
     return new Intl.DateTimeFormat(locale(), {weekday: 'short', day: 'numeric', month: 'long'}).format(d)
-}
-
-// The timestamp of a row — the only time that stands in its own column.
-export function itemTime(item) {
-    if (!item.due_at) return ''
-    return dueLabel(item.due_at)
 }
 
 // Jira and Confluence are Atlassian; every other external source is the
@@ -127,23 +66,6 @@ const ATLASSIAN_SOURCES = ['jira', 'confluence']
 
 export function isAtlassian(item) {
     return ATLASSIAN_SOURCES.includes(item?.external_source)
-}
-
-// The times of an entry besides the due date. Each one is a small icon with
-// the timestamp next to it; the full text stays in the tooltip.
-export function itemFacts(item) {
-    const facts = []
-    if (item.created_at) {
-        const stamp = dateTime(item.created_at)
-        facts.push({icon: 'capture', title: t('item.created', {date: stamp}), text: stamp})
-    }
-    if (item.done && item.done_at) {
-        const stamp = dateTime(item.done_at)
-        facts.push({icon: 'check', title: t('item.done_at', {date: stamp}), text: stamp})
-    }
-    if (isAtlassian(item)) facts.push({icon: 'atlassian', title: t('sync.atlassian'), text: ''})
-    else if (item.external_source) facts.push({icon: 'refresh', title: t('sync.imported'), text: ''})
-    return facts
 }
 
 // The tags of an entry as plain text — they stand next to the category badge.
@@ -180,65 +102,12 @@ export function appointmentTimeParts(item) {
     if (item.all_day) return {start: t('appointments.all_day'), end: ''}
     const start = timeOnly(item.due_at)
     if (!item.end_at) return {start, end: ''}
-    const sameDay = String(item.end_at).slice(0, 10) === String(item.due_at).slice(0, 10)
+    const sameDay = isoDate(item.end_at) === isoDate(item.due_at)
     return {start, end: sameDay ? timeOnly(item.end_at) : `${dateOnly(item.end_at)} ${timeOnly(item.end_at)}`}
-}
-
-export function appointmentTimeSpan(item) {
-    if (!item?.due_at) return ''
-    if (item.all_day) return t('appointments.all_day')
-    const start = timeOnly(item.due_at)
-    if (!item.end_at) return start
-    if (String(item.end_at).slice(0, 10) === String(item.due_at).slice(0, 10)) {
-        return `${start}–${timeOnly(item.end_at)}`
-    }
-    return `${start}–${dateOnly(item.end_at)} ${timeOnly(item.end_at)}`
-}
-
-export function plainTextMarkdown(text) {
-    return String(text || '').split('\n').map((line) => {
-        line = line.trim()
-        if (line.startsWith('#')) return line.replace(/^#+\s*/, '').replace(/:?$/, ':')
-        if (/^[-*] /.test(line)) return `• ${line.slice(2)}`
-        return line.replace(/\*\*(.+?)\*\*/g, '$1')
-    }).filter(Boolean).join('\n')
-}
-
-// A text as markdown — headings, lists, tables, code, info boxes and all.
-export function markdown(text) {
-    return renderMarkdown(text)
-}
-
-export function prose(text) {
-    return renderMarkdown(text)
-}
-
-export function formatSize(value) {
-    const gb = (Number(value) || 0) / 1024 ** 3
-    return `${new Intl.NumberFormat(locale(), {minimumFractionDigits: 1, maximumFractionDigits: 1}).format(gb)} GB`
-}
-
-// Token counts get large fast: a month of use runs into the millions. A
-// short form ("1.2 Mio") keeps a tile readable where the exact number would
-// push the label off the card.
-export function numberShort(value) {
-    const n = Number(value) || 0
-    if (Math.abs(n) < 10000) return `${new Intl.NumberFormat(locale()).format(n)}`
-    if (Math.abs(n) < 1000000) return `${new Intl.NumberFormat(locale(), {maximumFractionDigits: 1}).format(n / 1000)}k`
-    return `${new Intl.NumberFormat(locale(), {maximumFractionDigits: 1}).format(n / 1000000)}M`
 }
 
 // A group badge has one fixed width, so it holds at most "999+".
 export function badgeCount(value) {
     const n = Number(value) || 0
     return n > 999 ? '999+' : String(n)
-}
-
-export function formatMs(value) {
-    if (!value) return '–'
-    return value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`
-}
-
-export function inferenceSeconds(ms) {
-    return ms ? `${(ms / 1000).toFixed(1)} s` : '–'
 }

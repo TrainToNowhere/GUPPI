@@ -1,5 +1,5 @@
 /* Settings page (bare page, no header): the section cards on the left, the
-   category navigation on the right. The guide is one more category and shows
+   group navigation on the right. The guide is one more group and shows
    its sections as cards of the same kind. */
 .settings-page {
     height: 100%;
@@ -134,7 +134,7 @@
     white-space: nowrap;
 }
 
-/* --- Category navigation --- */
+/* --- Group navigation --- */
 .settings-nav {
     align-self: start;
     max-height: 100%;

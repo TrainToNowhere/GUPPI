@@ -59,7 +59,7 @@
    detail pane takes the rest; both panels stand straight on the page
    background. */
 .workspace.with-list {
-    grid-template-columns: var(--list) minmax(0, 1fr);
+    grid-template-columns: var(--entries-w) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: var(--sp-3);
 }
@@ -394,7 +394,7 @@ body.resizing-window {
     box-shadow: var(--shadow-fab), 0 0 0 .5rem var(--ui-accent-soft);
 }
 
-/* Drag handle on the right edge of the backlog panel. */
+/* Drag handle on the right edge of the entries panel. */
 .panel-resizer {
     position: absolute;
     top: 0;
