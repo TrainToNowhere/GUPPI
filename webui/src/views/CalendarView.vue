@@ -7,11 +7,11 @@ import {coveredDays} from '../gantt'
 import Icon from '../components/Icon.vue'
 
 // The calendar page, straight on the page background. From WIDE_MIN pixels it
-// is a grid of 35 day cards (five weeks from the Monday three weeks before the
-// current week); narrower it is an agenda of 14 days starting at the anchor.
-// The arrows shift by one screen (28 or 14 days).
+// is a month grid: one card per day of the anchor's month, under the weekday
+// columns Monday to Sunday (the cells before the 1st stay empty); narrower it
+// is an agenda of 14 days starting at the anchor. The arrows shift by one
+// month or by 14 days.
 const WIDE_MIN = 1500 // bp-calendar-grid
-const GRID_DAYS = 35
 const AGENDA_DAYS = 14
 
 const items = ref([])
@@ -30,12 +30,14 @@ function addDays(date, days) {
 
 const todayStart = ref(midnight(new Date()))
 const anchor = computed(() => (store.calAnchor ? midnight(store.calAnchor) : todayStart.value))
-const length = computed(() => (wide.value ? GRID_DAYS : AGENDA_DAYS))
-const first = computed(() => {
-  if (!wide.value) return anchor.value
-  const monday = addDays(anchor.value, -((anchor.value.getDay() + 6) % 7))
-  return addDays(monday, -21)
-})
+const first = computed(() => (wide.value
+    ? new Date(anchor.value.getFullYear(), anchor.value.getMonth(), 1)
+    : anchor.value))
+const length = computed(() => (wide.value
+    ? new Date(first.value.getFullYear(), first.value.getMonth() + 1, 0).getDate()
+    : AGENDA_DAYS))
+// Empty cells before the 1st, so every day stands under its weekday.
+const lead = computed(() => (wide.value ? (first.value.getDay() + 6) % 7 : 0))
 
 // One entry per visible day: the date, its distance from today and the sorted
 // appointments of the day.
@@ -76,7 +78,7 @@ const days = computed(() => {
 const monthLabel = computed(() => new Intl.DateTimeFormat(locale(), {
   month: 'long',
   year: 'numeric'
-}).format(addDays(first.value, Math.floor(length.value / 2))))
+}).format(wide.value ? first.value : addDays(first.value, Math.floor(length.value / 2))))
 
 function dayParts(date) {
   return {
@@ -110,7 +112,9 @@ async function load() {
 }
 
 function shift(direction) {
-  store.calAnchor = addDays(anchor.value, direction * (wide.value ? 28 : 14))
+  store.calAnchor = wide.value
+      ? new Date(first.value.getFullYear(), first.value.getMonth() + direction, 1)
+      : addDays(anchor.value, direction * AGENDA_DAYS)
 }
 
 function goToday() {
@@ -212,6 +216,7 @@ watch(() => `${first.value.getTime()}:${length.value}`, load)
     </div>
     <div class="cal-scroll">
       <div class="cal-days">
+        <div v-for="n in lead" :key="`lead-${n}`" aria-hidden="true" class="cal-day-blank"></div>
         <section v-for="day in days" :key="day.key" :class="day.cls" class="cal-day">
           <div class="cal-date">
             <span class="cal-wd">{{ dayParts(day.date).weekday }}</span>

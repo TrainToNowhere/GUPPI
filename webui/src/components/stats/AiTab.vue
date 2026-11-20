@@ -2,7 +2,8 @@
 import {computed} from 'vue'
 import {t} from '../../store'
 import {dateTimeShort} from '../../format'
-import {bucketLabels, cost, num, seconds} from '../../stats-format'
+import {bucketLabels, cost, costPrecise, num, seconds} from '../../stats-format'
+import Icon from '../Icon.vue'
 import StatCard from './StatCard.vue'
 import StatKpi from './StatKpi.vue'
 import BarAxis from './BarAxis.vue'
@@ -45,6 +46,37 @@ const bars = computed(() => {
   }))
 })
 
+// Cost per bucket, stacked by model like the requests above; only known costs.
+const costBars = computed(() => {
+  const totals = buckets.value.map((b) => Object.values(b.cost_by_model || {}).reduce((sum, n) => sum + n, 0))
+  const peak = Math.max(...totals, 0) || 1
+  return buckets.value.map((bucket, index) => {
+    const spent = bucket.cost_by_model || {}
+    return {
+      key: bucket.start,
+      total: totals[index],
+      height: totals[index] / peak,
+      parts: props.ai.models
+          .filter((row) => spent[row.model])
+          .map((row) => ({model: row.model, cost: spent[row.model]})),
+      tip: Object.entries(spent).map(([model, value]) => `${model}: ${costPrecise(value)}`).join(' · '),
+    }
+  })
+})
+const hasCosts = computed(() => props.ai.costs.length > 0)
+
+// One bar per request with a known cost, oldest first; its height is the cost.
+const callBars = computed(() => {
+  const peak = Math.max(...props.ai.costs.map((c) => c.cost), 0) || 1
+  return props.ai.costs.map((row, index) => ({
+    key: index,
+    model: row.model,
+    height: row.cost / peak,
+    tip: `${dateTimeShort(row.at)} · ${featureLabel(row.feature)} · ${row.model} · ${costPrecise(row.cost)}`,
+  }))
+})
+const callGrid = computed(() => ({'--buckets': Math.max(1, callBars.value.length)}))
+
 function featureLabel(feature) {
   const key = `stats.feature.${feature}`
   const text = t(key)
@@ -55,17 +87,33 @@ function featureColour(index) {
   return `var(--data-${(index % DATA_COLOURS) + 1})`
 }
 
+// The balance lives in the line below the cost; without a key the line keeps
+// saying where the costs come from.
 function creditsText() {
+  if (!credits.value) return t('stats.ai.cost.sub')
   const state = credits.value.state
-  if (state === 'ok') return credits.value.remaining === null ? t('stats.credits.unknown') : cost(credits.value.remaining)
-  if (state === 'error') return t('stats.credits.state.error')
+  if (state === 'ok') {
+    return credits.value.remaining === null
+        ? t('stats.credits.unknown')
+        : t('stats.credits.line', {value: cost(credits.value.remaining)})
+  }
+  if (state === 'error') return credits.value.error || t('stats.credits.state.error')
   return t('stats.credits.state.off')
 }
 </script>
 
 <template>
   <div class="stat-kpis">
-    <StatKpi :label="t('stats.ai.cost')" :sub="t('stats.ai.cost.sub')" :value="cost(kpis.cost)"/>
+    <StatKpi :label="t('stats.ai.cost')" :sub="creditsText()" :value="cost(kpis.cost)">
+      <template v-if="credits" #action>
+        <button :aria-label="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
+                :data-tip="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
+                :disabled="creditsBusy" class="icon-btn icon-btn--row stat-kpi-action tip tip--left" type="button"
+                @click="emit('refresh-credits')">
+          <Icon :class="{'stat-spin': creditsBusy}" :size="14" name="refresh"/>
+        </button>
+      </template>
+    </StatKpi>
     <StatKpi :label="t('stats.ai.calls')"
              :sub="`${t('stats.ai.calls.sub', {count: num(props.ai.models.length)})} · ${t('stats.ai.calls.retries', {count: num(kpis.retries)})}`"
              :value="num(kpis.calls)"/>
@@ -76,18 +124,9 @@ function creditsText() {
              :value="seconds(kpis.avg_ms)"/>
   </div>
 
-  <div v-if="credits" class="tile tile--flush stat-credits">
-    <span class="stat-credits-label">{{ t('stats.credits.title') }}</span>
-    <span class="stat-credits-value">{{ creditsText() }}</span>
-    <span v-if="credits.state === 'error' && credits.error" class="stat-muted stat-ellipsis">{{ credits.error }}</span>
-    <button :disabled="creditsBusy" class="btn outlined small stat-credits-refresh" type="button"
-            @click="emit('refresh-credits')">
-      {{ creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh') }}
-    </button>
-  </div>
-
   <div class="stat-grid">
-    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.by_model')" icon="stats" wide>
+    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.by_model')" class="stat-card--fixed"
+              icon="stats" wide>
       <template #head>
         <span v-for="row in props.ai.models" :key="row.model" class="stat-legend">
           <i :style="{background: colours[row.model]}" class="stat-swatch"/>{{ row.model }}
@@ -107,8 +146,9 @@ function creditsText() {
       </div>
     </StatCard>
 
-    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.features')" icon="ai">
-      <div class="stat-body">
+    <StatCard :empty="hasCalls ? '' : t('stats.empty.ai')" :title="t('stats.ai.features')" class="stat-card--fixed"
+              icon="ai">
+      <div class="stat-body stat-body--scroll">
         <div class="stat-split">
           <i v-for="(row, index) in props.ai.features" :key="row.feature"
              :style="{flex: `${row.calls} 0 0`, background: featureColour(index)}"
@@ -120,6 +160,33 @@ function creditsText() {
           <span class="stat-muted stat-num">{{ num(row.calls) }}</span>
           <span class="stat-strong stat-num stat-feature-cost">{{ cost(row.cost) }}</span>
         </div>
+      </div>
+    </StatCard>
+
+    <StatCard :empty="hasCosts ? '' : t('stats.empty.cost')" :title="t('stats.ai.cost_per_call')" icon="ai" wide>
+      <div class="stat-chart stat-chart--scroll">
+        <div :style="callGrid" class="stat-bars stat-bars--ai stat-bars--calls">
+          <div v-for="bar in callBars" :key="bar.key" :data-tip="bar.tip" class="stat-bar-single tip">
+            <div :style="{'--p': bar.height}" class="stat-stack">
+              <i :style="{flex: '1 0 0', background: colours[bar.model]}"/>
+            </div>
+          </div>
+        </div>
+      </div>
+    </StatCard>
+
+    <StatCard :empty="hasCosts ? '' : t('stats.empty.cost')" :title="t('stats.ai.cost_by_period')" icon="stats">
+      <div class="stat-chart">
+        <div :class="{'stat-bars--dense': dense}" :style="grid" class="stat-bars stat-bars--ai">
+          <div v-for="bar in costBars" :key="bar.key" :title="bar.tip" class="stat-bar-single">
+            <span class="stat-bar-value">{{ !dense && bar.total ? cost(bar.total) : '' }}</span>
+            <div :style="{'--p': bar.height}" class="stat-stack">
+              <i v-for="part in bar.parts" :key="part.model"
+                 :style="{flex: `${part.cost} 0 0`, background: colours[part.model]}"/>
+            </div>
+          </div>
+        </div>
+        <BarAxis :class="{'stat-bars--dense': dense}" :labels="labels" :style="grid"/>
       </div>
     </StatCard>
 

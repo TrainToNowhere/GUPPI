@@ -274,8 +274,19 @@ def _ai_kpis(calls: list[_Call]) -> dict:
 def _ai_buckets(calls: list[_Call], win: Window) -> list[dict]:
     result = []
     for start, end in _bucket_bounds(win):
-        counts = Counter(c.model for c in calls if start <= c.at < end)
-        result.append({"label": _label(win, start), "start": start.isoformat(), "by_model": dict(counts)})
+        inside = [c for c in calls if start <= c.at < end]
+        counts = Counter(c.model for c in inside)
+        # Only calls with a known cost count; a model without one is left out.
+        spent: dict[str, float] = defaultdict(float)
+        for c in inside:
+            if c.cost is not None:
+                spent[c.model] += c.cost
+        result.append({
+            "label": _label(win, start),
+            "start": start.isoformat(),
+            "by_model": dict(counts),
+            "cost_by_model": {model: round(value, 6) for model, value in spent.items()},
+        })
     return result
 
 
@@ -314,6 +325,15 @@ def _ai_recent(calls: list[_Call]) -> list[dict]:
     ]
 
 
+def _ai_costs(calls: list[_Call]) -> list[dict]:
+    """Every call with a known cost, oldest first: one bar per request."""
+    return [
+        {"at": c.at.isoformat(timespec="minutes"), "feature": c.feature, "model": c.model, "cost": c.cost}
+        for c in sorted(calls, key=lambda c: c.at)
+        if c.cost is not None
+    ]
+
+
 def ai(win: Window, credits: dict | None) -> dict:
     calls = [c for c in _calls(win) if c.at < win.end]
     return {
@@ -322,5 +342,6 @@ def ai(win: Window, credits: dict | None) -> dict:
         "features": _ai_features(calls),
         "models": _ai_models(calls),
         "recent": _ai_recent(calls),
+        "costs": _ai_costs(calls),
         "credits": credits,
     }

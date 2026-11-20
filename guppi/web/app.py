@@ -1303,9 +1303,10 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         * `entries` - what the user did with their entries: key figures,
           created/closed and overdue per bucket, types with lead times, the
           activity heat map and the latest events.
-        * `ai` - what the models did and cost: key figures, requests per
-          model and bucket, purposes, the model table, the latest requests and
-          the OpenRouter balance (`null` without a key).
+        * `ai` - what the models did and cost: key figures, requests and cost
+          per model and bucket, purposes, the model table, the latest requests,
+          every request with a known cost (`costs`) and the OpenRouter balance
+          (`null` without a key).
         * `credits` - the OpenRouter balance as a state, never an error: a
           missing key returns `state: "no_key"`.
 

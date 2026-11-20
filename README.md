@@ -78,8 +78,9 @@ next to them.
   of open tasks, ideas and goals; each answers with done, later (seven days) or archive. Later only takes an entry out
   of the reminders: a task due today or overdue stays in its card.
 - **Calendar** — its own page in the left rail, straight on the window background (no page header, like every page).
-  From 1500 px of width a grid of 35 day cards, five weeks from the Monday three weeks before the current week;
-  narrower, an agenda of 14 days from today. ‹ › shift by 28 or 14 days, *This month* comes back. Today's date strip is
+  From 1500 px of width a month grid: one card per day of the month under the weekday columns Monday to Sunday (the
+  cells before the 1st stay empty); narrower, an agenda of 14 days from today. ‹ › shift by one month or 14 days, *This
+  month* comes back. Today's date strip is
   accent-coloured, the following days are tinted. An appointment opened from the search or a chat badge brings its days
   into view.
 - **Chat and search float** — the dock bottom right (two round buttons) opens them as windows above the page (search
@@ -322,9 +323,12 @@ closed; average lead time; currently overdue), "created vs. closed" (daily for 7
 time", "types & lead times", the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens
 the entry).
 
-**KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored a small card
-with the remaining credit and a refresh button; "requests by model" (stacked bars), "feature" (by `feature`), the models
-table and the latest requests. Unknown costs show as "—", never as an estimate. A card without data in the period shows
+**KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored the cost figure
+shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),
+"feature" (by `feature`), "cost per request" (one bar per request with a known cost, oldest first, coloured by model;
+the tooltip names time, feature, model and the cost to four decimals), "cost over time" (cost per bucket, stacked by
+model, the same buckets as the requests), the models table and the latest requests. Unknown costs show as "—", never as
+an estimate. A card without data in the period shows
 a placeholder text instead of an empty chart.
 
 How the numbers come about:
@@ -333,7 +337,7 @@ How the numbers come about:
   and the activity log from `ItemEvent`.
 - **OpenRouter credit.** The remaining credit is fetched from `GET /api/v1/credits` whenever the page opens (2 minute
   cache). Without a stored key, or with the cloud switched off, a state stands there instead of a number — no error, no
-  empty page. The refresh button forces a fresh request. The cloud switch is irrelevant here: it says whether inputs may
+  empty page. The refresh icon forces a fresh request. The cloud switch is irrelevant here: it says whether inputs may
   leave the machine, the credit belongs to the account.
 - **Tokens and cost per request.** The inference log records prompt and output tokens; the sums per period, model and
   feature come from it. Costs are exact, never estimated: on every OpenRouter call (streamed ones too) the inference log

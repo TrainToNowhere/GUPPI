@@ -208,6 +208,38 @@ def test_ai_cost_is_the_sum_of_known_costs():
     assert {f["feature"]: f["cost"] for f in ai["features"]} == {"research": pytest.approx(0.03), "capture": None}
 
 
+def test_ai_buckets_carry_the_cost_per_model():
+    log_inference(feature="research", model="openrouter/x", duration_ms=1, prompt_tokens=1, output_tokens=1, cost_usd=0.01)
+    log_inference(feature="chat", model="openrouter/x", duration_ms=1, prompt_tokens=1, output_tokens=1, cost_usd=0.02)
+    log_inference(feature="capture", model="gemma", duration_ms=1, prompt_tokens=1, output_tokens=1)
+
+    buckets = stats("7d")["ai"]["buckets"]
+
+    totals = {}
+    for bucket in buckets:
+        for model, value in bucket["cost_by_model"].items():
+            totals[model] = totals.get(model, 0) + value
+    assert totals == {"openrouter/x": pytest.approx(0.03)}
+
+
+def test_ai_costs_list_every_call_with_a_known_cost_oldest_first():
+    from guppi.db.models import InferenceLog
+
+    with session() as s:
+        s.add(InferenceLog(feature="research", model="openrouter/x", duration_ms=1, prompt_tokens=1,
+                           output_tokens=1, cost_usd=0.02, created_at=datetime.now() - timedelta(hours=2)))
+    log_inference(feature="chat", model="openrouter/y", duration_ms=1, prompt_tokens=1, output_tokens=1, cost_usd=0.01)
+    log_inference(feature="capture", model="gemma", duration_ms=1, prompt_tokens=1, output_tokens=1)
+
+    costs = stats("7d")["ai"]["costs"]
+
+    assert [(c["feature"], c["model"], c["cost"]) for c in costs] == [
+        ("research", "openrouter/x", pytest.approx(0.02)),
+        ("chat", "openrouter/y", pytest.approx(0.01)),
+    ]
+    assert all("at" in c for c in costs)
+
+
 def test_ai_models_are_sorted_by_calls_with_share():
     for _ in range(3):
         log_inference(feature="capture", model="gemma", duration_ms=1, prompt_tokens=1, output_tokens=1)

@@ -31,6 +31,13 @@ export function cost(value) {
     return store.language === 'de' ? `${text} $` : `$${text}`
 }
 
+// Cost with four decimals, for the tooltip of a single request.
+export function costPrecise(value) {
+    if (value === null || value === undefined) return DASH
+    const text = num(value, 4)
+    return store.language === 'de' ? `${text} $` : `$${text}`
+}
+
 // Change against the previous period as a signed whole percent; null when
 // there is nothing to compare with.
 export function change(current, previous) {

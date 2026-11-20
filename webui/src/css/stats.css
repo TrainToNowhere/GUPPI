@@ -90,31 +90,38 @@
     color: var(--ui-muted);
 }
 
-/* --- OpenRouter balance: a slim card --------------------------------------- */
-.stat-credits {
+/* The head of a key figure: the label and an optional icon button (the
+   balance refresh on the cost) in the top right corner. */
+.stat-kpi-head {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-4);
-    border: var(--border) solid var(--ui-line);
-    border-radius: var(--r-lg);
-    background: var(--ui-panel);
-    font-size: var(--fs-sm);
+    justify-content: space-between;
+    gap: var(--sp-2);
+    min-height: var(--row-line);
 }
 
-.stat-credits-label {
-    color: var(--ui-muted);
+.stat-kpi-action {
+    margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) 0;
 }
 
-.stat-credits-value {
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-variant-numeric: tabular-nums;
+.stat-spin {
+    animation: spin .8s linear infinite;
 }
 
-.stat-credits-refresh {
-    margin-left: auto;
+/* Cost per request: one bar per request, at least a thin column each; many
+   requests scroll sideways. */
+.stat-chart--scroll {
+    overflow-x: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+}
+
+.stat-bars--calls {
+    --bar-gap: var(--sp-0-5);
+    grid-template-columns: repeat(var(--buckets), minmax(.5rem, 1fr));
+}
+
+.stat-bars--calls .stat-stack {
+    width: 70%;
 }
 
 /* --- The card grid: one column, two from 640px, three from 1000px ------------ */
@@ -218,6 +225,28 @@
     flex-direction: column;
     gap: var(--sp-3);
     padding: var(--sp-3) var(--sp-4);
+}
+
+/* AI tab, first row ("Requests by model", "Purpose"): one fixed height, so a
+   long purpose list does not stretch the row; the list scrolls inside and the
+   chart stands at the bottom of its card. */
+.stat-card--fixed {
+    height: 22rem;
+}
+
+.stat-card--fixed > .stat-chart {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.stat-body--scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-color: var(--ui-line2) transparent;
 }
 
 /* --- Bar charts ---------------------------------------------------------------
