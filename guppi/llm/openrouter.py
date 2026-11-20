@@ -158,7 +158,22 @@ class OpenRouterClient(LlmClient):
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         started = time.monotonic()
         if on_token is not None:
-            text, stats = self._streamed(messages, on_token)
+            try:
+                text, stats = self._streamed(messages, on_token)
+            except Exception as error:
+                # A stream that broke after it started was still paid for: log
+                # what is known (no cost when the usage event never came).
+                partial = getattr(error, "partial_stats", None)
+                if partial is not None:
+                    log_inference(
+                        feature,
+                        self.label(),
+                        int((time.monotonic() - started) * 1000),
+                        partial["prompt_tokens"],
+                        partial["output_tokens"],
+                        cost_usd=partial["cost_usd"],
+                    )
+                raise
         else:
             text, stats = self._completions(self._payload(messages))
         log_inference(
@@ -200,32 +215,36 @@ class OpenRouterClient(LlmClient):
             raise OpenRouterError(f"HTTP {response.status_code}: {response.text[:300]}")
         parts: list[str] = []
         stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None}
-        with response:
-            for raw in response.iter_lines():
-                if not raw:
-                    continue
-                line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
-                if line.startswith("data:"):
-                    line = line[5:].strip()
-                if not line:
-                    continue
-                if line == "[DONE]":
-                    break
-                try:
-                    event = json.loads(line)
-                except ValueError:
-                    continue
-                choices = event.get("choices") or [dict()]
-                delta = (choices[0] or dict()).get("delta") or dict()
-                piece = delta.get("content") or ""
-                if piece:
-                    parts.append(piece)
-                    on_token(piece)
-                usage = event.get("usage")
-                if usage:
-                    stats["prompt_tokens"] = usage.get("prompt_tokens")
-                    stats["output_tokens"] = usage.get("completion_tokens")
-                    stats["cost_usd"] = _cost(usage)
+        try:
+            with response:
+                for raw in response.iter_lines():
+                    if not raw:
+                        continue
+                    line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+                    if line.startswith("data:"):
+                        line = line[5:].strip()
+                    if not line:
+                        continue
+                    if line == "[DONE]":
+                        break
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    choices = event.get("choices") or [dict()]
+                    delta = (choices[0] or dict()).get("delta") or dict()
+                    piece = delta.get("content") or ""
+                    if piece:
+                        parts.append(piece)
+                        on_token(piece)
+                    usage = event.get("usage")
+                    if usage:
+                        stats["prompt_tokens"] = usage.get("prompt_tokens")
+                        stats["output_tokens"] = usage.get("completion_tokens")
+                        stats["cost_usd"] = _cost(usage)
+        except Exception as error:
+            error.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
+            raise
         return "".join(parts), stats
 
     def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
@@ -252,12 +271,23 @@ class OpenRouterClient(LlmClient):
                     "content": f"Your JSON failed validation:\n{first_error}\nReturn corrected JSON only.",
                 },
             ]
-            content, again = self._completions(
-                self._payload(messages, schema=schema.model_json_schema())
-            )
+            try:
+                content, again = self._completions(
+                    self._payload(messages, schema=schema.model_json_schema())
+                )
+            except Exception:
+                # The first round was paid for even though the repair failed.
+                log_inference(
+                    feature, self.label(), int((time.monotonic() - started) * 1000),
+                    stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
+                )
+                raise
+            exact = stats["cost_usd"] is not None and again["cost_usd"] is not None
             for key in stats:
                 if stats.get(key) is not None or again.get(key) is not None:
                     stats[key] = (stats.get(key) or 0) + (again.get(key) or 0)
+            if not exact:
+                stats["cost_usd"] = None  # a partial sum would pass for the exact cost
             try:
                 result = schema.model_validate_json(content)
             except ValidationError as second_error:

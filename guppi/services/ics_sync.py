@@ -357,10 +357,15 @@ def _apply(events: list[dict], now: datetime, report: Report) -> None:
                 s.add(item)
                 report.created += 1
                 continue
-            if existing.archived_at is not None:
+            restored = existing.archived_at is not None and existing.archived_at == existing.sync_archived_at
+            if existing.archived_at is not None and not restored:
                 # Deleted here, still in the calendar: the user's decision wins.
                 report.skipped += 1
                 continue
+            if restored:
+                # Archived by an earlier pull, back in the calendar.
+                existing.archived_at = existing.sync_archived_at = None
+                report.updated += 1
             if _changed(existing, event):
                 existing.title = event["title"]
                 existing.notes = event["notes"]
@@ -376,7 +381,7 @@ def _apply(events: list[dict], now: datetime, report: Report) -> None:
                 continue
             if item.due_at is None or not (window_start <= item.due_at <= window_end):
                 continue
-            item.archived_at = now
+            item.archived_at = item.sync_archived_at = now
             report.archived += 1
 
 

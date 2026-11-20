@@ -18,7 +18,10 @@ const emit = defineEmits(['close', 'rename', 'kind', 'update:showEvents', 'archi
 const name = ref(props.plan.title)
 const confirming = ref(false)
 
-watch(() => [props.plan.id, props.plan.title], () => {
+// An array of getters, compared one by one: a getter returning a new array
+// fires on every reload (a new copy of the plan) and would wipe what is being
+// typed.
+watch([() => props.plan.id, () => props.plan.title], () => {
   name.value = props.plan.title
   confirming.value = false
 })

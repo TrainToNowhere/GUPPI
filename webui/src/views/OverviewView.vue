@@ -165,10 +165,28 @@ const tiles = computed(() => [
 // An entry dragged from a row can be dropped on the chat button.
 const {start: dragStart, end: dragEnd} = useGroupDrag({groupOf: () => null, accepts: () => false})
 
-async function toggleDone(item, done) {
-  await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
+// A failed request puts the checkbox back (it is not bound to the item).
+async function toggleDone(item, event) {
+  const box = event.target
+  const done = box.checked
+  try {
+    await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
+  } catch (error) {
+    box.checked = !done
+    notify(error.message, 'error')
+    return
+  }
   await updateCounts()
   await load()
+}
+
+// A row opens with Enter or Space while the row itself has the focus (Space on
+// the checkbox or an action button keeps its own meaning).
+function openByKey(item, event) {
+  if (event.target !== event.currentTarget) return
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  open(item, event)
 }
 
 // Every entry on the overview opens in the editor dialog over the page.
@@ -179,7 +197,12 @@ async function open(item, event) {
 
 // The three answers of a reminder: done, later, archived.
 async function remind(item, action) {
-  await api(`/api/selection/${item.id}/${action}`, {method: 'POST'})
+  try {
+    await api(`/api/selection/${item.id}/${action}`, {method: 'POST'})
+  } catch (error) {
+    notify(error.message, 'error')
+    return
+  }
   await updateCounts()
   await load()
 }
@@ -199,10 +222,10 @@ watch(() => store.dataTick, load)
       </div>
       <div class="ov-list">
         <div v-for="r in tile.rows" :key="r.id || r.item.id" :class="{'ov-row--hl': r.highlight, 'ov-row--dim': r.dim}"
-             class="ov-row" draggable="true" @click="open(r.item, $event)" @dragend="dragEnd"
-             @dragstart="dragStart(r.item, $event)">
+             class="ov-row" draggable="true" role="button" tabindex="0" @click="open(r.item, $event)"
+             @dragend="dragEnd" @dragstart="dragStart(r.item, $event)" @keydown="openByKey(r.item, $event)">
           <input v-if="r.lead === 'check'" :aria-label="t('item.done')" :checked="r.item.done" class="checkbox ov-check"
-                 type="checkbox" @change="toggleDone(r.item, $event.target.checked)" @click.stop>
+                 type="checkbox" @change="toggleDone(r.item, $event)" @click.stop>
           <span v-else-if="r.lead === 'icon'" :aria-label="t(`item.type.${r.item.type}`)"
                 :data-tip="t(`item.type.${r.item.type}`)" class="ov-type tip" role="img">
             <Icon :name="typeIcon(r.item)" :size="15"/>

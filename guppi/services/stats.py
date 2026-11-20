@@ -47,6 +47,7 @@ class CreditsSnapshot:
 # stampede the provider.
 CREDITS_CACHE_SECONDS = 120
 _credits_cache: CreditsSnapshot | None = None
+_credits_key: str | None = None  # the key the cached snapshot was read with
 
 
 def credits_snapshot(force: bool = False) -> CreditsSnapshot:
@@ -60,16 +61,18 @@ def credits_snapshot(force: bool = False) -> CreditsSnapshot:
     leave this machine, but the credit is a property of the account either
     way. A user who turned the switch off still wants to see what is left.
     """
-    global _credits_cache
+    global _credits_cache, _credits_key
     from guppi.services import settings
 
     api_key = (settings.get("openrouter_api_key") or "").strip()
     if not api_key:
         _credits_cache = CreditsSnapshot("no_key", None, None, None, None, None, time.monotonic())
+        _credits_key = None
         return _credits_cache
 
     if (
         not force
+        and _credits_key == api_key  # another key is another account: ask again
         and _credits_cache is not None
         and _credits_cache.fetched_at is not None
         and time.monotonic() - _credits_cache.fetched_at < CREDITS_CACHE_SECONDS
@@ -78,7 +81,7 @@ def credits_snapshot(force: bool = False) -> CreditsSnapshot:
 
 
     snapshot = _fetch_credits(api_key)
-    _credits_cache = snapshot
+    _credits_cache, _credits_key = snapshot, api_key
     return snapshot
 
 

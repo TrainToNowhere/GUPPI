@@ -33,6 +33,7 @@ from guppi.services import mail_sync, meeting as meeting_service, ollama_check, 
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
 from guppi.services import stream, tasklist, taxonomy, transfer, voice
 from guppi.web import serializers, settings_schema
+from guppi.web.guard import LocalOnlyMiddleware
 from guppi.web.runtime import Runtime
 
 # The shell destinations, with an icon name the browser maps to an inline SVG
@@ -382,6 +383,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     app = FastAPI(title="GUPPI Web", lifespan=lifespan)
     app.state.client = client
     app.state.runtime = None
+    app.add_middleware(LocalOnlyMiddleware)
 
     vue_dist = Path(__file__).resolve().parent / "vue_dist"
     if (vue_dist / "index.html").is_file():
@@ -598,6 +600,11 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         if occurrence_at is None:
             raise HTTPException(400, "occurrence_at is required")
         fields = payload.model_dump(exclude_unset=True, exclude={"occurrence_at", "plan_kind"})
+        # One date of a series carries the appointment's own fields only; the
+        # planner's (start, parent, milestone) and the done flag are not its.
+        for key in ("start_at", "parent_id", "done", "is_milestone"):
+            if fields.pop(key, None) is not None:
+                raise HTTPException(422, f"an occurrence has no {key}")
         if "due_at" in fields:
             fields["due_at"] = _moment(fields["due_at"])
         if "end_at" in fields:
@@ -607,6 +614,10 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         series = items_service.get(item_id)
         if series is None:
             raise HTTPException(404, "item not found")
+        if fields.get("type"):
+            fields["type"] = _item_type(fields["type"])
+        if "category" in fields:
+            fields["category"] = _category(fields.get("type") or series.type, fields["category"], series.category)
         duration = (series.end_at - series.due_at) if series.end_at and series.due_at else None
         _validate_interval(
             fields.get("due_at", occurrence_at),
@@ -783,11 +794,15 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
         item = items_service.update(item_id, archived_at=None)
         if item is None:
             raise HTTPException(404, "item not found")
+        planner.sync_done(item_id)  # a step that returns reopens a finished plan
         return serializers.item(item)
 
     @app.post("/api/items/{item_id}/convert")
     def convert_item(item_id: int):
-        item = items_service.update(item_id, type=ItemType.TASK)
+        try:
+            item = planner.update_item(item_id, type=ItemType.TASK)
+        except planner.PlannerError as error:
+            raise HTTPException(400, str(error)) from error
         if item is None:
             raise HTTPException(404, "item not found")
         return serializers.item(item)
@@ -1157,7 +1172,10 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
 
     @app.patch("/api/settings")
     def save_setting(payload: SettingIn):
-        settings_schema.save(payload.key, payload.value)
+        try:
+            settings_schema.save(payload.key, payload.value)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
         return settings_schema.build()
 
     @app.get("/api/openrouter/models")
@@ -1172,7 +1190,8 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
 
     @app.post("/api/openrouter/test")
     def test_openrouter(payload: CloudTestIn | None = Body(default=None)):
-        key = (payload.key if payload and payload.key is not None else settings_service.get("openrouter_api_key") or "").strip()
+        # An empty key means "the stored one": the form never gets the secret back.
+        key = ((payload.key if payload else None) or settings_service.get("openrouter_api_key") or "").strip()
         model = (
             payload.model
             if payload and payload.model is not None
@@ -1212,6 +1231,10 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
 
     @app.post("/api/import")
     async def import_json(request: Request):
+        # A cross-site form post can only send text/plain; JSON needs a
+        # preflight the guard refuses.
+        if not request.headers.get("content-type", "").lower().startswith("application/json"):
+            raise HTTPException(415, "expected application/json")
         raw = await request.body()
         try:
             payload = json.loads(raw.decode("utf-8"))

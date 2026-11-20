@@ -20,7 +20,10 @@ const milestoneOptions = computed(() => [
   {value: 'yes', label: t('planner.yes')},
 ])
 
-watch(() => [props.item.id, props.item.title, props.item.start_at, props.item.due_at], () => {
+// An array of getters, compared one by one: a getter returning a new array
+// fires on every reload (a new copy of the item) and would wipe what is being
+// typed.
+watch([() => props.item.id, () => props.item.title, () => props.item.start_at, () => props.item.due_at], () => {
   title.value = props.item.title
   duration.value = span.value ? String(spanDays(span.value)) : ''
 }, {immediate: true})

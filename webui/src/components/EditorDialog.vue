@@ -1,6 +1,7 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import {closeEditor, store, t} from '../store'
+import {trapTab, useDialogFocus} from '../dialogFocus'
 import Icon from './Icon.vue'
 import ItemDetail from './ItemDetail.vue'
 
@@ -9,6 +10,10 @@ import ItemDetail from './ItemDetail.vue'
 // with kicker, archive and close, and the "Done" footer that saves what is
 // pending and closes.
 const detail = ref(null)
+const dialogEl = ref(null)
+// Focus moves into the dialog, Tab stays inside, and the focus goes back to the
+// row that opened it.
+useDialogFocus(dialogEl, {initial: 'self'})
 const item = computed(() => store.editor.item)
 
 const typeIcons = {
@@ -45,7 +50,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <Teleport to="#modal-root">
     <div class="modal-backdrop editor-dialog-backdrop" @mousedown.self="leave">
-      <div :aria-label="t('item.edit')" aria-modal="true" class="editor-dialog" role="dialog">
+      <div ref="dialogEl" :aria-label="t('item.edit')" aria-modal="true" class="editor-dialog" role="dialog"
+           tabindex="-1" @keydown="trapTab($event, dialogEl)">
         <div class="editor-dialog-head">
           <span class="editor-dialog-kicker">
             <Icon :name="typeIcons[item?.type] || 'tasks'" :size="16"/>{{ kicker }}

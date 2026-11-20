@@ -230,7 +230,11 @@ def _millis(value: datetime) -> int:
 
 
 def _datetime(millis: int) -> datetime:
-    return datetime.fromtimestamp(millis / 1000)
+    """Epoch milliseconds as local time. ValueError for a moment that does not exist."""
+    try:
+        return datetime.fromtimestamp(millis / 1000)
+    except (OverflowError, OSError) as error:  # Infinity, year 10000, ...
+        raise ValueError(f"moment out of range: {millis!r}") from error
 
 
 def _wire_item(item: Item) -> dict:
@@ -374,9 +378,9 @@ def smtp_send(config: MailConfig, subject: str, body: str) -> None:
         )
     else:
         client = smtplib.SMTP(config.smtp_host, config.smtp_port, timeout=TIME_LIMIT)
+    try:
         if config.smtp_security == STARTTLS:
             client.starttls(context=_tls())
-    try:
         client.login(config.address, config.password)
         try:
             client.send_message(message)
@@ -424,14 +428,7 @@ def _read_body(raw: bytes) -> str:
 
 def imap_append(config: MailConfig, raw: bytes) -> None:
     """File an already built message into INBOX over IMAP."""
-    if config.imap_security == SSL:
-        client: imaplib.IMAP4 = imaplib.IMAP4_SSL(
-            config.imap_host, config.imap_port, timeout=TIME_LIMIT, ssl_context=_tls()
-        )
-    else:
-        client = imaplib.IMAP4(config.imap_host, config.imap_port, timeout=TIME_LIMIT)
-        if config.imap_security == STARTTLS:
-            client.starttls(ssl_context=_tls())
+    client = _imap_client(config)
     try:
         client.login(config.address, config.password)
         typ, data = client.append("INBOX", None, None, raw)
@@ -452,7 +449,15 @@ def _imap_client(config: MailConfig) -> imaplib.IMAP4:
     else:
         client = imaplib.IMAP4(config.imap_host, config.imap_port, timeout=TIME_LIMIT)
         if config.imap_security == STARTTLS:
-            client.starttls(ssl_context=_tls())
+            try:
+                client.starttls(ssl_context=_tls())
+            except Exception:
+                # The caller's try/finally starts after this returns: close here.
+                try:
+                    client.logout()
+                except (imaplib.IMAP4.error, OSError):
+                    pass
+                raise
     return client
 
 
@@ -619,6 +624,22 @@ def batch_size() -> int:
     return max(1, value)
 
 
+def _plan_members(items: list[Item]) -> set[int]:
+    """The ids of plan roots and of every entry below one (steps, nested steps)."""
+    by_id = {item.id: item for item in items}
+    members: set[int] = set()
+    for item in items:
+        seen: set[int] = set()
+        current: Item | None = item
+        while current is not None and current.id not in seen:
+            if current.plan_kind is not None:
+                members.add(item.id)
+                break
+            seen.add(current.id)
+            current = by_id.get(current.parent_id) if current.parent_id is not None else None
+    return members
+
+
 def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoing:
     """Gather the finished turns and the changed entries for the next mail.
 
@@ -633,6 +654,8 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
         return empty
 
     with session() as s:
+        all_items = list(s.scalars(select(Item).order_by(Item.id)).all())
+        planned = _plan_members(all_items)
         rows = list(
             s.execute(
                 select(Capture, ChatMessage)
@@ -658,11 +681,15 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
                     .order_by(Item.id)
                 ).all()
             )
-            captures.append(payload(capture, message, config_.instance_id, items))
+            captures.append(
+                payload(
+                    capture, message, config_.instance_id,
+                    [item for item in items if item.id not in planned],
+                )
+            )
             capture_ids.append(capture.id)
             carried.update(item.id for item in items)
 
-        all_items = list(s.scalars(select(Item).order_by(Item.id)).all())
         changed: list[tuple[int, str, dict]] = []
         if settings.get("mail_sync_items_initialized") != "1":
             # First run: remember the state of the existing backlog instead of
@@ -676,6 +703,8 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
                     continue
                 if item.category == CALENDAR_CATEGORY or item.external_source in CALENDAR_SOURCES:
                     continue
+                if item.id in planned:
+                    continue  # the other devices have no planner: it would arrive as a plain GOAL
                 hash_ = _item_hash(item)
                 if item.sync_hash == hash_:
                     continue
@@ -749,6 +778,11 @@ def push_pending(limit: int = 50, force: bool = False) -> int:
 # --- inbox ------------------------------------------------------------------
 
 
+# What a mail with unstorable content raises. Database errors are not in the
+# list: a locked file is no reason to throw a mail away.
+POISON_MAIL = (ValueError, OverflowError, OSError, KeyError, TypeError, AttributeError)
+
+
 def pull_new(limit: int = 300) -> int:
     """Import entries from other instances. Returns how many were new."""
     config_ = config()
@@ -775,30 +809,39 @@ def pull_new(limit: int = 300) -> int:
             if body.strip().startswith("GUPPI1."):
                 failed_to_decrypt += 1
             continue
-        # Our own sent copy is already in this database. It counts as stored.
-        if entry["instance"] == config_.instance_id:
+        try:
+            # Our own sent copy is already in this database. It counts as stored.
+            if entry["instance"] == config_.instance_id:
+                if uid:
+                    imported_uids.append(uid)
+                continue
+            if str(entry.get("kind") or "chat") == "items":
+                changed, handled = _apply_item_event(entry, scan_started)
+                if changed:
+                    received += 1
+                if handled and uid:
+                    imported_uids.append(uid)
+                continue
+            if str(entry.get("kind") or "chat") == "bundle":
+                imported, handled = _import_bundle(entry, scan_started)
+                received += imported
+                if handled and uid:
+                    imported_uids.append(uid)
+                continue
+            if _import_entry(entry, scan_started):
+                received += 1
+            # True means new, False means this sync id already existed. Either way
+            # the content is in the local database and the mail has done its job.
             if uid:
                 imported_uids.append(uid)
-            continue
-        if str(entry.get("kind") or "chat") == "items":
-            changed, handled = _apply_item_event(entry, scan_started)
-            if changed:
-                received += 1
-            if handled and uid:
+        except POISON_MAIL as error:
+            # One mail with data this app cannot store (a moment out of range, a
+            # field of the wrong type) must not stop the import for good: it
+            # would be fetched and fail again at every scan. It counts as
+            # handled, so it is deleted and the scan window moves on.
+            log.warning("sync mail %s skipped: %s", uid or "?", error, exc_info=True)
+            if uid:
                 imported_uids.append(uid)
-            continue
-        if str(entry.get("kind") or "chat") == "bundle":
-            imported, handled = _import_bundle(entry, scan_started)
-            received += imported
-            if handled and uid:
-                imported_uids.append(uid)
-            continue
-        if _import_entry(entry, scan_started):
-            received += 1
-        # True means new, False means this sync id already existed. Either way
-        # the content is in the local database and the mail has done its job.
-        if uid:
-            imported_uids.append(uid)
 
     if imported_uids:
         # A failed delete leaves the mail for the next scan, where deduplication
@@ -916,7 +959,10 @@ def _priority(name: object) -> Priority | None:
 
 def _optional_datetime(value: object) -> datetime | None:
     if isinstance(value, (int, float)) and value > 0:
-        return _datetime(int(value))
+        try:
+            return _datetime(int(value))
+        except (ValueError, OverflowError):  # int(inf) is an OverflowError
+            return None
     return None
 
 

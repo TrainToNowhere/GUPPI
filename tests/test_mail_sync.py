@@ -718,3 +718,136 @@ def test_a_calendar_snapshot_in_an_item_event_is_ignored(monkeypatch):
     assert mail_sync.pull_new() == 0
     with session() as s:
         assert s.query(Item).filter(Item.sync_id == "calendar-1").one_or_none() is None
+
+
+def _item_event_body(event_id: str, **snapshot_fields) -> str:
+    snapshot = mail_sync._wire_item(items_service.create(ItemType.TASK, f"Aufgabe {event_id}"))
+    snapshot.update(snapshot_fields)
+    snapshot["syncId"] = f"sync-{event_id}"
+    event = {
+        "v": 1,
+        "kind": "items",
+        "eventId": event_id,
+        "instance": "other-device",
+        "createdAt": int(datetime.now().timestamp() * 1000),
+        "items": [snapshot],
+    }
+    return mail_sync.encrypt("correct horse battery staple", json.dumps(event, ensure_ascii=False))
+
+
+def test_one_poison_mail_does_not_abort_the_import(monkeypatch):
+    configure()
+    entry = json.loads(
+        mail_sync.decrypt("correct horse battery staple", wire_body())
+    )
+    entry.update(syncId="poison-1", createdAt=1e30)  # no such moment
+    poison = mail_sync.FetchedMail(
+        "1", mail_sync.encrypt("correct horse battery staple", json.dumps(entry))
+    )
+    out_of_range_due = mail_sync.FetchedMail("2", _item_event_body("far", dueAt=1e30))
+    good = mail_sync.FetchedMail("3", wire_body())
+    monkeypatch.setattr(
+        mail_sync, "imap_fetch", lambda c, since, limit=300: [poison, out_of_range_due, good]
+    )
+    deleted: list[str] = []
+    monkeypatch.setattr(mail_sync, "imap_delete", lambda c, uids: deleted.extend(uids))
+
+    assert mail_sync.pull_new() == 2  # the entry with the far due date, and the good one
+
+    assert sorted(deleted) == ["1", "2", "3"]  # the poison mail is handled, not retried forever
+    assert settings.get("mail_sync_last_scan")
+    with session() as s:
+        assert s.query(Capture).filter(Capture.sync_id == "remote-1").count() == 1
+        assert s.query(Capture).filter(Capture.sync_id == "poison-1").count() == 0
+        far = s.query(Item).filter(Item.sync_id == "sync-far").one()
+        assert far.due_at is None
+
+
+def test_out_of_range_moments_are_ignored_not_raised():
+    assert mail_sync._optional_datetime(1e30) is None
+    assert mail_sync._optional_datetime(float("inf")) is None
+    with pytest.raises(ValueError):
+        mail_sync._datetime(10**30)
+
+
+class _FailingConnection:
+    """A connection that opens fine and fails on the next step."""
+
+    def __init__(self, *args, **kwargs):
+        self.closed = []
+
+    def starttls(self, *args, **kwargs):
+        raise OSError("tls failed")
+
+    def login(self, *args, **kwargs):
+        raise OSError("login failed")
+
+    def quit(self):
+        self.closed.append("quit")
+
+    def logout(self):
+        self.closed.append("logout")
+
+    def close(self):
+        self.closed.append("close")
+
+
+@pytest.mark.parametrize("call", ["smtp_send", "imap_append", "imap_fetch", "imap_delete"])
+def test_a_connection_is_closed_when_the_setup_fails(monkeypatch, call):
+    configure(mail_sync_smtp_security="STARTTLS", mail_sync_imap_security="STARTTLS")
+    opened: list[_FailingConnection] = []
+
+    def make(*args, **kwargs):
+        connection = _FailingConnection()
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(mail_sync.smtplib, "SMTP", make)
+    monkeypatch.setattr(mail_sync.imaplib, "IMAP4", make)
+    config_ = mail_sync.config()
+    calls = {
+        "smtp_send": lambda: mail_sync.smtp_send(config_, "s", "b"),
+        "imap_append": lambda: mail_sync.imap_append(config_, b"x"),
+        "imap_fetch": lambda: mail_sync.imap_fetch(config_, datetime.now()),
+        "imap_delete": lambda: mail_sync.imap_delete(config_, ["1"]),
+    }
+
+    with pytest.raises(OSError):
+        calls[call]()
+
+    assert len(opened) == 1 and opened[0].closed, "the half-open connection leaked"
+
+
+def test_plans_and_their_steps_are_not_sent_as_plain_entries():
+    from guppi.services import planner
+    from guppi.db.models import PlanKind
+
+    configure()
+    mail_sync.collect_outgoing()  # first run: the backlog is only remembered
+    plan = planner.create_plan("KW 1", PlanKind.WEEK, datetime(2027, 1, 4), datetime(2027, 1, 10, 23, 59))
+    step = items_service.create(ItemType.TASK, "Schritt")
+    planner.attach(plan.id, step.id)
+    nested = items_service.create(ItemType.TASK, "Unterschritt")
+    planner.attach(plan.id, nested.id)
+    planner.set_parent(nested.id, step.id)
+    plain = items_service.create(ItemType.TASK, "Normale Aufgabe")
+
+    outgoing = mail_sync.collect_outgoing()
+
+    assert [snapshot["title"] for snapshot in outgoing.items] == ["Normale Aufgabe"]
+    assert outgoing.item_ids == [plain.id]
+
+
+def test_a_plan_made_by_a_turn_is_not_in_its_payload():
+    from guppi.services import planner
+    from guppi.db.models import PlanKind
+
+    configure()
+    capture_id, _ = finished_capture()
+    plan = planner.create_plan("KW 1", PlanKind.WEEK, datetime(2027, 1, 4), datetime(2027, 1, 10, 23, 59))
+    items_service.update(plan.id, source_capture_id=capture_id)
+
+    outgoing = mail_sync.collect_outgoing()
+
+    titles = [item["title"] for capture in outgoing.captures for item in capture.get("items", [])]
+    assert "KW 1" not in titles and "Angebot" in titles

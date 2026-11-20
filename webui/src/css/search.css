@@ -114,7 +114,7 @@
 /* A search result jumps here: mark the row without opening the editor.
    The selected row has its own tone — independent of the hover colour.
    No frame around it: the tone alone marks the row. */
-.linear-row.focused, .shopping-row.focused, .cal-event.focused,
-.linear-row.selected, .shopping-row.selected {
+.linear-row.focused, .cal-event.focused,
+.linear-row.selected {
     background: var(--ui-focus);
 }

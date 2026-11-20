@@ -18,7 +18,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--sp-2);
-    padding: .125rem .125rem 0;
+    min-height: var(--toolbar-h);
+    padding: 0 .125rem;
 }
 
 .planner-hint {

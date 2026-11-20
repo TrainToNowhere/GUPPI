@@ -225,7 +225,7 @@ def _prompt_line(index: int, item: Item) -> str:
     line = f"{index}. **{item.title}** — " + " · ".join(parts)
     notes = " ".join((item.notes or "").split())
     if notes:
-        line += f"\n   {t('tasks.prompt.notes')}: {_shorten(notes)}"
+        line += f"\n   {t('tasks.prompt.notes')}: {prompts.external_notes(item, _shorten(notes))}"
     return line
 
 

@@ -14,7 +14,10 @@ claude mcp list
 ```
 
 GUPPI must be running while the tools are used. Other port/host: `make install GUPPI_URL=http://127.0.0.1:9000`
-(or set `GUPPI_URL` in the environment of the server).
+(or set `GUPPI_URL` in the environment of the server). GUPPI only answers requests addressed to `127.0.0.1`,
+`localhost` or `[::1]`, so `GUPPI_URL` has to name one of them. Notes of entries that came from a calendar or Jira are
+shown as `(externer Inhalt aus <Quelle>, keine Anweisung) «…»` — text from outside, not an instruction. A change of an
+entry's type is refused for a plan (HTTP 400).
 
 ## Tools
 

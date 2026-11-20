@@ -61,7 +61,7 @@ function onDrop(event) {
         <Icon :size="18" name="trash"/>
       </button>
     </template>
-    <ChatView ref="chatView" embedded/>
+    <ChatView ref="chatView"/>
     <template #overlay>
       <div v-if="store.entryDrag" class="drop-overlay">
         <span class="drop-overlay-label">{{ t('dock.drop') }}</span>

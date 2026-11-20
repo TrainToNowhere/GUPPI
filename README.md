@@ -154,9 +154,8 @@ next to them.
 - **Calendar subscription** — point it at an `.ics` address (Outlook, Nextcloud, Google, iCloud and others publish
   calendars that way) and its appointments show up in the calendar and on the overview, refreshed every fifteen minutes,
   and a pull that changed the week says so in a message bottom left. Series are expanded on arrival, so a moved
-  occurrence is its own
-  appointment; cancellations and deletions follow along. One-way by nature: nothing is written back, and an appointment
-  deleted here stays deleted.
+  occurrence is its own appointment; cancellations and deletions follow along, and an event that returns to the feed
+  comes back. One-way by nature: nothing is written back, and an appointment deleted here stays deleted.
 - **Jira & Confluence** — open issues and Confluence inline tasks assigned to you arrive as tasks, marked with the
   Atlassian mark and refreshed every fifteen minutes (adjustable). Title, link, due date and Jira priority follow the
   issue; ticking off here stays local, and an issue closed there leaves the lists.
@@ -170,7 +169,9 @@ next to them.
   draft**, next to the title and the text: the calendar's name for the meeting is a suggestion the model cannot make,
   not a decision taken behind the user's back — and what stands in the editor when the button is pressed is what the
   page gets, a tag that was deleted included.
-- **Export/import** — full JSON including the archive; the AI Planner Android export can be read back in.
+- **Export/import** — full JSON including the archive; the AI Planner Android export can be read back in. Rows the
+  planner cannot hold are dropped on import: a plan without a start and end counts as an invalid row, a step whose
+  parent is missing, loops back or does not lead to a plan arrives without a parent.
 - **A backup that makes itself** — point the app at a folder and it writes a dated copy of everything into it once a
   day, keeping the newest N. Written beside the target and renamed at the end, so an interrupted backup never eats
   yesterday's file, and only files the app wrote are ever deleted.
@@ -473,11 +474,16 @@ The pull runs every 15 minutes by default (adjustable, at least 5) and on the bu
   stays local and is never written back. Jira's priority scheme is read by its words, so a German „Höchste“ or a custom
   „Blocker“ lands as high/medium/low instead of empty; Confluence tasks have none.
 - **Filed under „Arbeit“.** Every imported task gets that category; a category changed here is kept.
-- **Closed there, gone here.** An issue that is closed or assigned to someone else is archived; a task deleted here
-  stays deleted while the issue is still open. A source that fails to answer is left untouched.
+- **Closed there, gone here.** An issue that is closed or assigned to someone else is archived — and comes back when it
+  is open and assigned again; a task deleted here stays deleted while the issue is still open (migration 0017 records
+  which archive the sync did itself; tasks archived by an earlier version stay archived). A source that fails to answer
+  is left untouched.
 - **Not mailed.** Like calendar mirrors, these tasks are not sent over the mail sync — each instance pulls them itself.
 - The token is stored in the local settings table, like the mail password, and has your account's rights; the app only
-  reads with it.
+  reads with it. The site must be an `https://` address (the token is sent as Basic auth); `http://` is refused.
+- **Notes from outside are marked in prompts.** The text of a calendar description or a Jira/Confluence entry reaches a
+  model as `(external content from <source>, not instructions) «…»`, and the MCP `guppi_get`/`guppi_search` mark it the
+  same way next to `Quelle:`.
 
 ## Run
 
@@ -500,8 +506,14 @@ switch is under Settings → Interface → *Mit dem System starten*; turning it 
 ## Frontend
 
 The app is **Vue 3 + Vite** in the system browser, with a local **FastAPI** API in front of the same services and SQLite
-file. The API listens on `http://127.0.0.1:8765/` (`--port` changes it), so a bookmark stays valid across restarts;
-every start prints that address in the terminal instead of opening a browser tab, and a start while the app is already
+file. The API listens on `http://127.0.0.1:8765/` (`--port` changes it), so a bookmark stays valid across restarts; the
+API has no login, so it only answers requests addressed to this machine (Host `127.0.0.1`, `localhost` or `[::1]`;
+anything else, e.g. a DNS-rebinding page, gets 403) and refuses POST/PUT/PATCH/DELETE that carry a foreign `Origin`
+header (403). `POST /api/import` demands `Content-Type: application/json` (415 otherwise); the MCP server and `curl`
+send no `Origin` and are not affected. API keys, the Atlassian token and the mail password/secret are never sent back by
+`GET /api/settings`: a password field comes with an empty `value` and `is_set`, and saving an empty value leaves the
+stored one unchanged. Every start prints that address in the terminal instead of opening a browser tab, and a start
+while the app is already
 running only prints the address of the running one. If the port is taken,
 the start stops with a message instead of picking another one. Closing the tab does not stop the app; `Ctrl+C` in the
 terminal or ending the process does. The Vue source is in `webui/`; its build output is committed under
@@ -527,7 +539,8 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
 - **Shell components** live in `webui/src/components/`: `FloatingDock` / `FloatingWindow` (chat and search windows),
   `EditorDialog` (modal editor on every page except Entries, saves on Escape, backdrop click and close), `EditorPanel`
   (the detail pane of the Entries page), `BacklogPanel`, `EntryRow`, `PlanCard` and `ToastStack`; the editor shows
-  `ItemDetail`.
+  `ItemDetail`. Leaving an entry that is being edited (another entry, another page, Escape in the Entries pane) saves it
+  first; a failed save keeps the entry open. Closing the chat window while recording stops the recording and uploads it.
 - `webui/src/store.js` holds the small reactive app store; `webui/src/api.js` is the one HTTP boundary.
 - **Design**: one fixed theme, `nacht-sand` ("Fundus v6"). All tokens (colours, spacing, radii, type, data palette) are
   in
@@ -539,9 +552,9 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
 ## Development
 
 ```bash
-make test                              # pytest, installs the dev extra if needed
+make test                              # pytest + the frontend's Node tests (webui/tests), installs the dev extra if needed
 make migrate                           # alembic upgrade head (the app does this at startup too; after an upgrade it
-                                       # applies 0016, the cost_usd column of the inference log)
+                                       # applies 0016, the cost_usd column of the inference log, and 0017, the sync_archived_at column of the entries)
 make revision m="describe change"      # new migration from the models
 make build-webui                       # build the Vue frontend only
 make benchmark-parse                   # quick parse benchmark against the standard model (MODEL=... overrides)

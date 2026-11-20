@@ -1,5 +1,5 @@
 <script setup>
-import {computed, onMounted, onUnmounted} from 'vue'
+import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {loadBootstrap, navigate, pushNotice, refreshData, store, t, updateCounts} from './store'
 import {api} from './api'
 import {isBacklogKey} from './nav'
@@ -48,6 +48,8 @@ const workspaceClasses = computed(() => ({
 // lives in tokens.css.
 const workspaceStyle = computed(() => (store.panelWidth ? {'--list': `${store.panelWidth}px`} : {}))
 let poll = null
+// A failed start (the bootstrap request) is shown instead of the app.
+const startError = ref('')
 
 // Links inside entries and chats belong to the web: they open in a new tab
 // and must not bubble up to a row that opens the editor. The listener
@@ -92,7 +94,7 @@ onMounted(async () => {
     navigate('nav.today')
     poll = setInterval(pollEvents, 10000)
   } catch (error) {
-    document.getElementById('app').innerHTML = `<div class="empty">${error.message}</div>`
+    startError.value = error.message || String(error)
   }
 })
 onUnmounted(() => {
@@ -128,5 +130,6 @@ onUnmounted(() => {
     <FloatingDock/>
     <ToastStack/>
   </div>
+  <div v-else-if="startError" class="empty" role="alert">{{ startError }}</div>
   <div v-else class="loading">GUPPI…</div>
 </template>

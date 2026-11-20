@@ -1,23 +1,10 @@
 import {store, t} from './store'
 import {escapeHtml, renderInline, renderMarkdown} from './markdown'
+import {linkify} from './linkify'
 
 export const locale = () => store.language === 'de' ? 'de-DE' : 'en-GB'
 
 export {escapeHtml}
-
-// Turns links into real anchors: "[label](https://…)" and bare "https://…".
-// The text is escaped before, so the href only contains safe characters.
-function linkify(html) {
-    const anchor = (label, url) => `<a class="ext-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
-    return html
-        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (match, label, url) => anchor(label, url))
-        .replace(/(^|[\s(*])((?:https?:\/\/)[^\s<]+)/g, (match, lead, url) => {
-            const trimmed = url.replace(/[.,;:!?)*\]}]+$/, '')
-            const tail = url.slice(trimmed.length)
-            if (!trimmed) return match
-            return `${lead}${anchor(trimmed, trimmed)}${tail}`
-        })
-}
 
 // Plain text with links turned into anchors — for chat bubbles and notes.
 export function richText(value) {

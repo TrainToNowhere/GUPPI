@@ -1,6 +1,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {closeEditor, notify, openEditor, refreshData, store, t} from '../store'
+import {leaveEditor, notify, openEditor, refreshData, store, t} from '../store'
+import {trapTab} from '../dialogFocus'
 import {api} from '../api'
 import {localIso} from '../format'
 import {dayPos, daysBetween, moveFields, parseLocal, resizeFields, spanOf, VIEW_NAMES, viewRange} from '../gantt'
@@ -321,7 +322,7 @@ async function detachSelected() {
 async function openEntry(item) {
   // The same row clicked again closes the editor, as in the lists.
   if (store.editor?.open && store.editor.item?.id === item.id) {
-    closeEditor()
+    await leaveEditor()
     return
   }
   await openEditor(item)
@@ -336,7 +337,7 @@ async function open(id) {
   }
   // The same appointment clicked again closes the editor without a request.
   if (store.editor?.open && store.editor.item?.id === id) {
-    closeEditor()
+    await leaveEditor()
     return
   }
   try {
@@ -350,6 +351,10 @@ async function open(id) {
 const dialogOpen = ref(false)
 const form = ref({title: '', kind: 'WEEK', start: '', end: ''})
 const titleField = ref(null)
+const planModal = ref(null)
+// Where the focus was before the dialog opened; it goes back there on close.
+let dialogOpener = null
+const creating = ref(false)
 
 const ymd = date => localIso(date).slice(0, 10)
 
@@ -379,6 +384,7 @@ function applyKind(kind) {
 }
 
 async function openDialog() {
+  dialogOpener = document.activeElement
   form.value = {title: '', kind: 'WEEK', start: '', end: ''}
   applyKind('WEEK')
   dialogOpen.value = true
@@ -388,6 +394,20 @@ async function openDialog() {
 
 function closeDialog() {
   dialogOpen.value = false
+  if (dialogOpener && document.contains(dialogOpener)) dialogOpener.focus({preventScroll: true})
+  dialogOpener = null
+}
+
+// Tab stays inside the dialog; Escape closes it unless an open dropdown or
+// date picker took the key first (they mark the event as handled).
+function onDialogKeydown(event) {
+  if (event.key === 'Escape') {
+    if (event.defaultPrevented) return
+    event.preventDefault()
+    closeDialog()
+    return
+  }
+  trapTab(event, planModal.value)
 }
 
 async function createPlan() {
@@ -396,6 +416,14 @@ async function createPlan() {
     notify(t('planner.title_required'), 'error')
     return
   }
+  // The dates are ISO days (YYYY-MM-DD), which compare as text.
+  const {start, end} = form.value
+  if (!start || !end || end < start) {
+    notify(t('planner.dates.invalid'), 'error')
+    return
+  }
+  if (creating.value) return
+  creating.value = true
   try {
     const plan = await api('/api/plans', {
       method: 'POST',
@@ -406,10 +434,12 @@ async function createPlan() {
         due_at: `${form.value.end}T23:59`,
       }),
     })
-    dialogOpen.value = false
+    closeDialog()
     await loadPlans(plan.id)
   } catch (error) {
     fail(error)
+  } finally {
+    creating.value = false
   }
 }
 </script>
@@ -467,8 +497,9 @@ async function createPlan() {
                  @milestone="patch(selectedItem.id, { is_milestone: $event })"
                  @open="open(selectedItem.id)" @start="stepStart" @title="patch(selectedItem.id, { title: $event })"/>
 
-    <div v-if="dialogOpen" class="modal-backdrop" @click.self="closeDialog" @keydown.esc="closeDialog">
-      <form class="modal planner-modal" @submit.prevent="createPlan">
+    <div v-if="dialogOpen" class="modal-backdrop" @keydown="onDialogKeydown" @click.self="closeDialog">
+      <form ref="planModal" :aria-label="t('planner.new.title')" aria-modal="true" class="modal planner-modal"
+            role="dialog" tabindex="-1" @submit.prevent="createPlan">
         <button :data-tip="t('action.close')" class="icon-btn modal-close tip tip--right" type="button"
                 @click="closeDialog">
           <Icon :size="20" name="x"/>
@@ -496,7 +527,7 @@ async function createPlan() {
         </div>
         <div class="modal-actions">
           <button class="btn outlined btn--dialog" type="button" @click="closeDialog">{{ t('action.cancel') }}</button>
-          <button class="btn primary btn--dialog" type="submit">{{ t('planner.create') }}</button>
+          <button :disabled="creating" class="btn primary btn--dialog" type="submit">{{ t('planner.create') }}</button>
         </div>
       </form>
     </div>

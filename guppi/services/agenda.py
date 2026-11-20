@@ -13,7 +13,7 @@ from sqlalchemy import String, cast, or_, select
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemEvent, ItemType, Priority
-from guppi.llm.prompts import format_date
+from guppi.llm.prompts import external_notes, format_date
 from guppi.services import recurrence
 
 BACKLOG_MIN_AGE_DAYS = 3
@@ -320,7 +320,7 @@ def format_items(
                         # room, not on top of it.
                         text = notes[: room - 1] + "…"
                     budget -= len(text)
-                    line += f"\n  notes: {text}"
+                    line += f"\n  notes: {external_notes(item, text)}"
         lines.append(line)
     if omitted:
         lines.append(f"({omitted} more entries kept their notes out: no room in one answer)")

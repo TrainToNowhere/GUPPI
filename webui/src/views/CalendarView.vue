@@ -2,16 +2,8 @@
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {notify, openEditor, store, t, updateCounts} from '../store'
 import {api} from '../api'
-import {
-  appointmentTimeParts,
-  asDate,
-  dateTime,
-  hasTextSelection,
-  isLinkClick,
-  locale,
-  localIso,
-  weekdayShort
-} from '../format'
+import {appointmentTimeParts, dateTime, hasTextSelection, isLinkClick, locale, localIso, weekdayShort} from '../format'
+import {coveredDays} from '../gantt'
 import Icon from '../components/Icon.vue'
 
 // The calendar page, straight on the page background. From WIDE_MIN pixels it
@@ -50,11 +42,12 @@ const first = computed(() => {
 const days = computed(() => {
   const buckets = new Map()
   for (const item of items.value) {
-    const due = asDate(item.due_at)
-    if (!due) continue
-    const key = due.toDateString()
-    if (!buckets.has(key)) buckets.set(key, [])
-    buckets.get(key).push(item)
+    // An appointment over several days stands in every one of them.
+    for (const day of coveredDays(item)) {
+      const key = day.toDateString()
+      if (!buckets.has(key)) buckets.set(key, [])
+      buckets.get(key).push(item)
+    }
   }
   return Array.from({length: length.value}, (_, index) => {
     const date = addDays(first.value, index)
@@ -149,6 +142,19 @@ async function chooseScope(scope) {
 }
 
 async function remove(item, scope = 'series') {
+  try {
+    await archiveEntry(item, scope)
+  } catch (error) {
+    notify(error.message, 'error')
+    return
+  }
+  await updateCounts()
+  await load()
+}
+
+// The request and the undo notice. The undo runs from the toast, which reports
+// its failure.
+async function archiveEntry(item, scope) {
   if (scope === 'occurrence') {
     const occurrenceAt = item.occurrence_at
     await api(`/api/items/${item.id}/occurrence/archive`, {
@@ -170,8 +176,6 @@ async function remove(item, scope = 'series') {
       await load()
     })
   }
-  await updateCounts()
-  await load()
 }
 
 onMounted(() => {

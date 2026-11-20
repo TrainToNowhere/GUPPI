@@ -86,8 +86,8 @@ input, textarea, select {
     -webkit-user-select: text;
 }
 
-.linear-row, .shopping-row, .cal-event,
-.bubble, .bubble-copy, .markdown, .task-line, .meeting-readonly, .linear-list,
+.linear-row, .cal-event,
+.bubble, .bubble-copy, .markdown, .task-line, .meeting-readonly,
 .tile, .scope-option, .notice, .search-result, .empty {
     user-select: text;
     -webkit-user-select: text;

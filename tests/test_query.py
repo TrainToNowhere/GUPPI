@@ -277,3 +277,26 @@ def test_a_known_tag_without_the_word_tag_is_only_a_subject():
     assert "Prompting-Tricks" in data and "Modelle im Vergleich" in data
     assert result["query"] == "where text contains KI and type = NOTE"
     assert result["query_count"] == 2
+
+
+def test_a_percent_or_underscore_is_text_and_not_a_wildcard():
+    _make_item("Rabatt 50% Aktion")
+    _make_item("Rabatt 500 Aktion")
+    _make_item("snake_case Name")
+    _make_item("snakeXcase Name")
+
+    assert [i.title for i in entry_query.run('where title contains "50%"')] == ["Rabatt 50% Aktion"]
+    assert [i.title for i in entry_query.run("where text contains snake_case")] == ["snake_case Name"]
+    assert [i.title for i in entry_query.run('where text contains "0% A"')] == ["Rabatt 50% Aktion"]
+
+
+def test_a_category_is_matched_exactly_and_not_as_a_pattern():
+    _make_item("A", category="Arbeit")
+    _make_item("B", category="Arbeitsrecht")
+    _make_item("C", category="Wiki_1")
+    _make_item("D", category="WikiX1")
+
+    assert [i.title for i in entry_query.run("where category = Arbeit")] == ["A"]
+    assert [i.title for i in entry_query.run("where category = arbeit")] == ["A"]
+    assert [i.title for i in entry_query.run("where category = Wiki_1")] == ["C"]
+    assert [i.title for i in entry_query.run("where category = %")] == []

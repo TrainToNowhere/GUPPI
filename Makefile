@@ -111,9 +111,10 @@ log:   ## Follow the app log
 	tail -f "$(DATA_DIR)/guppi.log"
 
 .PHONY: test
-test: $(STAMP)   ## Run the tests (installs the dev dependencies if needed)
+test: $(STAMP)   ## Run the tests (Python and the frontend's pure modules; installs the dev dependencies if needed)
 	$(PIP) install -e ".[dev]"
 	$(BIN)/pytest
+	cd webui && npm test --silent
 
 # The model the app actually uses: the standard model from the settings table,
 # read without opening the app (which would migrate the real database), and

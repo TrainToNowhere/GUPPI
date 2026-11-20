@@ -2,6 +2,7 @@
 import {computed} from 'vue'
 import {store, t} from '../store'
 import {dateTime, dueLabel, hasTextSelection, richText, timeOnly} from '../format'
+import {isHttpUrl} from '../linkify'
 import ContextBadge from './ContextBadge.vue'
 import Icon from './Icon.vue'
 import MarkdownContent from './MarkdownContent.vue'
@@ -217,8 +218,11 @@ function copyText() {
           <MarkdownContent :source="summary.research.answer || ''"/>
           <div v-if="summary.research.sources?.length" class="research-sources">
             <span class="muted">{{ t('chat.research.sources') }}:</span>
-            <a v-for="source in summary.research.sources" :key="source.url" :href="source.url" rel="noreferrer"
-               target="_blank">{{ source.title }}</a>
+            <template v-for="source in summary.research.sources" :key="source.url">
+              <a v-if="isHttpUrl(source.url)" :href="source.url" rel="noopener noreferrer"
+                 target="_blank">{{ source.title || source.url }}</a>
+              <span v-else>{{ source.title || source.url }}</span>
+            </template>
           </div>
           <div class="muted">{{ t('chat.research.note', {title: summary.research.title || ''}) }}</div>
         </template>

@@ -291,3 +291,29 @@ def test_a_failed_pull_still_waits_for_the_interval(api):
     atlassian_sync.sync_configured(NOW)
 
     assert atlassian_sync.is_due(NOW + timedelta(minutes=1)) is False
+
+
+def test_an_issue_the_sync_archived_comes_back_when_it_reappears(api):
+    atlassian_sync.sync_configured(NOW)
+    gone = api.issues.pop(0)
+    atlassian_sync.sync_configured(NOW)
+    assert [i.external_id for i in imported("jira") if i.archived_at is None] == ["10002"]
+
+    api.issues.insert(0, gone)
+    report = atlassian_sync.sync_configured(NOW)
+
+    assert report.created == 0
+    assert sorted(i.external_id for i in imported("jira") if i.archived_at is None) == ["10001", "10002"]
+
+
+def test_an_issue_the_user_archived_after_the_sync_stays_hidden(api):
+    atlassian_sync.sync_configured(NOW)
+    gone = api.issues.pop(0)
+    atlassian_sync.sync_configured(NOW)
+    archived = next(i for i in imported("jira") if i.external_id == "10001")
+    items_service.archive(archived.id)  # the user archives what is already archived
+
+    api.issues.insert(0, gone)
+    atlassian_sync.sync_configured(NOW)
+
+    assert items_service.get(archived.id).archived_at is not None

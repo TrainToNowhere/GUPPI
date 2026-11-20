@@ -246,3 +246,24 @@ export function resizeFields(item, count) {
     if (!item.start_at && length > 1) fields.start_at = toIsoLocal(span.first)
     return fields
 }
+
+// The days an appointment covers, as Dates at 00:00: from the day it starts to
+// the day it ends. An end at exactly 00:00 is exclusive (calendar feeds send
+// the next day 00:00 for an all-day entry), so it adds no day. [] without a
+// start. At most MAX_COVERED_DAYS, so a typo in the end date cannot paint years.
+export const MAX_COVERED_DAYS = 366
+
+export function coveredDays(item) {
+    const start = parseLocal(item?.due_at)
+    if (!start) return []
+    const first = startOfDay(start)
+    const end = parseLocal(item.end_at)
+    let last = first
+    if (end && end > start) {
+        const endDay = startOfDay(end)
+        last = endDay.getTime() === end.getTime() ? addDays(endDay, -1) : endDay
+        if (last < first) last = first
+    }
+    const length = Math.min(daysBetween(first, last) + 1, MAX_COVERED_DAYS)
+    return Array.from({length}, (_, index) => addDays(first, index))
+}

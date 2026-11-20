@@ -272,16 +272,24 @@ def _quote(word: str) -> str:
     return f'"{word}"' if re.search(r"\s|\|", word) else word
 
 
+ESCAPE = "\\"
+
+
+def _like(value: str) -> str:
+    """The text with LIKE's wildcards and the escape character made literal."""
+    return value.replace(ESCAPE, ESCAPE * 2).replace("%", ESCAPE + "%").replace("_", ESCAPE + "_")
+
+
 def _any_text_clause(value: str):
     """Any of the alternatives, in any of the text fields."""
     clauses = []
     for word in alternatives(value):
-        pattern = f"%{word}%"
+        pattern = f"%{_like(word)}%"
         clauses.extend((
-            Item.title.ilike(pattern),
-            Item.notes.ilike(pattern),
-            Item.category.ilike(pattern),
-            cast(Item.tags, String).ilike(pattern),
+            Item.title.ilike(pattern, escape=ESCAPE),
+            Item.notes.ilike(pattern, escape=ESCAPE),
+            Item.category.ilike(pattern, escape=ESCAPE),
+            cast(Item.tags, String).ilike(pattern, escape=ESCAPE),
         ))
     return or_(*clauses)
 
@@ -291,17 +299,20 @@ def _text_clause(field: str, op: str, value: str):
         if field == "text":
             return _any_text_clause(value)
         return or_(*(_text_clause(field, op, word) for word in alternatives(value)))
-    pattern = f"%{value}%"
+    pattern = f"%{_like(value)}%"
     if field == "text":
         return _any_text_clause(value)
     if field == "title":
-        return Item.title.ilike(pattern)
+        return Item.title.ilike(pattern, escape=ESCAPE)
     if field == "notes":
-        return Item.notes.ilike(pattern)
+        return Item.notes.ilike(pattern, escape=ESCAPE)
     if field == "category":
-        return Item.category.ilike(pattern if op == "contains" else value)
+        # "=" is the whole name (case-insensitive), "contains" a part of it.
+        return Item.category.ilike(pattern if op == "contains" else _like(value), escape=ESCAPE)
     # tags live in a JSON column
-    return cast(Item.tags, String).ilike(pattern if op == "contains" else f'%"{value}"%')
+    return cast(Item.tags, String).ilike(
+        pattern if op == "contains" else f'%"{_like(value)}"%', escape=ESCAPE
+    )
 
 
 def _status_clause(status: str) -> tuple:

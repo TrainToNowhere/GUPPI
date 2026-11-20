@@ -89,6 +89,7 @@ def plan_tree(plan_id: int) -> dict | None:
             return None
         children: dict[int, list[Item]] = {}
         frontier = [plan_id]
+        visited = {plan_id}  # a loop in the data (a bad import) must not run forever
         while frontier:
             rows = list(
                 s.scalars(
@@ -97,6 +98,9 @@ def plan_tree(plan_id: int) -> dict | None:
             )
             frontier = []
             for row in rows:
+                if row.id in visited:
+                    continue
+                visited.add(row.id)
                 children.setdefault(row.parent_id, []).append(row)
                 frontier.append(row.id)
         entries: list[tuple[Item, int]] = []
@@ -245,13 +249,17 @@ def _sync_plan_done(s, plan: Item, now: datetime | None = None) -> Item:
     if not _is_plan(plan) or plan.archived_at is not None:
         return plan
     frontier = [plan.id]
+    visited = {plan.id}
     steps: list[Item] = []
     while frontier:
-        children = list(
-            s.scalars(
+        children = [
+            child
+            for child in s.scalars(
                 select(Item).where(Item.parent_id.in_(frontier), Item.archived_at.is_(None))
             ).all()
-        )
+            if child.id not in visited
+        ]
+        visited.update(child.id for child in children)
         frontier = [child.id for child in children]
         steps.extend(children)
     if not steps:
@@ -353,6 +361,8 @@ def update_item(item_id: int, **fields) -> Item | None:
         item = s.get(Item, item_id)
         if item is None:
             return None
+        if _is_plan(item) and fields.get("type", item.type) != item.type:
+            raise PlannerError("a plan stays a goal")
         previous_due = item.due_at
         previous_plan = _root(s, item)
         done_changed = "done" in fields

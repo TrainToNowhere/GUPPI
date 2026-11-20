@@ -144,7 +144,38 @@ export function openChatWith(entry) {
     store.chatContext.push(entry)
 }
 
+// The entry being edited (ItemDetail) registers a guard that resolves to true
+// when the entry may be left: nothing unsaved, or saved just now. A failed
+// save resolves to false and keeps the entry — nothing typed is lost silently.
+let editorGuard = null
+
+export function setEditorGuard(guard) {
+    editorGuard = guard
+}
+
+export function clearEditorGuard(guard) {
+    if (editorGuard === guard) editorGuard = null
+}
+
+async function mayLeaveEditor() {
+    return editorGuard ? Boolean(await editorGuard()) : true
+}
+
+// Close the editor the way the user does (a second click on the open row):
+// unsaved edits are saved first; false when that failed and the entry stays.
+export async function leaveEditor() {
+    if (!(await mayLeaveEditor())) return false
+    closeEditor()
+    return true
+}
+
 export function navigate(key) {
+    // Without an entry being edited the page changes at once.
+    if (!editorGuard) return applyNavigation(key)
+    return mayLeaveEditor().then((ok) => ok && applyNavigation(key))
+}
+
+function applyNavigation(key) {
     store.currentKey = key
     if (isBacklogKey(key)) setBacklogKey(key)
     store.focusItemId = null
@@ -162,11 +193,14 @@ export function navigate(key) {
 // `occurrence` is one date of a series, edited on its own: the calendar entry
 // as the week shows it (occurrence_at, due_at, end_at).
 export async function openEditor(item, options = {}) {
+    if (!(await mayLeaveEditor())) return
     const occurrence = options.occurrence || null
     try {
         store.editor = {open: true, item: await api(`/api/items/${item.id}`), occurrence}
-    } catch (_) {
-        store.editor = {open: true, item, occurrence}
+    } catch (error) {
+        // The entry could not be fetched (deleted, backend down): editing the
+        // copy of a list row would save over whatever is there now.
+        notify(error.message, 'error')
     }
 }
 
@@ -187,7 +221,8 @@ export const NAV_BY_TYPE = {
 // Go to the place an entry lives and make it visible there: the month of an
 // appointment, the matching filter of a list entry (its view opens the group),
 // the opened page of a note. Used by the search and the overview alike.
-export function revealItem(item) {
+export async function revealItem(item) {
+    if (!(await mayLeaveEditor())) return
     if (item.type === 'APPOINTMENT' && item.due_at) {
         const due = new Date(item.due_at)
         if (!Number.isNaN(due.getTime())) store.calAnchor = new Date(due.getFullYear(), due.getMonth(), due.getDate())
@@ -198,18 +233,19 @@ export function revealItem(item) {
         store.entryStatus = item.archived_at ? 'archived' : item.done ? 'done' : 'open'
         store.entryQuery = ''
     }
-    navigate(NAV_BY_TYPE[item.type] || 'nav.today')
+    applyNavigation(NAV_BY_TYPE[item.type] || 'nav.today')
     store.focusItemId = item.id
 }
 
 // Show the entry at the place its type belongs to and mark it in the list.
-export function showItemIn(type, id) {
+export async function showItemIn(type, id) {
     const key = NAV_BY_TYPE[type]
     if (!key) {
         refreshCurrent();
         return
     }
-    navigate(key)
+    if (!(await mayLeaveEditor())) return
+    applyNavigation(key)
     store.focusItemId = id ?? null
 }
 

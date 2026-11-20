@@ -1,14 +1,12 @@
 <script setup>
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {CHAT_CONTEXT_MODES, notify, openEditor, refreshCurrent, store, t, updateCounts} from '../store'
-import {api} from '../api'
+import {api, errorText} from '../api'
 import Icon from '../components/Icon.vue'
 import ChatTurn from '../components/ChatTurn.vue'
 import ContextBadge from '../components/ContextBadge.vue'
 import {ENTRY_MIME} from '../groupDrag'
 import {asDate, localIso, longDate} from '../format'
-
-const props = defineProps({embedded: {type: Boolean, default: false}})
 
 // The mode is chosen in the header of the chat window (ChatPanelView).
 const mode = computed(() => store.chatMode)
@@ -31,6 +29,11 @@ const messagesEl = ref(null)
 const promptText = ref('')
 const signature = ref('')
 let poll = null
+// The window may be closed while a recording runs or an upload is under way:
+// the recording is then stopped and uploaded without the component's state.
+let unmounted = false
+let loadToken = 0
+let polling = false
 const recording = ref(null)
 const trayOpen = ref(false)
 const fileEl = ref(null)
@@ -68,8 +71,18 @@ function chatSignature(data) {
   ].join(':')).join('|')
 }
 
+// Only the newest load counts: a slower answer for the mode the user has left
+// must not overwrite the turns of the mode they are in now.
 async function load() {
-  const data = await api(`/api/chat?mode=${mode.value}`)
+  const token = ++loadToken
+  let data
+  try {
+    data = await api(`/api/chat?mode=${mode.value}`)
+  } catch (error) {
+    if (token === loadToken && !unmounted) notify(error.message, 'error')
+    return
+  }
+  if (token !== loadToken || unmounted) return
   store.screenAuto = Number(data.screen_auto) || 0
   store.autoScreenSeconds = store.screenAuto || store.autoScreenSeconds || 60
   turns.value = data.turns
@@ -83,7 +96,10 @@ async function load() {
 }
 
 async function refreshTurns() {
+  if (unmounted) return
+  const token = loadToken
   const data = await api(`/api/chat?mode=${mode.value}&mark_seen=false`)
+  if (token !== loadToken || unmounted) return
   const next = chatSignature(data)
   if (next !== signature.value) {
     turns.value = data.turns
@@ -228,7 +244,8 @@ watch(mode, () => {
 
 async function startPoll() {
   poll = setInterval(async () => {
-    if (props.embedded ? !store.chatOpen : store.currentKey !== 'nav.chat') return
+    if (!store.chatOpen || polling) return
+    polling = true
     try {
       const live = await api('/api/chat/live')
       if (live.active) {
@@ -240,6 +257,8 @@ async function startPoll() {
       }
       await refreshTurns()
     } catch (_) { /* poll is a convenience */
+    } finally {
+      polling = false
     }
   }, 900)
 }
@@ -279,13 +298,23 @@ function copy(text) {
 }
 
 async function retry(id) {
-  await api(`/api/chat/${id}/retry`, {method: 'POST'});
+  try {
+    await api(`/api/chat/${id}/retry`, {method: 'POST'})
+  } catch (error) {
+    notify(error.message, 'error')
+    return
+  }
   await load()
 }
 
 async function undo(messageId) {
-  if (!messageId) return;
-  await api(`/api/chat/message/${messageId}/undo`, {method: 'POST'});
+  if (!messageId) return
+  try {
+    await api(`/api/chat/message/${messageId}/undo`, {method: 'POST'})
+  } catch (error) {
+    notify(error.message, 'error')
+    return
+  }
   notify(t('chat.undone'), 'ok');
   await load();
   await updateCounts()
@@ -309,7 +338,13 @@ async function removeEntry({messageId, itemId}) {
 
 async function clearChat() {
   if (!confirm(t('chat.clear.title', {mode: t(`chat.mode.${mode.value}`)}) + '\n\n' + t('chat.clear.body'))) return
-  const result = await api(`/api/chat/clear/${mode.value}`, {method: 'DELETE'})
+  let result
+  try {
+    result = await api(`/api/chat/clear/${mode.value}`, {method: 'DELETE'})
+  } catch (error) {
+    notify(error.message, 'error')
+    return
+  }
   notify(t('chat.clear.done', {n: result.removed}), 'ok');
   await load()
 }
@@ -331,26 +366,31 @@ function insertTextBlock(text) {
   notify(text ? t('chat.screen.inserted') : t('chat.screen.no_text'), 'ok')
 }
 
-async function postImage(blob) {
-  const response = await fetch('/api/chat/image', {
+// The upload endpoints answer {text}; a refusal carries {detail}, which may
+// not be JSON at all (a proxy page), so the status is checked first.
+async function upload(path, init) {
+  const response = await fetch(path, init)
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(errorText(body.detail, response.statusText))
+  }
+  return response.json()
+}
+
+function postImage(blob) {
+  return upload('/api/chat/image', {
     method: 'POST',
     headers: {'Content-Type': blob.type || 'image/png'},
     body: blob
   })
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || response.statusText);
-  return data
 }
 
-async function postPath(text) {
-  const response = await fetch('/api/chat/image-path', {
+function postPath(text) {
+  return upload('/api/chat/image-path', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({text})
   })
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || response.statusText);
-  return data
 }
 
 async function insertScreenText() {
@@ -370,21 +410,25 @@ async function insertScreenText() {
   }
 }
 
+// Escape closes an open tray first; with the tray shut it closes the window.
+function onTrayEscape(event) {
+  if (!trayOpen.value) return
+  trayOpen.value = false
+  event.preventDefault()
+}
+
 // A tool from the tray runs and the tray closes again.
 async function trayAction(action) {
   trayOpen.value = false
   await action()
 }
 
-async function postFile(file) {
-  const response = await fetch('/api/chat/file', {
+function postFile(file) {
+  return upload('/api/chat/file', {
     method: 'POST',
     headers: {'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name)},
     body: file
   })
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || response.statusText);
-  return data
 }
 
 async function onFilePicked(event) {
@@ -456,17 +500,22 @@ async function onPaste(event) {
 }
 
 async function toggleAutoScreen() {
-  if (!(store.screenAuto > 0)) {
-    const seconds = store.autoScreenSeconds || 60;
-    store.screenAuto = seconds
+  const wasOn = store.screenAuto > 0
+  const before = {screenAuto: store.screenAuto, seconds: store.autoScreenSeconds}
+  const seconds = wasOn ? 0 : (store.autoScreenSeconds || 60)
+  if (wasOn) store.autoScreenSeconds = store.screenAuto || 60
+  store.screenAuto = seconds
+  try {
     await api('/api/settings', {method: 'PATCH', body: JSON.stringify({key: 'screen_auto', value: String(seconds)})})
-    notify(t('chat.auto_screen.on', {seconds}), 'ok')
-  } else {
-    store.autoScreenSeconds = store.screenAuto || 60;
-    store.screenAuto = 0
-    await api('/api/settings', {method: 'PATCH', body: JSON.stringify({key: 'screen_auto', value: '0'})})
-    notify(t('chat.auto_screen.off'), 'info')
+  } catch (error) {
+    // The switch goes back to what the server still has.
+    store.screenAuto = before.screenAuto
+    store.autoScreenSeconds = before.seconds
+    notify(error.message, 'error')
+    return
   }
+  if (wasOn) notify(t('chat.auto_screen.off'), 'info')
+  else notify(t('chat.auto_screen.on', {seconds}), 'ok')
 }
 
 // getDisplayMedia must be called while the click gesture is still active.
@@ -569,9 +618,15 @@ function recordingMimeType() {
   return candidates.find(type => window.MediaRecorder.isTypeSupported?.(type)) || ''
 }
 
+// stop() of a recorder that already stopped throws.
+function stopRecorder() {
+  const recorder = recording.value
+  if (recorder && recorder.state !== 'inactive') recorder.stop()
+}
+
 async function toggleRecording() {
   if (recording.value) {
-    recording.value.stop();
+    stopRecorder()
     return
   }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -589,7 +644,19 @@ async function toggleRecording() {
       })
       throw error
     }
+    if (unmounted) {
+      // The window was closed while the browser asked for the microphone.
+      mic.getTracks().forEach(track => track.stop())
+      displayRequest?.then(result => result.display?.getTracks().forEach(track => track.stop())).catch(() => {
+      })
+      return
+    }
     const {stream, cleanup, sharedAudio, display, displayError} = await recordingStream(mic, displayRequest)
+    if (unmounted) {
+      mic.getTracks().forEach(track => track.stop())
+      cleanup?.()
+      return
+    }
     const mimeType = recordingMimeType()
     const recorder = new MediaRecorder(stream, mimeType ? {mimeType} : undefined);
     recordChunks = [];
@@ -598,6 +665,9 @@ async function toggleRecording() {
     recorder.ondataavailable = event => {
       if (event.data.size) recordChunks.push(event.data)
     }
+    // Runs when the recording ends — also when the window was closed meanwhile
+    // (onUnmounted stops the recorder). It therefore only uses the closure and
+    // the global store, and reloads the chat only while the window still exists.
     recorder.onstop = async () => {
       stopSnapshots?.();
       stopSnapshots = null;
@@ -614,15 +684,25 @@ async function toggleRecording() {
       // The server writes the capture before the first word is decoded. Poll
       // while the upload/transcription is running so the bubble appears at
       // once instead of after the whole meeting has been heard.
+      const recordMode = store.chatMode
       const waiting = setInterval(() => refreshTurns().catch(() => {
       }), 400)
       try {
         const form = new FormData();
         form.append('audio', blob, `recording.${blob.type.includes('ogg') ? 'ogg' : 'webm'}`);
         form.append('screen_text', screenNotes.join('\n\n'))
-        const response = await fetch(`/api/chat/record?mode=${mode.value}`, {method: 'POST', body: form})
-        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || response.statusText)
-        await load()
+        const response = await fetch(`/api/chat/record?mode=${recordMode}`, {method: 'POST', body: form})
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}))
+          throw new Error(errorText(body.detail, response.statusText))
+        }
+        if (unmounted) {
+          // The chat is closed: the capture is waiting there for the next visit.
+          await updateCounts()
+          notify(t('voice.saved'), 'ok')
+        } else {
+          await load()
+        }
       } catch (error) {
         notify(t('voice.failed', {error: error.message}), 'error')
       } finally {
@@ -651,9 +731,17 @@ onMounted(async () => {
   await startPoll()
 })
 onUnmounted(() => {
-  clearInterval(poll);
-  stopSnapshots?.();
-  recordingCleanup?.()
+  unmounted = true
+  clearInterval(poll)
+  if (recording.value) {
+    // Closing the window must neither leave the microphone open nor throw the
+    // recording away: stopping fires onstop, which releases the microphone and
+    // the screen share and uploads what was recorded.
+    stopRecorder()
+  } else {
+    stopSnapshots?.()
+    recordingCleanup?.()
+  }
 })
 </script>
 
@@ -678,7 +766,8 @@ onUnmounted(() => {
         <ContextBadge v-for="entry in attachments" :key="entry.id" :entry="entry" removable
                       @open="openAttached" @remove="removeAttachment"/>
       </div>
-      <textarea ref="inputEl" v-model="inputText" :placeholder="t('chat.input.hint')" class="chat-input" rows="1"
+      <textarea ref="inputEl" v-model="inputText" :placeholder="t('chat.input.hint')" class="chat-input" data-autofocus
+                rows="1"
                 @paste="onPaste" @keydown.enter.exact.prevent="send"></textarea>
       <div class="chat-composer-actions">
         <button v-if="mode === 'MEETING'" :aria-checked="store.screenAuto > 0" :data-tip="t('chat.auto_screen.hint')"
@@ -689,7 +778,7 @@ onUnmounted(() => {
         <div class="chat-composer-buttons">
           <!-- The tray: the less used tools sit behind the plus button and
                slide out to its left. -->
-          <div :class="{ open: trayOpen }" class="composer-tray" @keydown.esc="trayOpen = false">
+          <div :class="{ open: trayOpen }" class="composer-tray" @keydown.esc="onTrayEscape">
             <div :inert="!trayOpen" class="composer-tray-items">
               <button :aria-label="t('chat.image')" :data-tip="t('chat.image')" class="icon-btn tip tip--up"
                       type="button" @click="trayAction(insertClipboard)">

@@ -1,8 +1,9 @@
 <script setup>
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
 import {
-  closeEditor,
   isCollapsed,
+  leaveEditor,
+  notify,
   openEditor,
   openGroup,
   store,
@@ -34,18 +35,34 @@ const groups = computed(() => {
   return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))
 })
 
+// Only the newest request counts, and the entry jumped to is revealed once
+// (see ItemsView).
+let loadSeq = 0
+let revealedId = null
+
 async function load() {
+  const seq = ++loadSeq
   const params = new URLSearchParams({type: 'SHOPPING_ITEM', filter: props.status})
   if (store.entryQuery) params.set('query', store.entryQuery)
-  const data = await api(`/api/items?${params}`)
+  let data
+  try {
+    data = await api(`/api/items?${params}`)
+  } catch (error) {
+    if (seq === loadSeq) notify(error.message, 'error')
+    return
+  }
+  if (seq !== loadSeq) return
   items.value = data.items
   store.entryHits = data.items.length
-  if (store.focusItemId) {
+  const focusId = store.focusItemId
+  if (focusId && focusId !== revealedId) {
     // An entry jumped to must not sit in a folded list.
-    const focused = items.value.find(item => item.id === store.focusItemId)
-    if (focused) openGroup('SHOPPING_ITEM', listOf(focused))
+    const focused = items.value.find(item => item.id === focusId)
+    if (!focused) return
+    revealedId = focusId
+    openGroup('SHOPPING_ITEM', listOf(focused))
     await nextTick()
-    document.querySelector(`.entry-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
+    document.querySelector(`.entry-row[data-item-id="${focusId}"]`)?.scrollIntoView({
       block: 'center',
       behavior: 'smooth'
     })
@@ -71,14 +88,20 @@ async function open(item, event) {
   // Clicking the open row again closes the detail — there is no X button,
   // the toggle is the way out.
   if (store.editor?.open && store.editor.item?.id === item.id) {
-    closeEditor()
+    await leaveEditor()
     return
   }
   await openEditor(item)
 }
 
-async function toggleDone(item, done) {
-  await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
+async function toggleDone(item, done, revert) {
+  try {
+    await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
+  } catch (error) {
+    revert?.()
+    notify(error.message, 'error')
+    return
+  }
   await updateCounts()
   await load()
 }
@@ -105,7 +128,7 @@ watch(() => [store.dataTick, props.status, store.entryQuery], load)
                   :focused="store.focusItemId === item.id" :item="item"
                   :selected="store.editor?.open && store.editor.item?.id === item.id"
                   @dragend="drag.end" @dragstart="drag.start(item, $event)" @open="open(item, $event)"
-                  @toggle="toggleDone(item, $event)"/>
+                  @toggle="(done, revert) => toggleDone(item, done, revert)"/>
       </template>
     </div>
   </template>

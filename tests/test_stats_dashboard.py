@@ -101,3 +101,20 @@ def test_the_snapshot_is_cached_but_a_forced_read_asks_again(monkeypatch):
     stats.credits_snapshot(force=True)
 
     assert len(calls) == 2
+
+
+def test_a_new_key_does_not_show_the_old_accounts_credit(monkeypatch):
+    settings.set("openrouter_api_key", "sk-or-first")
+    seen = []
+
+    def per_key(url, headers=None, **kwargs):
+        seen.append(headers["Authorization"])
+        total = 10.0 if "first" in headers["Authorization"] else 99.0
+        return _Response(200, {"data": {"total_credits": total, "total_usage": 0.0}})
+
+    monkeypatch.setattr(stats.requests, "get", per_key)
+    assert stats.credits_snapshot(force=True).total == 10.0
+
+    settings.set("openrouter_api_key", "sk-or-second")
+    assert stats.credits_snapshot().total == 99.0  # no force: the key changed
+    assert seen == ["Bearer sk-or-first", "Bearer sk-or-second"]

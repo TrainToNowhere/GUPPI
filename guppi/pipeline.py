@@ -37,6 +37,7 @@ from guppi.llm.schemas import (
 )
 from guppi.services import agenda
 from guppi.services import items as items_service
+from guppi.services import planner
 from guppi.services import query as entry_query
 from guppi.services import research
 from guppi.services import taxonomy
@@ -1321,7 +1322,13 @@ class Pipeline:
                 summary["unresolved"].append(command.reason or " ".join(command.search_terms))
                 return INVALID
             applied["before"] = {"due_at": target.due_at.isoformat() if target.due_at else None}
-            items_service.update(target.id, due_at=due_at)
+            try:
+                # Through the planner: a plan keeps its period, a step its bar.
+                planner.update_item(target.id, due_at=due_at)
+            except planner.PlannerError as error:
+                logging.getLogger(__name__).info("SET_DUE refused by the planner: %s", error)
+                summary["unresolved"].append(command.reason or " ".join(command.search_terms))
+                return INVALID
         elif command.action == "SET_RECURRENCE" and command.recurrence:
             applied["before"] = {"recurrence": target.recurrence}
             items_service.update(target.id, recurrence=command.recurrence)

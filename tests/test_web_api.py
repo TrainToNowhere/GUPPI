@@ -484,3 +484,18 @@ def test_bootstrap_nav_matches_the_rail(client):
     assert {"nav.tasks", "nav.shopping", "nav.ideas", "nav.goals", "nav.wiki"} <= {
         entry["key"] for entry in nav if not entry["rail"]
     }
+
+
+def test_an_occurrence_edit_refuses_fields_a_single_date_cannot_carry(client):
+    series = client.post("/api/items", json={
+        "type": "APPOINTMENT", "title": "Wöchentlich", "due_at": "2027-01-04T09:00",
+        "end_at": "2027-01-04T10:00", "recurrence": "weekly:1"}).json()
+    at = "2027-01-11T09:00"
+    for body in ({"start_at": "2027-01-11T08:00"}, {"parent_id": 1}, {"done": True}, {"is_milestone": True}):
+        response = client.post(f"/api/items/{series['id']}/occurrence", json={"occurrence_at": at, **body})
+        assert response.status_code == 422, body
+    ok = client.post(f"/api/items/{series['id']}/occurrence", json={
+        "occurrence_at": at, "title": "Nur dieses", "due_at": "2027-01-11T10:00",
+        "end_at": "2027-01-11T11:00", "type": "APPOINTMENT", "recurrence": None, "priority": "HIGH"})
+    assert ok.status_code == 200
+    assert ok.json()["title"] == "Nur dieses"

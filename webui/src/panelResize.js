@@ -1,5 +1,6 @@
 import {computed, onBeforeUnmount, onMounted} from 'vue'
 import {store} from './store'
+import {clampStoredWidth} from './panelWidth'
 
 // A draggable edge of a workspace panel. The backlog stands on the left, its
 // handle on the right edge (drag right = wider); an `edge: 'left'` panel would
@@ -61,8 +62,8 @@ export function usePanelResize({key, storage, edge, min = 320, max = 1200}) {
     // Read the stored width during setup, so the panel never flashes at the
     // default width first.
     try {
-        const stored = Number(window.localStorage.getItem(storage))
-        if (stored >= min && stored <= max) store[key] = stored
+        const stored = clampStoredWidth(Number(window.localStorage.getItem(storage)), {min, max, limit: limit()})
+        if (stored) store[key] = stored
     } catch (_) { /* no storage */
     }
 

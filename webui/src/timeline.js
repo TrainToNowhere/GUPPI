@@ -11,11 +11,12 @@ import {addDays, DAY_NUMBER, DAY_WIDE, daysBetween, isMonday, isoWeek, isWeekend
 export function timelineDays(range) {
     const {view, days: all, start, dw} = range
     if (view === 'day') {
+        const clock = new Intl.DateTimeFormat(locale(), {hour: '2-digit', minute: '2-digit'})
         return Array.from({length: 24}, (_, hour) => ({
             id: hour,
             x: hour / 24,
             n: 1 / 24,
-            label: `${hour}:00`,
+            label: clock.format(new Date(2000, 0, 1, hour)),
             wide: false,
             weekend: false,
             line: true,

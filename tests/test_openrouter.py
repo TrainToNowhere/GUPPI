@@ -612,3 +612,73 @@ def test_no_deprecated_usage_flags_are_sent(posted):
     for call in posted:
         assert "usage" not in call["payload"]
         assert "stream_options" not in call["payload"]
+
+
+def _bad_json(cost) -> FakeResponse:
+    response = _usage(cost)
+    response._body["choices"][0]["message"]["content"] = "no json"
+    return response
+
+
+def test_a_repair_round_without_cost_makes_the_sum_unknown(monkeypatch):
+    answers = iter([_bad_json(0.25), _bad_json(...)])
+    monkeypatch.setattr(openrouter.requests, "post", lambda *a, **k: next(answers))
+
+    with pytest.raises(client_module.SchemaValidationFailed):
+        openrouter.OpenRouterClient("k", "m").structured("wiki", "s", "u", Answer, "local")
+
+    assert _last_log().cost_usd is None
+
+
+def test_a_first_round_without_cost_makes_the_sum_unknown(monkeypatch):
+    answers = iter([_bad_json(...), _bad_json(0.25)])
+    monkeypatch.setattr(openrouter.requests, "post", lambda *a, **k: next(answers))
+
+    with pytest.raises(client_module.SchemaValidationFailed):
+        openrouter.OpenRouterClient("k", "m").structured("wiki", "s", "u", Answer, "local")
+
+    assert _last_log().cost_usd is None
+
+
+def test_the_first_round_is_logged_when_the_repair_call_fails(monkeypatch):
+    answers = iter([_bad_json(0.25), openrouter.OpenRouterError("HTTP 500")])
+
+    def fake_post(*args, **kwargs):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(openrouter.requests, "post", fake_post)
+
+    with pytest.raises(openrouter.OpenRouterError):
+        openrouter.OpenRouterClient("k", "m").structured("wiki", "s", "u", Answer, "local")
+
+    log = _last_log()
+    assert log.cost_usd == pytest.approx(0.25)
+    assert log.validation_retries == 1
+
+
+class BrokenStream(StreamResponse):
+    def __init__(self, usage: dict | None, fail_after: int):
+        super().__init__(["a", "b", "c"], usage=usage)
+        self._fail_after = fail_after
+
+    def iter_lines(self):
+        for number, line in enumerate(super().iter_lines()):
+            if number == self._fail_after:
+                raise ConnectionError("stream cut")
+            yield line
+
+
+def test_a_stream_that_breaks_after_starting_is_logged(posted):
+    posted.state["response"] = BrokenStream({"prompt_tokens": 5, "completion_tokens": 7}, fail_after=2)
+    before = _last_log()
+
+    with pytest.raises(ConnectionError):
+        openrouter.OpenRouterClient("k", "m").generate("chat", "s", "x", "local", on_token=lambda _: None)
+
+    log = _last_log()
+    assert log is not None and (before is None or log.id != before.id)
+    assert log.model == "openrouter/m"
+    assert log.cost_usd is None  # the usage event never arrived

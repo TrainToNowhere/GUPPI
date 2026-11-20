@@ -2,12 +2,14 @@
 import {computed, nextTick, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {
   addCategory,
+  clearEditorGuard,
   closeEditor,
   deleteCategory,
   loadCategories,
   notify,
   openEditor,
   refreshCurrent,
+  setEditorGuard,
   showItemIn,
   store,
   t,
@@ -199,17 +201,30 @@ function fitTitle() {
 
 // The backend is the source of truth — the list may carry an older copy.
 // Refetch on first mount and whenever the rest of the view reloads.
+let refreshSeq = 0
+
 async function refresh() {
-  if (!props.item?.id) return
+  const id = props.item?.id
+  if (!id) return
+  const seq = ++refreshSeq
   try {
-    const fresh = await api(`/api/items/${props.item.id}`)
-    // The editor holds the entry — the fresh copy replaces the old one.
-    if (store.editor?.open) store.editor.item = fresh
+    const fresh = await api(`/api/items/${id}`)
+    // The editor holds the entry — the fresh copy replaces the old one, but
+    // only when it still holds that same entry and no newer fetch is under way
+    // (the user may have opened another entry meanwhile).
+    if (seq === refreshSeq && store.editor?.open && store.editor.item?.id === id) store.editor.item = fresh
   } catch (_) { /* detail just shows whatever it has */
   }
 }
 
+// Leaving the entry (another entry, another page) saves what is pending, like
+// the dialog does. A failed save keeps the entry open.
+async function mayLeave() {
+  return !editing.value || await save()
+}
+
 onMounted(async () => {
+  setEditorGuard(mayLeave)
   fillForm(props.item)
   refresh()
   loadCategories().catch(() => {
@@ -245,17 +260,21 @@ watch(() => [form.due_date, form.due_time], () => {
   form.end_time = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`
 })
 
-// A click into a field starts the edit mode. Escape steps back out of it —
-// and out of the tile altogether when nothing is being edited.
+// A click into a field starts the edit mode. Escape steps back out of it by
+// saving what was typed (never by discarding it; "Cancel" is the way to
+// discard) — and out of the tile altogether when nothing is being edited.
 function onKeydown(event) {
   if (props.dialog || event.key !== 'Escape' || event.defaultPrevented || !store.editor?.open) return
   event.preventDefault()
-  if (editing.value) cancel()
+  if (editing.value) save()
   else closeEditor()
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  clearEditorGuard(mayLeave)
+})
 
 function startEdit() {
   if (editing.value) return
@@ -410,10 +429,21 @@ async function archive() {
 
 defineExpose({archive, finish})
 
+const converting = ref(false)
+
 async function convert() {
-  await api(`/api/items/${props.item.id}/convert`, {method: 'POST'})
-  closeEditor()
-  updateCounts()
+  if (converting.value) return
+  converting.value = true
+  try {
+    if (!(await mayLeave())) return
+    await api(`/api/items/${props.item.id}/convert`, {method: 'POST'})
+    closeEditor()
+    updateCounts()
+  } catch (error) {
+    notify(error.message, 'error')
+  } finally {
+    converting.value = false
+  }
 }
 
 </script>
@@ -499,7 +529,7 @@ async function convert() {
     </div>
 
     <div v-if="notesEditing" class="item-detail-notes">
-      <textarea ref="notesField" v-model="form.notes" spellcheck="false" @keydown.esc="cancel"></textarea>
+      <textarea ref="notesField" v-model="form.notes" spellcheck="false"></textarea>
     </div>
     <div v-else class="item-detail-notes item-detail-notes-view" @click="startEditFromText">
       <MarkdownContent v-if="item.notes" :source="item.notes"/>
@@ -527,7 +557,7 @@ async function convert() {
       </button>
     </div>
     <div v-if="isIdea" class="item-detail-foot">
-      <button class="btn outlined" type="button" @click="convert">
+      <button :disabled="converting" class="btn outlined" type="button" @click="convert">
         <Icon :size="14" name="tasks"/>
         {{ t('ideas.to_task') }}
       </button>

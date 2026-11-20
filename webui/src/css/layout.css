@@ -13,13 +13,6 @@
     font-family: var(--ui-font);
 }
 
-.model-dot {
-    width: .375rem;
-    height: .375rem;
-    border-radius: var(--r-full);
-    background: var(--ui-accent);
-}
-
 /* The rail on the left, the workspace right of it. The chat and the search are
    not part of this grid: they float above it (see "Floating windows"). */
 .app-body {
@@ -49,7 +42,17 @@
     gap: var(--tile-gap);
     min-width: 0;
     min-height: 0;
+    /* Above and below the workspace a free strip as high as a page toolbar
+       (--edge-y), counted from the window edge; .app-body already pads by
+       --sp-3. */
+    padding-block: calc(var(--edge-y) - var(--sp-3));
     background: var(--ui-bg);
+}
+
+/* A page with a toolbar (calendar, planner, statistics): the toolbar keeps its
+   place at the top, so only the strip below the page remains. */
+.workspace:has(.cal-toolbar, .planner-toolbar, .stats-toolbar) {
+    padding-top: 0;
 }
 
 /* Entries page: the list has a fixed column, the detail pane takes the rest;
@@ -453,11 +456,6 @@ body.resizing-panel * {
     grid-template-rows: auto;
     align-content: start;
     padding: var(--content-pad-y) var(--content-pad-x) var(--content-pad-bottom);
-}
-
-.page-wide {
-    width: 100%;
-    min-height: 100%;
 }
 
 @media (max-width: 760px) { /* bp-window-narrow */

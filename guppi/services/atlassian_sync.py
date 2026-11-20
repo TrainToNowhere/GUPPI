@@ -113,7 +113,8 @@ class Config:
 
     @property
     def is_complete(self) -> bool:
-        return bool(self.url and self.email and self.token)
+        # Basic auth: the token must never travel over plain http.
+        return bool(self.url.lower().startswith("https://") and self.email and self.token)
 
 
 @dataclass
@@ -375,10 +376,15 @@ def _apply(source: str, entries: list[dict], now: datetime, report: Report) -> N
                 )
                 report.created += 1
                 continue
-            if existing.archived_at is not None:
+            restored = existing.archived_at is not None and existing.archived_at == existing.sync_archived_at
+            if existing.archived_at is not None and not restored:
                 # Deleted here, still open there: the user's decision wins.
                 report.skipped += 1
                 continue
+            if restored:
+                # Archived by an earlier pull, open there again.
+                existing.archived_at = existing.sync_archived_at = None
+                report.updated += 1
             if _changed(existing, entry) or not existing.category:
                 existing.category = existing.category or CATEGORY
                 existing.title = entry["title"]
@@ -391,7 +397,7 @@ def _apply(source: str, entries: list[dict], now: datetime, report: Report) -> N
         for external_id, item in known.items():
             if external_id in seen or item.archived_at is not None:
                 continue
-            item.archived_at = now
+            item.archived_at = item.sync_archived_at = now
             report.archived += 1
 
 

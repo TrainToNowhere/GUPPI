@@ -1,5 +1,5 @@
-// The app's colours are CSS variables and may be written in the oklch notation. Chart.js
-// and Mermaid cannot read every colour space, so a token is resolved to a plain
+// The app's colours are CSS variables and may be written in the oklch notation. Mermaid
+// cannot read every colour space, so a token is resolved to a plain
 // rgb value here: the browser paints it onto a 1x1 canvas and the pixel is
 // read back. That works the same in every browser, whatever the computed
 // value looks like.

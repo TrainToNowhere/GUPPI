@@ -9,6 +9,11 @@ import ToggleSwitch from '../components/ToggleSwitch.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 
 const schema = ref(null)
+const loadError = ref('')
+// What the user has typed into a text field and not yet saved, by setting key.
+// The background reload replaces the schema; a field with a draft keeps its
+// text instead of being overwritten by the server's value.
+const drafts = reactive({})
 const CATEGORY_KEY = 'guppi.settings.category'
 
 // The category stays selected across visits; storage can be blocked.
@@ -58,11 +63,45 @@ function fieldByKey(key) {
 }
 
 async function load() {
-  schema.value = await api('/api/settings')
+  try {
+    schema.value = await api('/api/settings')
+  } catch (error) {
+    // A failed background reload leaves the page as it is; only a page that
+    // has nothing to show yet reports the error (with a retry).
+    if (!schema.value) loadError.value = error.message || String(error)
+    return
+  }
+  loadError.value = ''
   const groups = schema.value.groups || []
   if (activeKey.value !== 'guide' && !groups.some((group) => group.key === activeKey.value)) activeKey.value = groups[0]?.key || null
   store.settings = schema.value
   await loadAutostart()
+}
+
+// The attributes of a text input: it shows the draft while there is one, else
+// the stored value; typing keeps a draft, leaving the field saves it. A secret
+// is never shown: the server sends none (only whether one is set), and an
+// empty field leaves the stored secret as it is.
+function textBind(key, stored, secret = false) {
+  return {
+    value: key in drafts ? drafts[key] : (secret ? '' : (stored || '')),
+    onInput: (event) => {
+      drafts[key] = event.target.value
+    },
+    onChange: (event) => commit(key, event.target.value, secret),
+  }
+}
+
+async function commit(key, value, secret = false) {
+  if (secret && !value) {
+    delete drafts[key]
+    return
+  }
+  if (await save(key, value)) delete drafts[key]
+}
+
+function secretPlaceholder(field) {
+  return field.is_set ? t('settings.secret.is_set') : t('settings.secret.not_set')
 }
 
 // The login entry of the desktop session: the switch and the button are the
@@ -101,18 +140,22 @@ function selectGroup(key) {
   }
 }
 
+// Saves one setting; resolves to true when the server took it.
 async function save(key, value) {
   try {
     schema.value = await api('/api/settings', {method: 'PATCH', body: JSON.stringify({key, value})})
     store.settings = schema.value
     const field = fieldByKey(key)
-    if (field) field.value = value
+    // A secret never goes back into the schema (the server reports only is_set).
+    if (field && field.kind !== 'password') field.value = value
     if (key === 'language') {
       await loadBootstrap()
       refreshCurrent()
     }
+    return true
   } catch (error) {
     notify(error.message, 'error')
+    return false
   }
 }
 
@@ -120,9 +163,11 @@ function toggleSecret(key) {
   secrets[key] = !secrets[key]
 }
 
-function switchValue(field) {
-  save(field.key, field.value === '1' ? '0' : '1')
-  field.value = field.value === '1' ? '0' : '1'
+// The switch moves at once and goes back when the server refuses.
+async function switchValue(field) {
+  const before = field.value
+  field.value = before === '1' ? '0' : '1'
+  if (!(await save(field.key, field.value))) field.value = before
 }
 
 function modelBusy(key) {
@@ -287,7 +332,13 @@ watch(() => store.dataTick, load)
 </script>
 
 <template>
-  <div v-if="schema" class="settings-page">
+  <div v-if="!schema && loadError" class="empty" role="alert">
+    {{ t('error.load', {error: loadError}) }}
+    <div>
+      <button class="btn outlined" type="button" @click="load">{{ t('action.retry') }}</button>
+    </div>
+  </div>
+  <div v-else-if="schema" class="settings-page">
     <div class="settings-scroll">
       <GuideView v-if="showingGuide"/>
 
@@ -298,11 +349,10 @@ watch(() => store.dataTick, load)
           <SettingRow v-if="field.key === 'mail_sync_smtp_host'" :hint="t('settings.mail.server.hint')"
                       :label="t('settings.mail.host')">
             <div class="server-fields">
-              <input :aria-label="t('settings.mail.host')" :value="field.value || ''" class="field-input"
-                     placeholder="smtp.example.org" @change="save(field.key, $event.target.value)">
-              <input :aria-label="t('settings.mail.port')" :value="fieldByKey('mail_sync_smtp_port')?.value || ''"
-                     class="field-input" inputmode="numeric" placeholder="587"
-                     @change="save('mail_sync_smtp_port', $event.target.value)">
+              <input :aria-label="t('settings.mail.host')" class="field-input"
+                     placeholder="smtp.example.org" v-bind="textBind(field.key, field.value)">
+              <input :aria-label="t('settings.mail.port')" class="field-input" inputmode="numeric" placeholder="587"
+                     v-bind="textBind('mail_sync_smtp_port', fieldByKey('mail_sync_smtp_port')?.value)">
               <DropdownSelect :aria-label="t('settings.mail.security')"
                               :model-value="fieldByKey('mail_sync_smtp_security')?.value"
                               :options="fieldByKey('mail_sync_smtp_security')?.options || []"
@@ -313,11 +363,10 @@ watch(() => store.dataTick, load)
           <SettingRow v-else-if="field.key === 'mail_sync_imap_host'" :hint="t('settings.mail.server.hint')"
                       :label="t('settings.mail.host')">
             <div class="server-fields">
-              <input :aria-label="t('settings.mail.host')" :value="field.value || ''" class="field-input"
-                     placeholder="imap.example.com" @change="save(field.key, $event.target.value)">
-              <input :aria-label="t('settings.mail.port')" :value="fieldByKey('mail_sync_imap_port')?.value || ''"
-                     class="field-input" inputmode="numeric" placeholder="993"
-                     @change="save('mail_sync_imap_port', $event.target.value)">
+              <input :aria-label="t('settings.mail.host')" class="field-input"
+                     placeholder="imap.example.com" v-bind="textBind(field.key, field.value)">
+              <input :aria-label="t('settings.mail.port')" class="field-input" inputmode="numeric" placeholder="993"
+                     v-bind="textBind('mail_sync_imap_port', fieldByKey('mail_sync_imap_port')?.value)">
               <DropdownSelect :aria-label="t('settings.mail.security')"
                               :model-value="fieldByKey('mail_sync_imap_security')?.value"
                               :options="fieldByKey('mail_sync_imap_security')?.options || []"
@@ -329,8 +378,8 @@ watch(() => store.dataTick, load)
           <SettingRow v-else-if="field.key === 'export_dir'" :for-id="`setting-${field.key}`" :hint="field.hint"
                       :label="field.label" class="setting-openable" @click="openFolder(field.value)">
             <div class="field-line">
-              <input :id="`setting-${field.key}`" :placeholder="field.placeholder || ''" :value="field.value || ''"
-                     class="field-input" type="text" @change="save(field.key, $event.target.value)" @click.stop>
+              <input :id="`setting-${field.key}`" :placeholder="field.placeholder || ''" class="field-input"
+                     type="text" v-bind="textBind(field.key, field.value)" @click.stop>
               <button :aria-label="t('settings.export_dir.pick')" :data-tip="t('settings.export_dir.pick')"
                       class="icon-btn icon-btn--row tip tip--left" type="button" @click.stop="pickFolder(field)">
                 <Icon :size="18" name="folder"/>
@@ -367,9 +416,11 @@ watch(() => store.dataTick, load)
               </button>
             </div>
             <div v-else class="field-line">
-              <input :id="`setting-${field.key}`" :disabled="field.disabled" :placeholder="field.placeholder || ''"
+              <input :id="`setting-${field.key}`" :autocomplete="field.kind === 'password' ? 'new-password' : null"
+                     :disabled="field.disabled"
+                     :placeholder="field.kind === 'password' ? secretPlaceholder(field) : (field.placeholder || '')"
                      :type="field.kind === 'password' && !secrets[field.key] ? 'password' : 'text'"
-                     :value="field.value || ''" class="field-input" @change="save(field.key, $event.target.value)">
+                     class="field-input" v-bind="textBind(field.key, field.value, field.kind === 'password')">
               <button v-if="field.kind === 'password'"
                       :aria-label="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
                       :data-tip="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"

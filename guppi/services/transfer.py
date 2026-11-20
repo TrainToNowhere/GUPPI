@@ -145,7 +145,10 @@ def _parse_dt(value) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value / 1000)
+        try:
+            return datetime.fromtimestamp(value / 1000)
+        except (OverflowError, OSError, ValueError):
+            return None
     try:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00")).replace(tzinfo=None)
     except ValueError:
@@ -179,13 +182,18 @@ def _parse_item(entry: dict) -> dict | None:
     notes = _pick(entry, "notes", "note")
     if notes is None and raw_type == "SHOPPING_ITEM":
         notes = _pick(entry, "quantity")
+    start_at = _parse_dt(_pick(entry, "start_at"))
+    due_at = _parse_dt(_pick(entry, "due_at", "dueAt"))
+    plan_kind = PlanKind(raw_kind) if raw_kind in {k.value for k in PlanKind} else None
+    if plan_kind is not None and (start_at is None or due_at is None or start_at > due_at):
+        return None  # a plan keeps a whole period; without one the planner cannot draw it
     return {
         "type": ItemType(raw_type),
         "title": str(title).strip(),
         "notes": notes,
         "category": category,
         "tags": _parse_tags(_pick(entry, "tags")),
-        "due_at": _parse_dt(_pick(entry, "due_at", "dueAt")),
+        "due_at": due_at,
         "end_at": _parse_dt(_pick(entry, "end_at", "endAt")),
         "priority": priority,
         "recurrence": _pick(entry, "recurrence", "recurrenceRule"),
@@ -197,10 +205,32 @@ def _parse_item(entry: dict) -> dict | None:
         "reminded_at": _parse_dt(_pick(entry, "reminded_at", "remindedAt")),
         "created_at": created_at,
         "updated_at": _parse_dt(_pick(entry, "updated_at", "updatedAt")) or created_at,
-        "start_at": _parse_dt(_pick(entry, "start_at")),
-        "plan_kind": PlanKind(raw_kind) if raw_kind in {k.value for k in PlanKind} else None,
+        "start_at": start_at,
+        "plan_kind": plan_kind,
         "is_milestone": bool(_pick(entry, "is_milestone") or False),
     }
+
+
+def _leads_to_plan(item: Item, wanted: dict[int, int | None], by_id: dict[int, Item]) -> bool:
+    """Does the step's wanted parent chain end in a live plan, without a loop?
+
+    Mirrors planner._check_parent for rows that have no database parents yet: a
+    plan is never nested, the parent is live, and following the parents reaches
+    a plan.
+    """
+    if item.plan_kind is not None:
+        return False
+    seen = {item.id}
+    current = wanted.get(item.id)
+    while current is not None and current not in seen:
+        parent = by_id.get(current)
+        if parent is None or parent.archived_at is not None:
+            return False
+        if parent.plan_kind is not None:
+            return True
+        seen.add(current)
+        current = wanted.get(current)
+    return False
 
 
 def import_data(payload: dict) -> ImportReport:
@@ -232,9 +262,14 @@ def import_data(payload: dict) -> ImportReport:
             report.items += 1
 
         # Plan steps: the parent is known once every entry has its new id. A
-        # parent that is not in the payload leaves the step without a plan.
-        for item, old_parent in parents:
-            item.parent_id = id_map.get(old_parent)
+        # parent that is not in the payload, or that does not lead to a plan,
+        # leaves the step without one (the rules of planner._check_parent).
+        wanted = {item.id: id_map.get(old_parent) for item, old_parent in parents}
+        by_id = {item.id: item for item, _ in parents}
+        by_id.update({new_id: s.get(Item, new_id) for new_id in id_map.values()})
+        for item, _ in parents:
+            if _leads_to_plan(item, wanted, by_id):
+                item.parent_id = wanted[item.id]
 
         # A "links" list in an older export is skipped without a word: the
         # entries are imported, the relations between them are not a thing this

@@ -118,6 +118,11 @@ class Item(Base):
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     done_at: Mapped[datetime | None] = mapped_column(DateTime)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    # Set together with archived_at by a calendar or Jira sync that archived the
+    # entry itself. Equal to archived_at: the sync may restore it when it
+    # reappears; any later archive by the user changes archived_at and so makes
+    # the two differ — that entry stays hidden.
+    sync_archived_at: Mapped[datetime | None] = mapped_column(DateTime)
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime)
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime)
     source_capture_id: Mapped[int | None] = mapped_column(ForeignKey("captures.id"))

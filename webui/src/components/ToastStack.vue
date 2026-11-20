@@ -1,13 +1,19 @@
 <script setup>
-import {store} from '../store'
+import {notify, store} from '../store'
 
 function dismiss(id) {
   store.notices = store.notices.filter(notice => notice.id !== id)
 }
 
-function act(notice) {
-  notice.action?.()
+// The action (an undo) may be async and may fail: the toast goes away at once,
+// a failure is reported as a notice of its own instead of an unhandled rejection.
+async function act(notice) {
   dismiss(notice.id)
+  try {
+    await notice.action?.()
+  } catch (error) {
+    notify(error?.message || String(error), 'error')
+  }
 }
 </script>
 

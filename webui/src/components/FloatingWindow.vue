@@ -1,6 +1,7 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import {t} from '../store.js'
+import {useDialogFocus} from '../dialogFocus.js'
 import Icon from './Icon.vue'
 
 // A window floating above the page, bottom right, over the dock. The left
@@ -18,6 +19,18 @@ const DEFAULT = {w: 420, h: 560}
 const MIN = {w: 340, h: 320}
 
 const root = ref(null)
+// Focus moves in when the window opens (the element marked data-autofocus, else
+// the first control) and back to the opener when it closes. The window floats
+// beside the page and is not modal, so Tab is not trapped; Escape closes it.
+useDialogFocus(root, {initial: '[data-autofocus]'})
+
+// An open dropdown, a date picker or the tray of the chat takes Escape first
+// and marks the event as handled.
+function onKeydown(event) {
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  event.preventDefault()
+  emit('close')
+}
 const size = ref(readSize())
 // The room the window may take: the viewport less the window's own distance
 // to the right edge (its margin) and to the bottom (above the dock).
@@ -101,7 +114,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" :aria-label="title" :style="sizeStyle" class="float-window" role="dialog">
+  <section ref="root" :aria-label="title" :style="sizeStyle" class="float-window" role="dialog" tabindex="-1"
+           @keydown="onKeydown">
     <div class="float-resize float-resize--left" @pointercancel="endResize" @pointerdown="startResize($event, ['left'])"
          @pointermove="moveResize" @pointerup="endResize"></div>
     <div class="float-resize float-resize--top" @pointercancel="endResize" @pointerdown="startResize($event, ['top'])"

@@ -13,6 +13,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 import pytest
+from sqlalchemy import select
+
+from guppi.db.engine import session
 
 from guppi.db.models import Item, ItemType
 from guppi.services import ics_sync
@@ -75,6 +78,13 @@ def _appointments() -> list[Item]:
     # At the fixture's date: list_active hides appointments that are more than a
     # day past, and the series starts before "now".
     return items_service.list_active(ItemType.APPOINTMENT, now=NOW)
+
+
+def _all_appointments() -> list[Item]:
+    with session() as s:
+        rows = list(s.scalars(select(Item).where(Item.external_source == "ics")).all())
+        s.expunge_all()
+    return rows
 
 
 def test_outlook_webcal_links_are_fetched_over_https():
@@ -294,3 +304,27 @@ def test_the_configured_pull_remembers_when_it_ran(feed):
 
     assert settings.get("ics_last_sync") == NOW.isoformat()
     assert len(_appointments()) == 6
+
+
+def test_an_event_the_sync_archived_comes_back_when_the_feed_has_it_again(feed):
+    source = feed()
+    ics_sync.sync(source, NOW)
+    without_holiday = FEED.split("BEGIN:VEVENT\nUID:ganztag-1")[0] + "END:VCALENDAR\n"
+    ics_sync.sync(feed(without_holiday), NOW)
+    assert "Urlaub" not in [item.title for item in _appointments()]
+
+    ics_sync.sync(feed(), NOW)
+
+    assert "Urlaub" in [item.title for item in _appointments()]
+
+
+def test_an_event_the_user_archived_stays_hidden_even_after_the_sync_archived_it(feed):
+    ics_sync.sync(feed(), NOW)
+    without_holiday = FEED.split("BEGIN:VEVENT\nUID:ganztag-1")[0] + "END:VCALENDAR\n"
+    ics_sync.sync(feed(without_holiday), NOW)
+    holiday = next(i for i in _all_appointments() if i.title == "Urlaub")
+    items_service.archive(holiday.id)
+
+    ics_sync.sync(feed(), NOW)
+
+    assert "Urlaub" not in [item.title for item in _appointments()]

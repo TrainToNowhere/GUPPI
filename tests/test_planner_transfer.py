@@ -9,7 +9,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from guppi.db import engine as db_engine
-from guppi.db.models import ItemType, PlanKind
+from sqlalchemy import select
+
+from guppi.db.models import Item, ItemType, PlanKind
 from guppi.services import items as items_service
 from guppi.services import planner, transfer
 
@@ -65,3 +67,66 @@ def test_parent_missing_from_the_payload_is_dropped():
 def test_unknown_plan_kind_is_ignored():
     transfer.import_data({"items": [{"id": 1, "type": "GOAL", "title": "x", "plan_kind": "DECADE"}]})
     assert planner.list_plans() == []
+
+
+def _entry(id, title, **fields):
+    return {"id": id, "type": "TASK", "title": title, **fields}
+
+
+PLAN = {"type": "GOAL", "plan_kind": "WEEK", "start_at": "2027-01-04T00:00:00", "due_at": "2027-01-10T23:59:00"}
+
+
+def _by_title(title):
+    with db_engine.session() as s:
+        item = s.scalars(select(Item).where(Item.title == title)).first()
+        s.expunge(item)
+        return item
+
+
+def test_import_drops_self_parents_and_loops():
+    transfer.import_data({"items": [
+        {"id": 1, "title": "Plan", **PLAN},
+        _entry(2, "Self", parent_id=2),
+        _entry(3, "A", parent_id=4),
+        _entry(4, "B", parent_id=3),
+        _entry(5, "Good", parent_id=1),
+    ]})
+    plan = _by_title("Plan")
+    assert _by_title("Good").parent_id == plan.id
+    for title in ("Self", "A", "B"):
+        assert _by_title(title).parent_id is None
+    assert planner.plan_tree(plan.id) is not None  # and it terminates
+
+
+def test_import_keeps_only_parents_that_lead_to_a_plan():
+    transfer.import_data({"items": [
+        _entry(1, "Loose parent"),
+        _entry(2, "Under loose", parent_id=1),
+        {"id": 3, "title": "Plan", **PLAN},
+        _entry(4, "Phase", parent_id=3),
+        _entry(5, "Deep", parent_id=4),
+        {"id": 6, "title": "Nested plan", "parent_id": 3, **PLAN},
+        _entry(7, "Dangling", parent_id=99),
+    ]})
+    assert _by_title("Under loose").parent_id is None
+    assert _by_title("Deep").parent_id == _by_title("Phase").id
+    assert _by_title("Nested plan").parent_id is None
+    assert _by_title("Dangling").parent_id is None
+
+
+def test_import_rejects_a_plan_without_a_period():
+    report = transfer.import_data({"items": [
+        {"id": 1, "type": "GOAL", "title": "No dates", "plan_kind": "WEEK"},
+        {"id": 2, "type": "GOAL", "title": "Backwards", "plan_kind": "WEEK",
+         "start_at": "2027-01-10T00:00:00", "due_at": "2027-01-04T00:00:00"},
+    ]})
+    assert report.items == 0 and report.skipped_invalid == 2
+
+
+def test_plan_walks_stop_on_a_loop_written_straight_into_the_database():
+    plan = planner.create_plan("Loop", PlanKind.WEEK, D, D + timedelta(days=6))
+    one = _step(plan.id, "one")
+    items_service.update(plan.id, parent_id=one.id)  # bypasses every check: plan <-> one
+    assert planner.plan_tree(plan.id) is not None
+    with db_engine.session() as s:
+        planner._sync_plan_done(s, s.get(Item, plan.id))

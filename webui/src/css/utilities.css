@@ -17,12 +17,6 @@
     font-size: var(--fs-xs);
 }
 
-.hairline {
-    height: var(--border);
-    background: var(--ui-line);
-    margin: var(--sp-2) 0;
-}
-
 .empty {
     color: var(--ui-faint);
     padding: var(--sp-8) var(--gutter);

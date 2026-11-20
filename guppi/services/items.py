@@ -275,7 +275,10 @@ def archive(item_id: int) -> Item | None:
     item = get(item_id)
     if item is not None and item.plan_kind is not None:
         return planner.archive_plan(item_id)
-    return update(item_id, archived_at=datetime.now())
+    archived = update(item_id, archived_at=datetime.now())
+    if archived is not None:
+        planner.sync_done(item_id)  # a plan whose last open step left is done
+    return archived
 
 
 def delete_permanently(item_id: int) -> None:

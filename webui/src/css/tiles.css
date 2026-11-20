@@ -1,5 +1,4 @@
-/* Tiles: the shared tile primitive, its variants, head/body parts and the
-   20-column tile grid. */
+/* Tiles: the shared tile primitive, its variants and the 20-column tile grid. */
 /* All tiles in the app share the same structure. The primitives read
    surface, radius, spacing and title from the --tile-* variables. A
    variant changes these variables; only the borderless variants set the
@@ -12,43 +11,9 @@
     padding: var(--tile-pad-y) var(--tile-pad-x);
 }
 
-/* Head and body carry their own spacing. Combined with the --flush
-   variant this gives a borderless tile whose divider runs to the edge. */
+/* A borderless tile: its content carries its own spacing. */
 .tile--flush {
     padding: 0;
-}
-
-.tile--compact {
-    --tile-pad-y: var(--tile-compact-pad-y);
-    --tile-head-pad-y: var(--tile-compact-pad-y);
-}
-
-.tile--bare {
-    --tile-bg: transparent;
-    --tile-shadow: none;
-}
-
-.tile-head {
-    display: flex;
-    align-items: center;
-    gap: var(--tile-head-gap);
-    min-width: 0;
-    padding: var(--tile-head-pad-y) var(--tile-head-pad-x) var(--tile-head-pad-bottom);
-    /* Headers stand apart by their darker surface, not by a rule. */
-    background: var(--ui-head);
-    border-radius: var(--tile-radius) var(--tile-radius) 0 0;
-    box-shadow: var(--shell-shadow);
-}
-
-.tile-head--start {
-    align-items: flex-start;
-}
-
-.tile-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
 }
 
 /* A colored icon in a round frame: tile heads and page headers. The color
@@ -124,18 +89,3 @@
     --icon-color: var(--type-note);
 }
 
-.tile-title {
-    min-width: 0;
-    color: var(--tile-title-color);
-    font-size: var(--tile-title-size);
-    font-weight: var(--tile-title-weight);
-    letter-spacing: var(--heading-letter);
-}
-
-.tile-title--flex {
-    flex: 1;
-}
-
-.tile-body {
-    min-width: 0;
-}

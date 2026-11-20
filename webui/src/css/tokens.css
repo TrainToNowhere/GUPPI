@@ -309,6 +309,8 @@
     --content-pad-x: 1.75rem;
     --content-pad-y: 1rem;
     --content-pad-bottom: calc(var(--fab) + 2 * var(--sp-6)); /* the dock never covers the last row */
+    --toolbar-h: var(--ctl-lg); /* page toolbar on the window background (calendar, planner, statistics) */
+    --edge-y: var(--toolbar-h); /* free strip above and below the workspace, as high as a page toolbar (no top strip on toolbar pages) */
     --header-pad-y: 1.125rem;
     --header-pad-bottom: 1rem;
     --gutter: var(--sp-3); /* compact spacing within a surface */

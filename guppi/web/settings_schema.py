@@ -23,6 +23,9 @@ from guppi.services import transfer
 from guppi.services import voice
 
 
+SECRET_KEYS = frozenset({"openrouter_api_key", "atlassian_token", "mail_sync_password", "mail_sync_secret"})
+
+
 def _option(value: str, label: str, group: str | None = None) -> dict:
     entry = {"value": value, "label": label}
     if group:
@@ -38,6 +41,10 @@ def _field(key: str, kind: str, label: str, value, hint: str = "", **extra) -> d
         "value": value,
         "hint": hint,
     }
+    if kind == "password":
+        # A secret never leaves the backend; the form only learns whether one is stored.
+        entry["value"] = ""
+        entry["is_set"] = bool(value)
     entry.update(extra)
     return entry
 
@@ -472,7 +479,7 @@ def build() -> dict:
     ]
 
     return {
-        "values": values,
+        "values": {key: value for key, value in values.items() if key not in SECRET_KEYS},
         "db_path": str(paths.db_path()),
         "groups": [
             {"key": "general", "label": t("settings.group.general"), "fields": interface},
@@ -546,6 +553,10 @@ def save(key: str, value: str) -> None:
     if key == "notify_sound":
         announce.set_mode(value)
         return
+    if key in SECRET_KEYS and value == "":
+        return  # the form never holds the secret: empty means "unchanged"
+    if key == "atlassian_url" and value.strip() and not value.strip().lower().startswith("https://"):
+        raise ValueError("the Atlassian site must be an https:// address")
     settings_service.set(key, value)
     if key == "language":
         from guppi import i18n

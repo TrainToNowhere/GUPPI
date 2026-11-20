@@ -300,3 +300,31 @@ def test_second_draft_while_one_runs_is_refused():
     plan = _plan(client)
     assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 202
     assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 409
+
+
+def test_a_plan_root_keeps_its_type():
+    client = _client()
+    plan = _plan(client)
+    assert client.post(f"/api/items/{plan['id']}/convert").status_code == 400
+    assert client.patch(f"/api/items/{plan['id']}", json={"type": "TASK"}).status_code == 400
+    assert client.patch(f"/api/items/{plan['id']}", json={"type": "GOAL", "title": "KW 2"}).status_code == 200
+    assert client.get(f"/api/plans/{plan['id']}").status_code == 200
+
+
+def test_convert_still_works_on_plain_entries():
+    client = _client()
+    idea = client.post("/api/items", json={"type": "IDEA", "title": "x"}).json()
+    assert client.post(f"/api/items/{idea['id']}/convert").json()["type"] == "TASK"
+
+
+def test_archiving_the_last_open_step_completes_the_plan():
+    client = _client()
+    plan = _plan(client)
+    done = _step(client, plan, "a")
+    open_step = _step(client, plan, "b")
+    client.post(f"/api/items/{done['id']}/done", json={"done": True})
+    assert client.get(f"/api/items/{plan['id']}").json()["done"] is False
+    client.post(f"/api/items/{open_step['id']}/archive")
+    assert client.get(f"/api/items/{plan['id']}").json()["done"] is True
+    client.post(f"/api/items/{open_step['id']}/restore")
+    assert client.get(f"/api/items/{plan['id']}").json()["done"] is False

@@ -1,9 +1,10 @@
 <script setup>
 import {computed, nextTick, onMounted, ref, watch} from 'vue'
 import {
-  closeEditor,
   isCollapsed,
+  leaveEditor,
   loadCategories,
+  notify,
   openEditor,
   openGroup,
   store,
@@ -55,26 +56,50 @@ function groupLabel(name) {
   return name || t('taxonomy.category.none')
 }
 
+// Only the newest request counts: a slower answer for an older segment or
+// search text must not overwrite the list.
+let loadSeq = 0
+// The entry jumped to is revealed once (its group opened, scrolled into view);
+// later reloads must not reopen a group the user folded or scroll away.
+let revealedId = null
+
 async function load() {
+  const seq = ++loadSeq
   const params = new URLSearchParams({type: props.kind, filter: props.status})
   if (store.entryQuery) params.set('query', store.entryQuery)
-  const data = await api(`/api/items?${params}`)
+  let data
+  try {
+    data = await api(`/api/items?${params}`)
+  } catch (error) {
+    if (seq === loadSeq) notify(error.message, 'error')
+    return
+  }
+  if (seq !== loadSeq) return
   items.value = data.items
   store.entryHits = data.items.length
-  if (store.focusItemId) {
+  const focusId = store.focusItemId
+  if (focusId && focusId !== revealedId) {
     // An entry jumped to must not sit in a folded group.
-    const focused = items.value.find(item => item.id === store.focusItemId)
-    if (focused) openGroup(props.kind, (focused.category || '').trim())
+    const focused = items.value.find(item => item.id === focusId)
+    if (!focused) return
+    revealedId = focusId
+    openGroup(props.kind, (focused.category || '').trim())
     await nextTick()
-    document.querySelector(`.entry-row[data-item-id="${store.focusItemId}"]`)?.scrollIntoView({
+    document.querySelector(`.entry-row[data-item-id="${focusId}"]`)?.scrollIntoView({
       block: 'center',
       behavior: 'smooth'
     })
   }
 }
 
-async function toggleDone(item, done) {
-  await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
+async function toggleDone(item, done, revert) {
+  try {
+    await api(`/api/items/${item.id}/done`, {method: 'POST', body: JSON.stringify({done})})
+  } catch (error) {
+    revert?.()
+    notify(error.message, 'error')
+    return
+  }
   await updateCounts()
   await load()
 }
@@ -84,7 +109,7 @@ async function open(item, event) {
   // Clicking the row that is already open closes the detail — there is no X
   // button, the toggle is the way out.
   if (store.editor?.open && store.editor.item?.id === item.id) {
-    closeEditor()
+    await leaveEditor()
     return
   }
   await openEditor(item)
@@ -116,7 +141,7 @@ watch(() => [store.dataTick, props.status, store.entryQuery], load)
                   :checkable="item.type !== 'NOTE'" :focused="store.focusItemId === item.id" :item="item"
                   :selected="store.editor?.open && store.editor.item?.id === item.id"
                   @dragend="drag.end" @dragstart="drag.start(item, $event)" @open="open(item, $event)"
-                  @toggle="toggleDone(item, $event)"/>
+                  @toggle="(done, revert) => toggleDone(item, done, revert)"/>
       </template>
     </div>
   </template>

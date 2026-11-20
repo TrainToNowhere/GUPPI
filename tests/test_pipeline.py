@@ -694,3 +694,72 @@ def test_an_appointment_does_not_take_a_general_category():
     item = items_service.get(summary["created"][0]["id"])
     assert item.category != "Gesundheit"
     assert item.category  # filed as before: the entry's own topic
+
+
+def _set_due_summary(term: str, due: str):
+    client = FakeLlmClient(
+        {
+            "router": [route(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(action="SET_DUE", search_terms=[term], due_date=due, reason="Verschoben.")
+                    ]
+                )
+            ],
+        }
+    )
+    return Pipeline(client).process("...")
+
+
+def test_set_due_keeps_the_planner_rules_of_a_plan_root():
+    from guppi.db.models import PlanKind
+    from guppi.services import planner
+
+    plan = planner.create_plan("Wochenplanung", PlanKind.WEEK, datetime(2027, 1, 4), datetime(2027, 1, 10, 23, 59))
+
+    summary = _set_due_summary("Wochenplanung", "2027-01-02")
+
+    assert summary["applied"] == []
+    assert items_service.get(plan.id).due_at == datetime(2027, 1, 10, 23, 59)
+
+
+def test_set_due_on_a_step_keeps_its_bar_whole():
+    from guppi.db.models import PlanKind
+    from guppi.services import planner
+
+    plan = planner.create_plan("Wochenplanung", PlanKind.WEEK, datetime(2027, 1, 4), datetime(2027, 1, 10, 23, 59))
+    step = items_service.create(ItemType.TASK, "Schrittchen")
+    planner.attach(plan.id, step.id)
+    planner.update_item(step.id, start_at=datetime(2027, 1, 6), due_at=datetime(2027, 1, 8))
+
+    _set_due_summary("Schrittchen", "2027-01-05")
+
+    moved = items_service.get(step.id)
+    assert moved.start_at <= moved.due_at
+
+
+def test_deleting_the_last_open_step_completes_the_plan():
+    from guppi.db.models import PlanKind
+    from guppi.services import planner
+
+    plan = planner.create_plan("Wochenplanung", PlanKind.WEEK, datetime(2027, 1, 4), datetime(2027, 1, 10, 23, 59))
+    first = items_service.create(ItemType.TASK, "Erster Schritt")
+    second = items_service.create(ItemType.TASK, "Zweiter Schritt")
+    planner.attach(plan.id, first.id)
+    planner.attach(plan.id, second.id)
+    items_service.set_done(first.id, True)
+    client = FakeLlmClient(
+        {
+            "router": [route(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[ParsedCommand(action="DELETE", search_terms=["Zweiter Schritt"], reason="Weg.")]
+                )
+            ],
+        }
+    )
+
+    Pipeline(client).process("...")
+
+    assert items_service.get(plan.id).done is True
