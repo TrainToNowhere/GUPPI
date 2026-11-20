@@ -12,12 +12,13 @@ import PlanCard from '../components/PlanCard.vue'
 import PlanEditBar from '../components/PlanEditBar.vue'
 import StepEditBar from '../components/StepEditBar.vue'
 import TimelineHeader from '../components/TimelineHeader.vue'
+import BacklogPanel from '../components/BacklogPanel.vue'
 
 // The planner: one card per plan (a plan is a GOAL with a plan_kind; its steps
 // are the entries attached to it), all under one time range. The entries come
-// from the backlog panel, which the workspace puts left of this page (App.vue):
-// its rows are dragged onto a card. A plan or a step can be edited in the bar
-// at the bottom.
+// from the entries panel left of the cards, below the toolbar: its rows are
+// dragged onto a card. A plan or a step can be edited in the bar at the bottom
+// of the cards.
 const VIEW_STORAGE = 'guppi.planner.view'
 const OPEN_STORAGE = 'guppi.plan.open.'
 const EVENTS_STORAGE = 'guppi.plan.events.'
@@ -277,8 +278,10 @@ const accept = id => run(() => api(`/api/plan-suggestions/${id}/accept`, {method
 const reject = id => run(() => api(`/api/plan-suggestions/${id}`, {method: 'DELETE'}))
 
 // Removing a plan archives it; its entries stay and return to the backlog.
+// The X on a plan card: asks first, the entries stay (loose again).
 async function archivePlan(id) {
-  editingId.value = null
+  if (!window.confirm(t('planner.archive.text'))) return
+  if (editingId.value === id) editingId.value = null
   try {
     await api(`/api/plans/${id}/archive`, {method: 'POST'})
   } catch (error) {
@@ -460,42 +463,50 @@ async function createPlan() {
       </button>
     </div>
 
-    <div v-if="loaded && !plans.length" class="empty planner-empty on-bg">
-      <div class="empty-illust">○</div>
-      {{ t('planner.none') }}
-      <div class="planner-empty-action">
-        <button class="btn primary" type="button" @click="openDialog">
-          <Icon :size="14" name="plus"/>
-          {{ t('planner.new') }}
-        </button>
+    <div class="planner-body">
+      <BacklogPanel/>
+      <div class="planner-main">
+        <div v-if="loaded && !plans.length" class="empty planner-empty on-bg">
+          <div class="empty-illust">○</div>
+          {{ t('planner.none') }}
+          <div class="planner-empty-action">
+            <button class="btn primary" type="button" @click="openDialog">
+              <Icon :size="14" name="plus"/>
+              {{ t('planner.new') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- ONE scroll region for all cards: they share the range, so the days line
+             up and the cards scroll sideways together. -->
+        <div v-else-if="plans.length" ref="scroller" :aria-label="t('planner.list')"
+             :class="{ 'with-bar': editingPlan || selectedItem }" class="planner-scroll" role="region">
+          <div class="planner-stack">
+            <TimelineHeader :range="range"/>
+            <PlanCard v-for="plan in plans" :key="plan.id" :busy="sendingId === plan.id" :color="planColor(plan)"
+                      :editing="editingId === plan.id" :open="isOpen(plan)" :plan="plan" :range="range"
+                      :selected-id="selected?.planId === plan.id ? selected.id : null"
+                      :show-events="eventsOn(plan)" :tree="details[plan.id]"
+                      @accept="accept" @archive="archivePlan(plan.id)" @attach="attach" @draft="createDraft(plan.id)"
+                      @edit="editPlan(plan.id)" @open="open" @reject="reject" @select="selectStep(plan.id, $event)"
+                      @span="span" @toggle="setOpen(plan.id, !isOpen(plan))"
+                      @attach-list="attachList" @toggle-done="toggleDone"/>
+          </div>
+        </div>
+
+        <PlanEditBar v-if="editingPlan" :key="editingPlan.id" :kind-options="kindOptions" :plan="editingPlan"
+                     :show-events="eventsOn(editingPlan)"
+                     @close="editingId = null" @kind="patch(editingPlan.id, { plan_kind: $event })"
+                     @period="patch(editingPlan.id, $event)"
+                     @rename="patch(editingPlan.id, { title: $event })"
+                     @update:show-events="setEvents(editingPlan.id, $event)"/>
+        <StepEditBar v-else-if="selectedItem" :key="selectedItem.id" :item="selectedItem" @close="selected = null"
+                     @detach="detachSelected" @duration="stepDuration"
+                     @milestone="patch(selectedItem.id, { is_milestone: $event })"
+                     @open="open(selectedItem.id)" @start="stepStart"
+                     @title="patch(selectedItem.id, { title: $event })"/>
       </div>
     </div>
-
-    <!-- ONE scroll region for all cards: they share the range, so the days line
-         up and the cards scroll sideways together. -->
-    <div v-else-if="plans.length" ref="scroller" :aria-label="t('planner.list')"
-         :class="{ 'with-bar': editingPlan || selectedItem }" class="planner-scroll" role="region">
-      <div class="planner-stack">
-        <TimelineHeader :range="range"/>
-        <PlanCard v-for="plan in plans" :key="plan.id" :busy="sendingId === plan.id" :color="planColor(plan)"
-                  :editing="editingId === plan.id" :open="isOpen(plan)" :plan="plan" :range="range"
-                  :selected-id="selected?.planId === plan.id ? selected.id : null"
-                  :show-events="eventsOn(plan)" :tree="details[plan.id]"
-                  @accept="accept" @attach="attach" @draft="createDraft(plan.id)" @edit="editPlan(plan.id)"
-                  @open="open" @reject="reject" @select="selectStep(plan.id, $event)" @span="span"
-                  @toggle="setOpen(plan.id, !isOpen(plan))" @attach-list="attachList" @toggle-done="toggleDone"/>
-      </div>
-    </div>
-
-    <PlanEditBar v-if="editingPlan" :key="editingPlan.id" :kind-options="kindOptions" :plan="editingPlan"
-                 :show-events="eventsOn(editingPlan)" @archive="archivePlan(editingPlan.id)"
-                 @close="editingId = null" @kind="patch(editingPlan.id, { plan_kind: $event })"
-                 @rename="patch(editingPlan.id, { title: $event })"
-                 @update:show-events="setEvents(editingPlan.id, $event)"/>
-    <StepEditBar v-else-if="selectedItem" :key="selectedItem.id" :item="selectedItem" @close="selected = null"
-                 @detach="detachSelected" @duration="stepDuration"
-                 @milestone="patch(selectedItem.id, { is_milestone: $event })"
-                 @open="open(selectedItem.id)" @start="stepStart" @title="patch(selectedItem.id, { title: $event })"/>
 
     <div v-if="dialogOpen" class="modal-backdrop" @keydown="onDialogKeydown" @click.self="closeDialog">
       <form ref="planModal" :aria-label="t('planner.new.title')" aria-modal="true" class="modal planner-modal"

@@ -33,19 +33,13 @@ const current = computed(() => viewByName[store.currentKey] || viewByName['nav.t
 const isListView = computed(() => isBacklogKey(store.currentKey))
 // Every page except the entries page is made of cards of its own: they sit
 // straight on the workspace, without a page tile and without a page header.
-// The planner works from the backlog: the panel stands left of its page, and
-// entries are dragged from the one into the other.
-const backlogBeside = computed(() => store.currentKey === 'nav.planner')
 // The workspace right of the rail: the entries page (list and detail) or a
-// page, with the list beside it on the planner. The chat and the search float
-// above it.
-const workspaceClasses = computed(() => ({
-  'with-list': isListView.value,
-  'with-backlog': backlogBeside.value,
-}))
-// Beside the planner the entries panel is a column of the workspace. Dragging
-// its edge sets the track (a CSS variable), not the element itself; the default
-// lives in tokens.css.
+// page. The planner puts the entries panel into its own page. The chat and the
+// search float above it.
+const workspaceClasses = computed(() => ({'with-list': isListView.value}))
+// Dragging the entries panel's edge sets the list track (a CSS variable, also
+// read by the planner page), not the element itself; the default lives in
+// tokens.css.
 const workspaceStyle = computed(() => (store.panelWidth ? {'--list': `${store.panelWidth}px`} : {}))
 let poll = null
 // A failed start (the bootstrap request) is shown instead of the app.
@@ -111,7 +105,7 @@ onUnmounted(() => {
       <div :class="workspaceClasses"
            :style="workspaceStyle"
            class="workspace">
-        <BacklogPanel v-if="isListView || backlogBeside"/>
+        <BacklogPanel v-if="isListView"/>
         <main v-if="!isListView" class="page-bare">
           <div class="content-scroll fill-scroll bare-scroll">
             <component :is="current.component" :key="store.currentKey + ':' + store.viewTick" v-bind="current.props"/>

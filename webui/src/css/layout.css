@@ -55,18 +55,13 @@
     padding-top: 0;
 }
 
-/* Entries page: the list has a fixed column, the detail pane takes the rest;
-   both panels stand straight on the page background. */
+/* Entries page: the list column (draggable, shared with the planner), the
+   detail pane takes the rest; both panels stand straight on the page
+   background. */
 .workspace.with-list {
-    grid-template-columns: 25rem minmax(0, 1fr);
+    grid-template-columns: var(--list) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: var(--sp-3);
-}
-
-/* Backlog panel + page (the planner): the panel has the width of a list, the
-   page takes the rest. */
-.workspace.with-backlog {
-    grid-template-columns: var(--list) minmax(0, 1fr);
 }
 
 /* --- Rail ---
@@ -462,8 +457,7 @@ body.resizing-panel * {
     /* On narrow windows the workspace columns stack:
        list and detail pane go below each other. */
     .workspace,
-    .workspace.with-list,
-    .workspace.with-backlog {
+    .workspace.with-list {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: none;
         grid-auto-rows: min-content;

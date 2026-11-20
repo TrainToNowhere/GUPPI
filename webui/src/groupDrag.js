@@ -11,7 +11,7 @@ import {notify, refreshCurrent} from './store'
 // The drag format of a list entry; the chat input takes it as an attachment.
 export const ENTRY_MIME = 'application/x-guppi-entry'
 // Set on top for an entry no plan can take: one that is in a plan already, a
-// plan itself, a done entry, a wiki note. A drop target can only read the
+// plan itself, a done or archived entry, a wiki note. A drop target can only read the
 // types of a drag while it hovers, not its data — so this is a type.
 export const UNPLANNABLE_MIME = 'application/x-guppi-unplannable'
 // A whole shopping list, dragged by its group header: only the list name
@@ -19,7 +19,7 @@ export const UNPLANNABLE_MIME = 'application/x-guppi-unplannable'
 export const SHOPPING_LIST_MIME = 'application/x-guppi-shopping-list'
 
 export function isPlannable(item) {
-    return item.type !== 'NOTE' && !item.done && item.parent_id == null && !item.plan_kind
+    return item.type !== 'NOTE' && !item.done && !item.archived_at && item.parent_id == null && !item.plan_kind
 }
 
 export function useGroupDrag({groupOf, accepts, categoryFor = name => name || null}) {

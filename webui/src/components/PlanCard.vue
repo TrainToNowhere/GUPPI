@@ -46,7 +46,7 @@ const props = defineProps({
   // The plan edit bar is open for this plan.
   editing: {type: Boolean, default: false},
 })
-const emit = defineEmits(['toggle', 'draft', 'edit', 'select', 'open', 'span', 'accept', 'reject', 'attach', 'attachList', 'toggleDone'])
+const emit = defineEmits(['toggle', 'draft', 'edit', 'select', 'open', 'span', 'accept', 'reject', 'attach', 'attachList', 'toggleDone', 'archive'])
 
 const DRAG_THRESHOLD = 3
 const TYPE_ICONS = {
@@ -435,6 +435,10 @@ const hasSteps = computed(() => entries.value.length > 0 || suggestions.value.le
         <button :aria-label="t('planner.edit')" :class="{ active: editing }" :data-tip="t('planner.edit')"
                 class="gt-btn tip" type="button" @click.stop="emit('edit')">
           <Icon :size="15" name="edit"/>
+        </button>
+        <button :aria-label="t('planner.archive')" :data-tip="t('planner.archive')"
+                class="gt-btn tip" type="button" @click.stop="emit('archive')">
+          <Icon :size="15" name="x"/>
         </button>
       </div>
       <div class="gt-time">

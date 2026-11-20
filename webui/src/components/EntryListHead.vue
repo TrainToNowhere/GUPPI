@@ -5,8 +5,8 @@ import {isBacklogKey, navIcon} from '../nav'
 import Icon from './Icon.vue'
 
 // The top of the entries panel: the search, the type chooser and the status
-// segments. Beside the planner the list is always the open one, so the
-// segments stay out and the type chooser only switches the panel's list.
+// segments. Beside the planner the type chooser only switches the panel's
+// list instead of the page.
 const props = defineProps({beside: {type: Boolean, default: false}})
 
 // The five lists, in the order of the chooser (appointments live in the
@@ -97,7 +97,7 @@ function pick(next) {
           </div>
         </template>
       </div>
-      <div v-if="!beside" class="entries-segments" role="group">
+      <div class="entries-segments" role="group">
         <button v-for="status in STATUSES" :key="status" :aria-pressed="store.entryStatus === status"
                 :class="{ active: store.entryStatus === status }" class="entries-segment" type="button"
                 @click="store.entryStatus = status">{{ t(`entries.status.${status}`) }}

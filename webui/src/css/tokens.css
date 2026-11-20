@@ -291,7 +291,6 @@
     --size-05: 5%;
     --size-10: 10%;
     --size-15: 15%;
-    --size-20: 20%;
     --size-25: 25%;
     --size-30: 30%;
     --size-50: 50%;
@@ -303,7 +302,7 @@
     --grid-gap-xs: var(--sp-2); /* gap between two values */
     --grid-gap-sm: var(--sp-4); /* gap within a row */
     --grid-gap: var(--sp-6); /* gap between the columns */
-    --list: var(--size-20); /* backlog/list panel on the left (draggable) */
+    --list: 25rem; /* entries panel on the left (draggable) */
 
     /* --- Grid: surface padding ------------------------------ */
     --content-pad-x: 1.75rem;
@@ -362,7 +361,7 @@
     /* --- Planner: the plan cards ------------------------------------------
        One column of --gantt-left (sticky, the names) and the timeline; every
        card has a head, a plan row and step rows of these heights. */
-    --gantt-left: 17.5rem;
+    --gantt-left: 22rem;
     --gantt-head: 3.25rem;
     --gantt-plan-row: 3.125rem;
     --gantt-row: 2.375rem;

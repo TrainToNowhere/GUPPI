@@ -1,6 +1,6 @@
 /* Planner page: the toolbar on the page background, the stack of plan cards
-   (gantt.css), the edit bar at the bottom and the new-plan dialog. The entries
-   panel stands beside the page (layout.css), it is not part of this file. */
+   (gantt.css) with the entries panel left of it, the edit bar below the cards
+   and the new-plan dialog. */
 
 .planner-page {
     height: 100%;
@@ -37,7 +37,33 @@
     margin-top: var(--sp-4);
 }
 
-/* --- Body: one scroll region for all cards -------------------------------- */
+/* --- Body: the entries panel left, the cards (and the edit bar) right ------ */
+.planner-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--list) minmax(0, 1fr);
+    gap: var(--tile-gap);
+}
+
+.planner-main {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+@media (max-width: 760px) {
+    /* bp-window-narrow */
+    .planner-body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: min-content;
+        overflow-y: auto;
+    }
+}
+
+/* --- Cards: one scroll region for all cards -------------------------------- */
 .planner-scroll {
     flex: 1;
     min-height: 0;
@@ -99,16 +125,6 @@
 
 .edit-actions .btn {
     white-space: nowrap;
-}
-
-.edit-confirm {
-    font-size: var(--fs-sm);
-    color: var(--ui-muted);
-}
-
-.edit-danger {
-    color: var(--ui-accent-text);
-    font-weight: var(--fw-semibold);
 }
 
 /* --- New plan dialog ------------------------------------------------------ */

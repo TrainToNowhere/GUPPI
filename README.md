@@ -86,7 +86,8 @@ next to them.
   left, chat right; one at a time). The windows resize on their left edge, top edge and top-left corner, and keep their
   size. An entry dragged from a list onto the chat button or the open chat window is attached as context.
 - **Entries page** — one rail entry ("Einträge") for tasks, ideas, goals, shopping and the wiki; it opens the list used
-  last. Left a 25 rem list panel: a search field (title, tags and notes of the current type, with the hit count and a
+  last. Left a list panel (25 rem by default, its right edge can be dragged; the width is shared with the planner and
+  remembered): a search field (title, tags and notes of the current type, with the hit count and a
   clear button), a type chooser with the open count per type, the status segments Offen / Erledigt / Archiv / Alle
   (`/api/items?filter=open|done|archived|all`) and the entries in folding category groups (the order of the category
   list, "Unsortiert" last, empty groups hidden). A row shows the checkbox (not for wiki pages), the title, the capture
@@ -97,16 +98,17 @@ next to them.
   overview, in the reminders and in the search like any other entry, and an entry belongs to at most one plan. The page
   shows one card per plan (foldable, remembered per plan) with its steps as bars on a shared timeline, switched between
   day (an hour scale), week, month and year (the plan kind of an existing plan can be changed in the plan bar); the
-  entries list opens as a panel left of it — the same search, type chooser and groups as on the Entries page, showing
-  the open entries only.
-  Entries get into a plan by dragging them from the
-  panel onto it; one that is in a plan already carries an "In plan" mark and is not taken twice. New entries are created
+  entries list stands left of the cards, below the page toolbar — the same panel as on the Entries page (search, type
+  chooser, status segments, groups and draggable width); the type chooser there only switches the panel's list.
+  Entries get into a plan by dragging them from the panel onto it (open entries only; done and archived ones are not
+  taken); one that is in a plan already carries an "In plan" mark and is not taken twice. New entries are created
   on the Entries page or in the chat as always. Drag a bar to move it in whole days (in the day view in 15-minute steps;
   a step that only had dates gets times then), drag its right edge to change the duration; the arrow keys do the same
   (Shift = duration). All plans share one timeline header at the top of the page; opening the year view scrolls to
   today. A milestone is a diamond. A click selects a step: the bar at the bottom edits its title, milestone flag, start
-  and duration, detaches it or opens it in the editor; the pencil on a plan opens the plan bar (name, appointments on or
-  off, archive). The AI creates nothing and takes no request: one button
+  and duration, detaches it or opens it in the editor; the pencil on a plan opens the plan bar (name, kind, start and
+  end day — the steps stay where they are —, appointments on or off); the X next to the pencil archives the plan after a
+  question. The AI creates nothing and takes no request: one button
   per plan, and the local model picks from the existing open entries — weighing priority, due date and age — around the
   steps the plan already has and the appointments of the period. The picks arrive as suggestions, dashed in the card;
   accepting one moves the entry into the plan, and an entry that already has a date keeps it, one without gets the

@@ -76,7 +76,8 @@ const drag = useGroupDrag({
 })
 
 // The group header is the whole list: dragging it into the planner puts one
-// step named after the list (its category) there.
+// step named after the list (its category) there. Only the open list can be
+// dragged.
 function startList(name, event) {
   event.dataTransfer.effectAllowed = 'copy'
   event.dataTransfer.setData('text/plain', name)
@@ -117,7 +118,8 @@ watch(() => [store.dataTick, props.status, store.entryQuery], load)
     <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
          class="entry-group" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
          @drop="drag.drop(name, $event)">
-      <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" class="entry-group-head" draggable="true"
+      <div :class="{ open: !isCollapsed('SHOPPING_ITEM', name) }" :draggable="status === 'open'"
+           class="entry-group-head"
            @click="toggleCollapsed('SHOPPING_ITEM', name)" @dragstart="startList(name, $event)">
         <h3>{{ name }}</h3>
         <span class="pill">{{ badgeCount(list.length) }}</span>
