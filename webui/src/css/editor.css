@@ -57,7 +57,7 @@
     color: var(--ui-faint);
 }
 
-.entry-detail-title.done {
+.entry-detail-title.is-done {
     color: var(--ui-faint);
     text-decoration: line-through;
 }

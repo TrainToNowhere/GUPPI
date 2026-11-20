@@ -18,7 +18,7 @@ defineProps({
 <template>
   <SettingRow :hint="hint" :label="label">
     <div class="settings-actions">
-      <button v-for="action in actions" :key="action.label" :disabled="action.busy" class="btn outlined"
+      <button v-for="action in actions" :key="action.label" :disabled="action.busy" class="btn btn--outlined"
               type="button" @click="action.run">
         <span v-if="action.busy" class="spinner"></span>
         <Icon v-else-if="action.icon" :name="action.icon" :size="ICON_SIZE.button"/>

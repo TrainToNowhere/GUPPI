@@ -33,7 +33,7 @@ function open(item) {
     </div>
     <template v-for="item in items" :key="item.key">
       <span v-if="item.divider" class="rail-divider"></span>
-      <button :aria-current="item.active ? 'page' : null" :aria-label="item.label" :class="{ active: item.active }"
+      <button :aria-current="item.active ? 'page' : null" :aria-label="item.label" :class="{ 'is-active': item.active }"
               :data-key="item.key" :data-tip="item.label" class="rail-btn tip tip--side" type="button"
               @click="open(item)">
         <Icon :name="navIcon(item.key, item.icon)" :size="ICON_SIZE.rail"/>

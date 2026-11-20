@@ -62,7 +62,7 @@ function remove(option) {
 }
 
 function scrollActive() {
-  listEl.value?.querySelector('.active, .highlight')?.scrollIntoView({block: 'nearest'})
+  listEl.value?.querySelector('.is-active, .is-highlight')?.scrollIntoView({block: 'nearest'})
 }
 
 function onKeydown(event) {
@@ -99,7 +99,7 @@ watch(query, () => {
 </script>
 
 <template>
-  <div :class="{ open, up }" class="dropdown" @keydown="open && onKeydown($event)">
+  <div :class="{ 'is-open': open, 'dropdown--up': up }" class="dropdown" @keydown="open && onKeydown($event)">
     <button :id="id" :aria-expanded="open" :aria-label="ariaLabel || undefined"
             :disabled="disabled"
             aria-haspopup="listbox" class="field-btn" type="button" @click="toggle">
@@ -115,7 +115,7 @@ watch(query, () => {
                class="picker-search" type="text">
         <div ref="listEl" class="picker-list">
           <button v-for="(option, index) in visible" :key="option.value" :aria-selected="same(option.value, modelValue)"
-                  :class="{ active: same(option.value, modelValue), highlight: index === highlight }"
+                  :class="{ 'is-active': same(option.value, modelValue), 'is-highlight': index === highlight }"
                   class="picker-option" role="option" type="button"
                   @click="select(option.value)" @mouseenter="highlight = index">
             <Icon v-if="option.icon" :name="option.icon" :size="ICON_SIZE.control"/>

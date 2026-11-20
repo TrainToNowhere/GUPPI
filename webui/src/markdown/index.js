@@ -23,11 +23,6 @@ export function escapeHtml(value) {
     }[ch]))
 }
 
-// Inline markdown only: no paragraph wrapper, no block elements.
-export function renderInline(value) {
-    return md.renderInline(String(value ?? ''))
-}
-
 // A text as markdown — the wrapper carries the styling.
 export function renderMarkdown(source) {
     const text = String(source ?? '').replace(/\r\n?/g, '\n')

@@ -89,13 +89,14 @@ watch(() => store.dataTick, load)
     <div class="stats-toolbar on-bg">
       <div :aria-label="t('stats.tabs')" class="segmented segmented--text" role="group">
         <button v-for="option in tabs" :key="option.value" :aria-pressed="tab === option.value"
-                :class="{ active: tab === option.value }" class="segment" type="button" @click="pickTab(option.value)">
+                :class="{ 'is-active': tab === option.value }" class="segment" type="button"
+                @click="pickTab(option.value)">
           {{ option.label }}
         </button>
       </div>
       <div :aria-label="t('stats.periods')" class="segmented segmented--text" role="group">
         <button v-for="option in periods" :key="option.value" :aria-pressed="period === option.value"
-                :class="{ active: period === option.value }" class="segment" type="button"
+                :class="{ 'is-active': period === option.value }" class="segment" type="button"
                 @click="pickPeriod(option.value)">
           {{ option.label }}
         </button>

@@ -21,6 +21,6 @@ export function pushNotice(entry) {
     setTimeout(() => dismissNotice(entry.id), NOTICE_LIFETIME)
 }
 
-function dismissNotice(id) {
+export function dismissNotice(id) {
     store.notices = store.notices.filter((item) => item.id !== id)
 }

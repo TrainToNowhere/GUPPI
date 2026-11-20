@@ -28,9 +28,9 @@ const style = computed(() => ({'--dw': `${props.range.dw}rem`, '--len': props.ra
         <strong>{{ week.kw }}</strong>
         <span v-if="week.range"> · {{ week.range }}</span>
       </div>
-      <div v-for="day in days" :key="day.id" :class="{ wide: day.wide, weekend: day.weekend }"
+      <div v-for="day in days" :key="day.id" :class="{ 'gt-day--wide': day.wide, 'gt-day--weekend': day.weekend }"
            :style="{ '--x': day.x, '--n': day.n }" class="gt-day">
-        <span :class="{ today: day.today && day.label }">{{ day.label }}</span>
+        <span :class="{ 'is-today': day.today && day.label }">{{ day.label }}</span>
       </div>
     </div>
   </div>

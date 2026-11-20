@@ -11,6 +11,15 @@ def fresh_db(tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def test_client_host(monkeypatch):
+    """Starlette's test client sends `Host: testserver`; the guard only knows
+    loopback names in production, so the tests widen the default set."""
+    from guppi.web import guard
+
+    monkeypatch.setattr(guard, "LOCAL_HOSTS", guard.LOCAL_HOSTS | {"testserver"})
+
+
+@pytest.fixture(autouse=True)
 def no_desktop_queries(monkeypatch):
     """No test talks to the user's desktop.
 

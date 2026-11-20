@@ -303,7 +303,20 @@ def test_an_issue_the_sync_archived_comes_back_when_it_reappears(api):
     report = atlassian_sync.sync_configured(NOW)
 
     assert report.created == 0
+    assert report.updated == 1  # restoring alone still counts, once
     assert sorted(i.external_id for i in imported("jira") if i.archived_at is None) == ["10001", "10002"]
+
+
+def test_a_restored_issue_with_new_content_counts_once(api):
+    atlassian_sync.sync_configured(NOW)
+    gone = api.issues.pop(0)
+    atlassian_sync.sync_configured(NOW)
+
+    api.issues.insert(0, issue("10001", "ABC-1", "Angebot final prüfen", "2026-11-14", "Low"))
+    report = atlassian_sync.sync_configured(NOW)
+
+    assert gone["id"] == "10001"
+    assert report.updated == 1
 
 
 def test_an_issue_the_user_archived_after_the_sync_stays_hidden(api):

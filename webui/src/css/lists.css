@@ -51,7 +51,7 @@
     line-height: var(--lh-snug);
 }
 
-.search-row-title.done {
+.search-row-title.is-done {
     color: var(--ui-faint);
     text-decoration: line-through;
     font-weight: var(--fw-regular);
@@ -83,27 +83,27 @@
     flex: 0 0 auto;
 }
 
-.type-TASK {
+.type--task {
     background: var(--type-task);
 }
 
-.type-APPOINTMENT {
+.type--appointment {
     background: var(--type-appointment);
 }
 
-.type-SHOPPING_ITEM {
+.type--shopping-item {
     background: var(--type-shopping);
 }
 
-.type-IDEA {
+.type--idea {
     background: var(--type-idea);
 }
 
-.type-GOAL {
+.type--goal {
     background: var(--type-goal);
 }
 
-.type-NOTE {
+.type--note {
     background: var(--type-note);
 }
 
@@ -235,7 +235,7 @@
 }
 
 .entries-type-btn:hover,
-.entries-type-btn.open {
+.entries-type-btn.is-open {
     background: var(--ui-hover);
 }
 
@@ -250,7 +250,7 @@
     transition: transform var(--dur-slow) var(--ease);
 }
 
-.entries-type-btn.open .entries-type-chevron {
+.entries-type-btn.is-open .entries-type-chevron {
     transform: rotate(180deg);
 }
 
@@ -297,7 +297,7 @@
     color: var(--ui-text);
 }
 
-.entries-menu-item.active {
+.entries-menu-item.is-active {
     background: var(--ui-focus);
     color: var(--ui-text);
 }
@@ -340,7 +340,7 @@
     cursor: pointer;
 }
 
-.entries-segment.active {
+.entries-segment.is-active {
     background: var(--ui-seg);
     color: var(--ui-text);
 }
@@ -377,7 +377,7 @@
     background: var(--ui-hover);
 }
 
-.entry-group-head.open {
+.entry-group-head.is-open {
     background: var(--ui-open-head);
 }
 
@@ -391,7 +391,7 @@
     flex: none;
 }
 
-.entry-group-head.open .pill {
+.entry-group-head.is-open .pill {
     background: var(--ui-pill-open);
 }
 
@@ -401,13 +401,13 @@
     transition: transform var(--dur-slow) var(--ease);
 }
 
-.entry-group-head.open .entry-group-chevron {
+.entry-group-head.is-open .entry-group-chevron {
     transform: rotate(180deg);
 }
 
 /* The group a dragged row would land in (groupDrag.js): its head carries the
    accent outline, so the target is clear even when the group is folded. */
-.entry-group.drop-target .entry-group-head {
+.entry-group.is-drop-target .entry-group-head {
     background: var(--ui-hover);
     box-shadow: inset 0 0 0 var(--focus-w) var(--ui-accent-text);
 }
@@ -429,12 +429,12 @@
     background: var(--ui-hover);
 }
 
-.entry-row.selected,
-.entry-row.focused {
+.entry-row.is-selected,
+.entry-row.is-focused {
     background: var(--ui-focus);
 }
 
-.entry-row.selected {
+.entry-row.is-selected {
     box-shadow: inset .1875rem 0 0 var(--ui-accent);
 }
 
@@ -470,7 +470,7 @@
     line-height: var(--lh-snug);
 }
 
-.entry-row-title.done {
+.entry-row-title.is-done {
     color: var(--ui-muted);
     text-decoration: line-through;
 }

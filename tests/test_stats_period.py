@@ -220,6 +220,13 @@ def test_ai_buckets_carry_the_cost_per_model():
         for model, value in bucket["cost_by_model"].items():
             totals[model] = totals.get(model, 0) + value
     assert totals == {"openrouter/x": pytest.approx(0.03)}
+    # all three calls happened now, so they share the last bucket: the model
+    # without a known cost is absent there, not listed with zero
+    filled = [bucket for bucket in buckets if bucket["cost_by_model"]]
+    assert len(filled) == 1
+    assert filled[0] is buckets[-1]
+    assert set(filled[0]["cost_by_model"]) == {"openrouter/x"}
+    assert filled[0]["cost_by_model"]["openrouter/x"] == pytest.approx(0.03)
 
 
 def test_ai_costs_list_every_call_with_a_known_cost_oldest_first():
@@ -238,6 +245,38 @@ def test_ai_costs_list_every_call_with_a_known_cost_oldest_first():
         ("chat", "openrouter/y", pytest.approx(0.01)),
     ]
     assert all("at" in c for c in costs)
+
+
+def test_ai_costs_are_capped_to_the_latest_calls_and_flag_the_cut():
+    from guppi.db.models import InferenceLog
+    from guppi.services.stats_period import COSTS_LIMIT
+
+    assert COSTS_LIMIT == 200
+    base = datetime.now() - timedelta(hours=5)
+    with session() as s:
+        for index in range(COSTS_LIMIT + 5):
+            s.add(InferenceLog(feature="research", model="openrouter/x", duration_ms=1, prompt_tokens=1,
+                               output_tokens=1, cost_usd=0.001 * (index + 1),
+                               created_at=base + timedelta(seconds=index)))
+
+    ai = stats("7d")["ai"]
+
+    assert len(ai["costs"]) == COSTS_LIMIT
+    assert ai["costs_truncated"] is True
+    # the five oldest are gone; what is left stays oldest first
+    assert ai["costs"][0]["cost"] == pytest.approx(0.006)
+    assert ai["costs"][-1]["cost"] == pytest.approx(0.001 * (COSTS_LIMIT + 5))
+    # the totals still count every call
+    assert ai["kpis"]["cost"] == pytest.approx(sum(0.001 * (i + 1) for i in range(COSTS_LIMIT + 5)))
+
+
+def test_ai_costs_are_not_flagged_when_they_fit():
+    log_inference(feature="chat", model="openrouter/y", duration_ms=1, prompt_tokens=1, output_tokens=1, cost_usd=0.01)
+
+    ai = stats("7d")["ai"]
+
+    assert len(ai["costs"]) == 1
+    assert ai["costs_truncated"] is False
 
 
 def test_ai_models_are_sorted_by_calls_with_share():

@@ -151,3 +151,21 @@ def test_an_early_reminder_says_how_early_it_is():
 @pytest.mark.parametrize("minutes, part", [(15, "15"), (60, "1"), (90, "1")])
 def test_the_lead_is_labelled_in_hours_and_minutes(minutes, part):
     assert part in reminders.lead_label(minutes)
+
+
+# --- the notice in the app -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("lang", "count", "text"),
+    [("de", 1, "1 Erinnerung"), ("de", 3, "3 Erinnerungen"), ("en", 1, "1 reminder"), ("en", 2, "2 reminders")],
+)
+def test_fired_notice_is_translated_with_singular_and_plural(lang, count, text):
+    from guppi import i18n
+
+    previous = i18n.get_language()
+    i18n.set_language(lang)
+    try:
+        assert reminders.fired_notice(count) == text
+    finally:
+        i18n.set_language(previous)

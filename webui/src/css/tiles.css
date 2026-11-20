@@ -32,27 +32,27 @@
 }
 
 /* Type marks keep the color of their entry type, including a ring. */
-.icon-ring--type-TASK {
+.icon-ring--task {
     --icon-color: var(--type-task);
 }
 
-.icon-ring--type-APPOINTMENT {
+.icon-ring--appointment {
     --icon-color: var(--type-appointment);
 }
 
-.icon-ring--type-SHOPPING_ITEM {
+.icon-ring--shopping-item {
     --icon-color: var(--type-shopping);
 }
 
-.icon-ring--type-IDEA {
+.icon-ring--idea {
     --icon-color: var(--type-idea);
 }
 
-.icon-ring--type-GOAL {
+.icon-ring--goal {
     --icon-color: var(--type-goal);
 }
 
-.icon-ring--type-NOTE {
+.icon-ring--note {
     --icon-color: var(--type-note);
 }
 

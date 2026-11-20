@@ -58,7 +58,7 @@
 /* Entries page: the list column (draggable, shared with the planner), the
    detail pane takes the rest; both panels stand straight on the page
    background. */
-.workspace.with-list {
+.workspace--entries {
     grid-template-columns: var(--entries-w) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: var(--sp-3);
@@ -119,7 +119,7 @@
     color: var(--ui-text);
 }
 
-.rail-btn.active {
+.rail-btn.is-active {
     background: var(--ui-focus);
     color: var(--ui-text);
 }
@@ -140,30 +140,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.notice {
-    border: var(--border) solid var(--ui-line);
-    border-left: var(--border-w-strong) solid var(--bg-line);
-    border-radius: var(--r-sm);
-    background: var(--ui-panel);
-    padding: var(--sp-1-5) var(--sp-2);
-    font-size: var(--fs-sm);
-    color: var(--bg-muted);
-    cursor: pointer;
-    display: flex;
-    gap: var(--sp-1-5);
-    align-items: center;
-}
-
-.notice.ok {
-    border-left-color: var(--ui-accent);
-    color: var(--ui-accent-text);
-}
-
-.notice.error {
-    border-left-color: var(--ui-danger);
-    color: var(--ui-danger);
-}
-
 /* Overview and calendar: no page tile and no page header. The tiles stand on
    the workspace itself; the container is the same "page" the queries use. */
 .page-bare {
@@ -176,7 +152,7 @@
     overflow: hidden;
 }
 
-.page-bare > .content-scroll.bare-scroll {
+.page-bare > .content-scroll--bare {
     padding: 0;
 }
 
@@ -297,7 +273,7 @@
     border-top-left-radius: var(--r-2xs);
 }
 
-body.resizing-window {
+body.is-resizing-window {
     user-select: none;
 }
 
@@ -327,7 +303,7 @@ body.resizing-window {
     color: var(--ui-text);
 }
 
-.segment.active {
+.segment.is-active {
     background: var(--ui-seg);
     color: var(--ui-text);
 }
@@ -424,12 +400,12 @@ body.resizing-window {
     opacity: .5;
 }
 
-body.resizing-panel {
+body.is-resizing-panel {
     cursor: col-resize;
     user-select: none;
 }
 
-body.resizing-panel * {
+body.is-resizing-panel * {
     cursor: col-resize !important;
 }
 
@@ -468,7 +444,7 @@ body.resizing-panel * {
     /* On narrow windows the workspace columns stack:
        list and detail pane go below each other. */
     .workspace,
-    .workspace.with-list {
+    .workspace--entries {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: none;
         grid-auto-rows: min-content;

@@ -28,7 +28,7 @@ export function usePanelResize({key, storage, edge, min = 320, max = 1200}) {
         dragging = true
         startX = event.clientX
         startWidth = width.value || event.currentTarget.parentElement?.getBoundingClientRect().width || min
-        document.body.classList.add('resizing-panel')
+        document.body.classList.add('is-resizing-panel')
         window.addEventListener('mousemove', onPointerMove)
         window.addEventListener('mouseup', onPointerUp)
         event.preventDefault()
@@ -44,7 +44,7 @@ export function usePanelResize({key, storage, edge, min = 320, max = 1200}) {
     function onPointerUp() {
         if (!dragging) return
         dragging = false
-        document.body.classList.remove('resizing-panel')
+        document.body.classList.remove('is-resizing-panel')
         window.removeEventListener('mousemove', onPointerMove)
         window.removeEventListener('mouseup', onPointerUp)
     }
@@ -69,7 +69,7 @@ export function usePanelResize({key, storage, edge, min = 320, max = 1200}) {
         window.removeEventListener('mousemove', onPointerMove)
         window.removeEventListener('mouseup', onPointerUp)
         window.removeEventListener('resize', onWindowResize)
-        document.body.classList.remove('resizing-panel')
+        document.body.classList.remove('is-resizing-panel')
     })
 
     return {onPointerDown}

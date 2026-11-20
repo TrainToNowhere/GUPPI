@@ -65,7 +65,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <EntryDetail ref="detail" :item="item" dialog/>
         </div>
         <div class="entry-dialog-foot">
-          <button class="btn primary btn--dialog" type="button" @click="detail?.finish()">{{
+          <button class="btn btn--primary btn--dialog" type="button" @click="detail?.finish()">{{
               t('editor.finish')
             }}
           </button>

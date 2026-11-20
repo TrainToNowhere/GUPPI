@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import inspect
+
 from fastapi.testclient import TestClient
 import pytest
 
@@ -120,3 +122,63 @@ def test_a_stored_http_site_is_not_used_for_the_basic_auth_login():
     settings_service.set("atlassian_email", "a@b.c")
     settings_service.set("atlassian_token", "t")
     assert atlassian_sync.config().is_complete is False
+
+
+def test_origin_null_cannot_change_anything(client):
+    # sandboxed iframes and redirects send the literal string "null"
+    response = client.post("/api/items", json={"type": "TASK", "title": "x"}, headers={"Origin": "null"})
+    assert response.status_code == 403
+
+
+def test_a_foreign_origin_cannot_delete_or_patch(client):
+    deleted = client.delete("/api/items/1", headers={"Origin": "https://evil.example"})
+    assert deleted.status_code == 403
+    patched = client.patch(
+        "/api/settings",
+        json={"key": "language", "value": "en"},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert patched.status_code == 403
+
+
+def test_the_guard_defaults_to_loopback_only():
+    from guppi.web import guard
+
+    # the autouse fixture widens LOCAL_HOSTS for the test client; the source default is loopback
+    source = inspect.getsource(guard)
+    assert 'LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})' in source
+    assert "testserver" not in source
+
+
+def test_the_allowed_hosts_are_configurable():
+    app = create_app(allowed_hosts=frozenset({"only.example"}))
+    with TestClient(app) as strict:
+        assert strict.get("/api/health", headers={"Host": "only.example"}).status_code == 200
+        assert strict.get("/api/health", headers={"Host": "127.0.0.1"}).status_code == 403
+
+
+def test_a_stored_secret_can_be_cleared_explicitly(client):
+    settings_service.set("atlassian_token", "stored")
+    response = client.patch("/api/settings", json={"key": "atlassian_token", "clear": True})
+    assert response.status_code == 200
+    assert settings_service.get("atlassian_token") in (None, "")
+    fields = {f["key"]: f for g in response.json()["groups"] for f in g["fields"]}
+    assert fields["atlassian_token"]["is_set"] is False
+
+
+def test_clear_is_refused_for_a_setting_that_is_not_a_secret(client):
+    settings_service.set("atlassian_email", "a@b.c")
+    response = client.patch("/api/settings", json={"key": "atlassian_email", "clear": True})
+    assert response.status_code == 400
+    assert settings_service.get("atlassian_email") == "a@b.c"
+
+
+def test_a_stored_http_site_is_named_in_the_atlassian_status(client):
+    settings_service.set("atlassian_url", "http://x.atlassian.net")
+    settings_service.set("atlassian_email", "a@b.c")
+    settings_service.set("atlassian_token", "t")
+    status = client.get("/api/settings").json()["status"]["atlassian"]
+    assert "https://" in status
+    settings_service.set("atlassian_url", "https://x.atlassian.net")
+    status = client.get("/api/settings").json()["status"]["atlassian"]
+    assert "https://" not in status

@@ -43,7 +43,7 @@ async function drawDiagrams() {
     await mermaid.run({nodes})
   } catch (error) {
     // A broken diagram must not take the rest of the note down with it.
-    nodes.forEach((node) => node.classList.add('mermaid-error'))
+    nodes.forEach((node) => node.classList.add('is-error'))
     console.error('mermaid rendering failed', error)
   }
 }

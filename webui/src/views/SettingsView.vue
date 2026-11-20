@@ -4,6 +4,7 @@ import {loadBootstrap, refreshData, store, t, updateCounts} from '../store'
 import {notify} from '../notify'
 import {api} from '../api'
 import {readStored, writeStored} from '../storage'
+import {useConfirm} from '../composables/useConfirm'
 import {ICON_SIZE} from '../icons'
 import Icon from '../components/ui/Icon.vue'
 import GuideSection from '../components/settings/GuideSection.vue'
@@ -15,6 +16,7 @@ import SettingsNav from '../components/settings/SettingsNav.vue'
 import MailServerRow from '../components/settings/MailServerRow.vue'
 import LoadError from '../components/ui/LoadError.vue'
 
+const confirm = useConfirm()
 const schema = ref(null)
 const loadError = ref('')
 // What the user has typed into a text field and not yet saved, by setting key.
@@ -174,6 +176,21 @@ async function save(key, value) {
   }
 }
 
+// Removes a stored secret: an empty field only keeps it, so this is the one way
+// to delete it. The server accepts `clear` for secrets only.
+async function clearSecret(field) {
+  if (!await confirm({
+    title: t('settings.secret.clear.title'),
+    body: t('settings.secret.clear.body', {label: field.label}),
+    confirmLabel: t('settings.secret.clear.confirm')
+  })) return
+  await runBusy(`clear:${field.key}`, async () => {
+    schema.value = await api('/api/settings', {method: 'PATCH', body: JSON.stringify({key: field.key, clear: true})})
+    delete drafts[field.key]
+    notify(t('settings.secret.cleared'), 'ok')
+  })
+}
+
 function toggleSecret(key) {
   secrets[key] = !secrets[key]
 }
@@ -312,7 +329,7 @@ watch(() => store.dataTick, load)
               <input :id="`setting-${field.key}`" :placeholder="field.placeholder || ''" class="field-input"
                      type="text" v-bind="textBind(field.key, field.value)" @click.stop>
               <button :aria-label="t('settings.export_dir.pick')" :data-tip="t('settings.export_dir.pick')"
-                      class="icon-btn icon-btn--row tip tip--left" type="button" @click.stop="pickFolder(field)">
+                      class="icon-btn icon-btn--row tip" type="button" @click.stop="pickFolder(field)">
                 <Icon :size="ICON_SIZE.toolbar" name="folder"/>
               </button>
             </div>
@@ -341,7 +358,7 @@ watch(() => store.dataTick, load)
                               :options="field.options || []" @change="save(field.key, $event)"/>
               <button v-if="field.reloadable" :aria-label="t('settings.model.reload')"
                       :data-tip="t('settings.model.reload')" :disabled="modelBusy(field.key)"
-                      class="icon-btn icon-btn--row tip tip--left" type="button" @click="reloadModels(field.key)">
+                      class="icon-btn icon-btn--row tip" type="button" @click="reloadModels(field.key)">
                 <span v-if="modelBusy(field.key)" class="spinner"></span>
                 <Icon v-else :size="ICON_SIZE.toolbar" name="refresh"/>
               </button>
@@ -355,8 +372,14 @@ watch(() => store.dataTick, load)
               <button v-if="field.kind === 'password'"
                       :aria-label="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
                       :data-tip="secrets[field.key] ? t('settings.secret.hide') : t('settings.secret.show')"
-                      class="icon-btn icon-btn--row tip tip--left" type="button" @click="toggleSecret(field.key)">
+                      class="icon-btn icon-btn--row tip" type="button" @click="toggleSecret(field.key)">
                 <Icon :name="secrets[field.key] ? 'eyeOff' : 'eye'" :size="ICON_SIZE.toolbar"/>
+              </button>
+              <button v-if="field.kind === 'password' && field.is_set"
+                      :aria-label="t('settings.secret.clear')" :data-tip="t('settings.secret.clear')"
+                      :disabled="busy[`clear:${field.key}`]"
+                      class="icon-btn icon-btn--row tip" type="button" @click="clearSecret(field)">
+                <Icon :size="ICON_SIZE.toolbar" name="trash"/>
               </button>
             </div>
           </SettingRow>

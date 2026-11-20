@@ -369,27 +369,27 @@
 }
 
 /* Entry types keep their color everywhere (--type-*). */
-.stat-type--TASK {
+.stat-type--task {
     --type-color: var(--type-task);
 }
 
-.stat-type--APPOINTMENT {
+.stat-type--appointment {
     --type-color: var(--type-appointment);
 }
 
-.stat-type--SHOPPING_ITEM {
+.stat-type--shopping-item {
     --type-color: var(--type-shopping);
 }
 
-.stat-type--IDEA {
+.stat-type--idea {
     --type-color: var(--type-idea);
 }
 
-.stat-type--GOAL {
+.stat-type--goal {
     --type-color: var(--type-goal);
 }
 
-.stat-type--NOTE {
+.stat-type--note {
     --type-color: var(--type-note);
 }
 

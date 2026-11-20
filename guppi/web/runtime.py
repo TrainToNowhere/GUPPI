@@ -20,6 +20,11 @@ from guppi.services import atlassian_sync, housekeeping, ics_sync,mail_sync, rec
 log = logging.getLogger(__name__)
 
 
+def other_instance_notice() -> str:
+    """The notice when another instance holds the work queue, in the UI language."""
+    return t("worker.idle")
+
+
 class EventBus:
     """Tiny in-memory notice stream for the browser (polled, not SSE)."""
 
@@ -102,11 +107,11 @@ class Runtime:
             self.events.push(str(error) or type(error).__name__, "error")
             return
         if sent:
-            self.events.push(f"{sent} synced", "ok")
+            self.events.push(mail_sync.sent_notice(sent), "ok")
 
     async def _on_worker_active(self, active: bool) -> None:
         if not active:
-            self.events.push("queue is worked by another instance", "info")
+            self.events.push(other_instance_notice(), "info")
 
     # --- reminders and the daily housekeeping -----------------------------
 
@@ -119,7 +124,7 @@ class Runtime:
                     recurrence.roll()
                     last_roll = date.today()
                 if fired:
-                    self.events.push(f"{fired} reminders", "ok")
+                    self.events.push(reminders.fired_notice(fired), "ok")
                 await self._maybe_sync_calendar()
                 await self._maybe_sync_atlassian()
                 await self._maybe_sync_mail()

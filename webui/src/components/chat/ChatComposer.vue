@@ -62,7 +62,7 @@ defineExpose({resizeInput})
 </script>
 
 <template>
-  <div :class="{ 'drop-active': dropActive }" class="chat-composer" @dragleave="emit('context-dragleave', $event)"
+  <div :class="{ 'is-drop-active': dropActive }" class="chat-composer" @dragleave="emit('context-dragleave', $event)"
        @dragover="emit('context-dragover', $event)" @drop="emit('context-drop', $event)">
     <div v-if="attachments.length" class="context-badges">
       <ContextBadge v-for="entry in attachments" :key="entry.id" :entry="entry" removable
@@ -74,13 +74,13 @@ defineExpose({resizeInput})
     <div class="chat-composer-actions">
       <button v-if="mode === 'MEETING'" :aria-checked="store.screenAuto > 0" :data-tip="t('chat.auto_screen.hint')"
               class="auto-screen tip tip--up" role="switch" type="button" @click="emit('toggle-auto-screen')">
-        <span :class="{ on: store.screenAuto > 0 }" aria-hidden="true" class="switch"></span>
+        <span :class="{ 'is-on': store.screenAuto > 0 }" aria-hidden="true" class="switch"></span>
         {{ t('chat.auto_screen') }}
       </button>
       <div class="chat-composer-buttons">
         <!-- The tray: the less used tools sit behind the plus button and
              slide out to its left. -->
-        <div :class="{ open: trayOpen }" class="composer-tray" @keydown.esc="onTrayEscape">
+        <div :class="{ 'is-open': trayOpen }" class="composer-tray" @keydown.esc="onTrayEscape">
           <div :inert="!trayOpen" class="composer-tray-items">
             <button :aria-label="t('chat.image')" :data-tip="t('chat.image')" class="icon-btn tip tip--up"
                     type="button" @click="trayAction('insert-clipboard')">

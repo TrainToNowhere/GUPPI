@@ -103,8 +103,11 @@ async function submit() {
       </div>
     </div>
     <template #actions>
-      <button class="btn outlined btn--dialog" type="button" @click="emit('close')">{{ t('action.cancel') }}</button>
-      <button :disabled="creating" class="btn primary btn--dialog" type="submit">{{ t('planner.create') }}</button>
+      <button class="btn btn--outlined btn--dialog" type="button" @click="emit('close')">{{
+          t('action.cancel')
+        }}
+      </button>
+      <button :disabled="creating" class="btn btn--primary btn--dialog" type="submit">{{ t('planner.create') }}</button>
     </template>
   </ModalDialog>
 </template>

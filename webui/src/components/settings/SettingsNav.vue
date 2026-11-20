@@ -14,11 +14,11 @@ const emit = defineEmits(['select', 'guide'])
   <nav :aria-label="t('settings.categories')" class="settings-nav">
     <div class="settings-nav-head">{{ t('settings.categories') }}</div>
     <button v-for="group in groups" :key="group.key"
-            :class="{ active: !showingGuide && group.key === activeKey }" class="settings-nav-item"
+            :class="{ 'is-active': !showingGuide && group.key === activeKey }" class="settings-nav-item"
             type="button" @click="emit('select', group.key)">{{ group.label }}
     </button>
     <div class="settings-nav-divider"></div>
-    <button :class="{ active: showingGuide }" class="settings-nav-item" type="button"
+    <button :class="{ 'is-active': showingGuide }" class="settings-nav-item" type="button"
             @click="emit('guide')">{{ t('nav.guide') }}
     </button>
   </nav>

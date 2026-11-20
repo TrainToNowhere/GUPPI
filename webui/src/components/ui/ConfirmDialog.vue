@@ -4,6 +4,7 @@ import {t} from '../../store'
 import ModalDialog from './ModalDialog.vue'
 
 // The one instance of the app (see useConfirm): shows the pending question.
+// Every confirm guards a destructive action, so the focus starts on Cancel.
 </script>
 
 <template>
@@ -11,9 +12,10 @@ import ModalDialog from './ModalDialog.vue'
                @close="settleConfirm(false)">
     <div v-if="pendingConfirm.body" class="muted">{{ pendingConfirm.body }}</div>
     <template #actions>
-      <button class="btn outlined btn--dialog" type="button" @click="settleConfirm(false)">{{ t('action.cancel') }}
+      <button class="btn btn--outlined btn--dialog" data-autofocus type="button" @click="settleConfirm(false)">
+        {{ t('action.cancel') }}
       </button>
-      <button class="btn primary btn--dialog" data-autofocus type="button" @click="settleConfirm(true)">{{
+      <button class="btn btn--primary btn--dialog" type="button" @click="settleConfirm(true)">{{
         pendingConfirm.confirmLabel
         }}
       </button>

@@ -15,7 +15,7 @@ const emit = defineEmits(['open', 'remove'])
 </script>
 
 <template>
-  <span :class="{ gone: entry.gone }" class="context-badge">
+  <span :class="{ 'is-gone': entry.gone }" class="context-badge">
     <span v-if="entry.gone" :data-tip="t('chat.context.gone')" class="context-badge-name tip">{{ entry.title }}</span>
     <button v-else :data-tip="t('chat.context.open')" class="context-badge-name tip" type="button"
             @click.stop="emit('open', entry)">{{ entry.title }}

@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import {t} from '../../store'
 import {openEditor} from '../../editor'
-import {typeIcon} from '../../nav'
+import {typeClass, typeIcon} from '../../nav'
 import {dateTimeShort} from '../../format'
 import {change, days, num} from '../../statsFormat'
 import {ICON_SIZE} from '../../icons'
@@ -99,7 +99,8 @@ function repeatsLabel(row) {
     <StatCard :empty="typeRows.length ? '' : t('stats.empty.types')" :title="t('stats.entries.types')" icon="entries">
       <div class="stat-body">
         <div class="stat-split">
-          <i v-for="row in typeRows" :key="row.type" :class="`stat-type--${row.type}`" :style="{flex: `${row.total} 0 0`}"
+          <i v-for="row in typeRows" :key="row.type" :class="`stat-type--${typeClass(row.type)}`"
+             :style="{flex: `${row.total} 0 0`}"
              :data-tip="typeLabel(row.type)" class="stat-split-part tip"/>
         </div>
         <div class="stat-table stat-table--types">
@@ -108,7 +109,7 @@ function repeatsLabel(row) {
           <span class="stat-th stat-num">{{ t('stats.entries.types.open') }}</span>
           <span class="stat-th stat-num">{{ t('stats.entries.types.lead') }}</span>
           <template v-for="row in props.entries.types" :key="row.type">
-            <span class="stat-td stat-name"><i :class="`stat-type--${row.type}`"
+            <span class="stat-td stat-name"><i :class="`stat-type--${typeClass(row.type)}`"
                                                class="stat-dot"/>{{ typeLabel(row.type) }}</span>
             <span class="stat-td stat-num">{{ num(row.total) }}</span>
             <span class="stat-td stat-num stat-muted">{{ num(row.open) }}</span>
@@ -129,7 +130,7 @@ function repeatsLabel(row) {
                    :class="{'stat-row--link': row.item_id}" :type="row.item_id ? 'button' : null"
                    class="stat-row stat-row--log" @click="row.item_id && openEditor({id: row.item_id})">
           <span class="stat-time">{{ dateTimeShort(row.at) }}</span>
-          <span :class="row.type ? `stat-type--${row.type}` : ''" class="stat-log-icon">
+          <span :class="row.type ? `stat-type--${typeClass(row.type)}` : ''" class="stat-log-icon">
             <Icon :name="typeIcon(row.type, 'history')" :size="ICON_SIZE.row"/>
           </span>
           <span class="stat-ellipsis truncate">

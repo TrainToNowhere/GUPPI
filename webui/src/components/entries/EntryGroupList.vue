@@ -68,10 +68,10 @@ function startList(name, event) {
 <template>
   <div v-if="!groups.length" class="entries-empty">{{ t('entries.empty') }}</div>
   <template v-else>
-    <div v-for="[name, list] in groups" :key="name" :class="{ 'drop-target': drag.target.value === name }"
+    <div v-for="[name, list] in groups" :key="name" :class="{ 'is-drop-target': drag.target.value === name }"
          class="entry-group" @dragleave="drag.leave(name, $event)" @dragover="drag.over(name, $event)"
          @drop="drag.drop(name, $event)">
-      <div :class="{ open: !isCollapsed(type, name) }" :draggable="shopping ? status === 'open' : undefined"
+      <div :class="{ 'is-open': !isCollapsed(type, name) }" :draggable="shopping ? status === 'open' : undefined"
            class="entry-group-head" @click="toggleCollapsed(type, name)"
            @dragstart="shopping && startList(name, $event)">
         <h3 class="truncate">{{ groupLabel(name) }}</h3>

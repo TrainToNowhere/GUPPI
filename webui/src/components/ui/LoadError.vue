@@ -10,7 +10,7 @@ defineEmits(['retry'])
   <div class="empty" role="alert">
     {{ t('error.load', {error}) }}
     <div>
-      <button class="btn outlined" type="button" @click="$emit('retry')">{{ t('action.retry') }}</button>
+      <button class="btn btn--outlined" type="button" @click="$emit('retry')">{{ t('action.retry') }}</button>
     </div>
   </div>
 </template>

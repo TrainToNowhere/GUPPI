@@ -107,7 +107,7 @@ function creditsText() {
       <template v-if="credits" #action>
         <button :aria-label="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
                 :data-tip="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
-                :disabled="creditsBusy" class="icon-btn icon-btn--row stat-kpi-action tip tip--left" type="button"
+                :disabled="creditsBusy" class="icon-btn icon-btn--row stat-kpi-action tip" type="button"
                 @click="emit('refresh-credits')">
           <Icon :class="{'spin': creditsBusy}" :size="ICON_SIZE.button" name="refresh"/>
         </button>
@@ -169,6 +169,7 @@ function creditsText() {
           </div>
         </div>
       </div>
+      <div v-if="props.ai.costs_truncated" class="muted">{{ t('stats.ai.cost_truncated') }}</div>
     </StatCard>
 
     <StatCard :empty="hasCosts ? '' : t('stats.empty.cost')" :title="t('stats.ai.cost_by_period')" icon="stats">

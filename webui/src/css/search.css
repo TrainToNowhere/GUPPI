@@ -97,9 +97,8 @@
 }
 
 /* A search result jumps here: mark the row without opening the editor.
-   The selected row has its own tone — independent of the hover color.
+   It has its own tone — independent of the hover color.
    No frame around it: the tone alone marks the row. */
-.search-row.focused, .cal-event.focused,
-.search-row.selected {
+.search-row.is-focused, .cal-event.is-focused {
     background: var(--ui-focus);
 }

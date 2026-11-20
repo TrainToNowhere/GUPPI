@@ -318,6 +318,17 @@ def test_an_event_the_sync_archived_comes_back_when_the_feed_has_it_again(feed):
     assert "Urlaub" in [item.title for item in _appointments()]
 
 
+def test_a_restored_event_with_new_content_counts_once(feed):
+    ics_sync.sync(feed(), NOW)
+    without_holiday = FEED.split("BEGIN:VEVENT\nUID:ganztag-1")[0] + "END:VCALENDAR\n"
+    ics_sync.sync(feed(without_holiday), NOW)
+
+    report = ics_sync.sync(feed(FEED.replace("SUMMARY:Urlaub\n", "SUMMARY:Urlaub verlängert\n")), NOW)
+
+    assert report.updated == 1
+    assert "Urlaub verlängert" in [item.title for item in _appointments()]
+
+
 def test_an_event_the_user_archived_stays_hidden_even_after_the_sync_archived_it(feed):
     ics_sync.sync(feed(), NOW)
     without_holiday = FEED.split("BEGIN:VEVENT\nUID:ganztag-1")[0] + "END:VCALENDAR\n"

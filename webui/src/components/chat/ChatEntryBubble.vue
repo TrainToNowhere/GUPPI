@@ -1,6 +1,6 @@
 <script setup>
 import {t} from '../../store'
-import {typeIcon} from '../../nav'
+import {typeClass, typeIcon} from '../../nav'
 import {dateTime, timeOnly} from '../../format'
 import {hasTextSelection, isInteractiveTarget} from '../../dom'
 import {ICON_SIZE} from '../../icons'
@@ -30,7 +30,7 @@ function onEntryClick(event) {
   <div class="turn">
     <div class="bubble bubble-entry" @click="onEntryClick">
       <div class="bubble-entry-body">
-        <span :aria-label="t(`item.type.${entry.type}`)" :class="`icon-ring--type-${entry.type}`"
+        <span :aria-label="t(`item.type.${entry.type}`)" :class="`icon-ring--${typeClass(entry.type)}`"
               :data-tip="t(`item.type.${entry.type}`)" class="bubble-entry-icon icon-ring tip" role="img">
           <Icon :name="typeIcon(entry.type)" :size="ICON_SIZE.control"/>
         </span>

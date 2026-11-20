@@ -44,7 +44,7 @@
     white-space: nowrap;
 }
 
-.turn.user {
+.turn--user {
     justify-content: flex-end;
 }
 
@@ -59,12 +59,12 @@
     overflow-wrap: anywhere;
 }
 
-.turn.user .bubble {
+.turn--user .bubble {
     background: var(--ui-accent-soft);
     border-color: var(--ui-accent);
 }
 
-.turn.failed .bubble {
+.turn.is-failed .bubble {
     background: var(--ui-danger-chat);
     border-color: var(--ui-danger-border);
 }
@@ -139,7 +139,7 @@
     margin-right: auto;
 }
 
-.bubble-openable {
+.is-openable {
     cursor: pointer;
 }
 
@@ -218,7 +218,7 @@
 }
 
 /* A list entry dragged over the input (ChatPanel: attachments). */
-.chat-composer.drop-active {
+.chat-composer.is-drop-active {
     border-color: var(--ui-accent-text);
     box-shadow: 0 0 0 var(--ring-w) var(--ui-accent-soft);
 }
@@ -270,7 +270,7 @@ button.context-badge-name:hover {
     color: var(--ui-accent-text);
 }
 
-.context-badge.gone .context-badge-name {
+.context-badge.is-gone .context-badge-name {
     color: var(--ui-faint);
     text-decoration: line-through;
 }
@@ -336,7 +336,7 @@ button.context-badge-name:hover {
     font-size: var(--fs-base);
 }
 
-.bubble.draft {
+.bubble--draft {
     width: min(45rem, var(--size-90));
     max-width: var(--size-90);
 }
@@ -358,7 +358,7 @@ button.context-badge-name:hover {
     font-size: var(--fs-sm);
 }
 
-.streaming {
+.is-streaming {
     color: var(--ui-muted);
     white-space: pre-wrap;
     font-size: var(--fs-base);
@@ -450,7 +450,7 @@ button.context-badge-name:hover {
     transition: clip-path var(--dur-slow) var(--ease-out), visibility 0s linear var(--dur-slow);
 }
 
-.composer-tray.open .composer-tray-items {
+.composer-tray.is-open .composer-tray-items {
     clip-path: inset(-3rem -20rem -1rem 0);
     visibility: visible;
     transition: clip-path var(--dur-slow) var(--ease-out), visibility 0s;
@@ -461,7 +461,7 @@ button.context-badge-name:hover {
 }
 
 /* Open, the plus turns into a cross: the same button closes the tray. */
-.composer-tray.open .composer-tray-toggle svg {
+.composer-tray.is-open .composer-tray-toggle svg {
     rotate: 45deg;
 }
 
@@ -471,7 +471,7 @@ button.context-badge-name:hover {
 
 @media (prefers-reduced-motion: reduce) {
     .composer-tray-items,
-    .composer-tray.open .composer-tray-items,
+    .composer-tray.is-open .composer-tray-items,
     .composer-tray-toggle svg {
         transition: none;
     }

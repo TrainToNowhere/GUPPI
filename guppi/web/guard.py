@@ -18,8 +18,7 @@ from urllib.parse import urlsplit
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-# "testserver" is the host name of Starlette's test client.
-LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "testserver"})
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
@@ -33,20 +32,21 @@ def _host_name(host_header: str) -> str:
 
 
 class LocalOnlyMiddleware:
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str] | None = None) -> None:
         self.app = app
+        self.allowed_hosts = frozenset(allowed_hosts) if allowed_hosts is not None else LOCAL_HOSTS
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         headers = {key.decode("latin-1").lower(): value.decode("latin-1") for key, value in scope["headers"]}
-        if _host_name(headers.get("host", "")) not in LOCAL_HOSTS:
+        if _host_name(headers.get("host", "")) not in self.allowed_hosts:
             await PlainTextResponse("foreign host", status_code=403)(scope, receive, send)
             return
         origin = headers.get("origin")
         if scope["method"] in CHANGING_METHODS and origin is not None:
-            if _host_name(origin) not in LOCAL_HOSTS:
+            if _host_name(origin) not in self.allowed_hosts:
                 await PlainTextResponse("foreign origin", status_code=403)(scope, receive, send)
                 return
         await self.app(scope, receive, send)

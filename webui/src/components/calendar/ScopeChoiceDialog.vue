@@ -25,7 +25,10 @@ defineEmits(['choose', 'close'])
       </button>
     </div>
     <template #actions>
-      <button class="btn outlined btn--dialog" type="button" @click="$emit('close')">{{ t('action.cancel') }}</button>
+      <button class="btn btn--outlined btn--dialog" type="button" @click="$emit('close')">{{
+          t('action.cancel')
+        }}
+      </button>
     </template>
   </ModalDialog>
 </template>

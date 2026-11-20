@@ -197,6 +197,11 @@ async def notify(title: str, body: str) -> bool:
         return False
 
 
+def fired_notice(count: int) -> str:
+    """The short in-app notice after `count` reminders went out, in the UI language."""
+    return t("reminder.fired.one") if count == 1 else t("reminder.fired.other", n=count)
+
+
 async def fire_due(now: datetime | None = None) -> int:
     """Send all due reminders and mark them. Returns how many fired."""
     now = now or datetime.now()

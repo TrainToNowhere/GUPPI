@@ -594,4 +594,5 @@ def _appointment(item: Item, start_at: datetime, end_at: datetime | None) -> dic
         "start_at": start_at,
         "end_at": end_at,
         "all_day": bool(item.all_day),
+        "external_source": item.external_source,
     }

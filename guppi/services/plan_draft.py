@@ -124,6 +124,12 @@ def _line(text: str) -> str:
     return " ".join(text.split())
 
 
+def _title(entry) -> str:
+    """One line, and marked as data when the entry came from a subscription or Jira."""
+    title = entry["title"] if isinstance(entry, dict) else entry.title
+    return prompts.external_title(entry, _line(title))
+
+
 def _capped(lines: list[str], limit: int, what: str) -> str:
     """The first `limit` lines and a note on how many were left out."""
     if not lines:
@@ -134,13 +140,13 @@ def _capped(lines: list[str], limit: int, what: str) -> str:
 
 def _message(plan: Item, entries: list[Item], appointments: list[dict], found: list[Item], now: datetime) -> str:
     steps = _capped(
-        [f"- {_line(e.title)} | {_stamp(e.start_at)} | {_stamp(e.due_at)}" for e in entries],
+        [f"- {_title(e)} | {_stamp(e.start_at)} | {_stamp(e.due_at)}" for e in entries],
         MAX_STEP_LINES,
         "steps",
     )
     busy = _capped(
         [
-            f"- {_line(a['title'])} | {_day(a['start_at']) if a['all_day'] else _stamp(a['start_at'])}"
+            f"- {_title(a)} | {_day(a['start_at']) if a['all_day'] else _stamp(a['start_at'])}"
             f" | {_day(a['end_at'] or a['start_at']) if a['all_day'] else _stamp(a['end_at'] or a['start_at'])}"
             for a in appointments
         ],
@@ -149,7 +155,7 @@ def _message(plan: Item, entries: list[Item], appointments: list[dict], found: l
     )
     candidates = "\n".join(
         f"{c.id} | {c.type.value} | {c.priority.value if c.priority else '-'} | {_day(c.due_at)}"
-        f" | {_day(c.created_at)} | {_line(c.title)}"
+        f" | {_day(c.created_at)} | {_title(c)}"
         for c in found
     )
     return (

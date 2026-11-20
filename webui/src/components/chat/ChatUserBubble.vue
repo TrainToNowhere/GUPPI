@@ -17,7 +17,7 @@ function clock(seconds) {
 </script>
 
 <template>
-  <div class="turn user">
+  <div class="turn turn--user">
     <div class="bubble">
       <div v-if="capture.audio_path">
         <div class="muted">{{ t('meeting.note') }} · {{ clock(capture.audio_seconds || 0) }}</div>

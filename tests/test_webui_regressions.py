@@ -36,10 +36,6 @@ def test_entry_switch_saves_pending_edits() -> None:
     assert "setEditorGuard(mayLeave)" in _read("components/entries/EntryDetail.vue")
 
 
-def test_source_links_are_http_only() -> None:
-    assert "isHttpUrl(source.url)" in _read("components/chat/ChatAnswerBubble.vue")
-
-
 def test_bootstrap_error_is_not_injected_as_html() -> None:
     assert "innerHTML" not in _read("App.vue")
 

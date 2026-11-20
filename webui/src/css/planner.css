@@ -61,7 +61,7 @@
 }
 
 /* An edit bar stands below the cards: the dock sits over the bar, not them. */
-.planner-scroll.with-bar {
+.planner-scroll--bar {
     padding-bottom: var(--sp-1);
 }
 

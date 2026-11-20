@@ -78,7 +78,7 @@ function startResize(event, edges) {
   const box = root.value.getBoundingClientRect()
   drag = {edges, x: event.clientX, y: event.clientY, w: box.width, h: box.height}
   event.currentTarget.setPointerCapture(event.pointerId)
-  document.body.classList.add('resizing-window')
+  document.body.classList.add('is-resizing-window')
   event.preventDefault()
 }
 
@@ -94,7 +94,7 @@ function moveResize(event) {
 function endResize() {
   if (!drag) return
   drag = null
-  document.body.classList.remove('resizing-window')
+  document.body.classList.remove('is-resizing-window')
   remember()
 }
 
@@ -105,7 +105,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measure)
-  document.body.classList.remove('resizing-window')
+  document.body.classList.remove('is-resizing-window')
 })
 </script>
 

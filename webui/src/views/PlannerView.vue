@@ -317,7 +317,7 @@ async function onPlanCreated(plan) {
         <EmptyState v-if="loaded && !plans.length" class="planner-empty on-bg" illustration="○">
           {{ t('planner.none') }}
           <template #action>
-            <button class="btn primary" type="button" @click="dialogOpen = true">
+            <button class="btn btn--primary" type="button" @click="dialogOpen = true">
               <Icon :size="ICON_SIZE.button" name="plus"/>
               {{ t('planner.new') }}
             </button>
@@ -327,7 +327,7 @@ async function onPlanCreated(plan) {
         <!-- ONE scroll region for all cards: they share the range, so the days line
              up and the cards scroll sideways together. -->
         <div v-else-if="plans.length" ref="scroller" :aria-label="t('planner.list')"
-             :class="{ 'with-bar': editingPlan || selectedItem }" class="planner-scroll" role="region">
+             :class="{ 'planner-scroll--bar': editingPlan || selectedItem }" class="planner-scroll" role="region">
           <div class="planner-stack">
             <TimelineHeader :range="range"/>
             <PlanCard v-for="plan in plans" :key="plan.id" :busy="sendingId === plan.id" :color="planColor(plan)"

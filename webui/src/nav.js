@@ -62,3 +62,8 @@ export const TYPE_ICONS = {
 export function typeIcon(type, fallback = 'tasks') {
     return TYPE_ICONS[type] || fallback
 }
+
+// The class suffix of an entry type: SHOPPING_ITEM -> shopping-item.
+export function typeClass(type) {
+    return String(type).toLowerCase().replace(/_/g, '-')
+}

@@ -37,7 +37,7 @@ const isEntriesPage = computed(() => isEntriesKey(store.currentKey))
 // The workspace right of the rail: the entries page (list and detail) or a
 // page made of cards of its own, straight on the workspace. The planner puts
 // the entries panel into its own page. The chat and the search float above it.
-const workspaceClasses = computed(() => ({'with-list': isEntriesPage.value}))
+const workspaceClasses = computed(() => ({'workspace--entries': isEntriesPage.value}))
 // Dragging the entries panel's edge sets the list track (a CSS variable, also
 // read by the planner page), not the element itself; the default lives in
 // tokens.css.
@@ -108,7 +108,7 @@ onUnmounted(() => {
            class="workspace">
         <EntriesPanel v-if="isEntriesPage"/>
         <main v-if="!isEntriesPage" class="page-bare">
-          <div class="content-scroll fill-scroll bare-scroll">
+          <div class="content-scroll content-scroll--fill content-scroll--bare">
             <component :is="current" :key="store.currentKey + ':' + store.viewTick"/>
           </div>
         </main>

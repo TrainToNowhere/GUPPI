@@ -39,7 +39,8 @@ function onKey(event) {
 </script>
 
 <template>
-  <div :aria-pressed="selected" :class="{ selected, focused }" :data-item-id="item.id" class="entry-row"
+  <div :aria-pressed="selected" :class="{ 'is-selected': selected, 'is-focused': focused }" :data-item-id="item.id"
+       class="entry-row"
        draggable="true" role="button" tabindex="0"
        @click="emit('open', $event)" @dragend="emit('dragend', $event)" @dragstart="emit('dragstart', $event)"
        @keydown="onKey">
@@ -47,7 +48,7 @@ function onKey(event) {
            type="checkbox" @change="onToggle" @click.stop>
     <div class="entry-row-body">
       <div class="entry-row-head">
-        <span :class="{ done: item.done }" class="entry-row-title truncate">{{ item.title }}</span>
+        <span :class="{ 'is-done': item.done }" class="entry-row-title truncate">{{ item.title }}</span>
         <span v-if="item.plan_kind" class="plan-badge">{{ t('planner.badge') }}</span>
         <span v-else-if="item.parent_id != null" class="plan-badge">{{ t('planner.badge.planned') }}</span>
       </div>

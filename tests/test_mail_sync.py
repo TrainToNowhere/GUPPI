@@ -763,6 +763,48 @@ def test_one_poison_mail_does_not_abort_the_import(monkeypatch):
         assert far.due_at is None
 
 
+@pytest.mark.parametrize("error", [KeyError("x"), TypeError("x"), AttributeError("x"), OSError("x")])
+def test_a_programming_error_leaves_the_mail_on_the_server(monkeypatch, caplog, error):
+    configure()
+    broken = mail_sync.FetchedMail("1", wire_body())
+    monkeypatch.setattr(mail_sync, "imap_fetch", lambda c, since, limit=300: [broken])
+    deleted: list[str] = []
+    monkeypatch.setattr(mail_sync, "imap_delete", lambda c, uids: deleted.extend(uids))
+
+    def explode(entry, imported_at):
+        raise error
+
+    monkeypatch.setattr(mail_sync, "_import_entry", explode)
+
+    with caplog.at_level("ERROR", logger=mail_sync.log.name):
+        assert mail_sync.pull_new() == 0
+
+    assert deleted == []  # a bug in this app must not destroy the user's mail
+    assert any(record.levelname == "ERROR" for record in caplog.records)
+
+
+def test_the_scan_goes_on_after_an_unexpected_error(monkeypatch):
+    configure()
+    first = mail_sync.FetchedMail("1", wire_body())
+    second = mail_sync.FetchedMail("2", wire_body())
+    monkeypatch.setattr(mail_sync, "imap_fetch", lambda c, since, limit=300: [first, second])
+    deleted: list[str] = []
+    monkeypatch.setattr(mail_sync, "imap_delete", lambda c, uids: deleted.extend(uids))
+    real = mail_sync._import_entry
+    calls = []
+
+    def flaky(entry, imported_at):
+        calls.append(1)
+        if len(calls) == 1:
+            raise KeyError("bug")
+        return real(entry, imported_at)
+
+    monkeypatch.setattr(mail_sync, "_import_entry", flaky)
+
+    assert mail_sync.pull_new() == 1
+    assert deleted == ["2"]
+
+
 def test_out_of_range_moments_are_ignored_not_raised():
     assert mail_sync._optional_datetime(1e30) is None
     assert mail_sync._optional_datetime(float("inf")) is None
@@ -851,3 +893,40 @@ def test_a_plan_made_by_a_turn_is_not_in_its_payload():
 
     titles = [item["title"] for capture in outgoing.captures for item in capture.get("items", [])]
     assert "KW 1" not in titles and "Angebot" in titles
+
+
+@pytest.mark.parametrize(
+    ("lang", "count", "text"),
+    [
+        ("de", 1, "1 Eintrag ans Postfach gesendet"),
+        ("de", 4, "4 Einträge ans Postfach gesendet"),
+        ("en", 1, "1 entry sent to the mailbox"),
+        ("en", 4, "4 entries sent to the mailbox"),
+    ],
+)
+def test_sent_notice_is_translated_with_singular_and_plural(lang, count, text):
+    from guppi import i18n
+
+    previous = i18n.get_language()
+    i18n.set_language(lang)
+    try:
+        assert mail_sync.sent_notice(count) == text
+    finally:
+        i18n.set_language(previous)
+
+
+@pytest.mark.parametrize(
+    ("lang", "text"),
+    [("de", "Eine andere GUPPI-Instanz verarbeitet die Queue. Erfasstes wird gespeichert und dort verarbeitet."),
+     ("en", "Another GUPPI instance is processing the queue. Captures are saved and will be processed there.")],
+)
+def test_other_instance_notice_is_translated(lang, text):
+    from guppi import i18n
+    from guppi.web import runtime
+
+    previous = i18n.get_language()
+    i18n.set_language(lang)
+    try:
+        assert runtime.other_instance_notice() == text
+    finally:
+        i18n.set_language(previous)

@@ -365,14 +365,15 @@ def _apply(events: list[dict], now: datetime, report: Report) -> None:
             if restored:
                 # Archived by an earlier pull, back in the calendar.
                 existing.archived_at = existing.sync_archived_at = None
-                report.updated += 1
-            if _changed(existing, event):
+            changed = _changed(existing, event)
+            if changed:
                 existing.title = event["title"]
                 existing.notes = event["notes"]
                 existing.due_at = event["due_at"]
                 existing.end_at = event["end_at"]
                 existing.all_day = event["all_day"]
-                report.updated += 1
+            if changed or restored:
+                report.updated += 1  # once, whether restored, changed or both
 
         # Gone from the feed, and inside the window that was pulled: archive.
         # Outside it nothing was asked, so nothing is concluded.

@@ -176,7 +176,7 @@
     color: var(--ui-text);
 }
 
-.settings-nav-item.active {
+.settings-nav-item.is-active {
     background: var(--ui-accent);
     color: var(--ui-on-accent);
 }

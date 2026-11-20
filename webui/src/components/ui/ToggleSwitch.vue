@@ -15,7 +15,7 @@ function toggle() {
 </script>
 
 <template>
-  <button :aria-checked="modelValue" :aria-label="label || undefined" :class="{ on: modelValue }"
+  <button :aria-checked="modelValue" :aria-label="label || undefined" :class="{ 'is-on': modelValue }"
           :disabled="disabled" class="toggle-switch" role="switch" type="button" @click="toggle">
     <span class="toggle-track"><span class="toggle-knob"></span></span>
     <span class="toggle-text">{{ modelValue ? t('toggle.on') : t('toggle.off') }}</span>

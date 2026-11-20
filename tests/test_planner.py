@@ -312,7 +312,8 @@ def test_appointments_of_the_period_with_series_expanded():
     assert [r["start_at"] for r in rows] == sorted(r["start_at"] for r in rows)
     zahnarzt = next(r for r in rows if r["title"] == "Zahnarzt")
     assert zahnarzt == {"id": inside.id, "title": "Zahnarzt", "start_at": D + timedelta(days=1),
-                        "end_at": D + timedelta(days=1, hours=1), "all_day": False}
+                        "end_at": D + timedelta(days=1, hours=1), "all_day": False,
+                        "external_source": None}
 
 
 def test_a_skipped_occurrence_is_left_out():

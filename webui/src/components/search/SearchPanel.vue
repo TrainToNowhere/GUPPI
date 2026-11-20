@@ -4,6 +4,7 @@ import {store, t} from '../../store'
 import {openEditor} from '../../editor'
 import {api} from '../../api'
 import {SEARCH_DELAY_MS} from '../../timing'
+import {typeClass} from '../../nav'
 import {appointmentSpan, itemMeta} from '../../format'
 import {hasTextSelection, isLinkClick} from '../../dom'
 import {ICON_SIZE} from '../../icons'
@@ -92,7 +93,7 @@ onUnmounted(() => clearTimeout(timer))
     <div class="search-toolbar">
       <div :aria-label="t('search.filter.label')" class="segmented search-filters" role="group">
         <button v-for="entry in filters" :key="entry.key" :aria-label="t(entry.label)"
-                :aria-pressed="filter === entry.key" :class="{ active: filter === entry.key }"
+                :aria-pressed="filter === entry.key" :class="{ 'is-active': filter === entry.key }"
                 :data-tip="t(entry.label)" class="segment tip" type="button" @click="filter = entry.key">
           <Icon :name="entry.icon" :size="ICON_SIZE.control"/>
         </button>
@@ -108,7 +109,7 @@ onUnmounted(() => clearTimeout(timer))
       </label>
       <span class="count-badge">{{ t('search.results', {n: total}) }}</span>
     </div>
-    <div class="search-results">
+    <div class="search-rows">
       <EmptyState v-if="!query.trim()" class="search-empty">{{ t('search.hint') }}</EmptyState>
       <EmptyState v-else-if="loading" class="search-empty">{{ t('search.loading') }}</EmptyState>
       <EmptyState v-else-if="!results.length" class="search-empty">{{ t('list.empty.search', {query}) }}</EmptyState>
@@ -118,10 +119,10 @@ onUnmounted(() => clearTimeout(timer))
              same spacing, the same type dot. -->
         <div v-for="item in group.items" :key="item.id" class="search-row"
              @click="choose(item, $event)">
-          <span :class="`type-${item.type}`" class="type-dot search-type-dot"></span>
+          <span :class="`type--${typeClass(item.type)}`" class="type-dot search-type-dot"></span>
           <div class="search-row-body">
             <div class="search-row-head">
-              <span :class="{ done: item.done }" class="search-row-title truncate">{{ item.title }}</span>
+              <span :class="{ 'is-done': item.done }" class="search-row-title truncate">{{ item.title }}</span>
             </div>
             <div v-if="resultMeta(item)" class="search-row-meta">
               <span class="search-row-meta-item truncate">{{ resultMeta(item) }}</span>

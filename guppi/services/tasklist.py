@@ -222,7 +222,7 @@ def _prompt_line(index: int, item: Item) -> str:
         parts.append(f"category {item.category}")
     if item.tags:
         parts.append("tags " + ", ".join(item.tags))
-    line = f"{index}. **{item.title}** — " + " · ".join(parts)
+    line = f"{index}. **{prompts.external_title(item, item.title)}** — " + " · ".join(parts)
     notes = " ".join((item.notes or "").split())
     if notes:
         line += f"\n   {t('tasks.prompt.notes')}: {prompts.external_notes(item, _shorten(notes))}"

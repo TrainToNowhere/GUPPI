@@ -86,10 +86,11 @@ watch(open, (value) => {
 </script>
 
 <template>
-  <span :class="{ open, up }" class="dropdown date-select" @keydown="open && onKeydown($event)">
+  <span :class="{ 'is-open': open, 'dropdown--up': up }" class="dropdown date-select"
+        @keydown="open && onKeydown($event)">
     <button :aria-expanded="open" :aria-label="ariaLabel || t('item.date')" aria-haspopup="dialog"
             class="field-btn" type="button" @click="toggle">
-      <span :class="{ placeholder: !selected }" class="field-btn-label truncate">{{ label }}</span>
+      <span :class="{ 'is-placeholder': !selected }" class="field-btn-label truncate">{{ label }}</span>
       <span class="field-btn-icon"><Icon :size="ICON_SIZE.control" name="calendar"/></span>
     </button>
 
@@ -110,13 +111,15 @@ watch(open, (value) => {
         <div class="date-panel-grid">
           <span v-for="weekday in weekdays" :key="weekday" class="date-weekday">{{ weekday }}</span>
           <button v-for="day in days" :key="day.toISOString()"
-                  :class="{ outside: day.getMonth() !== view.getMonth(), today: sameDay(day, new Date()), selected: sameDay(day, selected) }"
+                  :class="{ 'is-outside': day.getMonth() !== view.getMonth(), 'is-today': sameDay(day, new Date()), 'is-selected': sameDay(day, selected) }"
                   class="date-day" type="button" @click="pick(day)">{{ day.getDate() }}
           </button>
         </div>
         <div class="picker-foot">
-          <button class="btn ghost small" type="button" @click="pick(new Date())">{{ t('item.date.today') }}</button>
-          <button v-if="clearable && modelValue" class="btn ghost small" type="button" @click="clear">
+          <button class="btn btn--ghost btn--small" type="button" @click="pick(new Date())">{{
+              t('item.date.today')
+            }}</button>
+          <button v-if="clearable && modelValue" class="btn btn--ghost btn--small" type="button" @click="clear">
             {{ t('picker.remove') }}
           </button>
         </div>

@@ -60,15 +60,15 @@ watch(open, async (value) => {
   query.value = ''
   await nextTick()
   searchEl.value?.focus()
-  listEl.value?.querySelector('.active')?.scrollIntoView({block: 'center'})
+  listEl.value?.querySelector('.is-active')?.scrollIntoView({block: 'center'})
 })
 </script>
 
 <template>
-  <span :class="{ open }" class="dropdown time-select" @keydown="open && onKeydown($event)">
+  <span :class="{ 'is-open': open }" class="dropdown time-select" @keydown="open && onKeydown($event)">
     <button :aria-expanded="open" :aria-label="ariaLabel || t('item.time')" aria-haspopup="dialog"
             class="field-btn" type="button" @click="open = !open">
-      <span :class="{ placeholder: !modelValue }" class="field-btn-label truncate">{{ label }}</span>
+      <span :class="{ 'is-placeholder': !modelValue }" class="field-btn-label truncate">{{ label }}</span>
       <span class="field-btn-icon"><Icon :size="ICON_SIZE.control" name="clock"/></span>
     </button>
 
@@ -81,7 +81,7 @@ watch(open, async (value) => {
                   @click="setValue(typed)">
             <span class="picker-option-label truncate">{{ t('picker.time.apply', {time: typed}) }}</span>
           </button>
-          <button v-for="slot in visible" :key="slot" :class="{ active: slot === modelValue }"
+          <button v-for="slot in visible" :key="slot" :class="{ 'is-active': slot === modelValue }"
                   class="picker-option" type="button" @click="setValue(slot)">
             <span class="picker-option-label truncate">{{ slot }}</span>
             <Icon v-if="slot === modelValue" :size="ICON_SIZE.row" class="picker-check" name="check"/>
@@ -89,7 +89,9 @@ watch(open, async (value) => {
           <div v-if="!visible.length && !typed" class="picker-empty">{{ t('picker.empty') }}</div>
         </div>
         <div v-if="modelValue" class="picker-foot">
-          <button class="btn ghost small" type="button" @click="setValue('')">{{ t('picker.remove') }}</button>
+          <button class="btn btn--ghost btn--small" type="button" @click="setValue('')">{{
+              t('picker.remove')
+            }}</button>
         </div>
       </div>
     </template>

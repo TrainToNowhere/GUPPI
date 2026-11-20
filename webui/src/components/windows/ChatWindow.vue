@@ -44,7 +44,7 @@ function onDrop(event) {
     <template #header>
       <div :aria-label="t('chat.mode')" class="segmented" role="group">
         <button v-for="mode in modes" :key="mode.value" :aria-label="t(`chat.mode.${mode.value}`)"
-                :aria-pressed="store.chatMode === mode.value" :class="{ active: store.chatMode === mode.value }"
+                :aria-pressed="store.chatMode === mode.value" :class="{ 'is-active': store.chatMode === mode.value }"
                 :data-tip="t(`chat.mode.${mode.value}`)" class="segment tip" type="button"
                 @click="store.chatMode = mode.value">
           <Icon :name="mode.icon" :size="ICON_SIZE.control"/>

@@ -30,7 +30,7 @@
     cursor: default;
 }
 
-.dropdown.open .field-btn,
+.dropdown.is-open .field-btn,
 .field-btn:focus-visible {
     border-bottom-color: var(--ui-accent);
     outline: none;
@@ -46,7 +46,7 @@
     min-width: 0;
 }
 
-.field-btn-label.placeholder {
+.field-btn-label.is-placeholder {
     color: var(--ui-faint);
 }
 
@@ -61,7 +61,7 @@
     transition: transform var(--dur-slow) var(--ease);
 }
 
-.dropdown.open .field-btn-caret {
+.dropdown.is-open .field-btn-caret {
     transform: rotate(180deg);
 }
 
@@ -90,7 +90,7 @@
     box-shadow: var(--shadow-float);
 }
 
-.dropdown.up .picker-panel {
+.dropdown--up .picker-panel {
     top: auto;
     bottom: calc(100% + var(--sp-1));
 }
@@ -141,7 +141,7 @@
     background: var(--ui-hover);
 }
 
-.picker-option.active, .picker-option.highlight {
+.picker-option.is-active, .picker-option.is-highlight {
     background: var(--ui-focus);
 }
 
@@ -236,15 +236,15 @@
     background: var(--ui-hover);
 }
 
-.date-day.outside {
+.date-day.is-outside {
     color: var(--ui-faint);
 }
 
-.date-day.today {
+.date-day.is-today {
     border-color: var(--ui-accent);
 }
 
-.date-day.selected {
+.date-day.is-selected {
     background: var(--ui-accent);
     color: var(--ui-on-accent);
 }
@@ -293,12 +293,12 @@
     transition: transform var(--dur-mid) var(--ease), background-color var(--dur-mid) var(--ease);
 }
 
-.toggle-switch.on .toggle-track {
+.toggle-switch.is-on .toggle-track {
     background: var(--ui-accent);
     box-shadow: none;
 }
 
-.toggle-switch.on .toggle-knob {
+.toggle-switch.is-on .toggle-knob {
     background: var(--ui-on-accent);
     transform: translateX(1rem);
 }

@@ -236,7 +236,7 @@ async function convert() {
 </script>
 
 <template>
-  <div :class="{ 'has-hint': occurrence, 'entry-detail--dialog': dialog }" class="entry-detail">
+  <div :class="{ 'entry-detail--dialog': dialog }" class="entry-detail">
     <button v-if="!occurrence && !dialog && status !== 'archived'" :aria-label="t('item.archive')"
             :data-tip="t('item.archive')" :disabled="archiving || saving"
             class="tip tip--right icon-btn icon-btn--toolbar entry-detail-archive" type="button" @click="archive">
@@ -248,7 +248,7 @@ async function convert() {
     <textarea
         ref="titleField"
         v-model="form.title"
-        :class="{ done: item.done }"
+        :class="{ 'is-done': item.done }"
         :placeholder="t('item.title')"
         class="entry-detail-title"
         rows="1"
@@ -318,16 +318,16 @@ async function convert() {
     </div>
 
     <div v-if="editing && !dialog" class="modal-actions entry-detail-actions-row">
-      <button :disabled="saving || archiving" class="btn outlined" type="button" @click="cancel">
+      <button :disabled="saving || archiving" class="btn btn--outlined" type="button" @click="cancel">
         {{ t('action.cancel') }}
       </button>
-      <button :disabled="saving || archiving" class="btn primary" type="button" @click="save">
+      <button :disabled="saving || archiving" class="btn btn--primary" type="button" @click="save">
         <span v-if="saving" class="spinner"></span>
         {{ t('action.save') }}
       </button>
     </div>
     <div v-if="isIdea" class="entry-detail-foot">
-      <button :disabled="converting" class="btn outlined" type="button" @click="convert">
+      <button :disabled="converting" class="btn btn--outlined" type="button" @click="convert">
         <Icon :size="ICON_SIZE.button" name="tasks"/>
         {{ t('ideas.to_task') }}
       </button>

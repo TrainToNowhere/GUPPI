@@ -43,7 +43,10 @@ function clear() {
 const menuOpen = ref(false)
 
 function onKey(event) {
-  if (event.key === 'Escape') menuOpen.value = false
+  if (event.key !== 'Escape' || !menuOpen.value) return
+  // The key is spent on the menu: it must not also close the open entry.
+  event.preventDefault()
+  menuOpen.value = false
 }
 
 watch(menuOpen, (open) => {
@@ -80,7 +83,7 @@ function pick(next) {
     </div>
     <div class="entries-bar">
       <div class="entries-types">
-        <button :aria-expanded="menuOpen" :aria-label="t('entries.type.choose')" :class="{ open: menuOpen }"
+        <button :aria-expanded="menuOpen" :aria-label="t('entries.type.choose')" :class="{ 'is-open': menuOpen }"
                 class="entries-type-btn" type="button" @click="menuOpen = !menuOpen">
           <Icon :name="navIcon(key)" :size="ICON_SIZE.control"/>
           <span class="entries-type-name">{{ label(key) }}</span>
@@ -89,7 +92,8 @@ function pick(next) {
         <template v-if="menuOpen">
           <div class="entries-menu-backdrop" @click="menuOpen = false"></div>
           <div class="entries-menu" role="menu">
-            <button v-for="entry in TYPES" :key="entry" :aria-checked="entry === key" :class="{ active: entry === key }"
+            <button v-for="entry in TYPES" :key="entry" :aria-checked="entry === key"
+                    :class="{ 'is-active': entry === key }"
                     class="entries-menu-item" role="menuitemradio" type="button" @click="pick(entry)">
               <Icon :name="navIcon(entry)" :size="ICON_SIZE.control"/>
               <span class="entries-menu-label">{{ label(entry) }}</span>
@@ -101,7 +105,7 @@ function pick(next) {
       </div>
       <div class="entries-segments" role="group">
         <button v-for="status in STATUSES" :key="status" :aria-pressed="store.entryStatus === status"
-                :class="{ active: store.entryStatus === status }" class="entries-segment" type="button"
+                :class="{ 'is-active': store.entryStatus === status }" class="entries-segment" type="button"
                 @click="store.entryStatus = status">{{ t(`entries.status.${status}`) }}
         </button>
       </div>

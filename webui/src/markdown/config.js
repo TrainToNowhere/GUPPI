@@ -140,6 +140,8 @@ export function configureMarkdown(md, options = {}) {
     md.renderer.rules.image = (tokens, index, opts, env, self) => {
         tokens[index].attrSet('class', 'md-image')
         tokens[index].attrSet('loading', 'lazy')
+        // Remote images must not tell their host which page (or note) asked.
+        tokens[index].attrSet('referrerpolicy', 'no-referrer')
         return image(tokens, index, opts, env, self)
     }
 

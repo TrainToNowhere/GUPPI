@@ -136,7 +136,7 @@ const hasSteps = computed(() => entries.value.length > 0 || suggestions.value.le
 </script>
 
 <template>
-  <section :class="{ 'drop-target': dropping, closed: !expanded }" :data-plan-id="plan.id" :style="cardStyle"
+  <section :class="{ 'is-drop-target': dropping }" :data-plan-id="plan.id" :style="cardStyle"
            class="plan-card" @dragleave="dragLeave" @dragover="dragOver" @drop="drop">
     <!-- Weekend shading, day lines and today run behind the rows of the card. -->
     <div aria-hidden="true" class="gt-underlay">
@@ -148,7 +148,7 @@ const hasSteps = computed(() => entries.value.length > 0 || suggestions.value.le
     <span v-if="todayX !== null" :style="{ '--x': todayX }" class="gt-today"></span>
 
     <!-- The plan's own row. -->
-    <div :class="{ open: expanded, editing }" class="gt-row gt-row--plan" @click="emit('toggle')">
+    <div :class="{ 'is-open': expanded }" class="gt-row gt-row--plan" @click="emit('toggle')">
       <div class="gt-left">
         <button :aria-expanded="expanded" :aria-label="expanded ? t('planner.collapse') : t('planner.expand')"
                 class="gt-chevron" type="button" @click.stop="emit('toggle')">
@@ -169,7 +169,7 @@ const hasSteps = computed(() => entries.value.length > 0 || suggestions.value.le
           <span v-if="aiBusy" class="spinner"></span>
           <Icon v-else :size="ICON_SIZE.row" name="ai"/>
         </button>
-        <button :aria-label="t('planner.edit')" :class="{ active: editing }" :data-tip="t('planner.edit')"
+        <button :aria-label="t('planner.edit')" :class="{ 'is-active': editing }" :data-tip="t('planner.edit')"
                 class="gt-btn tip" type="button" @click.stop="emit('edit')">
           <Icon :size="ICON_SIZE.row" name="edit"/>
         </button>

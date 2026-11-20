@@ -721,6 +721,11 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
     )
 
 
+def sent_notice(count: int) -> str:
+    """The short in-app notice after `count` entries went to the mailbox."""
+    return t("mail.sent.one") if count == 1 else t("mail.sent.other", n=count)
+
+
 def push_pending(limit: int = 50, force: bool = False) -> int:
     """Send what was collected — in one mail.
 
@@ -778,9 +783,12 @@ def push_pending(limit: int = 50, force: bool = False) -> int:
 # --- inbox ------------------------------------------------------------------
 
 
-# What a mail with unstorable content raises. Database errors are not in the
-# list: a locked file is no reason to throw a mail away.
-POISON_MAIL = (ValueError, OverflowError, OSError, KeyError, TypeError, AttributeError)
+# What parsing a mail's data raises for content this app cannot store (a moment
+# out of range, a value that is no number). Only these delete the mail: a
+# KeyError, TypeError or AttributeError is a bug in this code, and a locked
+# database file is no reason to throw a mail away either. Those stay on the
+# server and are logged as errors. Parsers signal bad data with ValueError.
+POISON_MAIL = (ValueError, OverflowError)
 
 
 def pull_new(limit: int = 300) -> int:
@@ -842,6 +850,8 @@ def pull_new(limit: int = 300) -> int:
             log.warning("sync mail %s skipped: %s", uid or "?", error, exc_info=True)
             if uid:
                 imported_uids.append(uid)
+        except Exception:  # noqa: BLE001 — a bug must neither delete the mail nor abort the scan
+            log.error("sync mail %s could not be imported and stays on the server", uid or "?", exc_info=True)
 
     if imported_uids:
         # A failed delete leaves the mail for the next scan, where deduplication

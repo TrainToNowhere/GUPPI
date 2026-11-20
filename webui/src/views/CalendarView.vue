@@ -6,6 +6,7 @@ import {openEditor} from '../editor'
 import {api} from '../api'
 import {appointmentTimeParts, locale, weekdayShort} from '../format'
 import {hasTextSelection, isLinkClick} from '../dom'
+import {CLOCK_TICK_MS} from '../timing'
 import {addDays, daysBetween, startOfDay, toIsoLocal} from '../dates'
 import {coveredDays} from '../gantt'
 import {ICON_SIZE} from '../icons'
@@ -188,7 +189,14 @@ onMounted(() => {
   observer.observe(root.value)
   load()
 })
-onBeforeUnmount(() => observer?.disconnect())
+// Midnight passes while the page stays open: "today" follows the clock.
+const clock = setInterval(() => {
+  todayStart.value = startOfDay(new Date())
+}, CLOCK_TICK_MS)
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  clearInterval(clock)
+})
 // The backend can change on its own — reload when it says so.
 watch(() => store.dataTick, () => {
   todayStart.value = startOfDay(new Date())
@@ -210,7 +218,7 @@ watch(() => `${first.value.getTime()}:${length.value}`, load)
               class="icon-btn icon-btn--toolbar tip" type="button" @click="shift(1)">
         <Icon :size="ICON_SIZE.toolbar" name="chevronRight"/>
       </button>
-      <button class="btn outlined" type="button" @click="goToday">{{ t('month.this') }}</button>
+      <button class="btn btn--outlined" type="button" @click="goToday">{{ t('month.this') }}</button>
     </div>
     <div class="cal-scroll">
       <div class="cal-days">
@@ -223,7 +231,7 @@ watch(() => `${first.value.getTime()}:${length.value}`, load)
           </div>
           <div class="cal-events">
             <div v-for="item in day.events" :key="item.occurrence_id || `${item.id}:${item.due_at}`"
-                 :class="{focused: store.focusItemId === item.id}" :data-item-id="item.id" class="cal-event"
+                 :class="{'is-focused': store.focusItemId === item.id}" :data-item-id="item.id" class="cal-event"
                  @click="edit(item, $event)">
               <span class="cal-time">
                 <span class="cal-time-start">{{ appointmentTimeParts(item).start }}</span>

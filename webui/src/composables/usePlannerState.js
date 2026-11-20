@@ -1,6 +1,6 @@
 import {computed, ref} from 'vue'
-import {readStored, writeStored} from '../storage'
-import {VIEW_NAMES, viewRange} from '../gantt'
+import {readStored, writeStored} from '../storage.js'
+import {VIEW_NAMES, viewRange} from '../gantt.js'
 
 const VIEW_STORAGE = 'guppi.planner.view'
 const OPEN_STORAGE = 'guppi.plan.open.'

@@ -521,6 +521,8 @@ def _ics_status(values: dict) -> str:
 def _atlassian_status(values: dict) -> str:
     if not all((values.get(key) or "").strip() for key in ("atlassian_url", "atlassian_email", "atlassian_token")):
         return t("settings.atlassian.nothing")
+    if not values["atlassian_url"].strip().lower().startswith("https://"):
+        return t("settings.atlassian.insecure")
     error = (values.get("atlassian_last_error") or "").strip()
     if error:
         return t("settings.atlassian.failed", error=error)
@@ -546,6 +548,13 @@ def _mail_status(values: dict) -> str:
     if not raw:
         return t("settings.mail.never")
     return t("settings.mail.last", when=raw[:16].replace("T", " "))
+
+
+def clear(key: str) -> None:
+    """Remove a stored secret — the one thing an empty value in `save` cannot do."""
+    if key not in SECRET_KEYS:
+        raise ValueError("only a stored secret can be cleared")
+    settings_service.set(key, "")
 
 
 def save(key: str, value: str) -> None:

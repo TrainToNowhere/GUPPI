@@ -180,6 +180,8 @@ export function useChatRecorder({mode, load, refreshTurns, isUnmounted}) {
                 return
             }
             const mimeType = recordingMimeType()
+            // The mode counts as of the start: it may be switched while recording.
+            const recordMode = store.chatMode
             const recorder = new MediaRecorder(stream, mimeType ? {mimeType} : undefined)
             recordChunks = []
             screenNotes = []
@@ -206,7 +208,6 @@ export function useChatRecorder({mode, load, refreshTurns, isUnmounted}) {
                 // The server writes the capture before the first word is decoded. Poll
                 // while the upload/transcription is running so the bubble appears at
                 // once instead of after the whole meeting has been heard.
-                const recordMode = store.chatMode
                 const waiting = setInterval(() => refreshTurns().catch(() => {
                 }), 400)
                 try {

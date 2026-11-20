@@ -67,11 +67,11 @@ function copyText() {
 </script>
 
 <template>
-  <div :class="{ failed: capture.status === 'FAILED' }" class="turn">
-    <div :class="{ draft: summary.meeting, 'bubble-openable': entryId }" class="bubble" @click="onBubbleClick">
+  <div :class="{ 'is-failed': capture.status === 'FAILED' }" class="turn">
+    <div :class="{ 'bubble--draft': summary.meeting, 'is-openable': entryId }" class="bubble" @click="onBubbleClick">
       <template v-if="capture.status === 'FAILED'">
         <div class="bubble-error">{{ t('chat.failed', {error: capture.error_message || '?'}) }}</div>
-        <button v-if="capture.raw_text.trim()" class="btn ghost" @click="emit('retry', capture.id)">
+        <button v-if="capture.raw_text.trim()" class="btn btn--ghost" @click="emit('retry', capture.id)">
           <Icon :size="ICON_SIZE.button" name="refresh"/>
           {{ t('chat.retry') }}
         </button>
@@ -80,7 +80,7 @@ function copyText() {
         <div class="bubble-status"><span class="spinner"></span><span class="muted">{{
             capture.status === 'TRANSCRIBING' ? (capture.mode === 'MEETING' ? t('meeting.transcribing') : t('voice.transcribing')) : t('chat.processing')
           }}</span></div>
-        <div class="streaming">{{ store.liveText }}</div>
+        <div class="is-streaming">{{ store.liveText }}</div>
       </template>
       <template v-else-if="summary.meeting && message">
         <div class="kicker">{{ summary.meeting_auto_saved ? t('meeting.saved') : t('meeting.draft') }}</div>
@@ -117,7 +117,7 @@ function copyText() {
             </div>
           </div>
           <div v-else class="muted">{{ t('tasks.empty') }}</div>
-          <button v-if="summary.tasks.prompt" class="btn ghost" @click="emit('prompt', summary.tasks.prompt)">
+          <button v-if="summary.tasks.prompt" class="btn btn--ghost" @click="emit('prompt', summary.tasks.prompt)">
             <Icon :size="ICON_SIZE.button" name="copy"/>
             {{ t('tasks.prompt') }}
           </button>
@@ -165,7 +165,7 @@ function copyText() {
         <div v-if="uncategorizedText" class="chat-uncategorized">{{ uncategorizedText }}</div>
       </template>
       <div class="bubble-footer">
-        <button v-if="canUndo" class="btn ghost small bubble-undo" @click="emit('undo', message.id)">
+        <button v-if="canUndo" class="btn btn--ghost btn--small bubble-undo" @click="emit('undo', message.id)">
           <Icon :size="ICON_SIZE.button" name="undo"/>
           {{ t('action.undo') }}
         </button>

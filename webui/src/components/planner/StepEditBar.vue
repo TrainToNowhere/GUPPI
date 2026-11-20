@@ -53,8 +53,8 @@ function parseDuration(text) {
                    type="number" @commit="emit('duration', $event)"/>
     </label>
     <template #actions>
-      <button class="btn outlined" type="button" @click="emit('detach')">{{ t('planner.detach') }}</button>
-      <button class="btn outlined" type="button" @click="emit('open')">{{ t('action.open') }}</button>
+      <button class="btn btn--outlined" type="button" @click="emit('detach')">{{ t('planner.detach') }}</button>
+      <button class="btn btn--outlined" type="button" @click="emit('open')">{{ t('action.open') }}</button>
     </template>
   </EditBar>
 </template>

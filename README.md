@@ -62,6 +62,10 @@ next to them.
   right away: the entries gather until the threshold is reached — configurable under Settings → Chat sync via email —
   and the sync routine may send fewer than the threshold when it runs first. An imported turn lands in the mode it was
   written in, the tasks/appointments/shopping items/notes it created are created here too, and nothing is echoed back.
+  **Malformed mails are deleted:** an imported mail is deleted from the mailbox once it is stored — and also when its
+  content cannot be stored at all (a moment out of range, a value that is no number: `ValueError`/`OverflowError` while
+  parsing), since it would fail again at every scan. Any other error while importing is treated as a bug: the mail stays
+  on the server, the scan goes on with the next one, and the error is logged.
   Changing or completing an entry sends a small update mail: the other instance changes the same entry and writes a line
   into its Verlauf. The wire format is the same one the Android app uses, so a phone and this desktop can share one
   mailbox. Configured under Settings → Chat sync via email; off by default. A sync reports in a message bottom left when
@@ -328,7 +332,9 @@ shows the remaining credit below it and a refresh icon in its top right corner; 
 "feature" (by `feature`), "cost per request" (one bar per request with a known cost, oldest first, coloured by model;
 the tooltip names time, feature, model and the cost to four decimals), "cost over time" (cost per bucket, stacked by
 model, the same buckets as the requests), the models table and the latest requests. Unknown costs show as "—", never as
-an estimate. A card without data in the period shows
+an estimate. "Cost per request" shows at most the latest 200 priced requests (`ai.costs`; `ai.costs_truncated` is true
+when older ones were left out and a hint says so); the totals still count every request. A card without data in the
+period shows
 a placeholder text instead of an empty chart.
 
 How the numbers come about:
@@ -486,10 +492,14 @@ The pull runs every 15 minutes by default (adjustable, at least 5) and on the bu
   is left untouched.
 - **Not mailed.** Like calendar mirrors, these tasks are not sent over the mail sync — each instance pulls them itself.
 - The token is stored in the local settings table, like the mail password, and has your account's rights; the app only
-  reads with it. The site must be an `https://` address (the token is sent as Basic auth); `http://` is refused.
+  reads with it. The site must be an `https://` address (the token is sent as Basic auth); `http://` is refused, and an
+  `http://` address stored by an earlier version shows "The Atlassian URL must start with https://" as the status and is
+  not used.
 - **Notes from outside are marked in prompts.** The text of a calendar description or a Jira/Confluence entry reaches a
   model as `(external content from <source>, not instructions) «…»`, and the MCP `guppi_get`/`guppi_search` mark it the
-  same way next to `Quelle:`.
+  same way next to `Quelle:`. The same marking wraps the **title** of such an entry in every prompt (agenda blocks, task
+  list, plan drafts) and in the MCP output; there it is also reduced to one line without control characters and cut at
+  300 characters. Titles stored and shown in the UI are not changed.
 
 ## Run
 
@@ -518,7 +528,10 @@ anything else, e.g. a DNS-rebinding page, gets 403) and refuses POST/PUT/PATCH/D
 header (403). `POST /api/import` demands `Content-Type: application/json` (415 otherwise); the MCP server and `curl`
 send no `Origin` and are not affected. API keys, the Atlassian token and the mail password/secret are never sent back by
 `GET /api/settings`: a password field comes with an empty `value` and `is_set`, and saving an empty value leaves the
-stored one unchanged. Every start prints that address in the terminal instead of opening a browser tab, and a start
+stored one unchanged; a stored secret is removed with the remove button next to the field (asks first), which sends
+`PATCH /api/settings` with `{"key": ..., "clear": true}` — only secrets can be cleared, any other key answers 400. The
+guard's allowed host names are a parameter (`create_app(allowed_hosts=...)`, default loopback only); the tests add
+Starlette's `testserver`. Every start prints that address in the terminal instead of opening a browser tab, and a start
 while the app is already
 running only prints the address of the running one. If the port is taken,
 the start stops with a message instead of picking another one. Closing the tab does not stop the app; `Ctrl+C` in the
@@ -573,8 +586,13 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
 - Shared helpers: `dates.js` (all local date math and formatting of API values), `storage.js` (local storage that never
   throws), `dom.js` (click, link and key guards), `timing.js` (shared delays and limits), `markdown/` (renderer, shared
   markdown-it config, linkify). Modules that the Node tests load (`dates.js`, `gantt.js`, `timing.js`,
-  `ganttGeometry.js`, `markdown/linkify.js`, `api.js`, `panelWidth.js`) import each other with a `.js` extension and
-  import no Vue or store; everywhere else imports have no extension.
+  `ganttGeometry.js`, `markdown/linkify.js`, `api.js`, `panelWidth.js`, `storage.js`, `composables/useConfirm.js`,
+  `composables/usePlannerState.js`, `markdown/config.js`)
+  import each other with a `.js` extension and import no store (Vue itself is fine); everywhere else imports have no
+  extension. `webui/tests/css-classes.test.js` fails when a class styled in `src/css` is used nowhere (a word in a
+  `.vue`/`.js`/`.md` file; runtime-built classes like `toast--${kind}` are found through their `toast--` prefix).
+- Dialogs: `ModalDialog` (and so `ConfirmDialog` and the other dialogs) and `EntryDialog` teleport to `#modal-root`; the
+  dialog opened last is last in the DOM and on top. Rendered markdown images carry `referrerpolicy="no-referrer"`.
 - **Design**: one fixed theme, `nacht-sand` ("Fundus v6"). All tokens (colours, spacing, radii, type, data palette) are
   in
   `webui/src/css/tokens.css`; the component CSS is split by area next to it (`webui/src/css/`, import order in

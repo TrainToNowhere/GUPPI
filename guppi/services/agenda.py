@@ -13,7 +13,7 @@ from sqlalchemy import String, cast, or_, select
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemEvent, ItemType, Priority
-from guppi.llm.prompts import external_notes, format_date
+from guppi.llm.prompts import external_notes, external_title, format_date
 from guppi.services import recurrence
 
 BACKLOG_MIN_AGE_DAYS = 3
@@ -292,7 +292,7 @@ def format_items(
     omitted = 0
     lines = []
     for item in items:
-        parts = [f"- [{item.type.value}] {item.title}"]
+        parts = [f"- [{item.type.value}] {external_title(item, item.title)}"]
         if item.due_at is not None:
             time_part = f" {item.due_at.strftime('%H:%M')}" if item.due_at.strftime("%H:%M") != "00:00" else ""
             parts.append(f"due {format_date(item.due_at)}{time_part}")

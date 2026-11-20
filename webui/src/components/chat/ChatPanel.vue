@@ -312,8 +312,11 @@ onUnmounted(() => {
       <div class="muted">{{ t('tasks.prompt.hint') }}</div>
       <textarea class="prompt-text">{{ promptText }}</textarea>
       <template #actions>
-        <button class="btn outlined btn--dialog" type="button" @click="promptText = ''">{{ t('action.close') }}</button>
-        <button class="btn primary btn--dialog" type="button" @click="copy(promptText); promptText = ''">{{
+        <button class="btn btn--outlined btn--dialog" type="button" @click="promptText = ''">{{
+            t('action.close')
+          }}
+        </button>
+        <button class="btn btn--primary btn--dialog" type="button" @click="copy(promptText); promptText = ''">{{
           t('action.copy') }}
         </button>
       </template>

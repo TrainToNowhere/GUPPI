@@ -29,7 +29,7 @@
 }
 
 /* The page fills the height only while it shows three rows. */
-.content-scroll.fill-scroll {
+.content-scroll--fill {
     grid-template-rows: minmax(0, 1fr);
     align-content: stretch;
 }

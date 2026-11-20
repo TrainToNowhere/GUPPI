@@ -325,23 +325,33 @@ def _ai_recent(calls: list[_Call]) -> list[dict]:
     ]
 
 
-def _ai_costs(calls: list[_Call]) -> list[dict]:
-    """Every call with a known cost, oldest first: one bar per request."""
-    return [
+COSTS_LIMIT = 200  # bars the cost chart gets; a long window would send thousands
+
+
+def _ai_costs(calls: list[_Call]) -> tuple[list[dict], bool]:
+    """The latest calls with a known cost, oldest first: one bar per request.
+
+    Returns the rows and whether older ones were cut off at COSTS_LIMIT.
+    """
+    priced = sorted((c for c in calls if c.cost is not None), key=lambda c: c.at)
+    kept = priced[-COSTS_LIMIT:]
+    rows = [
         {"at": c.at.isoformat(timespec="minutes"), "feature": c.feature, "model": c.model, "cost": c.cost}
-        for c in sorted(calls, key=lambda c: c.at)
-        if c.cost is not None
+        for c in kept
     ]
+    return rows, len(priced) > len(kept)
 
 
 def ai(win: Window, credits: dict | None) -> dict:
     calls = [c for c in _calls(win) if c.at < win.end]
+    costs, costs_truncated = _ai_costs(calls)
     return {
         "kpis": _ai_kpis(calls),
         "buckets": _ai_buckets(calls, win),
         "features": _ai_features(calls),
         "models": _ai_models(calls),
         "recent": _ai_recent(calls),
-        "costs": _ai_costs(calls),
+        "costs": costs,
+        "costs_truncated": costs_truncated,
         "credits": credits,
     }

@@ -17,11 +17,11 @@ const viewOptions = computed(() => VIEW_NAMES.map(name => ({value: name, label: 
     <span class="planner-hint">{{ t('planner.hint') }}</span>
     <div :aria-label="t('planner.view')" class="segmented segmented--text" role="group">
       <button v-for="option in viewOptions" :key="option.value" :aria-pressed="view === option.value"
-              :class="{ active: view === option.value }" class="segment" type="button"
+              :class="{ 'is-active': view === option.value }" class="segment" type="button"
               @click="$emit('view', option.value)">{{ option.label }}
       </button>
     </div>
-    <button class="btn outlined" type="button" @click="$emit('new')">
+    <button class="btn btn--outlined" type="button" @click="$emit('new')">
       <Icon :size="ICON_SIZE.button" name="plus"/>
       {{ t('planner.new') }}
     </button>

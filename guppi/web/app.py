@@ -144,6 +144,8 @@ class DoneIn(BaseModel):
 class SettingIn(BaseModel):
     key: str
     value: str = ""
+    # Only a stored secret can be removed this way; an empty value keeps it.
+    clear: bool = False
 
 
 class CategoryIn(BaseModel):
@@ -356,7 +358,11 @@ def _chat_turn(capture, message) -> dict:
     return {"capture": serializers.capture(capture), "message": serializers.message(message)}
 
 
-def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> FastAPI:
+def create_app(
+    client: LlmClient | None = None,
+    start_runtime: bool = False,
+    allowed_hosts: frozenset[str] | None = None,
+) -> FastAPI:
     client = client or default_client()
     runtime_holder: dict[str, Runtime | None] = {"runtime": None}
 
@@ -375,7 +381,7 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     app = FastAPI(title="GUPPI Web", lifespan=lifespan)
     app.state.client = client
     app.state.runtime = None
-    app.add_middleware(LocalOnlyMiddleware)
+    app.add_middleware(LocalOnlyMiddleware, allowed_hosts=allowed_hosts)
 
     vue_dist = Path(__file__).resolve().parent / "vue_dist"
     if (vue_dist / "index.html").is_file():
@@ -1165,7 +1171,10 @@ def create_app(client: LlmClient | None = None, start_runtime: bool = False) -> 
     @app.patch("/api/settings")
     def save_setting(payload: SettingIn):
         try:
-            settings_schema.save(payload.key, payload.value)
+            if payload.clear:
+                settings_schema.clear(payload.key)
+            else:
+                settings_schema.save(payload.key, payload.value)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
         return settings_schema.build()

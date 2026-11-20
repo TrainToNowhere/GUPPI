@@ -149,7 +149,7 @@
     height: auto;
 }
 
-.markdown pre.mermaid.mermaid-error {
+.markdown pre.mermaid.is-error {
     color: var(--ui-danger);
     text-align: left;
     white-space: pre-wrap;

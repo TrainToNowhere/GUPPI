@@ -384,14 +384,15 @@ def _apply(source: str, entries: list[dict], now: datetime, report: Report) -> N
             if restored:
                 # Archived by an earlier pull, open there again.
                 existing.archived_at = existing.sync_archived_at = None
-                report.updated += 1
-            if _changed(existing, entry) or not existing.category:
+            changed = _changed(existing, entry) or not existing.category
+            if changed:
                 existing.category = existing.category or CATEGORY
                 existing.title = entry["title"]
                 existing.notes = entry["notes"]
                 existing.due_at = entry["due_at"]
                 existing.priority = entry["priority"]
-                report.updated += 1
+            if changed or restored:
+                report.updated += 1  # once, whether restored, changed or both
 
         # Closed there, or no longer assigned: it leaves the lists here.
         for external_id, item in known.items():

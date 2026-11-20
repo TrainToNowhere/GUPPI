@@ -21,7 +21,7 @@ const icon = computed(() => props.row.item.is_milestone ? 'goals' : typeIcon(pro
 </script>
 
 <template>
-  <div :class="{ done: row.item.done, selected }" :data-row-id="row.id" class="gt-row gt-row--step">
+  <div :class="{ 'is-done': row.item.done, 'is-selected': selected }" :data-row-id="row.id" class="gt-row gt-row--step">
     <div :aria-pressed="selected" :style="indent" class="gt-left" role="button"
          tabindex="0" @click="emit('select', row.id)"
          @keydown="activateOnKey($event, () => emit('select', row.id))">
@@ -38,20 +38,20 @@ const icon = computed(() => props.row.item.is_milestone ? 'goals' : typeIcon(pro
     <div class="gt-time">
       <template v-if="row.geo?.visible">
         <span v-if="row.geo.milestone"
-              :aria-label="row.item.title" :class="{ dragging: row.geo.dragging }"
+              :aria-label="row.item.title" :class="{ 'is-dragging': row.geo.dragging }"
               :style="{ '--x': row.geo.x }" class="gt-milestone" role="button" tabindex="0"
               @keydown="emit('barKey', $event)" @pointerdown="emit('barDown', $event, 'move')"></span>
-        <span v-else :aria-label="`${row.item.title}, ${row.meta}`" :class="{ dragging: row.geo.dragging }"
+        <span v-else :aria-label="`${row.item.title}, ${row.meta}`" :class="{ 'is-dragging': row.geo.dragging }"
               :style="{ '--x': row.geo.x, '--n': row.geo.n }" class="gt-bar" role="button" tabindex="0"
               @keydown="emit('barKey', $event)" @pointerdown="emit('barDown', $event, 'move')">
           <Icon v-if="row.item.done" :size="ICON_SIZE.badge" class="gt-bar-check" name="check"/>
           <span :data-tip="t('planner.handle')" aria-hidden="true" class="gt-handle tip"
                 @pointerdown.stop.prevent="emit('barDown', $event, 'resize')"><i></i></span>
         </span>
-        <span v-if="row.geo.milestone" :class="{ drag: row.geo.dragging }" :style="{ '--x': row.geo.x + 0.5 }"
+        <span v-if="row.geo.milestone" :class="{ 'is-dragging': row.geo.dragging }" :style="{ '--x': row.geo.x + 0.5 }"
               class="gt-side gt-side--milestone">{{ row.geo.label || row.item.title }}</span>
         <span v-else-if="row.geo.label" :style="{ '--x': row.geo.x + row.geo.n }"
-              class="gt-side drag">{{ row.geo.label }}</span>
+              class="gt-side is-dragging">{{ row.geo.label }}</span>
       </template>
     </div>
   </div>
