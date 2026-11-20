@@ -2,14 +2,6 @@
    (bp-calendar-grid) the cards form a month grid in seven columns; below
    that they are the rows of a 14-day agenda. CalendarView.vue switches with
    .cal--grid / .cal--agenda. */
-.cal-page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-3);
-    height: 100%;
-    min-height: 0;
-    min-width: 0;
-}
 
 .cal-toolbar {
     flex: none;
@@ -17,7 +9,7 @@
     align-items: center;
     gap: var(--sp-1-5);
     min-height: var(--toolbar-h);
-    padding: 0 .125rem;
+    padding: 0 var(--sp-0-5);
 }
 
 .cal-label {
@@ -86,7 +78,7 @@
 }
 
 .cal--agenda .cal-date {
-    width: 3.25rem;
+    width: var(--cal-agenda-date-w);
     padding: var(--sp-3) 0;
 }
 
@@ -145,7 +137,7 @@
 
 .cal--agenda .cal-event {
     gap: var(--sp-3);
-    padding: var(--sp-2-5) .875rem;
+    padding: var(--sp-2-5) var(--sp-3-5);
     min-height: 2.75rem;
 }
 
@@ -211,5 +203,5 @@
 }
 
 .cal--agenda .cal-empty {
-    padding: .875rem;
+    padding: var(--sp-3-5);
 }

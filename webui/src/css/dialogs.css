@@ -3,7 +3,7 @@
     position: fixed;
     inset: 0;
     background: var(--backdrop);
-    backdrop-filter: blur(2px);
+    backdrop-filter: blur(var(--blur));
     display: grid;
     place-items: center;
     z-index: var(--z-modal);
@@ -60,12 +60,12 @@
 .toast {
     display: flex;
     align-items: center;
-    gap: .625rem;
+    gap: var(--sp-2-5);
     background: var(--toast-bg);
     color: var(--toast-fg);
     border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-md);
-    padding: var(--sp-2) .875rem;
+    padding: var(--sp-2) var(--sp-3-5);
     font-size: var(--fs-sm);
     max-width: 23.75rem;
     box-shadow: var(--shadow-dialog);
@@ -83,7 +83,7 @@
     background: transparent;
     color: var(--ui-accent-text);
     font-weight: var(--fw-medium);
-    padding: 2px var(--sp-1);
+    padding: var(--sp-0-5) var(--sp-1);
 }
 
 .toast-action:hover {
@@ -125,7 +125,7 @@
 
 /* --- Recurrence: choose occurrence or series --- */
 .scope-modal .scope-item-title {
-    margin-bottom: .375rem;
+    margin-bottom: var(--sp-1-5);
 }
 
 .scope-modal .scope-item-date {
@@ -161,7 +161,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
-    padding: .625rem .75rem .625rem var(--sp-5);
+    padding: var(--sp-2-5) var(--sp-3) var(--sp-2-5) var(--sp-5);
     border-bottom: var(--border) solid var(--ui-line);
 }
 

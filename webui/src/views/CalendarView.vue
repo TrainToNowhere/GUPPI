@@ -4,7 +4,7 @@ import {store, t, updateCounts} from '../store'
 import {notify} from '../notify'
 import {openEditor} from '../editor'
 import {api} from '../api'
-import {appointmentTimeParts, dateTime, locale, weekdayShort} from '../format'
+import {appointmentTimeParts, locale, weekdayShort} from '../format'
 import {hasTextSelection, isLinkClick} from '../dom'
 import {addDays, daysBetween, startOfDay, toIsoLocal} from '../dates'
 import {coveredDays} from '../gantt'
@@ -199,7 +199,7 @@ watch(() => `${first.value.getTime()}:${length.value}`, load)
 </script>
 
 <template>
-  <div ref="root" :class="wide ? 'cal--grid' : 'cal--agenda'" class="cal-page">
+  <div ref="root" :class="wide ? 'cal--grid' : 'cal--agenda'" class="page-stack">
     <div class="cal-toolbar on-bg">
       <span class="cal-label">{{ monthLabel }}</span>
       <button :aria-label="t('calendar.previous')" :data-tip="t('calendar.previous')"

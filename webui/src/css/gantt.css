@@ -27,13 +27,9 @@
 }
 
 /* --- Rows ------------------------------------------------------------------- */
-.gt-row,
-.gt-head {
+.gt-row {
     position: relative;
     display: flex;
-}
-
-.gt-row {
     height: var(--gantt-row);
     border-bottom: var(--border) solid var(--ui-line);
     background: var(--ui-open);
@@ -69,6 +65,7 @@
 
 /* --- Head ------------------------------------------------------------------- */
 .gt-head {
+    display: flex;
     position: sticky;
     top: 0;
     z-index: 4;
@@ -248,9 +245,6 @@
     max-width: 100%;
     font-size: var(--fs-base);
     line-height: var(--lh-snug);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .gt-row--plan .gt-title {
@@ -261,9 +255,6 @@
     max-width: 100%;
     font-size: var(--fs-2xs);
     color: var(--ui-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .gt-meta--error {
@@ -369,7 +360,7 @@
     align-items: center;
     padding-left: var(--sp-1-5);
     background: var(--ui-bar);
-    border-radius: .3125rem;
+    border-radius: var(--r-snug);
     color: var(--ui-text);
     cursor: grab;
     touch-action: none;
@@ -382,13 +373,13 @@
 }
 
 .gt-row--step.selected .gt-bar {
-    outline: .125rem solid var(--ui-accent);
-    outline-offset: .0625rem;
+    outline: var(--focus-w) solid var(--ui-accent);
+    outline-offset: var(--focus-offset);
 }
 
 .gt-row--step.selected .gt-milestone {
-    outline: .125rem solid var(--ui-accent);
-    outline-offset: .125rem;
+    outline: var(--focus-w) solid var(--ui-accent);
+    outline-offset: var(--sp-0-5);
 }
 
 .gt-bar:focus-visible,
@@ -465,7 +456,7 @@
 }
 
 .gt-side--muted {
-    font-weight: 400;
+    font-weight: var(--fw-regular);
     color: var(--ui-muted);
 }
 
@@ -482,7 +473,7 @@
     left: calc(var(--x) * var(--dw));
     width: max(calc(var(--n, 0) * var(--dw)), .5rem);
     background: var(--ui-accent);
-    border-radius: .25rem;
+    border-radius: var(--r-xs);
     cursor: pointer;
 }
 

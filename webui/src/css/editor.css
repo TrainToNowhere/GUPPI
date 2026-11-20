@@ -15,7 +15,7 @@
     min-width: 0;
     max-width: 66rem;
     margin: 0 auto;
-    padding: var(--sp-5) 3rem 2.5rem;
+    padding: var(--sp-5) var(--sp-12) 2.5rem;
 }
 
 .entry-detail--dialog {
@@ -65,7 +65,7 @@
 .entry-detail-fields {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9.375rem, 1fr));
-    gap: .875rem 1.125rem;
+    gap: var(--sp-3-5) 1.125rem;
 }
 
 .field {
@@ -84,7 +84,7 @@
 .field-input {
     width: 100%;
     min-width: 0;
-    height: 2.125rem;
+    height: var(--ctl-mdl);
     padding: 0;
     border: 0;
     border-bottom: var(--border) solid var(--ui-line2);
@@ -110,9 +110,9 @@
     min-height: 7.5rem;
     border: var(--border) solid var(--ui-line2);
     background: var(--ui-raise);
-    padding: .75rem .875rem;
+    padding: var(--sp-3) var(--sp-3-5);
     color: var(--ui-text);
-    line-height: 1.6;
+    line-height: var(--lh-prose);
 }
 
 .entry-detail-notes:focus-within {
@@ -132,13 +132,13 @@
     background: transparent;
     color: var(--ui-text);
     font-size: var(--fs-base);
-    line-height: 1.6;
+    line-height: var(--lh-prose);
     outline: none;
 }
 
 .entry-detail-notes .markdown {
     font-size: var(--fs-base);
-    line-height: 1.6;
+    line-height: var(--lh-prose);
 }
 
 .entry-detail-empty-text {
@@ -189,7 +189,7 @@
 }
 
 .entry-detail-pane .entry-detail-notes {
-    min-height: calc(21 * 1.6 * var(--fs-base) + 1.5rem);
+    min-height: calc(21 * var(--lh-prose) * var(--fs-base) + 1.5rem);
 }
 
 .entry-detail-pane .entry-detail-notes textarea {

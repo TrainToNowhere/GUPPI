@@ -14,12 +14,7 @@ import {
   todayPosition,
 } from '../../ganttGeometry'
 import {useBarDrag} from '../../composables/useBarDrag'
-import {
-  carriesPlannableEntry,
-  carriesShoppingList,
-  readDroppedEntry,
-  SHOPPING_LIST_MIME
-} from '../../groupDrag'
+import {carriesPlannableEntry, carriesShoppingList, readDroppedEntry, SHOPPING_LIST_MIME} from '../../groupDrag'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import PlanRowEvent from './PlanRowEvent.vue'
@@ -160,11 +155,13 @@ const hasSteps = computed(() => entries.value.length > 0 || suggestions.value.le
           <Icon :size="ICON_SIZE.row" name="chevron"/>
         </button>
         <div class="gt-name">
-          <span :data-tip="plan.title" class="gt-title tip">{{ plan.title }}</span>
-          <span v-if="drafting" aria-live="polite" class="gt-meta" role="status">{{ t('planner.draft.running') }}</span>
-          <span v-else-if="failed" :data-tip="tree.draft?.error_message" class="gt-meta gt-meta--error tip"
+          <span :data-tip="plan.title" class="gt-title truncate tip">{{ plan.title }}</span>
+          <span v-if="drafting" aria-live="polite" class="gt-meta truncate" role="status">{{
+              t('planner.draft.running')
+            }}</span>
+          <span v-else-if="failed" :data-tip="tree.draft?.error_message" class="gt-meta gt-meta--error truncate tip"
                 role="alert">{{ tree.draft?.error_message }}</span>
-          <span v-else class="gt-meta">{{ planMeta() }}</span>
+          <span v-else class="gt-meta truncate">{{ planMeta() }}</span>
         </div>
         <span :data-tip="t('planner.open_steps', { count: openSteps })" class="pill tip">{{ entries.length }}</span>
         <button :aria-busy="aiBusy" :aria-label="draftLabel" :data-tip="draftLabel" :disabled="aiBusy"
@@ -191,7 +188,9 @@ const hasSteps = computed(() => entries.value.length > 0 || suggestions.value.le
         <PlanRowEvent v-if="row.kind === 'appointment'" :row="row" :wide="range.dw >= DAY_WIDE"
                       @open="emit('open', $event)"/>
         <div v-else-if="row.kind === 'more'" class="gt-row gt-row--more">
-          <div class="gt-left"><span class="gt-meta">{{ t('planner.appointments.more', {count: row.count}) }}</span>
+          <div class="gt-left"><span class="gt-meta truncate">{{
+              t('planner.appointments.more', {count: row.count})
+            }}</span>
           </div>
           <div class="gt-time"></div>
         </div>

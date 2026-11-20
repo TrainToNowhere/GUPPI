@@ -1,14 +1,6 @@
 /* Statistics page: toolbar on the window background, key figures, cards with
    plain HTML/CSS bar charts, tables, the activity heat map and the lists. The
    page is a bare page (no page header); its container is "page". */
-.stat-page {
-    height: 100%;
-    min-height: 0;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-3);
-}
 
 /* --- Toolbar: tabs left, period right ------------------------------------- */
 .stats-toolbar {
@@ -19,7 +11,7 @@
     align-items: center;
     gap: var(--sp-2);
     min-height: var(--toolbar-h);
-    padding: 0 .125rem;
+    padding: 0 var(--sp-0-5);
 }
 
 .stats-scroll {
@@ -75,9 +67,6 @@
     line-height: var(--lh-tight);
     letter-spacing: var(--tracking-title);
     font-variant-numeric: tabular-nums;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .stat-kpi-value--danger {
@@ -102,10 +91,6 @@
 
 .stat-kpi-action {
     margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) 0;
-}
-
-.stat-spin {
-    animation: spin .8s linear infinite;
 }
 
 /* Cost per request: one bar per request, at least a thin column each; many
@@ -380,7 +365,7 @@
 
 .stat-split-part {
     display: block;
-    min-width: 2px;
+    min-width: var(--border-w-strong);
 }
 
 /* Entry types keep their color everywhere (--type-*). */
@@ -431,7 +416,7 @@
 .stat-table--models {
     grid-template-columns: minmax(12rem, 1fr) 4.5rem 5.5rem 5.5rem 5rem 5.5rem minmax(6rem, .6fr);
     min-width: 44rem;
-    column-gap: .875rem;
+    column-gap: var(--sp-3-5);
 }
 
 .stat-th {
@@ -485,9 +470,6 @@
 
 .stat-ellipsis {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .stat-scroll-x {

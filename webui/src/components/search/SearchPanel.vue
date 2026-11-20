@@ -121,10 +121,10 @@ onUnmounted(() => clearTimeout(timer))
           <span :class="`type-${item.type}`" class="type-dot search-type-dot"></span>
           <div class="search-row-body">
             <div class="search-row-head">
-              <span :class="{ done: item.done }" class="search-row-title">{{ item.title }}</span>
+              <span :class="{ done: item.done }" class="search-row-title truncate">{{ item.title }}</span>
             </div>
             <div v-if="resultMeta(item)" class="search-row-meta">
-              <span class="search-row-meta-item">{{ resultMeta(item) }}</span>
+              <span class="search-row-meta-item truncate">{{ resultMeta(item) }}</span>
             </div>
           </div>
         </div>

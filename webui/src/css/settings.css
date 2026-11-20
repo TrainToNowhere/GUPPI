@@ -107,7 +107,7 @@
 
 .setting .toggle-switch {
     align-self: flex-start;
-    height: 2.125rem;
+    height: var(--ctl-mdl);
     font-size: var(--fs-sm);
 }
 
@@ -160,7 +160,7 @@
 .settings-nav-item {
     display: flex;
     align-items: center;
-    min-height: 2.25rem;
+    min-height: var(--ctl-lg);
     padding: var(--sp-1-5) var(--sp-2-5);
     border: 0;
     border-radius: var(--r-md);

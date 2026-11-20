@@ -47,11 +47,11 @@ function onKey(event) {
            type="checkbox" @change="onToggle" @click.stop>
     <div class="entry-row-body">
       <div class="entry-row-head">
-        <span :class="{ done: item.done }" class="entry-row-title">{{ item.title }}</span>
+        <span :class="{ done: item.done }" class="entry-row-title truncate">{{ item.title }}</span>
         <span v-if="item.plan_kind" class="plan-badge">{{ t('planner.badge') }}</span>
         <span v-else-if="item.parent_id != null" class="plan-badge">{{ t('planner.badge.planned') }}</span>
       </div>
-      <div class="entry-row-meta">
+      <div class="entry-row-meta truncate">
         <span class="entry-row-stamp">{{ dateTime(item.created_at) }}</span>
         <span v-if="item.tags?.length" class="entry-row-tags">{{ itemTags(item) }}</span>
       </div>

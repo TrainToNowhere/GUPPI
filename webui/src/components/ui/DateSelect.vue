@@ -89,7 +89,7 @@ watch(open, (value) => {
   <span :class="{ open, up }" class="dropdown date-select" @keydown="open && onKeydown($event)">
     <button :aria-expanded="open" :aria-label="ariaLabel || t('item.date')" aria-haspopup="dialog"
             class="field-btn" type="button" @click="toggle">
-      <span :class="{ placeholder: !selected }" class="field-btn-label">{{ label }}</span>
+      <span :class="{ placeholder: !selected }" class="field-btn-label truncate">{{ label }}</span>
       <span class="field-btn-icon"><Icon :size="ICON_SIZE.control" name="calendar"/></span>
     </button>
 

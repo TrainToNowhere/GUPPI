@@ -31,8 +31,8 @@ const icon = computed(() => props.row.item.is_milestone ? 'goals' : typeIcon(pro
         <Icon :name="row.item.done ? 'check' : icon" :size="ICON_SIZE.row"/>
       </button>
       <div class="gt-name">
-        <span :data-tip="row.item.title" class="gt-title tip">{{ row.item.title }}</span>
-        <span class="gt-meta">{{ row.meta }}</span>
+        <span :data-tip="row.item.title" class="gt-title truncate tip">{{ row.item.title }}</span>
+        <span class="gt-meta truncate">{{ row.meta }}</span>
       </div>
     </div>
     <div class="gt-time">

@@ -21,6 +21,8 @@ body {
     font-size: var(--fs-base);
     line-height: var(--lh-body);
     -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* One hierarchy for the whole app — every component uses h1, h2, h3
@@ -75,12 +77,7 @@ button {
 }
 
 /* Only the content is selectable: entries and chats must be copyable with the
-   mouse, the chrome around them stays inert. */
-body {
-    user-select: none;
-    -webkit-user-select: none;
-}
-
+   mouse, the chrome around them stays inert (body above). */
 input, textarea, select {
     user-select: text;
     -webkit-user-select: text;

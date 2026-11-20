@@ -25,11 +25,6 @@
     white-space: nowrap;
 }
 
-.search-group-label {
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-}
-
 .search-field {
     flex: 1 1 auto;
     min-width: 0;
@@ -45,7 +40,7 @@
 
 .search-field:focus-within {
     border-color: var(--ui-line2);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    box-shadow: 0 0 0 var(--ring-w) var(--ui-accent-soft);
 }
 
 .search-field input {
@@ -77,7 +72,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding-right: 2px;
+    padding-right: var(--sp-0-5);
 }
 
 .search-group-label {
@@ -94,7 +89,7 @@
 }
 
 .search-row .type-dot {
-    margin-top: .375rem;
+    margin-top: var(--sp-1-5);
 }
 
 .search-empty {

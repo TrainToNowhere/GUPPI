@@ -12,8 +12,17 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import {usePlannerState} from '../composables/usePlannerState'
 import {useConfirm} from '../composables/useConfirm'
 import {
-  acceptSuggestion, archivePlan as archivePlanRequest, attachItem, attachList as attachListRequest, detachItem,
-  fetchItem, fetchTrees, patchItem, rejectSuggestion, requestDraft, setItemDone,
+  acceptSuggestion,
+  archivePlan as archivePlanRequest,
+  attachItem,
+  attachList as attachListRequest,
+  detachItem,
+  fetchItem,
+  fetchTrees,
+  patchItem,
+  rejectSuggestion,
+  requestDraft,
+  setItemDone,
 } from '../plannerApi'
 import PlanCard from '../components/planner/PlanCard.vue'
 import PlanEditBar from '../components/planner/PlanEditBar.vue'
@@ -299,7 +308,7 @@ async function onPlanCreated(plan) {
 </script>
 
 <template>
-  <div class="planner-page">
+  <div class="page-stack">
     <PlannerToolbar v-if="plans.length" :view="view" @new="dialogOpen = true" @view="setView"/>
 
     <div class="planner-body">

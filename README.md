@@ -542,14 +542,21 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
 - **Views** (routed pages only) live in `webui/src/views/`: `OverviewView`, `CalendarView`, `PlannerView`, `StatsView`,
   `SettingsView`. There are no page headers. Everything else is in `webui/src/components/` by area: `layout/`
   (`NavRail`, `FloatingDock`, `FloatingWindow`, `ToastStack`), `windows/` (`ChatWindow`, `SearchWindow`), `chat/`
-  (`ChatPanel`, `ChatTurn`, `ContextBadge`), `search/` (`SearchPanel`), `entries/` (`EntriesPanel`, `EntryListHead`,
-  `EntryGroupList` for all five lists, `EntryRow`, `EntryDetailPane`, `EntryDialog`, `EntryDetail`), `calendar/`
+  (`ChatPanel`, `ChatComposer`, `ChatTurn` with `ChatUserBubble`, `ChatAnswerBubble`, `ChatEntryBubble`,
+  `ContextBadge`), `search/` (`SearchPanel`), `entries/` (`EntriesPanel`, `EntryListHead`,
+  `EntryGroupList` for all five lists, `EntryRow`, `EntryDetailPane`, `EntryDialog`, `EntryDetail` with `CategoryField`,
+  `PlanField`), `calendar/`
   (`ScopeChoiceDialog`), `planner/` (`PlanCard` with the rows `PlanRowStep`, `PlanRowEvent`, `PlanRowSuggestion`,
   `PlannerToolbar`, `NewPlanDialog`, `EditBar` with `PlanEditBar` and `StepEditBar`, `TimelineHeader`), `settings/`
-  (`SettingRow`, `GuideSection`), `stats/` and `ui/` (`Icon`, selects, `ToggleSwitch`, `MarkdownContent`,
+  (`SettingRow`, `SettingActionRow`, `MailServerRow`, `SettingsNav`, `GuideSection`), `stats/` (tabs, `StatCard`,
+  `StatBarChart`) and `ui/` (`Icon`, selects, `ToggleSwitch`, `MarkdownContent`,
   `ModalDialog`, `ConfirmDialog`, `EmptyState`, `LoadError`, `CommitInput`). `composables/` holds `useEntryList`
   (loading, grouping, drag and focus reveal of `EntryGroupList`), `usePlannerState` (view and per-plan open/events
-  state), `useBarDrag` (drag and arrow keys on plan bars) and `useConfirm`.
+  state), `useBarDrag` (drag and arrow keys on plan bars), `useConfirm`, `useBucketChart` (buckets, labels and grid of a
+  stats bar chart),
+  `useEntryForm` (form state, fill and save of `EntryDetail`; its option tables are in `entryMeta.js`),
+  `useChatRecorder` (voice recording, screen share and snapshots of the chat) and `useChatAttachments` (entries dropped
+  into the chat input). The upload, paste and file handlers of the chat input are in `chatUpload.js`.
 - Dialogs: every modal is a `ModalDialog` (backdrop, close button, focus trap, Escape). Questions that used to be
   browser `confirm()` calls go through `useConfirm()` (`const confirm = useConfirm()`, then
   `await confirm({title, body, confirmLabel})`); the one `ConfirmDialog` is mounted in `App.vue`.

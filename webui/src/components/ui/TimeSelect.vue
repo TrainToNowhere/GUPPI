@@ -68,7 +68,7 @@ watch(open, async (value) => {
   <span :class="{ open }" class="dropdown time-select" @keydown="open && onKeydown($event)">
     <button :aria-expanded="open" :aria-label="ariaLabel || t('item.time')" aria-haspopup="dialog"
             class="field-btn" type="button" @click="open = !open">
-      <span :class="{ placeholder: !modelValue }" class="field-btn-label">{{ label }}</span>
+      <span :class="{ placeholder: !modelValue }" class="field-btn-label truncate">{{ label }}</span>
       <span class="field-btn-icon"><Icon :size="ICON_SIZE.control" name="clock"/></span>
     </button>
 
@@ -79,11 +79,11 @@ watch(open, async (value) => {
         <div ref="listEl" class="picker-list">
           <button v-if="typed && !slots.includes(typed)" class="picker-option" type="button"
                   @click="setValue(typed)">
-            <span class="picker-option-label">{{ t('picker.time.apply', {time: typed}) }}</span>
+            <span class="picker-option-label truncate">{{ t('picker.time.apply', {time: typed}) }}</span>
           </button>
           <button v-for="slot in visible" :key="slot" :class="{ active: slot === modelValue }"
                   class="picker-option" type="button" @click="setValue(slot)">
-            <span class="picker-option-label">{{ slot }}</span>
+            <span class="picker-option-label truncate">{{ slot }}</span>
             <Icon v-if="slot === modelValue" :size="ICON_SIZE.row" class="picker-check" name="check"/>
           </button>
           <div v-if="!visible.length && !typed" class="picker-empty">{{ t('picker.empty') }}</div>

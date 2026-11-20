@@ -16,8 +16,10 @@ const indent = computed(() => ({'--depth': Math.max(0, (props.row.depth || 1) - 
     <div :style="indent" class="gt-left">
       <span class="gt-icon gt-icon--ghost"><Icon :size="ICON_SIZE.row" name="ai"/></span>
       <div class="gt-name">
-        <span :data-tip="row.item.title" class="gt-title tip">{{ row.item.title }}</span>
-        <span class="gt-meta">{{ t('planner.suggestion') }}<template v-if="row.meta"> · {{ row.meta }}</template></span>
+        <span :data-tip="row.item.title" class="gt-title truncate tip">{{ row.item.title }}</span>
+        <span class="gt-meta truncate">{{ t('planner.suggestion') }}<template v-if="row.meta"> · {{
+            row.meta
+          }}</template></span>
       </div>
       <button :aria-label="t('planner.accept')" :data-tip="t('planner.accept')" class="gt-btn gt-btn--accept tip"
               type="button" @click="emit('accept', row.id)">

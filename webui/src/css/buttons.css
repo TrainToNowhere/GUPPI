@@ -10,7 +10,7 @@
     font-weight: var(--fw-medium);
     display: inline-flex;
     align-items: center;
-    gap: .375rem;
+    gap: var(--sp-1-5);
 }
 
 .btn:hover {
@@ -58,7 +58,7 @@
     background: transparent;
     border-color: transparent;
     color: var(--ui-muted);
-    padding: .375rem var(--sp-2);
+    padding: var(--sp-1-5) var(--sp-2);
 }
 
 .btn.ghost:hover {
@@ -78,7 +78,7 @@
 
 .icon-btn {
     width: 2rem;
-    height: 2rem;
+    height: var(--ctl-md);
     display: inline-grid;
     place-items: center;
     border: 0;
@@ -137,8 +137,8 @@
 .icon-btn.is-recording {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-text);
-    box-shadow: inset 0 0 0 1px var(--ui-accent-text), 0 0 0 0 var(--ui-accent-soft);
-    animation: recording-pulse 1.8s var(--ease-out) infinite;
+    box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 0 var(--ui-accent-soft);
+    animation: recording-pulse var(--dur-pulse) var(--ease-out) infinite;
 }
 
 .icon-btn.is-recording:hover {
@@ -148,19 +148,19 @@
 
 @keyframes recording-pulse {
     0% {
-        box-shadow: inset 0 0 0 1px var(--ui-accent-text), 0 0 0 0 var(--ui-accent-soft);
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 0 var(--ui-accent-soft);
     }
     70% {
-        box-shadow: inset 0 0 0 1px var(--ui-accent-text), 0 0 0 7px transparent;
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 7px transparent;
     }
     100% {
-        box-shadow: inset 0 0 0 1px var(--ui-accent-text), 0 0 0 0 transparent;
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 0 transparent;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .icon-btn.is-recording {
         animation: none;
-        box-shadow: inset 0 0 0 1px var(--ui-accent-text);
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text);
     }
 }

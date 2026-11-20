@@ -109,7 +109,7 @@ function creditsText() {
                 :data-tip="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
                 :disabled="creditsBusy" class="icon-btn icon-btn--row stat-kpi-action tip tip--left" type="button"
                 @click="emit('refresh-credits')">
-          <Icon :class="{'stat-spin': creditsBusy}" :size="ICON_SIZE.button" name="refresh"/>
+          <Icon :class="{'spin': creditsBusy}" :size="ICON_SIZE.button" name="refresh"/>
         </button>
       </template>
     </StatKpi>
@@ -195,7 +195,7 @@ function creditsText() {
           <span class="stat-th">{{ t('stats.ai.models.share') }}</span>
           <template v-for="row in props.ai.models" :key="row.model">
             <span class="stat-td stat-name"><i :style="{background: colors[row.model]}" class="stat-dot"/><span
-                class="stat-ellipsis">{{ row.model }}</span></span>
+                class="stat-ellipsis truncate">{{ row.model }}</span></span>
             <span class="stat-td stat-num">{{ num(row.calls) }}</span>
             <span class="stat-td stat-num stat-muted">{{ num(row.prompt_tokens) }}</span>
             <span class="stat-td stat-num stat-muted">{{ num(row.output_tokens) }}</span>
@@ -216,8 +216,8 @@ function creditsText() {
         <div v-for="(row, index) in props.ai.recent" :key="index" class="stat-row stat-row--recent">
           <span class="stat-time">{{ dateTimeShort(row.at) }}</span>
           <span class="stat-recent-text">
-            <span class="stat-ellipsis">{{ featureLabel(row.feature) }}</span>
-            <span class="stat-muted stat-ellipsis">
+            <span class="stat-ellipsis truncate">{{ featureLabel(row.feature) }}</span>
+            <span class="stat-muted stat-ellipsis truncate">
               <i :style="{background: colors[row.model]}" class="stat-dot"/>{{
                 row.model
               }} · {{ t('stats.ai.recent.tokens', {count: num(row.tokens)}) }}

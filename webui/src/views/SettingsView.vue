@@ -10,6 +10,9 @@ import GuideSection from '../components/settings/GuideSection.vue'
 import DropdownSelect from '../components/ui/DropdownSelect.vue'
 import ToggleSwitch from '../components/ui/ToggleSwitch.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
+import SettingActionRow from '../components/settings/SettingActionRow.vue'
+import SettingsNav from '../components/settings/SettingsNav.vue'
+import MailServerRow from '../components/settings/MailServerRow.vue'
 import LoadError from '../components/ui/LoadError.vue'
 
 const schema = ref(null)
@@ -26,13 +29,25 @@ const activeKey = ref(readStored(GROUP_STORAGE) || null)
 const secrets = reactive({})
 const busy = reactive({})
 const fileInput = ref(null)
+// The import field sits inside the v-for over the fields, where a plain ref
+// would collect an array; a function ref keeps the one element.
+function setFileInput(el) {
+  if (el) fileInput.value = el
+}
 // The state of the login entry: whether the desktop session starts the app.
 const autostartState = ref({supported: false, enabled: false, path: ''})
 
-const serverParts = new Set([
-  'mail_sync_smtp_host', 'mail_sync_smtp_port', 'mail_sync_smtp_security',
-  'mail_sync_imap_host', 'mail_sync_imap_port', 'mail_sync_imap_security',
-])
+// The mail servers shown as one host / port / security row each, keyed by the
+// setting that starts the row (the host).
+const MAIL_SERVERS = ['smtp', 'imap'].map((name) => ({
+  host: `mail_sync_${name}_host`,
+  port: `mail_sync_${name}_port`,
+  security: `mail_sync_${name}_security`,
+  hostPlaceholder: name === 'smtp' ? 'smtp.example.org' : 'imap.example.com',
+  portPlaceholder: name === 'smtp' ? '587' : '993',
+}))
+const MAIL_SERVER_BY_HOST = Object.fromEntries(MAIL_SERVERS.map((server) => [server.host, server]))
+const serverParts = new Set(MAIL_SERVERS.flatMap((server) => [server.host, server.port, server.security]))
 
 const showingGuide = computed(() => activeKey.value === GUIDE_KEY)
 const activeGroup = computed(() => {
@@ -110,10 +125,22 @@ async function loadAutostart() {
   }
 }
 
-async function toggleAutostart() {
-  if (busy.autostart) return
-  busy.autostart = true
+// Runs `fn` once at a time per `key` while busy[key] is set (a second call
+// while it runs is ignored); a failure is reported by `onError`.
+async function runBusy(key, fn, onError = (error) => notify(error.message, 'error')) {
+  if (busy[key]) return
+  busy[key] = true
   try {
+    await fn()
+  } catch (error) {
+    onError(error)
+  } finally {
+    busy[key] = false
+  }
+}
+
+async function toggleAutostart() {
+  await runBusy('autostart', async () => {
     const result = await api('/api/autostart', {
       method: 'POST',
       body: JSON.stringify({enabled: !autostartState.value.enabled})
@@ -121,11 +148,7 @@ async function toggleAutostart() {
     await loadAutostart()
     notify(result.enabled ? t('settings.autostart.on') : t('settings.autostart.off'), 'ok')
     await load()
-  } catch (error) {
-    notify(t('settings.autostart.failed', {error: error.message}), 'error')
-  } finally {
-    busy.autostart = false
-  }
+  }, (error) => notify(t('settings.autostart.failed', {error: error.message}), 'error'))
 }
 
 function selectGroup(key) {
@@ -167,10 +190,7 @@ function modelBusy(key) {
 }
 
 async function reloadModels(key) {
-  const busyKey = `model:${key}`
-  if (busy[busyKey]) return
-  busy[busyKey] = true
-  try {
+  await runBusy(`model:${key}`, async () => {
     if (key === 'openrouter_model' || key === 'research_model') {
       const result = await api('/api/openrouter/models?refresh=true')
       if (key === 'openrouter_model') {
@@ -184,38 +204,18 @@ async function reloadModels(key) {
     }
     schema.value = await api('/api/settings')
     notify(t('settings.models.reloaded'), 'ok')
-  } catch (error) {
-    notify(error.message, 'error')
-  } finally {
-    busy[`model:${key}`] = false
-  }
+  })
 }
 
-async function testCloud() {
-  if (busy.cloud) return
-  busy.cloud = true
-  try {
-    const result = await api('/api/openrouter/test', {method: 'POST', body: '{}'})
-    notify(result.message, result.ok ? 'ok' : 'error')
-  } catch (error) {
-    notify(error.message, 'error')
-  } finally {
-    busy.cloud = false
-  }
-}
+const testCloud = () => runBusy('cloud', async () => {
+  const result = await api('/api/openrouter/test', {method: 'POST', body: '{}'})
+  notify(result.message, result.ok ? 'ok' : 'error')
+})
 
-async function exportNow() {
-  if (busy.exportNow) return
-  busy.exportNow = true
-  try {
-    const result = await api('/api/export', {method: 'POST'})
-    notify(t('settings.export.backup', {path: result.path}), 'ok')
-  } catch (error) {
-    notify(t('settings.export.failed', {error: error.message}), 'error')
-  } finally {
-    busy.exportNow = false
-  }
-}
+const exportNow = () => runBusy('exportNow', async () => {
+  const result = await api('/api/export', {method: 'POST'})
+  notify(t('settings.export.backup', {path: result.path}), 'ok')
+}, (error) => notify(t('settings.export.failed', {error: error.message}), 'error'))
 
 // A click on the backup folder shows it in the file manager of the system.
 async function openFolder(path) {
@@ -238,83 +238,51 @@ async function pickFolder(field) {
   }
 }
 
-function exportJson() {
-  if (busy.export) return
-  busy.export = true
-  try {
-    const link = document.createElement('a')
-    link.href = '/api/export/json';
-    link.download = 'guppi-export.json'
-    document.body.appendChild(link);
-    link.click();
-    link.remove()
-    notify(t('settings.export.downloaded'), 'ok')
-  } finally {
-    busy.export = false
-  }
-}
+const exportJson = () => runBusy('export', () => {
+  const link = document.createElement('a')
+  link.href = '/api/export/json'
+  link.download = 'guppi-export.json'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  notify(t('settings.export.downloaded'), 'ok')
+})
 
 async function importFile(event) {
   const file = event.target.files?.[0]
   if (!file) return
-  busy.import = true
   try {
-    const result = await api('/api/import', {method: 'POST', body: await file.text()})
-    notify(`${result.items} ${t('settings.import')}`, 'ok')
-    await updateCounts()
-    await load()
-  } catch (error) {
-    notify(error.message, 'error')
+    await runBusy('import', async () => {
+      const result = await api('/api/import', {method: 'POST', body: await file.text()})
+      notify(`${result.items} ${t('settings.import')}`, 'ok')
+      await updateCounts()
+      await load()
+    })
   } finally {
-    busy.import = false
     event.target.value = ''
   }
 }
 
-async function syncIcs() {
-  if (busy.ics) return
-  busy.ics = true
-  try {
-    const result = await api('/api/ics/sync', {method: 'POST'})
-    notify(result.ok ? t('settings.ics.report', result) : t('settings.ics.failed', {error: result.error || '?'}), result.ok ? 'ok' : 'error')
-    await updateCounts()
-    await load()
-  } catch (error) {
-    notify(error.message, 'error')
-  } finally {
-    busy.ics = false
-  }
-}
+const syncIcs = () => runBusy('ics', async () => {
+  const result = await api('/api/ics/sync', {method: 'POST'})
+  notify(result.ok ? t('settings.ics.report', result) : t('settings.ics.failed', {error: result.error || '?'}), result.ok ? 'ok' : 'error')
+  await updateCounts()
+  await load()
+})
 
-async function syncAtlassian() {
-  if (busy.atlassian) return
-  busy.atlassian = true
-  try {
-    const result = await api('/api/atlassian/sync', {method: 'POST'})
-    notify(result.ok ? t('settings.atlassian.report', result) : t('settings.atlassian.failed', {error: result.error || '?'}), result.ok ? 'ok' : 'error')
-    await updateCounts()
-    await load()
-  } catch (error) {
-    notify(error.message, 'error')
-  } finally {
-    busy.atlassian = false
-  }
-}
+const syncAtlassian = () => runBusy('atlassian', async () => {
+  const result = await api('/api/atlassian/sync', {method: 'POST'})
+  notify(result.ok ? t('settings.atlassian.report', result) : t('settings.atlassian.failed', {error: result.error || '?'}), result.ok ? 'ok' : 'error')
+  await updateCounts()
+  await load()
+})
 
-async function syncMail() {
-  if (busy.mail) return
-  busy.mail = true
-  try {
-    const result = await api('/api/mail/sync', {method: 'POST'})
-    notify(result.error ? t('settings.mail.failed', {error: result.error}) : `${result.sent} ↑ / ${result.received} ↓`, result.error ? 'error' : 'ok')
-    await updateCounts()
-    await load()
-  } catch (error) {
-    notify(error.message, 'error')
-  } finally {
-    busy.mail = false
-  }
-}
+const syncMail = () => runBusy('mail', async () => {
+  const result = await api('/api/mail/sync', {method: 'POST'})
+  notify(result.error ? t('settings.mail.failed', {error: result.error}) : `${result.sent} ↑ / ${result.received} ↓`, result.error ? 'error' : 'ok')
+  await updateCounts()
+  await load()
+})
 
 onMounted(load)
 // The backend can change on its own — reload when it says so.
@@ -331,33 +299,11 @@ watch(() => store.dataTick, load)
                class="settings-card">
         <h2 class="settings-card-title">{{ block.title }}</h2>
         <template v-for="field in block.fields" :key="field.key">
-          <SettingRow v-if="field.key === 'mail_sync_smtp_host'" :hint="t('settings.mail.server.hint')"
-                      :label="t('settings.mail.host')">
-            <div class="server-fields">
-              <input :aria-label="t('settings.mail.host')" class="field-input"
-                     placeholder="smtp.example.org" v-bind="textBind(field.key, field.value)">
-              <input :aria-label="t('settings.mail.port')" class="field-input" inputmode="numeric" placeholder="587"
-                     v-bind="textBind('mail_sync_smtp_port', fieldByKey('mail_sync_smtp_port')?.value)">
-              <DropdownSelect :aria-label="t('settings.mail.security')"
-                              :model-value="fieldByKey('mail_sync_smtp_security')?.value"
-                              :options="fieldByKey('mail_sync_smtp_security')?.options || []"
-                              @change="save('mail_sync_smtp_security', $event)"/>
-            </div>
-          </SettingRow>
-
-          <SettingRow v-else-if="field.key === 'mail_sync_imap_host'" :hint="t('settings.mail.server.hint')"
-                      :label="t('settings.mail.host')">
-            <div class="server-fields">
-              <input :aria-label="t('settings.mail.host')" class="field-input"
-                     placeholder="imap.example.com" v-bind="textBind(field.key, field.value)">
-              <input :aria-label="t('settings.mail.port')" class="field-input" inputmode="numeric" placeholder="993"
-                     v-bind="textBind('mail_sync_imap_port', fieldByKey('mail_sync_imap_port')?.value)">
-              <DropdownSelect :aria-label="t('settings.mail.security')"
-                              :model-value="fieldByKey('mail_sync_imap_security')?.value"
-                              :options="fieldByKey('mail_sync_imap_security')?.options || []"
-                              @change="save('mail_sync_imap_security', $event)"/>
-            </div>
-          </SettingRow>
+          <MailServerRow v-if="MAIL_SERVER_BY_HOST[field.key]" :bind="textBind" :host="field"
+                         :port="fieldByKey(MAIL_SERVER_BY_HOST[field.key].port)"
+                         :security="fieldByKey(MAIL_SERVER_BY_HOST[field.key].security)"
+                         :server="MAIL_SERVER_BY_HOST[field.key]"
+                         @security="save(MAIL_SERVER_BY_HOST[field.key].security, $event)"/>
 
           <!-- A click on the row shows the backup folder in the file manager. -->
           <SettingRow v-else-if="field.key === 'export_dir'" :for-id="`setting-${field.key}`" :hint="field.hint"
@@ -415,81 +361,35 @@ watch(() => store.dataTick, load)
             </div>
           </SettingRow>
 
-          <SettingRow v-if="field.key === 'openrouter_min_chars'" :label="t('settings.cloud.test')">
-            <div class="settings-actions">
-              <button :disabled="busy.cloud" class="btn outlined" type="button" @click="testCloud">
-                <span v-if="busy.cloud" class="spinner"></span>
-                {{ t('settings.cloud.test') }}
-              </button>
-            </div>
-            <template #note>{{ schema.status.cloud }}</template>
-          </SettingRow>
+          <SettingActionRow v-if="field.key === 'openrouter_min_chars'" :actions="[
+                              {label: t('settings.cloud.test'), busy: busy.cloud, run: testCloud}]"
+                            :label="t('settings.cloud.test')" :note="schema.status.cloud"/>
 
-          <SettingRow v-if="field.key === 'export_keep'" :hint="t('settings.transfer.hint')"
-                      :label="t('settings.export_auto')">
-            <div class="settings-actions">
-              <button :disabled="busy.export" class="btn outlined" type="button" @click="exportJson">
-                <span v-if="busy.export" class="spinner"></span>
-                <Icon v-else :size="ICON_SIZE.button" name="copy"/>
-                {{ t('settings.export') }}
-              </button>
-              <button :disabled="busy.import" class="btn outlined" type="button" @click="fileInput?.click()">
-                <span v-if="busy.import" class="spinner"></span>
-                <Icon v-else :size="ICON_SIZE.button" name="archive"/>
-                {{ t('settings.import') }}
-              </button>
-              <button :disabled="busy.exportNow" class="btn outlined" type="button" @click="exportNow">
-                <span v-if="busy.exportNow" class="spinner"></span>
-                {{ t('settings.export_now') }}
-              </button>
-              <input ref="fileInput" accept="application/json,.json" class="hidden" type="file" @change="importFile">
-            </div>
-            <template #note>{{ schema.status.export }}</template>
-          </SettingRow>
+          <SettingActionRow v-if="field.key === 'export_keep'" :actions="[
+                              {label: t('settings.export'), busy: busy.export, run: exportJson, icon: 'copy'},
+                              {label: t('settings.import'), busy: busy.import, run: () => fileInput?.click(), icon: 'archive'},
+                              {label: t('settings.export_now'), busy: busy.exportNow, run: exportNow}]"
+                            :hint="t('settings.transfer.hint')" :label="t('settings.export_auto')"
+                            :note="schema.status.export">
+            <input :ref="setFileInput" accept="application/json,.json" class="hidden" type="file" @change="importFile">
+          </SettingActionRow>
 
-          <SettingRow v-if="field.key === 'ics_url'" :label="t('settings.ics')">
-            <div class="settings-actions">
-              <button :disabled="busy.ics" class="btn outlined" type="button" @click="syncIcs">
-                <span v-if="busy.ics" class="spinner"></span>
-                {{ t('settings.ics.sync') }}
-              </button>
-            </div>
-            <template #note>{{ schema.status.ics }}</template>
-          </SettingRow>
+          <SettingActionRow v-if="field.key === 'ics_url'" :actions="[
+                              {label: t('settings.ics.sync'), busy: busy.ics, run: syncIcs}]"
+                            :label="t('settings.ics')" :note="schema.status.ics"/>
 
-          <SettingRow v-if="field.key === 'atlassian_sync_minutes'" :label="t('settings.atlassian')">
-            <div class="settings-actions">
-              <button :disabled="busy.atlassian" class="btn outlined" type="button" @click="syncAtlassian">
-                <span v-if="busy.atlassian" class="spinner"></span>
-                {{ t('settings.atlassian.sync') }}
-              </button>
-            </div>
-            <template #note>{{ schema.status.atlassian }}</template>
-          </SettingRow>
+          <SettingActionRow v-if="field.key === 'atlassian_sync_minutes'" :actions="[
+                              {label: t('settings.atlassian.sync'), busy: busy.atlassian, run: syncAtlassian}]"
+                            :label="t('settings.atlassian')" :note="schema.status.atlassian"/>
 
-          <SettingRow v-if="field.key === 'mail_sync_secret'" :label="t('settings.mail.now')">
-            <div class="settings-actions">
-              <button :disabled="busy.mail" class="btn outlined" type="button" @click="syncMail">
-                <span v-if="busy.mail" class="spinner"></span>
-                {{ t('settings.mail.now') }}
-              </button>
-            </div>
-            <template #note>{{ schema.status.mail }}</template>
-          </SettingRow>
+          <SettingActionRow v-if="field.key === 'mail_sync_secret'" :actions="[
+                              {label: t('settings.mail.now'), busy: busy.mail, run: syncMail}]"
+                            :label="t('settings.mail.now')" :note="schema.status.mail"/>
         </template>
       </section>
     </div>
 
-    <nav :aria-label="t('settings.categories')" class="settings-nav">
-      <div class="settings-nav-head">{{ t('settings.categories') }}</div>
-      <button v-for="group in schema.groups" :key="group.key"
-              :class="{ active: !showingGuide && group.key === activeGroup?.key }" class="settings-nav-item"
-              type="button" @click="selectGroup(group.key)">{{ group.label }}
-      </button>
-      <div class="settings-nav-divider"></div>
-      <button :class="{ active: showingGuide }" class="settings-nav-item" type="button"
-              @click="selectGroup(GUIDE_KEY)">{{ t('nav.guide') }}
-      </button>
-    </nav>
+    <SettingsNav :active-key="activeGroup?.key" :groups="schema.groups" :showing-guide="showingGuide"
+                 @guide="selectGroup(GUIDE_KEY)" @select="selectGroup"/>
   </div>
 </template>

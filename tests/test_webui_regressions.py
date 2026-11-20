@@ -17,8 +17,11 @@ def _read(name: str) -> str:
 def test_closing_the_chat_stops_a_running_recording() -> None:
     chat = _read("components/chat/ChatPanel.vue")
     unmount = chat[chat.index("onUnmounted(") :]
-    assert "stopRecorder()" in unmount  # onstop releases the mic and uploads
+    assert "releaseRecorder()" in unmount  # the panel hands the cleanup to the recorder
     assert "unmounted = true" in unmount
+    recorder = _read("composables/useChatRecorder.js")
+    release = recorder[recorder.index("function release()") :]
+    assert "stopRecorder()" in release  # onstop releases the mic and uploads
 
 
 def test_notes_escape_does_not_discard() -> None:
@@ -34,7 +37,7 @@ def test_entry_switch_saves_pending_edits() -> None:
 
 
 def test_source_links_are_http_only() -> None:
-    assert "isHttpUrl(source.url)" in _read("components/chat/ChatTurn.vue")
+    assert "isHttpUrl(source.url)" in _read("components/chat/ChatAnswerBubble.vue")
 
 
 def test_bootstrap_error_is_not_injected_as_html() -> None:

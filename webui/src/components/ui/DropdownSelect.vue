@@ -104,7 +104,7 @@ watch(query, () => {
             :disabled="disabled"
             aria-haspopup="listbox" class="field-btn" type="button" @click="toggle">
       <Icon v-if="current?.icon" :name="current.icon" :size="ICON_SIZE.control"/>
-      <span class="field-btn-label">{{ currentLabel }}</span>
+      <span class="field-btn-label truncate">{{ currentLabel }}</span>
       <span class="field-btn-caret"><Icon :size="ICON_SIZE.row" name="chevron"/></span>
     </button>
 
@@ -119,7 +119,7 @@ watch(query, () => {
                   class="picker-option" role="option" type="button"
                   @click="select(option.value)" @mouseenter="highlight = index">
             <Icon v-if="option.icon" :name="option.icon" :size="ICON_SIZE.control"/>
-            <span class="picker-option-label">{{ option.label }}</span>
+            <span class="picker-option-label truncate">{{ option.label }}</span>
             <Icon v-if="same(option.value, modelValue)" :size="ICON_SIZE.row" class="picker-check" name="check"/>
             <span v-if="option.deletable" :aria-label="deleteLabel || undefined"
                   :class="{ tip: !!deleteLabel }" :data-tip="deleteLabel || undefined"

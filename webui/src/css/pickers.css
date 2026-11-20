@@ -13,7 +13,7 @@
     gap: var(--sp-1-5);
     width: 100%;
     min-width: 0;
-    height: 2.125rem;
+    height: var(--ctl-mdl);
     padding: 0 var(--sp-1) 0 0;
     border: 0;
     border-bottom: var(--border) solid var(--ui-line2);
@@ -44,9 +44,6 @@
 .field-btn-label {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .field-btn-label.placeholder {
@@ -85,7 +82,7 @@
     min-width: calc(100% + .75rem);
     width: max-content;
     max-width: 22rem;
-    padding: .375rem;
+    padding: var(--sp-1-5);
     border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-lg);
     background: var(--ui-panel);
@@ -156,9 +153,6 @@
 .picker-option-label {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .picker-option .picker-check {

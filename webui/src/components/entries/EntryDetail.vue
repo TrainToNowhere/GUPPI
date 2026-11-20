@@ -1,22 +1,23 @@
 <script setup>
-import {computed, nextTick, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {refreshData, store, t, updateCounts} from '../../store'
 import {notify} from '../../notify'
-import {clearEditorGuard, closeEditor, openEditor, setEditorGuard} from '../../editor'
-import {addCategory, deleteCategory, loadCategories} from '../../categories'
-import {showItemIn} from '../../navigation'
+import {clearEditorGuard, closeEditor, setEditorGuard} from '../../editor'
+import {loadCategories} from '../../categories'
 import {api} from '../../api'
 import {dateTime} from '../../format'
 import {hasTextSelection, isLinkClick} from '../../dom'
-import {typeIcon} from '../../nav'
-import {isoDate, isoTime, toDateKey, toTimeKey} from '../../dates'
+import {isoDate, isoTime} from '../../dates'
 import {ICON_SIZE} from '../../icons'
+import {priorityOptions, recurrenceOptions, statusOptions, typeOptions} from '../../entryMeta'
+import {useEntryForm} from '../../composables/useEntryForm'
 import Icon from '../ui/Icon.vue'
-import {useConfirm} from '../../composables/useConfirm'
 import DropdownSelect from '../ui/DropdownSelect.vue'
 import DateSelect from '../ui/DateSelect.vue'
 import TimeSelect from '../ui/TimeSelect.vue'
 import MarkdownContent from '../ui/MarkdownContent.vue'
+import CategoryField from './CategoryField.vue'
+import PlanField from './PlanField.vue'
 
 // One tile for both: the entry shows itself, and a click into a field turns
 // the very same tile into the editor — the way Jira handles an issue.
@@ -29,147 +30,24 @@ const props = defineProps({
   dialog: {type: Boolean, default: false},
 })
 
-const types = ['TASK', 'IDEA', 'GOAL', 'SHOPPING_ITEM', 'NOTE', 'APPOINTMENT']
-const priorities = ['', 'LOW', 'MEDIUM', 'HIGH']
-const statuses = ['open', 'done', 'archived']
-const priorityIcons = {'': 'priorityNone', LOW: 'priorityLow', MEDIUM: 'priorityMedium', HIGH: 'priorityHigh'}
-const recurrenceIcons = {
-  '': 'x', 'daily:1': 'refresh', 'weekly:1': 'today', 'weekly:2': 'today', 'weekly:4': 'today',
-  monthly_date: 'appointments', monthly_weekday: 'appointments',
-}
-const recurrenceOptions = [
-  ['', 'item.recurrence.none'], ['daily:1', 'item.recurrence.daily'], ['weekly:1', 'item.recurrence.weekly'],
-  ['weekly:2', 'item.recurrence.weekly2'], ['weekly:4', 'item.recurrence.weekly4'],
-  ['monthly_date', 'item.recurrence.monthly_date'], ['monthly_weekday', 'item.recurrence.monthly_weekday'],
-]
-
-const typeOptions = computed(() => types.map((value) => ({
-  value,
-  icon: typeIcon(value),
-  label: t(`item.type.${value}`)
-})))
-const priorityOptions = computed(() => priorities.map((value) => ({
-  value,
-  icon: priorityIcons[value],
-  label: value ? t(`item.priority.${value}`) : t('item.priority.none'),
-})))
-const statusOptions = computed(() => statuses.map((value) => ({value, label: t(`item.status.${value}`)})))
-const recurrenceOptionsList = computed(() => recurrenceOptions.map(([value, key]) => ({
-  value,
-  icon: recurrenceIcons[value] || 'refresh',
-  label: t(key)
-})))
+const typeOptionList = computed(typeOptions)
+const priorityOptionList = computed(priorityOptions)
+const statusOptionList = computed(statusOptions)
+const recurrenceOptionList = computed(recurrenceOptions)
 
 const editing = ref(false)
 const notesEditing = ref(false)
-const saving = ref(false)
 const archiving = ref(false)
-const keepDuration = ref(false)
 const titleField = ref(null)
 const plans = ref([])
 const statusBusy = ref(false)
 const notesField = ref(null)
 
-// The entry as it is being edited (the item prop is the one on the server).
-const form = reactive({
-  type: 'TASK',
-  title: '',
-  notes: '',
-  category: '',
-  tags: '',
-  due_date: '',
-  due_time: '',
-  end_date: '',
-  end_time: '',
-  priority: '',
-  recurrence: '',
-})
+const {form, newCategory, occurrence, formIsAppointment, formIsCategorised, saving, fillForm, save} =
+    useEntryForm(props, {editing, notesEditing, refresh})
 
-const formIsAppointment = computed(() => form.type === 'APPOINTMENT')
-// Tasks, ideas, goals and notes pick from the category list; a shopping
-// item's list name and an appointment's category stay free text.
-const CATEGORISED = ['TASK', 'IDEA', 'GOAL', 'NOTE']
-const NEW_CATEGORY = '\u0000new'
-const formIsCategorised = computed(() => CATEGORISED.includes(form.type))
-const newCategory = ref('')
-// Switching to a type with a free category must not carry the "new
-// category" marker along into the text field.
-watch(() => form.type, () => {
-  if (!formIsCategorised.value && form.category === NEW_CATEGORY) form.category = ''
-})
-const categoryOptions = computed(() => {
-  const names = [...store.categories]
-  // A category from elsewhere (an Android import) stays selectable, so
-  // opening the entry does not throw it away.
-  const current = (props.item?.category || '').trim()
-  if (current && !names.includes(current)) names.push(current)
-  return [
-    {value: '', label: t('taxonomy.category.none')},
-    ...names.map(name => ({value: name, label: name, deletable: store.categories.includes(name)})),
-    {value: NEW_CATEGORY, label: t('item.category.new')},
-  ]
-})
-
-const confirm = useConfirm()
-
-async function removeCategory(name) {
-  if (!await confirm({title: t('category.delete.confirm', {name}), confirmLabel: t('category.delete')})) return
-  try {
-    await deleteCategory(name)
-  } catch (error) {
-    notify(error.message, 'error')
-    return
-  }
-  if (form.category === name) form.category = ''
-  notify(t('category.deleted', {name}))
-}
-// One date of a series, opened from the calendar with "only this date": the
-// form shows that date, and saving changes it alone, not the series.
-const occurrence = computed(() => store.editor?.occurrence || null)
 const isIdea = computed(() => props.item?.type === 'IDEA')
 const status = computed(() => props.item?.archived_at ? 'archived' : props.item?.done ? 'done' : 'open')
-// A plan root is the project itself; every other entry may sit under one.
-const isPlan = computed(() => Boolean(props.item?.plan_kind))
-const projectId = computed(() => props.item?.parent_id ?? '')
-const projectKnown = computed(() => !projectId.value || plans.value.some((plan) => plan.id === projectId.value))
-const projectOptions = computed(() => [
-  {value: '', label: t('item.project.none')},
-  ...plans.value.filter((plan) => plan.id !== props.item?.id).map((plan) => ({value: plan.id, label: plan.title})),
-])
-
-let originalDuration = 0
-
-function moment(date, time) {
-  return date ? `${date}T${time || '00:00'}` : null
-}
-
-function fillForm(item) {
-  if (!item) return
-  form.type = item.type || 'TASK'
-  form.title = item.title || ''
-  form.notes = item.notes || ''
-  form.category = item.category || ''
-  newCategory.value = ''
-  form.tags = (item.tags || []).join(', ')
-  form.due_date = isoDate(item.due_at)
-  form.due_time = isoTime(item.due_at)
-  form.end_date = isoDate(item.end_at)
-  form.end_time = isoTime(item.end_at)
-  form.priority = item.priority || ''
-  form.recurrence = item.recurrence || ''
-  const single = occurrence.value
-  if (single) {
-    form.due_date = isoDate(single.due_at)
-    form.due_time = isoTime(single.due_at)
-    form.end_date = isoDate(single.end_at)
-    form.end_time = isoTime(single.end_at)
-  }
-  const start = form.due_date ? new Date(moment(form.due_date, form.due_time)) : null
-  const end = form.end_date ? new Date(moment(form.end_date, form.end_time)) : null
-  originalDuration = start && end ? end.getTime() - start.getTime() : 0
-  keepDuration.value = originalDuration > 0
-}
-
 async function loadPlans() {
   try {
     plans.value = (await api('/api/plans')).plans || []
@@ -238,16 +116,6 @@ watch(() => props.item, (item) => {
   fitTitle()
 }, {deep: true})
 
-// Moving the start of an appointment carries the end along.
-watch(() => [form.due_date, form.due_time], () => {
-  if (!editing.value || !keepDuration.value || originalDuration <= 0 || !form.due_date) return
-  const moved = new Date(moment(form.due_date, form.due_time))
-  if (Number.isNaN(moved.getTime())) return
-  const end = new Date(moved.getTime() + originalDuration)
-  form.end_date = toDateKey(end)
-  form.end_time = toTimeKey(end)
-})
-
 // A click into a field starts the edit mode. Escape steps back out of it by
 // saving what was typed (never by discarding it; "Cancel" is the way to
 // discard) — and out of the tile altogether when nothing is being edited.
@@ -282,75 +150,6 @@ function cancel() {
   editing.value = false
   notesEditing.value = false
   fillForm(props.item)
-}
-
-async function save() {
-  if (saving.value) return false
-  if (!form.title.trim()) {
-    notify(t('item.title.required'), 'error')
-    return false
-  }
-  let category = form.category.trim() || null
-  if (formIsCategorised.value && form.category === NEW_CATEGORY) {
-    if (!newCategory.value.trim()) {
-      notify(t('item.category.new.required'), 'error')
-      return false
-    }
-    try {
-      category = await addCategory(newCategory.value)
-    } catch (error) {
-      notify(error.message, 'error')
-      return false
-    }
-    form.category = category
-    newCategory.value = ''
-  }
-  const payload = {
-    type: form.type,
-    title: form.title.trim(),
-    notes: form.notes.trim() || null,
-    category,
-    tags: form.tags.split(',').map(tag => tag.trim().replace(/^#+/, '').trim()).filter(Boolean),
-    due_at: moment(form.due_date, form.due_time),
-    end_at: formIsAppointment.value ? moment(form.end_date, form.end_time) : null,
-    priority: form.priority || null,
-    recurrence: formIsAppointment.value && !occurrence.value ? (form.recurrence || null) : null,
-  }
-  if (payload.due_at && payload.end_at && new Date(payload.end_at) <= new Date(payload.due_at)) {
-    notify(t('item.end.invalid'), 'error')
-    return false
-  }
-  saving.value = true
-  try {
-    const saved = occurrence.value
-        ? await api(`/api/items/${props.item.id}/occurrence`, {
-          method: 'POST',
-          body: JSON.stringify({...payload, occurrence_at: occurrence.value.occurrence_at})
-        })
-        : await api(`/api/items/${props.item.id}`, {method: 'PATCH', body: JSON.stringify(payload)})
-    editing.value = false
-    notesEditing.value = false
-    notify(t('item.saved'), 'ok')
-    await updateCounts()
-    // A changed date of a series is an entry of its own from now on: the
-    // editor carries on with it, not with the series.
-    if (occurrence.value && saved?.id) {
-      await openEditor(saved)
-      refreshData()
-    }
-    // A changed type moves the entry: it now belongs to another list.
-    else if (payload.type !== props.item.type) showItemIn(payload.type, saved?.id ?? props.item.id)
-    else {
-      await refresh()
-      refreshData()
-    }
-    return true
-  } catch (error) {
-    notify(error.message, 'error')
-    return false
-  } finally {
-    saving.value = false
-  }
 }
 
 // "Done" in the dialog: save what is pending, then close.
@@ -460,27 +259,19 @@ async function convert() {
     <div class="entry-detail-fields" @focusin="startEdit">
       <div class="field">
         <span class="field-label">{{ t('item.type') }}</span>
-        <DropdownSelect v-model="form.type" :aria-label="t('item.type')" :options="typeOptions"/>
+        <DropdownSelect v-model="form.type" :aria-label="t('item.type')" :options="typeOptionList"/>
       </div>
       <div class="field" @focusin.stop>
         <span class="field-label">{{ t('item.status') }}</span>
         <DropdownSelect :aria-label="t('item.status')" :disabled="statusBusy" :model-value="status"
-                        :options="statusOptions" @update:model-value="setStatus"/>
+                        :options="statusOptionList" @update:model-value="setStatus"/>
       </div>
       <div class="field">
         <span class="field-label">{{ t('item.priority') }}</span>
-        <DropdownSelect v-model="form.priority" :aria-label="t('item.priority')" :options="priorityOptions"/>
+        <DropdownSelect v-model="form.priority" :aria-label="t('item.priority')" :options="priorityOptionList"/>
       </div>
-      <div class="field">
-        <span class="field-label">{{ t('item.category') }}</span>
-        <template v-if="formIsCategorised">
-          <DropdownSelect v-model="form.category" :aria-label="t('item.category')" :delete-label="t('category.delete')"
-                          :options="categoryOptions" @delete="removeCategory"/>
-          <input v-if="form.category === NEW_CATEGORY" v-model="newCategory" :aria-label="t('item.category.new')"
-                 :placeholder="t('item.category.new.placeholder')" class="field-input" maxlength="200">
-        </template>
-        <input v-else v-model="form.category" :aria-label="t('item.category')" class="field-input">
-      </div>
+      <CategoryField v-model="form.category" v-model:new-name="newCategory" :categorized="formIsCategorised"
+                     :current="item?.category || ''"/>
       <div class="field">
         <span class="field-label">{{ t('item.due') }}</span>
         <DateSelect v-model="form.due_date" :aria-label="t('item.due')" placeholder="—"/>
@@ -501,14 +292,10 @@ async function convert() {
         <div v-if="!occurrence" class="field">
           <span class="field-label">{{ t('item.recurrence') }}</span>
           <DropdownSelect v-model="form.recurrence" :aria-label="t('item.recurrence')"
-                          :options="recurrenceOptionsList"/>
+                          :options="recurrenceOptionList"/>
         </div>
       </template>
-      <div v-if="!isPlan && projectKnown && plans.length" class="field" @focusin.stop>
-        <span class="field-label">{{ t('item.project') }}</span>
-        <DropdownSelect :aria-label="t('item.project')" :model-value="projectId" :options="projectOptions"
-                        search @update:model-value="setProject"/>
-      </div>
+      <PlanField :item="item" :plans="plans" @select="setProject"/>
       <label class="field">
         <span class="field-label">{{ t('item.tags.short') }}</span>
         <input v-model="form.tags" :aria-label="t('item.tags')" :placeholder="t('item.tags.placeholder')"

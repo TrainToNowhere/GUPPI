@@ -74,7 +74,7 @@ function startList(name, event) {
       <div :class="{ open: !isCollapsed(type, name) }" :draggable="shopping ? status === 'open' : undefined"
            class="entry-group-head" @click="toggleCollapsed(type, name)"
            @dragstart="shopping && startList(name, $event)">
-        <h3>{{ groupLabel(name) }}</h3>
+        <h3 class="truncate">{{ groupLabel(name) }}</h3>
         <span class="pill">{{ badgeCount(list.length) }}</span>
         <Icon :size="ICON_SIZE.row" class="entry-group-chevron" name="chevron"/>
       </div>

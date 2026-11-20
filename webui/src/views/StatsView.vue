@@ -85,7 +85,7 @@ watch(() => store.dataTick, load)
 </script>
 
 <template>
-  <div class="stat-page">
+  <div class="page-stack">
     <div class="stats-toolbar on-bg">
       <div :aria-label="t('stats.tabs')" class="segmented segmented--text" role="group">
         <button v-for="option in tabs" :key="option.value" :aria-pressed="tab === option.value"

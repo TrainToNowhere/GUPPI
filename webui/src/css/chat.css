@@ -159,7 +159,7 @@
 
 .bubble-actions .icon-btn {
     width: 1.75rem;
-    height: 1.75rem;
+    height: var(--ctl-sm);
 }
 
 .bubble:hover .bubble-actions {
@@ -204,7 +204,7 @@
     flex-direction: column;
     gap: var(--sp-1);
     min-width: 0;
-    padding: var(--sp-2) .625rem .4375rem;
+    padding: var(--sp-2) var(--sp-2-5) .4375rem;
     background: var(--ui-raise);
     border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-lg);
@@ -214,13 +214,13 @@
 
 .chat-composer:focus-within {
     border-color: var(--ui-line2);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    box-shadow: 0 0 0 var(--ring-w) var(--ui-accent-soft);
 }
 
 /* A list entry dragged over the input (ChatPanel: attachments). */
 .chat-composer.drop-active {
     border-color: var(--ui-accent-text);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    box-shadow: 0 0 0 var(--ring-w) var(--ui-accent-soft);
 }
 
 /* Entries attached to a message, in the input and in the sent bubble
@@ -278,8 +278,8 @@ button.context-badge-name:hover {
 .context-badge-remove {
     display: inline-flex;
     align-items: center;
-    margin-right: .125rem;
-    padding: .125rem;
+    margin-right: var(--sp-0-5);
+    padding: var(--sp-0-5);
     background: transparent;
     border: 0;
     border-radius: var(--r-full);
@@ -296,7 +296,7 @@ button.context-badge-name:hover {
     display: block;
     width: 100%;
     min-width: 0;
-    min-height: 2.25rem;
+    min-height: var(--ctl-lg);
     max-height: 12.5rem;
     resize: none;
     overflow-y: hidden;
@@ -304,7 +304,7 @@ button.context-badge-name:hover {
     border-radius: var(--r-sm);
     background: transparent;
     color: var(--ui-text);
-    padding: .3125rem .375rem 2px;
+    padding: .3125rem var(--sp-1-5) var(--sp-0-5);
     outline: none;
     font-size: var(--fs-base);
     line-height: var(--lh-body);
@@ -347,7 +347,7 @@ button.context-badge-name:hover {
 }
 
 .meeting-title {
-    margin: 0 0 2px;
+    margin: 0 0 var(--sp-0-5);
     line-height: var(--lh-snug);
     color: var(--ui-accent-text);
 }
@@ -371,7 +371,7 @@ button.context-badge-name:hover {
 
 .bubble-status {
     display: flex;
-    gap: .375rem;
+    gap: var(--sp-1-5);
     align-items: center;
 }
 

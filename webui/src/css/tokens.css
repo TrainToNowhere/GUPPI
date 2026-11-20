@@ -71,6 +71,7 @@
     --lh-tight: 1.15;
     --lh-snug: 1.35;
     --lh-body: 1.55;
+    --lh-prose: 1.6; /* multi-line text fields */
 
     /* --- Typography: letter spacing ----------------------------------- */
     --tracking-caps: .08em; /* caps labels */
@@ -115,6 +116,7 @@
     --sp-2: 0.5rem;
     --sp-2-5: 0.625rem;
     --sp-3: 0.75rem; /* default gap between tiles */
+    --sp-3-5: 0.875rem;
     --sp-4: 1rem;
     --sp-5: 1.25rem;
     --sp-6: 1.5rem;
@@ -122,6 +124,9 @@
     --sp-12: 3rem;
 
     /* --- Radii: the corners of the surfaces ------------------------------------ */
+    --r-2xs: 0.1875rem; /* marks, code spans */
+    --r-xs: 0.25rem; /* small bars */
+    --r-snug: 0.3125rem; /* step bars, small icon squares */
     --r-sm: 0.375rem; /* segment parts, chips */
     --r-md: 0.5rem; /* buttons, inputs, calendar date */
     --r-lg: 0.75rem; /* tiles, panels, chat, dialog */
@@ -130,21 +135,25 @@
     /* --- Controls: heights and sizes ---------------------------------- */
     --ctl-sm: 1.75rem; /* icon buttons in rows */
     --ctl-md: 2rem; /* standard buttons, navigation, inputs */
+    --ctl-mdl: 2.125rem; /* inputs and pickers in forms and settings */
     --ctl-lg: 2.25rem; /* primary and dialog buttons, rail */
     --fab: 3.25rem;
     --rail-w: 2.5rem;
     --tile-side-w: 4.25rem; /* color bar of the overview tiles */
-    --cal-side-w: 2.75rem; /* date bar of the calendar (agenda: 3.25rem) */
+    --cal-side-w: 2.75rem; /* date bar of the calendar */
+    --cal-agenda-date-w: 3.25rem; /* date bar of the calendar agenda */
     --btn-pad-y: .4375rem;
     --btn-pad-x: .8125rem;
     --checkbox-size: 1.0625rem;
     --type-dot-size: .4375rem;
     --scrollbar-w: .5rem;
+    --blur: 2px; /* backdrop blur behind dialogs and floating windows */
 
     /* --- Borders and lines ------------------------------------------------ */
     --border: 0.0625rem;
     --border-w-strong: 2px;
     --border-w-check: 1.5px;
+    --ring-w: 3px; /* focus halo around fields */
     --focus-w: 2px;
     --focus-offset: 1px;
     --row-line: 1.25rem; /* height of a row in the lists (text and badges) */
@@ -339,6 +348,8 @@
     --dur-fast: .12s;
     --dur-mid: .15s;
     --dur-slow: .18s;
+    --dur-spin: .8s; /* one turn of a spinner */
+    --dur-pulse: 1.8s; /* recording pulse */
     --ease: ease;
     --ease-out: ease-out;
 
@@ -349,4 +360,5 @@
     --z-toast: 70;
     --z-menu: 90;
     --z-dropdown: 120;
+    --z-tooltip: 800;
 }

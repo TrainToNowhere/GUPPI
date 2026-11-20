@@ -15,7 +15,7 @@ defineProps({
       <span class="stat-kpi-label">{{ label }}</span>
       <slot name="action"/>
     </div>
-    <span :class="{'stat-kpi-value--danger': danger}" class="stat-kpi-value">{{ value }}</span>
+    <span :class="{'stat-kpi-value--danger': danger}" class="stat-kpi-value truncate">{{ value }}</span>
     <span class="stat-kpi-sub">{{ sub }}</span>
   </div>
 </template>

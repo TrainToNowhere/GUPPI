@@ -58,7 +58,7 @@
 
 .markdown ul, .markdown ol {
     margin: var(--sp-2) 0;
-    padding-left: 1.25rem;
+    padding-left: var(--sp-5);
     color: var(--ui-text);
     font-size: inherit;
     line-height: var(--lh-body);
@@ -102,7 +102,7 @@
 .markdown mark {
     background: var(--ui-accent-soft);
     color: var(--ui-text);
-    border-radius: .1875rem;
+    border-radius: var(--r-2xs);
     padding: 0 .1875rem;
 }
 
@@ -270,7 +270,7 @@
 }
 
 .markdown .md-table th, .markdown .md-table td {
-    padding: .4375rem .625rem;
+    padding: .4375rem var(--sp-2-5);
     border-bottom: var(--border) solid var(--ui-line);
     text-align: left;
     vertical-align: top;

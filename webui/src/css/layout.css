@@ -145,12 +145,12 @@
     border-left: var(--border-w-strong) solid var(--bg-line);
     border-radius: var(--r-sm);
     background: var(--ui-panel);
-    padding: .375rem var(--sp-2);
+    padding: var(--sp-1-5) var(--sp-2);
     font-size: var(--fs-sm);
     color: var(--bg-muted);
     cursor: pointer;
     display: flex;
-    gap: .375rem;
+    gap: var(--sp-1-5);
     align-items: center;
 }
 
@@ -178,6 +178,17 @@
 
 .page-bare > .content-scroll.bare-scroll {
     padding: 0;
+}
+
+/* Root of a bare page (calendar, planner, statistics): toolbar and content as a
+   column that fills the page. */
+.page-stack {
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
 }
 
 /* --- Floating windows and dock ---
@@ -283,7 +294,7 @@
     height: .4375rem;
     border-left: var(--border-w-strong) solid var(--ui-faint);
     border-top: var(--border-w-strong) solid var(--ui-faint);
-    border-top-left-radius: .1875rem;
+    border-top-left-radius: var(--r-2xs);
 }
 
 body.resizing-window {
@@ -340,7 +351,7 @@ body.resizing-window {
     border: var(--border-w-strong) dashed var(--ui-accent);
     border-radius: var(--r-lg);
     background: var(--ui-accent-soft);
-    backdrop-filter: blur(2px);
+    backdrop-filter: blur(var(--blur));
 }
 
 .drop-overlay-label {
@@ -423,7 +434,7 @@ body.resizing-panel * {
 }
 
 .float-window .chat-messages {
-    padding: .375rem var(--sp-4) var(--sp-3);
+    padding: var(--sp-1-5) var(--sp-4) var(--sp-3);
 }
 
 .float-window .chat-composer {

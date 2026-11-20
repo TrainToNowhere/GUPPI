@@ -25,8 +25,8 @@ const meta = computed(() => appointmentMeta(props.row.item, locale()))
     <div :style="indent" class="gt-left">
       <span class="gt-icon gt-icon--event"><Icon :size="ICON_SIZE.row" name="calendar"/></span>
       <div class="gt-name">
-        <span :data-tip="row.item.title" class="gt-title tip">{{ row.item.title }}</span>
-        <span class="gt-meta">{{ meta }}</span>
+        <span :data-tip="row.item.title" class="gt-title truncate tip">{{ row.item.title }}</span>
+        <span class="gt-meta truncate">{{ meta }}</span>
       </div>
     </div>
     <div class="gt-time">

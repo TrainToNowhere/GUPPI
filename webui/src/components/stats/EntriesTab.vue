@@ -132,7 +132,7 @@ function repeatsLabel(row) {
           <span :class="row.type ? `stat-type--${row.type}` : ''" class="stat-log-icon">
             <Icon :name="typeIcon(row.type, 'history')" :size="ICON_SIZE.row"/>
           </span>
-          <span class="stat-ellipsis">
+          <span class="stat-ellipsis truncate">
             <template v-if="repeatsLabel(row)"><strong>{{ row.title }}</strong></template>
             <template v-else><strong>{{ logLabel(row.kind) }}</strong> · {{ row.title }}</template>
           </span>
