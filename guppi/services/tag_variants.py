@@ -21,6 +21,7 @@ import json
 from collections import Counter
 
 from sqlalchemy import select
+from sqlalchemy import update as sql_update
 
 from guppi.db.engine import session
 from guppi.db.models import Item
@@ -145,7 +146,12 @@ def merge(target: str, variants: list[str]) -> int:
                 name = spelling if key in drop or key == goal else tag
                 if taxonomy.slug(name) not in {taxonomy.slug(t) for t in result}:
                     result.append(name)
-            item.tags = result
+            # Tidying, not work: `updated_at` is written as itself, so the
+            # merge wakes no sleeping topic (same trick as
+            # items.set_archived_quietly).
+            s.execute(
+                sql_update(Item).where(Item.id == item.id).values(tags=result, updated_at=Item.updated_at)
+            )
             changed += 1
     known = {k: v for k, v in aliases().items() if k != goal}
     known.update({key: goal for key in drop})

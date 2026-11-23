@@ -54,8 +54,9 @@ next to them.
   notes — one button away from the clipboard, for whichever model you plan with.
 - **"Woran arbeite ich gerade?"** — answered from the tags, not by a model (services/focus.py): the five busiest
   topics of the last 14 days with what was added, closed and is still open, the topics they travel with, and up to
-  three topics that fell asleep with open entries. Exact, instant, and the same with Ollama switched off. Only a
-  sentence that opens as a question about your own focus or topics counts ("Was beschäftigt mich?", "Welche Themen
+  three topics that fell asleep with open entries. Exact, instant, and the same with Ollama switched off. Only a short
+  input (ten words at most, nothing after its question mark) that opens as a question about your own focus or topics
+  counts ("Was beschäftigt mich?", "Welche Themen
   habe ich?", "What am I working on?"); "Themen für das Meeting sammeln" stays a task. The full picture is the
   **Themen** tab of the statistics.
 - **One transcript per mode** — capturing, asking, reviewing and meetings are four conversations sharing one input line.
@@ -354,7 +355,7 @@ buckets of the period: the six busiest topics as streams of their own colour —
 as wide as the entries captured or closed under it in that bucket; the whole river is centred, so it swells and thins
 with your activity; pointing at a stream or its legend entry dims the others, a click searches; an entry with two
 topics flows in both), **Eingeschlafen** (topics that still have open
-entries but nothing was added, closed or changed for 21 days — a change stamped on 20 or more entries in the same
+entries — not counting the ones waiting on purpose: due later or pushed away with "Später" — but nothing was added, closed or changed for 21 days — a change stamped on 20 or more entries in the same
 minute is bookkeeping, not activity, and does not count, the open count in red; the archive button next to one
 **lets go** of it after one question: its open tasks, ideas, goals and shopping items go to the archive
 (`POST /api/topics/let-go`), the notice bottom left can undo it (`POST /api/items/restore` with the ids). Neither

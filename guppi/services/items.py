@@ -293,7 +293,9 @@ def set_archived_quietly(item_id: int, archived: bool) -> bool:
     with session() as s:
         result = s.execute(
             sql_update(Item)
-            .where(Item.id == item_id)
+            # Only a change of state counts: an entry already archived keeps
+            # its date, and restoring a live entry restores nothing.
+            .where(Item.id == item_id, Item.archived_at.is_(None) if archived else Item.archived_at.is_not(None))
             .values(archived_at=datetime.now() if archived else None, updated_at=Item.updated_at)
         )
     if not result.rowcount:

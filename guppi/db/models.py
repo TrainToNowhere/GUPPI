@@ -180,6 +180,11 @@ class Item(Base):
 # of what it last sent, and when a reminder last fired. Writing them is no
 # change to the entry, so `updated_at` must not move — otherwise the first
 # sync run makes every entry "changed today" and no topic can fall asleep.
+#
+# Deliberately not bookkeeping (review 2026-11-23): `snoozed_until` — "Später"
+# is a decision the user made about the entry, and an entry waiting until then
+# no longer counts as sleeping anyway (services/topics.py `_sleeps`);
+# `sync_archived_at` — written together with `archived_at`, a real change.
 BOOKKEEPING_COLUMNS = frozenset({"sync_hash", "reminded_at"})
 
 

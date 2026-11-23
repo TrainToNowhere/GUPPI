@@ -447,3 +447,94 @@ def test_calendar_mirrors_are_no_attention():
 
     assert data["active"] == []
     assert sum(data["flow_categories"]["uncategorised"]) == 0
+
+
+# --- review 2026-11-23: waiting on purpose is not sleeping ------------------
+
+
+def _set(item: Item, **fields) -> None:
+    """Write fields without the ORM's onupdate: a test that wants an old
+    updated_at must get it (setting it to its current value lets onupdate
+    stamp "now" — the same trap as in E4)."""
+    from sqlalchemy import update
+
+    fields.setdefault("updated_at", Item.updated_at)
+    with session() as s:
+        s.execute(update(Item).where(Item.id == item.id).values(**fields))
+
+
+def test_an_entry_due_later_does_not_make_its_topic_sleep():
+    future = entry("Steuererklärung", ["steuer"], 60)
+    _set(future, due_at=NOW + timedelta(days=90))
+
+    assert payload()["dormant"] == []
+
+
+def test_a_snoozed_entry_does_not_make_its_topic_sleep():
+    snoozed = entry("irgendwann", ["garten"], 60)
+    _set(snoozed, snoozed_until=NOW + timedelta(days=3))
+
+    assert payload()["dormant"] == []
+
+
+def test_a_sleeping_topic_counts_only_what_really_sleeps():
+    entry("vergessen", ["website"], 60)
+    later = entry("später", ["website"], 60)
+    _set(later, due_at=NOW + timedelta(days=30))
+
+    assert payload()["dormant"][0]["open"] == 1
+
+
+def test_letting_go_takes_exactly_what_the_sleeping_count_shows():
+    sleeping = entry("vergessen", ["website"], 60)
+    later = entry("später", ["website"], 60)
+    _set(later, due_at=datetime.now() + timedelta(days=30))
+    mirror = entry("Termin", ["website"], 60, ItemType.TASK)
+    _set(mirror, external_source="ics")
+
+    assert topics.let_go("website") == [sleeping.id]
+
+
+def test_the_helper_keeps_an_old_entry_asleep():
+    """Control for the tests above: the same entry, written by _set without a
+    reason to wait, still sleeps."""
+    plain = entry("vergessen", ["steuer"], 60)
+    _set(plain, priority=None)
+
+    assert [row["tag"] for row in payload()["dormant"]] == ["steuer"]
+
+
+def test_restore_reports_only_what_was_archived():
+    live = entry("lebt", ["x"], 1)
+    gone = entry("weg", ["x"], 1)
+    items_service.set_archived_quietly(gone.id, True)
+
+    body = TestClient(create_app()).post("/api/items/restore", json={"ids": [live.id, gone.id]}).json()
+
+    assert body == {"restored": [gone.id]}
+
+
+def test_archiving_quietly_keeps_an_existing_archive_date():
+    item = entry("weg", ["x"], 1)
+    first = datetime(2026, 10, 1, 9, 0)
+    _set(item, archived_at=first)
+
+    assert items_service.set_archived_quietly(item.id, True) is False
+    with session() as s:
+        assert s.get(Item, item.id).archived_at == first
+
+
+def test_the_topic_of_the_day_is_not_recomputed_without_a_change(monkeypatch):
+    entry("a", ["website"], 60)
+    calls = []
+    original = topics._collect
+    monkeypatch.setattr(topics, "_collect", lambda *a, **k: calls.append(1) or original(*a, **k))
+    topics._DAY_CACHE.clear()
+
+    first = topics.dormant_of_the_day(NOW)
+    second = topics.dormant_of_the_day(NOW)
+    entry("b", ["garten"], 60)
+    third = topics.dormant_of_the_day(NOW)
+
+    assert first == second and len(calls) == 2
+    assert third is not None

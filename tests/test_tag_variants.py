@@ -127,3 +127,22 @@ def test_the_api_lists_and_merges():
     assert response.json() == {"changed": 1}
 
     assert client.post("/api/tags/merge", json={"target": "kunde", "variants": []}).status_code == 400
+
+
+def test_a_merge_is_no_activity_on_the_entries():
+    """Review 2026-11-23: rewriting a spelling is tidying, not work — it must
+    not wake a topic that fell asleep."""
+    from datetime import datetime
+
+    old = datetime(2026, 9, 1, 8, 0)
+    item = entry("kunden")
+    entry("kunde")
+    entry("kunde")
+    with session() as s:
+        s.get(Item, item.id).updated_at = old
+
+    tag_variants.merge("kunde", ["kunden"])
+
+    with session() as s:
+        row = s.get(Item, item.id)
+        assert row.tags == ["kunde"] and row.updated_at == old

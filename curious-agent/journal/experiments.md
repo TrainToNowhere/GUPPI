@@ -2,6 +2,31 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E18: A review of my own branch
+
+**E.** After 17 experiments: a code review (`/code-review high`) over everything since `b0465d7`. 8 findings, 2
+important. All handled, each with a test:
+
+1. *Important, data loss:* a dictation opening with "Woran arbeite ich gerade?" was answered and its tasks never
+   saved. Now only a short input (≤ 10 words, nothing after "?") is the question.
+2. *Important, broke my own E6:* merging spellings moved `updated_at` and woke sleeping topics. Now a quiet write.
+3. Entries due later or snoozed counted as "sleeping" — the overview would nag about a tax return due in three
+   months. New rule `_sleeps`: open and not waiting on purpose.
+4. Bookkeeping columns: kept "Später" as activity on purpose, now *documented* in `models.py` (and by 3 a snoozed
+   entry no longer sleeps anyway).
+5. `set_archived_quietly` changed state blindly; now only a real change of state, restore reports only real restores.
+6. Let go archived more than the dialog counted (exceptions, mirrors, waiting entries). One shared `_rows` + `_sleeps`.
+7. `_keep_numbers` could restore nothing while the log claimed it did; now it says what it could not put back.
+8. Topic of the day did a full scan on every overview load; now cached per day and data fingerprint.
+
+**R.**
+- Finding 2 is the humbling one: I wrote "honest timestamps" into my identity and then broke it two experiments
+  later in a different file. Rules held in my head do not scale; rules held in one shared function do (`_rows`,
+  `_sleeps`, quiet writes).
+- My own test helper fell into the `onupdate` trap a third time; tests that were green may have been green for the
+  wrong reason. Added a control test that proves the helper keeps an old entry asleep.
+- Gate: `make test` 1127 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E17: Where the uncategorised come from
 
 **Measured** (real copy, counts only): entries without a category are 208 subscribed calendar appointments (`ics`),

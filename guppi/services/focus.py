@@ -45,9 +45,22 @@ _ASK = re.compile(
 )
 
 
+# The question is short; a longer input that merely starts with it is a
+# dictation whose other words are entries and must reach the capture.
+MAX_WORDS = 10
+
+
 def is_request(text: str) -> bool:
-    sentence = (text or "").strip()
-    return bool(_OPENER.match(sentence) and _ASK.search(sentence))
+    """Only an input that *is* the question: it opens with it, holds nothing
+    after its question mark, and stays short (review 2026-11-23: a dictation
+    opening with "Woran arbeite ich gerade?" lost the tasks that followed)."""
+    sentence = " ".join((text or "").split())
+    head, mark, rest = sentence.partition("?")
+    if mark and rest.strip():
+        return False
+    if len(sentence.split()) > MAX_WORDS:
+        return False
+    return bool(_OPENER.match(head) and _ASK.search(head))
 
 
 def _window(now: datetime) -> Window:

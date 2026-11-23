@@ -269,3 +269,22 @@ def test_the_router_decision_is_logged(caplog):
     Pipeline(client).process("X erledigen")
 
     assert "router decided new_items=True commands=False question=False (model " in caplog.text
+
+
+def test_the_log_admits_figures_it_could_not_put_back(caplog):
+    """Review 2026-11-23: with no entry to put them in, the figures stay lost —
+    and the log must say so instead of claiming a recovery."""
+    import logging
+
+    caplog.set_level(logging.INFO, logger="guppi.pipeline")
+    client = FakeLlmClient(
+        {
+            "router": [_route()],
+            "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
+            "parse_items_repair_numbers": [_items()],
+        }
+    )
+
+    Pipeline(client).process("Rechnung prüfen, Betrag 4488 Euro")
+
+    assert "could not put back 1 figure(s)" in caplog.text

@@ -221,7 +221,7 @@ def _fragments(raw_text: str, missing: list[str]) -> list[str]:
     return result
 
 
-def _keep_numbers(raw_text: str, parsed: ParsedItems, missing: list[str]) -> None:
+def _keep_numbers(raw_text: str, parsed: ParsedItems, missing: list[str]) -> list[str]:
     """Put the figures back that the model dropped even after the repair.
 
     Measured (2026-11-23, one machine): the repair round failed in at least 25
@@ -230,11 +230,12 @@ def _keep_numbers(raw_text: str, parsed: ParsedItems, missing: list[str]) -> Non
     words around it, so — like a lost URL — it puts them into the notes
     verbatim, as a quote: unpolished, but complete. Each fragment goes to the
     entry whose title and notes share the most words with it (the first entry
-    on a tie).
+    on a tie). Returns the figures that are still missing afterwards.
     """
     if not parsed.items:
-        return
-    for fragment in _fragments(raw_text, missing):
+        return list(missing)
+    fragments = _fragments(raw_text, missing)
+    for fragment in fragments:
         words = {w.casefold() for w in _WORD.findall(fragment)}
 
         def overlap(item: ParsedItem) -> int:
@@ -242,6 +243,8 @@ def _keep_numbers(raw_text: str, parsed: ParsedItems, missing: list[str]) -> Non
 
         target = max(parsed.items, key=overlap)  # max keeps the first on a tie
         target.notes = "\n\n".join(part for part in (target.notes or "", f"> {fragment}") if part.strip())
+    # Returned so the caller can say which figures are still lost.
+    return lost_numbers(raw_text, _fields_of(parsed))
 
 
 def _fields_of(parsed: ParsedItems) -> str:
@@ -1204,7 +1207,9 @@ class Pipeline:
                     "number repair failed (model %s): %d of %d still missing — putting their words back",
                     _model(), len(still), len(missing),
                 )
-                _keep_numbers(raw_text, repaired, still)
+                unplaced = _keep_numbers(raw_text, repaired, still)
+                if unplaced:
+                    log.warning("could not put back %d figure(s): no entry or no words around them", len(unplaced))
             else:
                 log.info("number repair succeeded (model %s): %d restored", _model(), len(missing))
             parsed = repaired

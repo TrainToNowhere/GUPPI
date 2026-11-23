@@ -63,6 +63,11 @@ def test_a_question_about_the_focus_is_recognized(text: str):
         "Welche Termine habe ich morgen?",
         "offene Aufgaben",
         "",
+        # Review 2026-11-23: a dictation that only *opens* with the question
+        # must be captured, not answered — its other sentences are entries.
+        "Woran arbeite ich gerade? Ich muss noch die Rechnung an Müller bezahlen und den Zahnarzt anrufen.",
+        "Was beschäftigt mich gerade, das Angebot für die Stadtwerke muss bis Freitag raus und dann noch "
+        "die Folien für den Kickoff vorbereiten und die Teilnehmerliste prüfen",
     ],
 )
 def test_anything_else_stays_what_it_is(text: str):

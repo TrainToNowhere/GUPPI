@@ -29,7 +29,7 @@ from statistics import median
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from guppi.db.engine import session
 from guppi.db.models import Item
@@ -62,6 +62,7 @@ class _Topic:
     created_prev: int = 0
     closed: int = 0
     open: int = 0
+    sleeping: int = 0  # open and not waiting on purpose (_sleeps)
     last: datetime | None = None
     neighbours: Counter = field(default_factory=Counter)
     ids: set = field(default_factory=set)
@@ -113,7 +114,10 @@ def _minute(moment: datetime | None) -> datetime | None:
     return moment.replace(second=0, microsecond=0) if moment is not None else None
 
 
-def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple]]:
+def _rows() -> list[Item]:
+    """The entries the topic views look at — one rule for every view and for
+    letting go: not archived, no plan, no recurrence exception, no calendar
+    mirror."""
     with session() as s:
         rows = [
             item
@@ -123,6 +127,22 @@ def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple]]:
             if not recurrence.is_exception(item) and item.external_source != ics_sync.SOURCE
         ]
         s.expunge_all()
+    return rows
+
+
+def _sleeps(item: Item, now: datetime) -> bool:
+    """Open and not waiting on purpose (review 2026-11-23): an entry due later
+    or pushed away with "Später" is waiting for its moment, not forgotten."""
+    if item.type not in CLOSABLE or item.done:
+        return False
+    if item.due_at is not None and item.due_at > now:
+        return False
+    return not (item.snoozed_until is not None and item.snoozed_until > now)
+
+
+def _collect(win: Window, now: datetime | None = None) -> tuple[dict[str, _Topic], dict[int, tuple]]:
+    now = now or datetime.now()
+    rows = _rows()
     found: dict[str, _Topic] = defaultdict(_Topic)
     # When each entry arrived and, if it is done, when it was closed: the flow
     # places both in their bucket.
@@ -150,6 +170,7 @@ def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple]]:
             topic.created_prev += _between(item.created_at, win.prev_start, win.start)
             topic.closed += bool(item.done) and _between(item.done_at, win.start, win.end)
             topic.open += is_open
+            topic.sleeping += _sleeps(item, now)
             if latest is not None and (topic.last is None or latest > topic.last):
                 topic.last = latest
             topic.neighbours.update(other for other in keys if other != key)
@@ -272,10 +293,10 @@ def _dormant(groups: list[_Group], now: datetime) -> list[_Group]:
     found = [
         group
         for group in groups
-        if group.topic.open and group.topic.last is not None
+        if group.topic.sleeping and group.topic.last is not None
         and (now - group.topic.last).days >= DORMANT_DAYS
     ]
-    found.sort(key=lambda g: (-g.topic.open, g.topic.last, g.name))
+    found.sort(key=lambda g: (-g.topic.sleeping, g.topic.last, g.name))
     return found
 
 
@@ -283,7 +304,7 @@ def _dormant_row(group: _Group, found: dict, of: dict, now: datetime) -> dict:
     return {
         "tag": group.name,
         "search": group.names[0],
-        "open": group.topic.open,
+        "open": group.topic.sleeping,
         "quiet_days": (now - group.topic.last).days,
         "last": group.topic.last.isoformat(timespec="minutes"),
         "neighbours": _neighbour_names(group, found, of),
@@ -299,19 +320,46 @@ def dormant_of_the_day(now: datetime | None = None) -> dict | None:
     in every tab and after a restart, and every sleeping topic gets its day.
     """
     now = now or datetime.now()
+    # Asked on every overview load: computed once per day and data state
+    # (review 2026-11-23), the state read from one cheap aggregate query.
+    key = (now.date(), _fingerprint())
+    if _DAY_CACHE.get("key") == key:
+        return _DAY_CACHE["value"]
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     # The window only feeds the activity figures, which this does not use.
-    found, _ = _collect(Window("day", day, day + timedelta(days=1), day))
+    found, _ = _collect(Window("day", day, day + timedelta(days=1), day), now)
     groups, of = _groups(found)
     sleeping = sorted(_dormant(groups, now), key=lambda g: g.name)
-    if not sleeping:
-        return None
-    return _dormant_row(sleeping[now.date().toordinal() % len(sleeping)], found, of, now)
+    value = _dormant_row(sleeping[now.date().toordinal() % len(sleeping)], found, of, now) if sleeping else None
+    _DAY_CACHE.update(key=key, value=value)
+    return value
+
+
+_DAY_CACHE: dict = {}
+
+
+def _fingerprint() -> tuple:
+    """Changes whenever anything the topic of the day depends on changes:
+    entries added, edited, done, archived or restored (also quietly), tags
+    rewritten by a merge, snoozes."""
+    with session() as s:
+        return tuple(
+            s.execute(
+                select(
+                    func.count(Item.id),
+                    func.count(Item.archived_at),
+                    func.max(Item.updated_at),
+                    func.max(Item.done_at),
+                    func.max(Item.snoozed_until),
+                    func.sum(func.length(Item.tags)),
+                )
+            ).one()
+        )
 
 
 def topics(win: Window, now: datetime | None = None) -> dict:
     now = now or datetime.now()
-    found, moments_of = _collect(win)
+    found, moments_of = _collect(win, now)
     groups, of = _groups(found)
 
     active = [group for group in groups if group.topic.created or group.topic.closed]
@@ -347,30 +395,20 @@ def topics(win: Window, now: datetime | None = None) -> dict:
     }
 
 
-def let_go(tag: str) -> list[int]:
-    """Archive the open entries of a topic; returns their ids for an undo.
+def let_go(tag: str, now: datetime | None = None) -> list[int]:
+    """Archive the sleeping entries of a topic; returns their ids for an undo.
 
-    The answer to a topic that fell asleep, as a group: what is still open
-    under it goes to the archive in one move — not deleted, a restore brings
-    every entry back. Open means what the statistics count as open (a
-    closable type, not done, not a plan); notes and appointments stay.
+    The answer to a topic that fell asleep, as a group: what sleeps under it
+    goes to the archive in one move — not deleted, a restore brings every
+    entry back. Exactly the entries the dialog counted: the same rows as every
+    topic view (`_rows`) and the same rule (`_sleeps`), so an entry due later,
+    snoozed, a note or an appointment stays.
     """
+    now = now or datetime.now()
     key = taxonomy.slug(tag)
     if not key:
         return []
-    with session() as s:
-        ids = [
-            item.id
-            for item in s.scalars(
-                select(Item).where(
-                    Item.archived_at.is_(None),
-                    Item.plan_kind.is_(None),
-                    Item.done.is_(False),
-                    Item.type.in_(CLOSABLE),
-                )
-            ).all()
-            if key in _keys(item.tags)
-        ]
+    ids = [item.id for item in _rows() if _sleeps(item, now) and key in _keys(item.tags)]
     # Putting away is not activity on the topic: the moment each entry was
     # last touched stays, so an undo leaves it exactly as asleep as it was.
     return [item_id for item_id in ids if items_service.set_archived_quietly(item_id, True)]
