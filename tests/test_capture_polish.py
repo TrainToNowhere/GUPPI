@@ -288,3 +288,41 @@ def test_the_log_admits_figures_it_could_not_put_back(caplog):
     Pipeline(client).process("Rechnung prüfen, Betrag 4488 Euro")
 
     assert "could not put back 1 figure(s)" in caplog.text
+
+
+# --- the chat says *when* it understood (found by using the app, 2026-11-23) --
+# The entry bubbles showed only a title and the capture time — next to
+# "Kickoff Stadtwerke" the 15:54 of the capture read like the meeting's time.
+
+
+def test_the_summary_records_when_an_entry_is_due():
+    client = FakeLlmClient(
+        {
+            "router": [_route()],
+            "parse_items": [_items(
+                ParsedItem(type="APPOINTMENT", title="Kickoff", due_date="2026-11-26", due_time="15:00"),
+                ParsedItem(type="TASK", title="Angebot kalkulieren"),
+            )],
+        }
+    )
+
+    created = Pipeline(client).process("Kickoff Donnerstag 15 Uhr, Angebot kalkulieren",
+                                       now=datetime(2026, 11, 23, 15, 54))["created"]
+
+    assert created[0]["due_at"] == "2026-11-26T15:00"
+    assert created[1]["due_at"] is None
+
+
+def test_the_when_stays_on_the_desktop():
+    """The summary travels to the Android app as text; the new field must not
+    change what goes over the wire."""
+    import json
+
+    from guppi.db.models import Capture, CaptureMode, ChatMessage
+    from guppi.services import mail_sync
+
+    summary = {"created": [{"id": 1, "type": "TASK", "title": "X", "due_at": "2026-11-26T15:00"}]}
+    capture = Capture(raw_text="x", sync_id="s", mode=CaptureMode.CAPTURE, created_at=datetime(2026, 11, 23))
+    wire = mail_sync.payload(capture, ChatMessage(summary_json=summary), "me")
+
+    assert json.loads(wire["summary"])["created"] == [{"id": 1, "type": "TASK", "title": "X"}]

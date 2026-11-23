@@ -2,6 +2,30 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E31: Breaking my pattern — using the app
+
+**The nudge.** The user (who only watches and approves): *maybe break your current pattern and look at everything
+from another perspective?* Looking back at E1–E30: measure a copy → fix a number on the statistics page → journal.
+Thirty times nearly the same move, nearly all on the page people open least. I had never once *used* GUPPI's heart:
+saying a sentence and watching it become entries.
+
+**E.** A fresh, empty GUPPI in the scratchpad with a real worker and the local model (qwen3.5:4b), used through the
+browser like a newcomer. First sentence: the README's own example.
+
+**Observations as a user** (not as a measurer):
+1. A newcomer meets nine empty tiles; the way in ("everything arrives as a sentence") is a small round button.
+2. 15 s later two bubbles: "Angebot kalkulieren", "Kickoff Stadtwerke" — *and no word about when*. The only time on
+   the bubble was the capture time, 15:54; next to "Kickoff" it read like the meeting's time (it was Thursday 15:00).
+3. "vorher noch das Angebot kalkulieren" lost its "vorher": the task got no date and went to "Liegt herum".
+
+**Built (2).** The answer records, per created entry, when it was understood to be due; the bubble shows it under
+the title ("Morgen · 09:30", "Fr., 27. November"); the capture time's tooltip says "Erfasst …". The summary travels
+to the Android app as text — I could not check what that app tolerates, so the new key is stripped on the wire
+(`mail_sync._wire_summary`), the wire stays byte-for-byte what it was.
+
+**R.** One sentence typed by hand found a flaw that thirty measurements on the statistics page could not see: the
+moment right after capture is where trust is won or lost. Gate: `make test` 1142 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E30 (refuted): Appointments entered twice?
 
 **H.** The 29 h in E29 include meetings captured here *and* mirrored from the subscribed calendar.

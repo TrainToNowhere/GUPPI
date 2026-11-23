@@ -1,7 +1,8 @@
 <script setup>
 import {t} from '../../store'
 import {typeClass, typeIcon} from '../../nav'
-import {dateTime, timeOnly} from '../../format'
+import {dateTime, dueLabel, timeOnly} from '../../format'
+import {isoTime} from '../../dates'
 import {hasTextSelection, isInteractiveTarget} from '../../dom'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
@@ -16,6 +17,15 @@ const props = defineProps({
   removable: {type: Boolean, default: false},
 })
 const emit = defineEmits(['open', 'copy', 'remove-entry'])
+
+// When the entry was understood to be due — the point of looking at the
+// bubble after a capture. Recorded with the answer (pipeline summary), so it
+// says what was understood then; older answers carry none.
+function when(entry) {
+  if (!entry.due_at) return ''
+  const time = isoTime(entry.due_at)
+  return [dueLabel(entry.due_at), time && time !== '00:00' ? timeOnly(entry.due_at) : ''].filter(Boolean).join(' · ')
+}
 
 // Clicking a created entry's bubble opens it; the footer buttons stop the
 // click themselves.
@@ -34,7 +44,10 @@ function onEntryClick(event) {
               :data-tip="t(`item.type.${entry.type}`)" class="bubble-entry-icon icon-ring tip" role="img">
           <Icon :name="typeIcon(entry.type)" :size="ICON_SIZE.control"/>
         </span>
-        <span class="bubble-entry-title">{{ entry.title }}</span>
+        <span class="bubble-entry-text">
+          <span class="bubble-entry-title">{{ entry.title }}</span>
+          <span v-if="when(entry)" class="bubble-entry-when">{{ when(entry) }}</span>
+        </span>
       </div>
       <div class="bubble-footer">
         <div class="bubble-actions">
@@ -51,7 +64,7 @@ function onEntryClick(event) {
             <Icon :size="ICON_SIZE.toolbar" name="undo"/>
           </button>
         </div>
-        <span :data-tip="dateTime(time)" class="bubble-time tip">{{ timeOnly(time) }}</span>
+        <span :data-tip="t('chat.captured_at', {time: dateTime(time)})" class="bubble-time tip">{{ timeOnly(time) }}</span>
       </div>
     </div>
   </div>

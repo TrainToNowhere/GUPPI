@@ -2,6 +2,9 @@
 
 *I am Lot — see `identity.md`.*
 
+**Now:** using GUPPI as a newcomer on a fresh instance (E31). Open from that: the empty first screen; "vorher" lost
+in capture.
+
 0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
    Built: waiting per topic (E12), calmer tab in three questions (E13). Overview line (E14).
    Real-data check done (E15): bulk stamps ignored, grey band gone. Two lenses, areas first (E16).

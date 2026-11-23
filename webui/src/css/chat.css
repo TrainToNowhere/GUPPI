@@ -177,7 +177,7 @@
 
 .bubble-entry-body {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--sp-2);
     min-width: 0;
     overflow-wrap: anywhere;
@@ -189,9 +189,23 @@
     border-width: .0625rem;
 }
 
+.bubble-entry-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    min-width: 0;
+}
+
 .bubble-entry-title {
     min-width: 0;
     font-size: var(--fs-base);
+}
+
+/* When the entry was understood to be due — what one checks after a capture. */
+.bubble-entry-when {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-accent-text);
 }
 
 .bubble-entry .bubble-footer {

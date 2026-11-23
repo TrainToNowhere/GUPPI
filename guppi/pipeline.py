@@ -1291,7 +1291,17 @@ class Pipeline:
                 source_capture_id=capture_id,
             )
             created.append(item)
-            summary["created"].append({"id": item.id, "type": item.type.value, "title": item.title})
+            summary["created"].append(
+                {
+                    "id": item.id,
+                    "type": item.type.value,
+                    "title": item.title,
+                    # When it was understood, so the chat can show it — the
+                    # capture time alone read like a meeting's time. Desktop
+                    # only: mail_sync.payload strips it from the wire.
+                    "due_at": due_at.isoformat(timespec="minutes") if due_at else None,
+                }
+            )
             if categorised and category is None:
                 # Said in the chat, so the user can file it — see ChatTurn.vue.
                 summary.setdefault("uncategorised", []).append({"id": item.id, "title": item.title})

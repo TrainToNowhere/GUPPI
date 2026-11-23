@@ -63,7 +63,9 @@ next to them.
   The chat shows the mode you are in and nothing else, and clearing clears only that one. Whatever arrived in the modes
   you were not looking at is counted on the mode selector. Every message is selectable, can be copied with one click,
   and can be deleted on its own — the input together with its answer, and only the conversation: what a capture created
-  stays. Each entry an answer created stands below it as a bubble of its own — the entry, its buttons and the time — and
+  stays. Each entry an answer created stands below it as a bubble of its own — the entry, *when it was understood to be
+  due* ("Morgen · 09:30", "Fr., 27. November" — recorded with the answer, desktop only, stripped from the mail-sync
+  wire), its buttons and the capture time — and
   is opened, copied or undone one at a time; an answer that only created entries has no bubble of its own.
 - **Encrypted chat sync between devices** — the four transcripts can travel: the finished entries and the entries that
   changed are collected and travel together in one encrypted mail to a configured mailbox (AES-256-GCM under a shared
