@@ -2,6 +2,32 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E50 (in progress): Naming a note the way the user would
+
+**Why.** Real data (see discoveries, "How the chat is really used"): 10 of 18 notes from dictations of 30+ words
+were retitled by hand — the plainest path has the most friction, not the commands I worked on.
+
+**Tool.** `curious-agent/tools/note_titles.py REAL_COPY EMPTY_DIR [--prompt FILE] [--learn]`: replays the user's
+real long dictations through `_parse_items` (local model only) and scores the new note title against the title the
+entry has now (word F1 on 5-letter prefixes). Prints scores only, never text. REAL_COPY = a copy of
+`~/.local/share/GUPPI/guppi.db` in the scratchpad (never the live file). One run ≈ 10 min (qwen3.5:4b).
+
+**So far.**
+- Baseline (today's prompt): retitled 0.59, kept 0.65 (kept = at capture time 1.00 — the prompt changed since).
+  Repeated run identical → the model is deterministic; differences are real.
+- v1, a generic rule "a note's title names its subject in the input's own key words, not its form": 0.59 / 0.63 —
+  no gain, and one long dictation came back with **no item at all**. Not kept.
+- Shape of the user's renames (counts only): mostly shorter (avg 5.6 → 4.6 words), from the sentence's own words;
+  three times a single word, once a word not in the sentence (a label of their own).
+
+**Next.** Run `--learn` (the last ≤5 earlier renames "model title -> user title" as examples in the prompt) —
+interrupted before a result. Known optimism in it: a rename made *after* the current capture can count as earlier
+(the cut is the capture time, not the rename time); fix by using `items.updated_at` before trusting a gain. If it
+helps: store renames of capture-made notes (a setting, like `tag_aliases`) and feed them in. If not: the title is
+personal and the lever is making a rename cheap (in the chat bubble), not the model.
+Side track: capture #8 (14.11, gemma4, 565 chars) made nothing although parse_items returned 267 tokens — replay
+it on today's code with gemma4:e4b (counts only), and the 4 re-dictations → GUPPI #1379.
+
 ## 2026-11-23 — E49: The statistics count by the same day
 
 **E.** Left from E47 (#1378): the overview and the entry list call an entry without a time due all of its day; the

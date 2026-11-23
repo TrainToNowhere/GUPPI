@@ -2,6 +2,17 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-23 — How the chat is really used (10 days, 66 captures, counts only)
+
+- **O.** 66 captures, **0 commands, 0 questions**. Everything said to GUPPI was something new to record. 18 were
+  dictations of 30+ words that became one note each.
+- **O.** What the user corrects by hand: titles (13 of 81 entries), above all the titles of those long notes
+  (10 of 18). Then type NOTE → TASK twice. Nothing was undone, nothing archived within an hour.
+- **O.** Four long dictations were said again within 43–92 s; both versions are still there.
+- **H.** My E31–E48 work on commands and questions served a use the user does not have (yet?) — I found the
+  weaknesses by *playing* a user. The real user's friction is in the plainest path: dictate, get a note, fix its
+  name. *Playing a user finds what a user could stumble on; their data finds what they do stumble on.*
+
 ## 2026-11-23 — Knowing and doing live in different areas
 
 - **O.** Notes cluster in areas with almost no tasks, tasks in areas with almost no notes. The wiki is not the
