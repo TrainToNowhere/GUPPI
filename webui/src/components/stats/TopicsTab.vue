@@ -46,6 +46,22 @@ const kpis = computed(() => props.topics.kpis)
 const active = computed(() => props.topics.active)
 const dormant = computed(() => props.topics.dormant)
 const variants = computed(() => props.topics.variants || [])
+const aliases = computed(() => props.topics.aliases || [])
+
+// A remembered spelling can be forgotten; the undo merges it back, which also
+// folds any entry that got the spelling in the meantime.
+async function forgetAlias(alias) {
+  try {
+    await api(`/api/tags/aliases/${encodeURIComponent(alias.variant)}`, {method: 'DELETE'})
+    refreshData()
+    notify(t('stats.aliases.forgotten', {variant: alias.variant}), 'ok', t('action.undo'), async () => {
+      await api('/api/tags/merge', {method: 'POST', body: JSON.stringify({target: alias.target, variants: [alias.variant]})})
+      refreshData()
+    })
+  } catch (error) {
+    notify(error.message, 'error')
+  }
+}
 const confirm = useConfirm()
 const merging = ref('')
 
@@ -265,24 +281,36 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
     </StatCard>
   </div>
 
-  <template v-if="variants.length">
+  <template v-if="variants.length || aliases.length">
     <h2 class="stat-section">{{ t('stats.topics.section.tidy') }}</h2>
     <div class="stat-grid">
-    <StatCard v-if="variants.length" :title="t('stats.variants')" icon="tag">
-      <div class="stat-rows">
-        <div v-for="group in variants" :key="group.target" class="stat-row topic-variant">
-          <span class="truncate">
-            <strong>{{ group.target }}</strong> <span class="stat-muted">({{ num(group.count) }})</span>
-            ← <template v-for="(variant, index) in group.variants" :key="variant.tag">{{ index ? ', ' : '' }}{{
-              variant.tag
-            }} <span class="stat-muted">({{ num(variant.count) }})</span></template>
-          </span>
-          <button :disabled="merging === group.target" class="btn btn--small btn--outlined" type="button"
-                  @click="merge(group)">{{ t('stats.variants.merge') }}
-          </button>
+      <StatCard v-if="variants.length" :title="t('stats.variants')" icon="tag">
+        <div class="stat-rows">
+          <div v-for="group in variants" :key="group.target" class="stat-row topic-variant">
+            <span class="truncate">
+              <strong>{{ group.target }}</strong> <span class="stat-muted">({{ num(group.count) }})</span>
+              ← <template v-for="(variant, index) in group.variants" :key="variant.tag">{{ index ? ', ' : '' }}{{
+                variant.tag
+              }} <span class="stat-muted">({{ num(variant.count) }})</span></template>
+            </span>
+            <button :disabled="merging === group.target" class="btn btn--small btn--outlined" type="button"
+                    @click="merge(group)">{{ t('stats.variants.merge') }}
+            </button>
+          </div>
         </div>
-      </div>
-    </StatCard>
+      </StatCard>
+
+      <StatCard v-if="aliases.length" :title="t('stats.aliases')" icon="tag">
+        <div class="stat-rows">
+          <div v-for="alias in aliases" :key="alias.variant" class="stat-row topic-variant">
+            <span class="truncate">{{ alias.variant }} → <strong>{{ alias.target }}</strong></span>
+            <button :aria-label="t('stats.aliases.forget')" :data-tip="t('stats.aliases.forget')"
+                    class="icon-btn icon-btn--row tip" type="button" @click="forgetAlias(alias)">
+              <Icon :size="ICON_SIZE.row" name="x"/>
+            </button>
+          </div>
+        </div>
+      </StatCard>
     </div>
   </template>
 </template>

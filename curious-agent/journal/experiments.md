@@ -2,6 +2,19 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E19: No invisible state of my own making
+
+**E.** Since E3 merges leave aliases in a setting nobody could see. Now they stand in a card "Gemerkte
+Schreibweisen" next to the spellings card ("kunden → kunde"); × forgets one (`tag_variants.forget`,
+`DELETE /api/tags/aliases/{variant}`), the entries stay as they are, the notice's undo merges it back.
+
+**R.**
+- Put it where the aliases are made (Themen tab, "Was sich aufräumen lässt"), not in the schema-driven settings page,
+  where a list with actions would be a foreign body.
+- The undo reuses the merge instead of a new "add alias" endpoint: it also folds any entry that got the spelling in
+  the seconds between — which is what the user means by "undo".
+- Browser: forget → card gone, notice → undo → card back. Gate: `make test` 1130 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E18: A review of my own branch
 
 **E.** After 17 experiments: a code review (`/code-review high`) over everything since `b0465d7`. 8 findings, 2

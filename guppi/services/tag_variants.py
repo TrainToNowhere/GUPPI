@@ -61,6 +61,22 @@ def aliases() -> dict[str, str]:
     return {str(k): str(v) for k, v in value.items()} if isinstance(value, dict) else {}
 
 
+def alias_list() -> list[dict]:
+    """The remembered spellings, so the folding is never invisible."""
+    return [{"variant": variant, "target": target} for variant, target in sorted(aliases().items())]
+
+
+def forget(variant: str) -> bool:
+    """Stop folding one spelling; the entries keep the tags they have."""
+    known = aliases()
+    key = taxonomy.slug(variant)
+    if key not in known:
+        return False
+    del known[key]
+    settings.set(SETTING, json.dumps(known, ensure_ascii=False, sort_keys=True))
+    return True
+
+
 def _counts() -> tuple[Counter, dict[str, str]]:
     """Entries per tag slug (archive included) and the spelling used most."""
     counts: Counter = Counter()

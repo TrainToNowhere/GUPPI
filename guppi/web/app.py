@@ -1363,6 +1363,13 @@ def create_app(
         come back so the undo can restore exactly these."""
         return {"archived": topics_service.let_go(payload.tag)}
 
+    @app.delete("/api/tags/aliases/{variant}")
+    def forget_alias(variant: str):
+        """Stop folding one remembered spelling; the entries stay as they are."""
+        if not tag_variants.forget(variant):
+            raise HTTPException(404, "no such alias")
+        return {"forgotten": True}
+
     @app.post("/api/tags/merge")
     def merge_tags(payload: TagMerge):
         """Write `target` wherever one of `variants` stands, on every entry

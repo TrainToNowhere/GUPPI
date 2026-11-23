@@ -370,7 +370,10 @@ only ever used together ("website" and "relaunch" on the same entries) are one t
 -e, -n, -en or -s ("kunde"/"kunden", "meeting"/"meetings"). The most used spelling is the target. Nothing is merged on
 its own — "post" and "posten" would be offered too —; "Zusammenlegen" asks once, then writes the target on every entry
 (archive included, `POST /api/tags/merge`) and remembers the variants as aliases (setting `tag_aliases`), which
-`taxonomy.ensure_tags` applies to every new capture: the model may write "Kunden", the entry gets "kunde".
+`taxonomy.ensure_tags` applies to every new capture: the model may write "Kunden", the entry gets "kunde". The
+remembered spellings stand in their own card, **Gemerkte Schreibweisen** ("kunden → kunde"); the × forgets one
+(`DELETE /api/tags/aliases/{variant}`) — new entries keep that spelling again, existing entries stay as they are, and
+the notice's undo merges it back.
 
 **KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored the cost figure
 shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),

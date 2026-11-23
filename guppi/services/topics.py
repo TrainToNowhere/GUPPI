@@ -392,6 +392,8 @@ def topics(win: Window, now: datetime | None = None) -> dict:
         "waiting": _waiting(win, groups, moments_of, now),
         # Spellings of one tag, offered for merging (services/tag_variants.py).
         "variants": tag_variants.groups(),
+        # The spellings folded since a merge, each of which can be forgotten.
+        "aliases": tag_variants.alias_list(),
     }
 
 

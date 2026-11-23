@@ -146,3 +146,43 @@ def test_a_merge_is_no_activity_on_the_entries():
     with session() as s:
         row = s.get(Item, item.id)
         assert row.tags == ["kunde"] and row.updated_at == old
+
+
+# --- the remembered spellings are visible and can be forgotten --------------
+
+
+def test_the_aliases_are_listed_with_their_target():
+    entry("kunde")
+    entry("kunden")
+    entry("meeting")
+    entry("meetings")
+    tag_variants.merge("kunde", ["kunden"])
+    tag_variants.merge("meeting", ["meetings"])
+
+    assert tag_variants.alias_list() == [
+        {"variant": "kunden", "target": "kunde"},
+        {"variant": "meetings", "target": "meeting"},
+    ]
+
+
+def test_forgetting_an_alias_stops_the_folding_and_leaves_the_entries():
+    entry("kunde")
+    entry("kunden")
+    tag_variants.merge("kunde", ["kunden"])
+
+    assert tag_variants.forget("kunden") is True
+    assert taxonomy.ensure_tags("Anruf", ["Kunden"]) == ["kunden"]
+    assert tag_variants.forget("kunden") is False
+
+
+def test_the_api_lists_and_forgets_aliases():
+    entry("kunde")
+    entry("kunden")
+    tag_variants.merge("kunde", ["kunden"])
+    client = TestClient(create_app())
+
+    stats = client.get("/api/stats", params={"period": "7d"}).json()
+    assert stats["topics"]["aliases"] == [{"variant": "kunden", "target": "kunde"}]
+
+    assert client.delete("/api/tags/aliases/kunden").json() == {"forgotten": True}
+    assert client.delete("/api/tags/aliases/kunden").status_code == 404
