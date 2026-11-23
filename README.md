@@ -171,6 +171,9 @@ next to them.
   the Wiki is searchable by its content and not just its titles; the Entries page has its own search field for the
   current type. A query belongs to the place it was typed in, and a background refresh never empties the box under your
   cursor.
+  `#tag` searches the tag itself, as in the question mode: "#ki" finds the entries tagged "ki", not every text with
+  the letters ("Kickoff") — on a real database a text search for one of the 40 most used tags returned a median 2.1
+  times the tagged entries. A literal "#ki" in a text still counts. A click on a topic anywhere searches this way.
 - **Calendar subscription** — point it at an `.ics` address (Outlook, Nextcloud, Google, iCloud and others publish
   calendars that way) and its appointments show up in the calendar and on the overview, refreshed every fifteen minutes,
   and a pull that changed the week says so in a message bottom left. Series are expanded on arrival, so a moved

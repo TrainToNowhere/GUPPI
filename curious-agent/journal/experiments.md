@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E26: A topic click that finds the topic
+
+**Measured** (real copy, counts only): every topic click in my views opened the search with the tag as plain text.
+For the 40 most used tags the search returned a median 2.1 times the entries that carry the tag, up to 8.4 times
+("ki" is in "Kickoff"). My gesture promised "this topic" and delivered "these letters".
+
+**E.** `items.matches`: a needle "#tag" means the tag (slug-equal), as it already does in the question mode — or the
+literal "#tag" in a text, so "Ticket #42" is still found. Topic clicks (Themen tab, overview) search "#tag"; area
+clicks search the category name as text.
+
+**R.** After the change, on the same copy: "#tag" returns exactly the tagged entries (median 1.00, max 1.00) against
+2.1 / 8.4 before. The fix sits in the one search rule every list shares, so "#tag" also works when typed.
+Gate: `make test` 1138 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E25: Second outside review (E19–E24)
 
 `/code-review high 6666515..HEAD`: 4 nits, no important finding (the first review had 2). All handled:

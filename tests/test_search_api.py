@@ -68,3 +68,33 @@ def test_an_empty_query_finds_nothing():
         data = client.get("/api/search?query=").json()
 
     assert data["items"] == []
+
+
+# --- "#tag" finds the topic, not the letters ------------------------------
+# Measured on a real database (2026-11-23): searching one of the 40 most used
+# tags as text returned a median 2.1 times as many entries as carry the tag
+# (up to 8.4 times: "ki" is in "Kickoff"). "#ki" now means the tag, as it
+# already does in the question mode.
+
+
+def test_a_hash_searches_the_tag_only():
+    from guppi.db.models import ItemType
+    from guppi.services import items as items_service
+
+    tagged = items_service.create(ItemType.TASK, "Modell testen", tags=["KI"])
+    items_service.create(ItemType.TASK, "Kickoff vorbereiten", tags=["meeting"])
+    items_service.create(ItemType.NOTE, "Notiz", notes="ki steht hier im Text")
+
+    hits = items_service.search_filtered("#ki", "open")
+
+    assert [item.id for item in hits] == [tagged.id]
+
+
+def test_a_hash_written_in_the_text_is_still_found():
+    from guppi.db.models import ItemType
+    from guppi.services import items as items_service
+
+    item = items_service.create(ItemType.TASK, "Ticket #42 prüfen")
+
+    assert items_service.matches(item, "#42")
+    assert items_service.matches(item, "#")  # a lone "#" is plain text

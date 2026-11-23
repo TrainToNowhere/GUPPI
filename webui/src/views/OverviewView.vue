@@ -193,7 +193,7 @@ function activateByKey(r, event) {
 // An entry opens in the editor; a topic opens the search with its tag.
 function activate(r, event) {
   if (r.topic) {
-    if (!hasTextSelection(event)) openSearchFor(r.topic.search)
+    if (!hasTextSelection(event)) openSearchFor(`#${r.topic.search}`)
     return
   }
   open(r.item, event)

@@ -35,6 +35,9 @@ reversible gesture per thing it shows.
 
 ## The honesty layer underneath
 
+(also: a topic click searches "#tag" — the tag, not the letters, E26)
+
+
 Views are only as true as the timestamps they read. Built for that, not for show:
 
 - `updated_at` survives bookkeeping: sync hashes, fired reminders (E6), quiet archives and tag merges (E4, E18).

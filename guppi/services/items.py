@@ -216,6 +216,14 @@ def matches(item: Item, needle: str) -> bool:
     if not needle:
         return True
     haystack = (item.title, item.category or "", item.notes or "", " ".join(item.tags or []))
+    if needle.startswith("#") and len(needle) > 1:
+        # "#ki" is the tag, as in the question mode — not the letters, which
+        # are in "Kickoff" (measured: text search for a tag found a median 2.1
+        # times the tagged entries). The literal "#ki" in a text still counts.
+        from guppi.services.taxonomy import slug
+
+        tag = slug(needle)
+        return any(slug(t) == tag for t in item.tags or []) or any(needle in part.casefold() for part in haystack)
     return any(needle in part.casefold() for part in haystack)
 
 
