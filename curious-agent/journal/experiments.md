@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E3: Spellings of one tag
+
+**E.** `guppi/services/tag_variants.py`: find tags that are spellings of one word (hyphens out, or stem ≥ 4 letters +
+-e/-n/-en/-s), offer them in the Themen tab, merge on request (every entry, archive included) and store aliases in the
+setting `tag_aliases`; `taxonomy.ensure_tags` folds them on every new capture. Confirm dialog before writing.
+
+**R.**
+- First idea was a "variant key" (strip one suffix from every tag). It broke on "termin" → "termi" vs "termine" →
+  "termin". The fix was to only ever strip the *longer* word and look the stem up among the existing tags
+  (union-find over the tag set). *Lesson: compare against what exists, don't normalize in a vacuum.*
+- The rule is plain on purpose and has false positives ("post"/"posten"); that is why the user decides per group.
+- Browser: merging "Kunden" into "kunde" removed the group and folded the chip; the dialog said "auf 1 Einträgen" →
+  singular/plural keys now.
+- Gate: `make test` 1076 passed / 1 skipped, node 127 pass, build OK. 19 tests in `tests/test_tag_variants.py`.
+
 ## 2026-11-23 — E2: "Woran arbeite ich gerade?"
 
 **E.** `guppi/services/focus.py`: a narrow trigger (the sentence must open as a question about the user's own focus or

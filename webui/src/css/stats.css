@@ -764,3 +764,7 @@
     color: var(--ui-accent-text);
     font-weight: var(--fw-semibold);
 }
+
+.topic-variant {
+    grid-template-columns: minmax(0, 1fr) auto;
+}

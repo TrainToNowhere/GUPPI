@@ -345,6 +345,12 @@ entries but nothing was added, closed or changed for 21 days, the open count in 
 that moved most, previous period against this one). A click on any topic opens the search with its tag. Spellings fold
 like the taxonomy writes tags, the placeholder tag is no topic, plans and archived entries stay out, and tags that are
 only ever used together ("website" and "relaunch" on the same entries) are one topic under both names.
+**Schreibweisen eines Tags** (shown only when there are some) lists tags that are spellings of one word
+(services/tag_variants.py): the same word without hyphens ("email", "e-mail"), or a stem of at least four letters plus
+-e, -n, -en or -s ("kunde"/"kunden", "meeting"/"meetings"). The most used spelling is the target. Nothing is merged on
+its own — "post" and "posten" would be offered too —; "Zusammenlegen" asks once, then writes the target on every entry
+(archive included, `POST /api/tags/merge`) and remembers the variants as aliases (setting `tag_aliases`), which
+`taxonomy.ensure_tags` applies to every new capture: the model may write "Kunden", the entry gets "kunde".
 
 **KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored the cost figure
 shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),
@@ -372,7 +378,7 @@ How the numbers come about:
 - **Period.** `GET /api/stats?period=7d|30d|90d|year` (default `30d`, `year` = since 1 January, anything else → HTTP
     400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend), `ai` (key
          figures, requests per model and bucket, features, models, latest requests), `topics` (key figures, active and
-         dormant topics with trend and neighbour topics) and `credits`. A cost is `null` when
+         dormant topics with trend and neighbour topics, spelling variants) and `credits`. A cost is `null` when
          no row of the group has a `cost_usd`.
 
 Colours separate the data series: every type, every category and every model has its own colour, and a type keeps it

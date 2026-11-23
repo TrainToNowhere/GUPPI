@@ -2,6 +2,14 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-23 — Tags fold only when written alike
+
+- **O.** `taxonomy.ensure_tags` folds a new tag onto a known one only by exact slug. "kunde"/"kunden",
+  "meeting"/"meetings" stay two tags — two topics, two search words. The README promises "folds a new spelling onto the
+  one already in use"; that holds for case and "#", not for inflection.
+- **H.** The fragmentation grows with every capture, because a 4B model picks singular or plural at random. A one-time
+  merge does not help unless the app remembers it → aliases.
+
 ## 2026-11-23 — The map nobody drew
 
 - **O.** GUPPI is a local-first organizer: one sentence in, a local model makes entries out of it. The data model is

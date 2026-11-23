@@ -196,9 +196,15 @@ def ensure_tags(
     is left to name it.
     """
     spelling = {slug(tag): tag for tag in known}
+    # Spellings the user merged (services/tag_variants.py) fold onto the one
+    # they kept.
+    from guppi.services.tag_variants import aliases
+
+    alias = aliases()
     tags: list[str] = []
     for candidate in [*given, *extra]:
         tag = slug(candidate)
+        tag = alias.get(tag, tag)
         if tag and tag not in tags:
             tags.append(spelling.get(tag, tag))
     if not tags:
@@ -257,3 +263,14 @@ def default_category() -> str:
 
 def default_tag() -> str:
     return t("taxonomy.tag.default")
+
+
+def placeholder_tags() -> frozenset[str]:
+    """The placeholder tag in every language, as slugs: it says "no topic"."""
+    from guppi.i18n import TRANSLATIONS
+
+    return frozenset(
+        slug(strings["taxonomy.tag.default"])
+        for strings in TRANSLATIONS.values()
+        if "taxonomy.tag.default" in strings
+    )

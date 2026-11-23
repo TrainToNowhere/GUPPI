@@ -1,7 +1,10 @@
 <script setup>
 import {computed, ref} from 'vue'
-import {openSearchFor, t} from '../../store'
+import {openSearchFor, refreshData, t} from '../../store'
+import {api} from '../../api'
+import {notify} from '../../notify'
 import {num} from '../../statsFormat'
+import {useConfirm} from '../../composables/useConfirm'
 import StatCard from './StatCard.vue'
 import StatKpi from './StatKpi.vue'
 
@@ -19,6 +22,9 @@ const MOVER_LIMIT = 8
 const kpis = computed(() => props.topics.kpis)
 const active = computed(() => props.topics.active)
 const dormant = computed(() => props.topics.dormant)
+const variants = computed(() => props.topics.variants || [])
+const confirm = useConfirm()
+const merging = ref('')
 
 // The landscape in alphabetical order, so a topic keeps its place while the
 // period changes; the size carries the ranking.
@@ -70,6 +76,32 @@ function search(row) {
   openSearchFor(row.search)
 }
 
+// Spellings of one tag (services/tag_variants.py): one click writes the most
+// used one everywhere and folds the others onto it from then on.
+async function merge(group) {
+  const names = group.variants.map((variant) => variant.tag)
+  const entries = group.variants.reduce((sum, variant) => sum + variant.count, 0)
+  const ok = await confirm({
+    title: t('stats.variants.confirm.title', {target: group.target}),
+    body: t(`stats.variants.confirm.body.${entries === 1 ? 'one' : 'other'}`, {names: names.join(', '), target: group.target, n: entries}),
+    confirmLabel: t('stats.variants.merge'),
+  })
+  if (!ok) return
+  merging.value = group.target
+  try {
+    const result = await api('/api/tags/merge', {
+      method: 'POST',
+      body: JSON.stringify({target: group.target, variants: names}),
+    })
+    notify(t(`stats.variants.done.${result.changed === 1 ? 'one' : 'other'}`, {n: result.changed, target: group.target}))
+    refreshData()
+  } catch (error) {
+    notify(error.message, 'error')
+  } finally {
+    merging.value = ''
+  }
+}
+
 // The landscape marks a trend with a sign, not a word: sixteen "new" labels
 // drown the names. Steady topics carry none.
 const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
@@ -111,6 +143,22 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
           <span class="stat-muted">{{ t('stats.topics.sleep.quiet', {days: num(row.quiet_days)}) }}</span>
           <span class="topic-open">{{ t('stats.topics.sleep.open', {count: num(row.open)}) }}</span>
         </button>
+      </div>
+    </StatCard>
+
+    <StatCard v-if="variants.length" :title="t('stats.variants')" icon="tag">
+      <div class="stat-rows">
+        <div v-for="group in variants" :key="group.target" class="stat-row topic-variant">
+          <span class="truncate">
+            <strong>{{ group.target }}</strong> <span class="stat-muted">({{ num(group.count) }})</span>
+            ← <template v-for="(variant, index) in group.variants" :key="variant.tag">{{ index ? ', ' : '' }}{{
+              variant.tag
+            }} <span class="stat-muted">({{ num(variant.count) }})</span></template>
+          </span>
+          <button :disabled="merging === group.target" class="btn btn--small btn--outlined" type="button"
+                  @click="merge(group)">{{ t('stats.variants.merge') }}
+          </button>
+        </div>
       </div>
     </StatCard>
 

@@ -31,7 +31,7 @@ from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, ics_sync, items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
-from guppi.services import stream, tasklist, taxonomy, topics as topics_service, transfer, voice
+from guppi.services import stream, tag_variants, tasklist, taxonomy, topics as topics_service, transfer, voice
 from guppi.web import serializers, settings_schema
 from guppi.web.faq import build_faq
 from guppi.web.guard import LocalOnlyMiddleware
@@ -79,6 +79,11 @@ class ItemIn(BaseModel):
     end_at: str | None = None
     priority: str | None = None
     recurrence: str | None = None
+
+
+class TagMerge(BaseModel):
+    target: str
+    variants: list[str]
 
 
 class ItemPatch(BaseModel):
@@ -1326,6 +1331,16 @@ def create_app(
             "topics": topics_service.topics(win),
             "credits": credits_payload,
         }
+
+    @app.post("/api/tags/merge")
+    def merge_tags(payload: TagMerge):
+        """Write `target` wherever one of `variants` stands, on every entry
+        (archive included), and fold the variants onto it from now on."""
+        try:
+            changed = tag_variants.merge(payload.target, payload.variants)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        return {"changed": changed}
 
     @app.post("/api/stats/credits")
     def refresh_credits():

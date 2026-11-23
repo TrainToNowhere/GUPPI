@@ -1,0 +1,129 @@
+"""services/tag_variants.py: spellings of one tag found, merged and folded from then on."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType
+from guppi.services import items as items_service
+from guppi.services import tag_variants, taxonomy
+from guppi.web.app import create_app
+
+
+def entry(*tags: str, archived: bool = False) -> Item:
+    item = items_service.create(ItemType.TASK, "x", tags=list(tags))
+    if archived:
+        items_service.archive(item.id)
+    return item
+
+
+def tags_of(item: Item) -> list[str]:
+    with session() as s:
+        return list(s.get(Item, item.id).tags)
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("kunde", "kunden"),
+        ("meeting", "meetings"),
+        ("email", "e-mail"),
+        ("rechnung", "rechnungen"),
+        ("idee", "ideen"),
+        ("termin", "termine"),
+        ("angebot", "angebote"),
+    ],
+)
+def test_spellings_of_one_word_are_related(a, b):
+    assert tag_variants.related(a, b)
+    assert tag_variants.related(b, a)
+
+
+@pytest.mark.parametrize(("a", "b"), [("ki", "kis"), ("rag", "rage"), ("post", "pest"), ("bau", "bauen")])
+def test_short_or_different_words_stay_apart(a, b):
+    assert not tag_variants.related(a, b)
+
+
+def test_groups_name_the_most_used_spelling_as_target():
+    entry("kunde")
+    entry("kunde", "angebot")
+    entry("kunden")
+    entry("angebot")
+
+    groups = tag_variants.groups()
+
+    assert groups == [{"target": "kunde", "count": 2, "variants": [{"tag": "kunden", "count": 1}]}]
+
+
+def test_a_tie_goes_to_the_shorter_spelling():
+    entry("meetings")
+    entry("meeting")
+
+    assert tag_variants.groups()[0]["target"] == "meeting"
+
+
+def test_the_placeholder_is_never_a_variant():
+    entry("unsortiert")
+    entry("unsortierte")
+
+    assert tag_variants.groups() == []
+
+
+def test_merge_rewrites_every_entry_including_the_archive():
+    keep = entry("kunde", "angebot")
+    plural = entry("Kunden", "rechnung")
+    both = entry("kunde", "kunden")
+    gone = entry("kunden", archived=True)
+
+    changed = tag_variants.merge("kunde", ["kunden"])
+
+    assert changed == 3
+    assert tags_of(keep) == ["kunde", "angebot"]
+    assert tags_of(plural) == ["kunde", "rechnung"]
+    assert tags_of(both) == ["kunde"]
+    assert tags_of(gone) == ["kunde"]
+    assert tag_variants.groups() == []
+
+
+def test_a_merge_is_remembered_for_new_captures():
+    entry("kunde")
+    entry("kunden")
+    tag_variants.merge("kunde", ["kunden"])
+
+    assert taxonomy.ensure_tags("Anruf", ["Kunden", "budget"]) == ["kunde", "budget"]
+
+
+def test_merging_into_a_variant_of_itself_is_refused():
+    with pytest.raises(ValueError):
+        tag_variants.merge("kunde", ["kunde"])
+    with pytest.raises(ValueError):
+        tag_variants.merge("", ["kunden"])
+    with pytest.raises(ValueError):
+        tag_variants.merge("kunde", [])
+
+
+def test_a_later_merge_back_replaces_the_alias():
+    entry("kunde")
+    entry("kunden")
+    tag_variants.merge("kunde", ["kunden"])
+    tag_variants.merge("kunden", ["kunde"])
+
+    assert taxonomy.ensure_tags("Anruf", ["kunde"]) == ["kunden"]
+
+
+def test_the_api_lists_and_merges():
+    entry("kunde")
+    entry("kunde")
+    entry("kunden")
+    client = TestClient(create_app())
+
+    stats = client.get("/api/stats", params={"period": "7d"}).json()
+    assert stats["topics"]["variants"][0]["target"] == "kunde"
+
+    response = client.post("/api/tags/merge", json={"target": "kunde", "variants": ["kunden"]})
+    assert response.status_code == 200
+    assert response.json() == {"changed": 1}
+
+    assert client.post("/api/tags/merge", json={"target": "kunde", "variants": []}).status_code == 400

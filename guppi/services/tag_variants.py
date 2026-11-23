@@ -1,0 +1,155 @@
+"""Spellings of one tag: found, merged on request, folded from then on.
+
+The taxonomy folds a tag onto the one already in use only when both are
+written the same way (`taxonomy.slug`). "kunde" and "kunden", "meeting" and
+"meetings", "email" and "e-mail" stay two tags — and so two topics, two
+search words, two halves of one thing. This module finds such pairs without a
+model, by a deliberately plain rule: the same word with the hyphens taken out,
+or one word plus a plural/inflection ending (-e, -n, -en, -s) of a stem of at
+least four letters. "rag" and "rage" stay apart; "post" and "posten" would be
+offered too, which is why nothing is merged on its own: the user decides.
+
+A merge rewrites the tag on every entry (the archive too, so a search finds
+one spelling everywhere) and is remembered as an alias in the setting
+`tag_aliases`. `taxonomy.ensure_tags` applies the aliases, so the model can
+write "Kunden" as often as it likes — the entry gets "kunde".
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+
+from sqlalchemy import select
+
+from guppi.db.engine import session
+from guppi.db.models import Item
+from guppi.services import settings, taxonomy
+
+SETTING = "tag_aliases"
+SUFFIXES = ("en", "n", "s", "e")
+MIN_STEM = 4
+
+
+def _plain(tag: str) -> str:
+    return taxonomy.slug(tag).replace("-", "")
+
+
+def _stems(slug: str) -> list[str]:
+    plain = slug.replace("-", "")
+    return [
+        plain[: -len(suffix)]
+        for suffix in SUFFIXES
+        if plain.endswith(suffix) and len(plain) - len(suffix) >= MIN_STEM
+    ]
+
+
+def related(a: str, b: str) -> bool:
+    """Are two tags spellings of one word?"""
+    x, y = _plain(a), _plain(b)
+    if not x or not y:
+        return False
+    return x == y or x in _stems(y) or y in _stems(x)
+
+
+def aliases() -> dict[str, str]:
+    try:
+        value = json.loads(settings.get(SETTING) or "{}")
+    except ValueError:
+        return {}
+    return {str(k): str(v) for k, v in value.items()} if isinstance(value, dict) else {}
+
+
+def _counts() -> tuple[Counter, dict[str, str]]:
+    """Entries per tag slug (archive included) and the spelling used most."""
+    counts: Counter = Counter()
+    spellings: dict[str, Counter] = {}
+    with session() as s:
+        for tags in s.scalars(select(Item.tags)).all():
+            seen = set()
+            for tag in tags or []:
+                key = taxonomy.slug(tag)
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                counts[key] += 1
+                spellings.setdefault(key, Counter())[tag.strip().lstrip("#")] += 1
+    names = {key: min(c.items(), key=lambda pair: (-pair[1], pair[0]))[0] for key, c in spellings.items()}
+    return counts, names
+
+
+def groups() -> list[dict]:
+    """Tags that are spellings of one word, the most used one as the target."""
+    counts, names = _counts()
+    placeholders = taxonomy.placeholder_tags()
+    keys = sorted(key for key in counts if key not in placeholders)
+    parent = {key: key for key in keys}
+
+    def root(key: str) -> str:
+        while parent[key] != key:
+            parent[key] = parent[parent[key]]
+            key = parent[key]
+        return key
+
+    by_plain: dict[str, str] = {}
+    for key in keys:
+        plain = key.replace("-", "")
+        if plain in by_plain:
+            parent[root(key)] = root(by_plain[plain])
+        else:
+            by_plain[plain] = key
+    for key in keys:
+        for stem in _stems(key):
+            if stem in by_plain:
+                parent[root(key)] = root(by_plain[stem])
+    # A placeholder variant ("unsortierte") belongs to no group either.
+    members: dict[str, list[str]] = {}
+    for key in keys:
+        if any(related(key, p) for p in placeholders):
+            continue
+        members.setdefault(root(key), []).append(key)
+
+    result = []
+    for group in members.values():
+        if len(group) < 2:
+            continue
+        ranked = sorted(group, key=lambda key: (-counts[key], len(key), key))
+        target, rest = ranked[0], ranked[1:]
+        result.append(
+            {
+                "target": names[target],
+                "count": counts[target],
+                "variants": [{"tag": names[key], "count": counts[key]} for key in rest],
+            }
+        )
+    result.sort(key=lambda g: (-sum(v["count"] for v in g["variants"]) - g["count"], g["target"]))
+    return result
+
+
+def merge(target: str, variants: list[str]) -> int:
+    """Write `target` wherever a variant stands; returns the entries changed."""
+    goal = taxonomy.slug(target)
+    drop = {taxonomy.slug(v) for v in variants} - {""}
+    if not goal or not drop or goal in drop:
+        raise ValueError("a merge needs a target and at least one other tag")
+    spelling = target.strip().lstrip("#")
+    changed = 0
+    with session() as s:
+        for item in s.scalars(select(Item)).all():
+            tags = list(item.tags or [])
+            if not any(taxonomy.slug(tag) in drop for tag in tags):
+                continue
+            result: list[str] = []
+            for tag in tags:
+                key = taxonomy.slug(tag)
+                name = spelling if key in drop or key == goal else tag
+                if taxonomy.slug(name) not in {taxonomy.slug(t) for t in result}:
+                    result.append(name)
+            item.tags = result
+            changed += 1
+    known = {k: v for k, v in aliases().items() if k != goal}
+    known.update({key: goal for key in drop})
+    # An alias that pointed at a variant now points at the target.
+    known = {k: (goal if v in drop else v) for k, v in known.items()}
+    settings.set(SETTING, json.dumps(known, ensure_ascii=False, sort_keys=True))
+    return changed

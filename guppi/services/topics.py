@@ -30,8 +30,7 @@ from sqlalchemy import select
 
 from guppi.db.engine import session
 from guppi.db.models import Item
-from guppi.i18n import TRANSLATIONS
-from guppi.services import recurrence, taxonomy
+from guppi.services import recurrence, tag_variants, taxonomy
 from guppi.services.stats_period import CLOSABLE, Window
 
 # A topic is dormant after this many days without any activity.
@@ -41,11 +40,7 @@ DORMANT_LIMIT = 8
 NEIGHBOUR_LIMIT = 3
 
 # The placeholder tag in every language: it says "no topic", so it is none.
-_PLACEHOLDERS = frozenset(
-    taxonomy.slug(strings["taxonomy.tag.default"])
-    for strings in TRANSLATIONS.values()
-    if "taxonomy.tag.default" in strings
-)
+_PLACEHOLDERS = taxonomy.placeholder_tags()
 
 
 @dataclass
@@ -200,4 +195,6 @@ def topics(win: Window, now: datetime | None = None) -> dict:
             }
             for group in dormant[:DORMANT_LIMIT]
         ],
+        # Spellings of one tag, offered for merging (services/tag_variants.py).
+        "variants": tag_variants.groups(),
     }
