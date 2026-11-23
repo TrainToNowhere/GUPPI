@@ -50,6 +50,12 @@ next to them.
   model, so it is exact and works with Ollama switched off. "offene Aufgaben zu stadtwerke" narrows it to one topic. The
   answer carries the whole list as one prompt — numbered, with weekday and due time, priority, category, tags and
   notes — one button away from the clipboard, for whichever model you plan with.
+- **"Woran arbeite ich gerade?"** — answered from the tags, not by a model (services/focus.py): the five busiest
+  topics of the last 14 days with what was added, closed and is still open, the topics they travel with, and up to
+  three topics that fell asleep with open entries. Exact, instant, and the same with Ollama switched off. Only a
+  sentence that opens as a question about your own focus or topics counts ("Was beschäftigt mich?", "Welche Themen
+  habe ich?", "What am I working on?"); "Themen für das Meeting sammeln" stays a task. The full picture is the
+  **Themen** tab of the statistics.
 - **One transcript per mode** — capturing, asking, reviewing and meetings are four conversations sharing one input line.
   The chat shows the mode you are in and nothing else, and clearing clears only that one. Whatever arrived in the modes
   you were not looking at is counted on the mode selector. Every message is selectable, can be copied with one click,

@@ -29,7 +29,7 @@ from guppi.services import capture as capture_service
 from guppi.services import plan_draft
 from guppi.services import meeting as meeting_service
 from guppi.services import stream
-from guppi.services import tasklist
+from guppi.services import focus, tasklist
 from guppi.worker_lock import WorkerLock
 
 log = logging.getLogger(__name__)
@@ -109,6 +109,11 @@ def process_one(client: LlmClient) -> bool:
         )
         if request is not None:
             summary = tasklist.summary(request)
+        elif capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK) and not context and focus.is_request(
+            capture.raw_text
+        ):
+            # "What am I busy with?" is a lookup too: counted from the tags.
+            summary = focus.summary()
         elif capture.mode == CaptureMode.ASK:
             summary = pipeline.process_ask(capture.raw_text, context=context)
         elif capture.mode == CaptureMode.REVIEW:

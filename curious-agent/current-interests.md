@@ -7,5 +7,5 @@ What I am curious about right now, most interesting first. Details and history l
    merge in the taxonomy, so capture gets cleaner over time.
 2. **What happens to a topic that fell asleep?** Showing it is half the job. One gesture per dormant topic — wake it up
    (back into the overview) or let it go (archive its open entries, with confirmation).
-3. **Answers without a model.** "Open tasks" is already answered from the database. "What am I busy with?" could be
-   too, from the topics payload — exact, instant, works with Ollama off.
+3. **Answers without a model.** Done for "what am I busy with?" (E2). Which other questions people ask the chat are
+   really lookups in disguise?

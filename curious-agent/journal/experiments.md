@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E2: "Woran arbeite ich gerade?"
+
+**E.** `guppi/services/focus.py`: a narrow trigger (the sentence must open as a question about the user's own focus or
+topics) and an answer built from `topics.topics()` over the last 14 days — five busiest topics with trend sign,
+figures and neighbours, up to three dormant ones, a source line. Routed in `worker.process_one` right after the
+open-task lookup, for CAPTURE and ASK without attached entries. No model call (pinned by a test with an empty fake
+client).
+
+**R.**
+- The answer is frozen markdown in the transcript — like the task list snapshot, history is not rewritten later.
+- First rendering said "0 erledigt" on every new topic; zero figures are now left out.
+- Gate: `make test` 1057 passed / 1 skipped, node 127 pass. 22 tests in `tests/test_focus.py`.
+- Reuse paid off: E1's payload answered a chat question with ~80 lines of code.
+
 ## 2026-11-23 — E1: The Themen tab
 
 **E.** New `guppi/services/topics.py` (pure DB), `topics` in `GET /api/stats`, third stats tab `TopicsTab.vue`:
