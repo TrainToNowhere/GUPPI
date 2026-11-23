@@ -28,7 +28,8 @@ from guppi.db.models import CaptureMode, ItemType, PlanKind, Priority
 from guppi.i18n import get_language, t
 from guppi.llm import openrouter
 from guppi.llm.client import LlmClient, default_client
-from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, ics_sync, items as items_service
+from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, focus as focus_service, ics_sync
+from guppi.services import items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
 from guppi.services import stream, tag_variants, tasklist, taxonomy, topics as topics_service, transfer, voice
@@ -1346,6 +1347,12 @@ def create_app(
             "topics": topics_service.topics(win),
             "credits": credits_payload,
         }
+
+    @app.get("/api/focus")
+    def focus_answer():
+        """"What am I busy with?" as the chat answers it (services/focus.py),
+        for the MCP server: markdown, counted from the tags, no model."""
+        return {"answer": focus_service.summary()["answer"]}
 
     @app.post("/api/topics/let-go")
     def let_go_of_topic(payload: TopicIn):

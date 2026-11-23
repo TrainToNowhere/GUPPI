@@ -2,6 +2,17 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E5: guppi_focus for other agents
+
+**E.** `GET /api/focus` returns the focus answer of E2; the MCP server got a read tool `guppi_focus` that hands it on
+unchanged (the app already writes it for a reader). Skill table and MCP README list it.
+
+**R.**
+- Small on purpose: E1 → E2 → E5 are one payload seen from three places (page, chat, other agents).
+- An old backend answers 404 → the tool says "Fehler: …" through the existing `_friendly` wrapper (tested).
+- Gate: `make test` 1082 passed / 1 skipped, node 127 pass; `mcp` tests 27 passed.
+- The installed MCP server and the running app only pick it up after a restart / reinstall.
+
 ## 2026-11-23 — E4: Letting go of a sleeping topic
 
 **E.** An archive button on every row of "Eingeschlafen": one question, then the topic's open closable entries go to

@@ -17,6 +17,7 @@ nicht möglich** – nur archivieren (`guppi_archive`, rückgängig mit `guppi_r
 | Liste eines Typs          | `guppi_list(type, filter=open/today/done/all, query)` |
 | Eintrag vollständig lesen | `guppi_get(item_id)`                                  |
 | Heute                     | `guppi_today`                                         |
+| Woran arbeite ich gerade? | `guppi_focus`                                         |
 | Termine im Zeitraum       | `guppi_appointments(start, end)`                      |
 | Kategorien                | `guppi_categories`, `guppi_add_category`              |
 | Anlegen / ändern          | `guppi_create`, `guppi_update`                        |

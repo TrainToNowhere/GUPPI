@@ -150,6 +150,11 @@ def appointments(client: GuppiClient, start: str, end: str) -> str:
     return _lines(data.get("items", []), "Keine Termine im Zeitraum.")
 
 
+def focus(client: GuppiClient) -> str:
+    # Already written for a reader: GUPPI counts it from the tags itself.
+    return client.request("GET", "/api/focus").get("answer") or "Keine Angabe."
+
+
 def categories(client: GuppiClient) -> str:
     names = client.request("GET", "/api/categories").get("categories", [])
     return "\n".join(names) if names else "Keine Kategorien."

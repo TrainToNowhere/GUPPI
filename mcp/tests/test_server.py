@@ -9,7 +9,8 @@ from guppi_mcp.config import Config
 from guppi_mcp.server import WRITE, build_server
 
 BASE = "http://127.0.0.1:8765"
-READ = {"guppi_search", "guppi_list", "guppi_get", "guppi_today", "guppi_appointments", "guppi_categories"}
+READ = {"guppi_search", "guppi_list", "guppi_get", "guppi_today", "guppi_appointments", "guppi_categories",
+        "guppi_focus"}
 EDIT = {"guppi_create", "guppi_update", "guppi_set_done", "guppi_archive", "guppi_restore", "guppi_add_category",
         "guppi_capture"}
 
@@ -191,3 +192,16 @@ def test_an_overlong_external_title_is_truncated(server):
     out = _call(server, "guppi_get", item_id=7)
     assert "x" * (EXTERNAL_TITLE_LIMIT - 1) + "…»" in out
     assert "x" * EXTERNAL_TITLE_LIMIT not in out
+
+
+@respx.mock
+def test_focus_returns_the_answer_of_the_app(server):
+    respx.get(f"{BASE}/api/focus").respond(200, json={"answer": "**Das beschäftigt dich gerade**\n\n- **kunde**"})
+    out = _call(server, "guppi_focus")
+    assert out.startswith("**Das beschäftigt dich gerade**") and "kunde" in out
+
+
+@respx.mock
+def test_focus_on_an_old_backend_says_so(server):
+    respx.get(f"{BASE}/api/focus").respond(404, json={"detail": "Not Found"})
+    assert _call(server, "guppi_focus").startswith("Fehler:")

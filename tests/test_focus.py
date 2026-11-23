@@ -125,3 +125,14 @@ def test_the_worker_answers_without_a_model():
     assert client.calls == []
     summary = capture_service.history()[-1][1].summary_json
     assert "kunde" in summary["answer"]
+
+
+def test_the_api_hands_out_the_same_answer():
+    items_service.create(ItemType.TASK, "a", tags=["kunde"])
+    from fastapi.testclient import TestClient
+
+    from guppi.web.app import create_app
+
+    body = TestClient(create_app()).get("/api/focus").json()
+
+    assert "kunde" in body["answer"]

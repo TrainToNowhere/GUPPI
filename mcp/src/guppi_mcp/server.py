@@ -66,6 +66,13 @@ def build_server(client: GuppiClient) -> FastMCP:
 
     @mcp.tool()
     @_friendly
+    def guppi_focus() -> str:
+        """Woran der Nutzer gerade arbeitet: die aktivsten Themen (Tags) der letzten 14 Tage mit Trend, Zahlen und
+        Nachbarthemen, dazu eingeschlafene Themen mit offenen Einträgen. Von GUPPI exakt gezählt, kein Modell."""
+        return items.focus(client)
+
+    @mcp.tool()
+    @_friendly
     def guppi_categories() -> str:
         """Die Kategorienliste für Aufgaben, Ideen, Ziele und Wiki-Einträge."""
         return items.categories(client)
