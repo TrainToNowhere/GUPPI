@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E44: One form of address
+
+**E.** The app says "du" everywhere (i18n, FAQ); the model's answers said "Ihre Kundennummer" in ~5 of 20 (E43
+runs). `prompts.language_rule()` — appended to every prompt — now adds, for German only, "address the user with
+'du', never 'Sie'".
+
+**R.**
+- Live, qwen3.5:4b: **0/13** answers with "Sie".
+- Counter-check on captures, A/B with and without the rule on three "Meine … ist …" sentences: identical output
+  (the model runs deterministically) — first-person notes stay "Meine Hosengröße …", nothing is turned into "Deine".
+- Found on the way, not touched: "Meine Jackengröße bei Vaude ist L" becomes the task **"Jacke kaufen"** — with
+  and without the rule, so older than it. The sibling sentence about trousers stays a note.
+- Some answers still add a little filler ("status: offen"); one sample set, not chased.
+Gate: `make test` 1205 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E43: A fact, without the date it was added
 
 **E.** E42 left "answered, but wordy". Five facts captured live (qwen3.5:4b, fresh instance), then asked for:

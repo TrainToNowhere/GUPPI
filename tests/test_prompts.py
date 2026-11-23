@@ -67,3 +67,29 @@ def test_the_parse_prompt_asks_for_clean_language_and_forbids_changing_content()
     assert "filler words" in text
     assert "Changing the content is forbidden" in text
     assert "Rewriting a" in text  # "…sentence is allowed; losing a clause is not."
+
+
+# --- one form of address ----------------------------------------------------
+
+from guppi import i18n  # noqa: E402
+
+
+def test_german_answers_address_the_user_as_du():
+    """The app says "du" everywhere; live with qwen3.5:4b the answers switched
+    between "Deine Schuhgröße" and "Ihre Kundennummer" from one question to
+    the next (E44)."""
+    before = i18n.get_language()
+    i18n.set_language("de")
+    try:
+        assert '"du"' in prompts.language_rule()
+    finally:
+        i18n.set_language(before)
+
+
+def test_english_has_no_form_of_address_rule():
+    before = i18n.get_language()
+    i18n.set_language("en")
+    try:
+        assert '"du"' not in prompts.language_rule()
+    finally:
+        i18n.set_language(before)

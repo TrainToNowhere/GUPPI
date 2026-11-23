@@ -23,10 +23,19 @@ LANGUAGE_NAMES = {"de": "German", "en": "English"}
 WEEKDAYS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
+# The app itself says "du"; without this, a small model switched between
+# "Deine Schuhgröße" and "Ihre Kundennummer" from one answer to the next (E44).
+ADDRESS_RULES = {
+    "de": ' Address the user informally with "du" ("dein", "dir"), never with "Sie".',
+}
+
+
 def language_rule() -> str:
-    lang = LANGUAGE_NAMES.get(get_language(), "English")
+    code = get_language()
+    lang = LANGUAGE_NAMES.get(code, "English")
     return (
         f"\nAll user-facing text (titles, notes, reasons, answers) MUST be written in {lang}."
+        f"{ADDRESS_RULES.get(code, '')}"
     )
 
 
