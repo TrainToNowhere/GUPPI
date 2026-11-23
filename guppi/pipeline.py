@@ -35,7 +35,7 @@ from guppi.llm.schemas import (
     meeting_meta_schema,
     parsed_items_schema,
 )
-from guppi.services import agenda
+from guppi.services import agenda, cues
 from guppi.services import items as items_service
 from guppi.services import planner
 from guppi.services import query as entry_query
@@ -607,6 +607,19 @@ def _target_time(text: str) -> str | None:
     return _time_from_text(matches[0].group(0)) if len(matches) == 1 else None
 
 
+def _keep_cue(raw_text: str, summary: dict) -> None:
+    """"Wenn ich Herrn Kaya sehe, …": the cue becomes a visible tag on the
+    closable entries the sentence created (services/cues.py)."""
+    tokens = cues.parse_cue(raw_text)
+    if not tokens:
+        return
+    tag = cues.tag_for(tokens)
+    for entry in summary["created"]:
+        item = items_service.get(entry["id"])
+        if item is not None and item.type.value in ("TASK", "IDEA", "GOAL", "SHOPPING_ITEM") and tag not in item.tags:
+            items_service.update(item.id, tags=[*item.tags, tag])
+
+
 def _time_from_text(text: str) -> str | None:
     match = _TIME.search(text or "")
     if not match:
@@ -708,6 +721,7 @@ class Pipeline:
             # capturing too much beats silently dropping input.
             parsed = self._parse_items(raw_text, now)
             self._apply_items(parsed, capture_id, summary)
+            _keep_cue(raw_text, summary)
             self._maybe_research(raw_text, summary, now)
         if route.commands:
             parsed_commands = self.client.structured(
@@ -743,6 +757,13 @@ class Pipeline:
             # A question inside a capture still deserves an answer; the ASK
             # pipeline fetches its own data, so this is independent of the above.
             summary.update(self.process_ask(raw_text, now, context))
+        # Entries waiting for a cue that this sentence names come back now
+        # ("Wenn ich Herrn Kaya sehe, …" — services/cues.py).
+        created_ids = {entry["id"] for entry in summary["created"]}
+        said = " ".join([raw_text, *(entry["title"] for entry in summary["created"])])
+        triggered = cues.triggered_by(said, exclude=created_ids)
+        if triggered:
+            summary["cues"] = triggered
         return summary
 
     # --- ask / review ------------------------------------------------------

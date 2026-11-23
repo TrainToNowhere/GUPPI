@@ -15,6 +15,7 @@ import {isHttpUrl} from '../../markdown/linkify'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import MarkdownContent from '../ui/MarkdownContent.vue'
+import {openEditor} from '../../editor'
 
 // The answer side of a turn: what the assistant said, found, changed or could
 // not do. `created` are the entries it made (they stand as bubbles of their
@@ -157,6 +158,15 @@ function copyText() {
             </template>
           </div>
           <div class="muted">{{ t('chat.research.note', {title: summary.research.title || ''}) }}</div>
+        </template>
+        <!-- Entries that waited for a cue this sentence names ("Wenn ich Herrn
+             Kaya sehe, …"): the memory speaking up at the right moment. -->
+        <template v-if="summary.cues?.length">
+          <div class="kicker chat-cues">{{ t('chat.cues') }}</div>
+          <button v-for="cue in summary.cues" :key="cue.id" class="chat-cue-line" type="button"
+                  @click.stop="openEditor({id: cue.id})">
+            • <strong>{{ cue.title }}</strong> <span class="muted">{{ t('chat.cues.when', {cue: cue.cue}) }}</span>
+          </button>
         </template>
         <template v-if="summary.unresolved?.length">
           <div class="kicker chat-unresolved">{{

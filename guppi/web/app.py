@@ -32,6 +32,7 @@ from guppi.services import agenda, atlassian_sync, autostart,capture as capture_
 from guppi.services import items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
+from guppi.services import cues as cues_service
 from guppi.services import stream, tag_variants, tasklist, taxonomy, topics as topics_service, transfer, voice
 from guppi.web import serializers, settings_schema
 from guppi.web.faq import build_faq
@@ -842,6 +843,9 @@ def create_app(
             # Whether anything exists at all, archive included: the overview's
             # first-start hint must not read empty tiles as an empty app.
             "has_entries": items_service.any_entry(),
+            # Entries waiting for a cue that one of today's appointments names
+            # ("Wenn ich Herrn Kaya sehe, …" — services/cues.py).
+            "cues": cues_service.due_today(),
         }
 
     @app.get("/api/selection")

@@ -491,3 +491,23 @@ button.context-badge-name:hover {
     }
 }
 
+
+/* "Denk dran": entries that waited for a cue this sentence names. */
+.bubble .chat-cues {
+    color: var(--ui-accent-text);
+}
+
+.chat-cue-line {
+    display: block;
+    padding: var(--sp-0-5) 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.chat-cue-line:hover strong {
+    text-decoration: underline;
+}

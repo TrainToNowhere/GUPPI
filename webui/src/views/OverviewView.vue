@@ -18,7 +18,7 @@ import Icon from '../components/ui/Icon.vue'
 // due and overdue, the open entries of each priority (high, medium, low), the
 // reminders, and what came in and was finished today. Nine tiles in a grid; an
 // empty tile keeps its place, so the layout stays put.
-const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: [], topic: null})
+const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: [], topic: null, cues: []})
 const priorities = ['HIGH', 'MEDIUM', 'LOW']
 const tileHue = tile => (tile.hue === undefined ? tile.key : tile.hue)
 // "Today" is taken on every load: an overview left open past midnight must
@@ -149,6 +149,12 @@ const tiles = computed(() => [
     rows: [
       // At most one topic that fell asleep, turning daily: the quiet line of
       // the mirror on the page that is looked at every day.
+      // Entries waiting for a cue that one of today's appointments names:
+      // "Denk dran" before the meeting, not after it (services/cues.py).
+      ...(data.value.cues || []).map(cue => row({id: cue.id, title: cue.title, type: 'TASK'}, {
+        lead: 'icon', id: `cue:${cue.id}`, meta: t('today.cue.meta', {appointment: cue.appointment}),
+        tone: 'accent', right: t('today.cue.right'),
+      })),
       ...(data.value.topic ? [topicRow(data.value.topic)] : []),
       ...data.value.selection.map(item => row(item, {
         lead: 'icon', meta: meta(item, {
