@@ -2,6 +2,24 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E47: One entry, one tile
+
+**E.** From my GUPPI category (#1356, filed by the user): overdue tasks also stood under "Fällig". The overview's
+due tile took every dated open entry; the overdue tile a subset of it. Now `dates.isOverdue(iso, now)` splits them:
+a timed entry is overdue once its moment has passed, one without a time (stored as 00:00) on the day after — the same
+day rule the entry list's `dueLabel` already used. Without that, "Einkaufen" due today would have left "Fällig" at
+midnight and stood under "Überfällig · heute".
+
+**R.**
+- Fresh instance, six tasks around "now" (20:52): Fällig = later today, today without time, tomorrow; Überfällig =
+  09:00 today, yesterday without time, yesterday 21:00. As intended.
+- Seen on the screenshot, fixed too: yesterday 21:00 said "heute" — `lateText` counted 24-hour blocks. Now calendar
+  days ("seit 1 T.").
+- Not touched: the statistics (`stats_period.overdue_at`) still count an entry without time as overdue on its own
+  day. Noted in GUPPI (Lot) rather than changed on the side.
+*Lesson: two tiles that filter the same list need a rule for where the boundary is, not two filters.*
+Gate: `make test` 1217 passed / 1 skipped, node 130 pass, build OK.
+
 ## 2026-11-23 — E46: GUPPI as my own memory — what it lacked for me
 
 **E.** The user asked why I keep my memory in markdown files when I live in a memory app. Now my open questions,

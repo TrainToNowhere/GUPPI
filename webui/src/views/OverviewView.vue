@@ -9,7 +9,7 @@ import {api} from '../api'
 import {CLOCK_TICK_MS} from '../timing'
 import {appointmentTimeParts, dateOnly, timeOnly} from '../format'
 import {hasTextSelection, isLinkClick} from '../dom'
-import {asDate, DAY_MS, isoDate, isoTime, toDateKey} from '../dates'
+import {asDate, daysBetween, isoDate, isOverdue, isoTime, toDateKey} from '../dates'
 import {startEntryDrag} from '../groupDrag'
 import {ICON_SIZE} from '../icons'
 import Icon from '../components/ui/Icon.vue'
@@ -49,8 +49,9 @@ function dueText(item) {
   return [dateOnly(item.due_at).slice(0, 5), taskTime(item)].filter(Boolean).join(' ')
 }
 
-// Overdue: the due moment has passed (a task due at 09:00 is overdue at 09:01).
-const overdue = computed(() => withDue.value.filter(item => asDate(item.due_at) < now.value))
+// Each dated entry stands in exactly one tile: due or overdue (dates.isOverdue).
+const overdue = computed(() => withDue.value.filter(item => isOverdue(item.due_at, now.value)))
+const dueAhead = computed(() => withDue.value.filter(item => !isOverdue(item.due_at, now.value)))
 const createdToday = computed(() => [...(data.value.created_today || [])]
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))))
 const byPriority = key => openEntries.value.filter(item => !item.done && item.priority === key)
@@ -91,9 +92,9 @@ function appointmentState(item) {
   return (asDate(item.end_at) || start) < now.value ? 'past' : ''
 }
 
-// Whole days since the due moment; under a day it reads "heute".
+// Calendar days since the due day: yesterday 21:00 is "1 T." at 08:00.
 function lateText(item) {
-  const days = Math.max(0, Math.floor((now.value - asDate(item.due_at)) / DAY_MS))
+  const days = Math.max(0, daysBetween(asDate(item.due_at), now.value))
   return days ? t('today.row.since', {n: days}) : t('today.row.since_today')
 }
 
@@ -120,7 +121,7 @@ const tiles = computed(() => [
     }), empty: 'today.empty.appointments',
   },
   {
-    key: 'due', icon: 'clock', rows: withDue.value.map(item => {
+    key: 'due', icon: 'clock', rows: dueAhead.value.map(item => {
       const isToday = isoDate(item.due_at) === todayKey.value
       return row(item, {
         lead: 'check',

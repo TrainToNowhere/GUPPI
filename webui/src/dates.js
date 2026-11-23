@@ -51,6 +51,16 @@ export function isoTime(iso) {
     return iso ? String(iso).slice(11, 16) : ''
 }
 
+// Overdue: a timed entry once its moment has passed (09:00 is overdue at
+// 09:01); one without a time (stored as 00:00) is due all of its day and
+// overdue from the next. The same day rule as format.dueLabel.
+export function isOverdue(iso, now) {
+    const due = asDate(iso)
+    if (!due) return false
+    const timed = isoTime(iso) !== '' && isoTime(iso) !== '00:00'
+    return timed ? due < now : due < startOfDay(now)
+}
+
 export function startOfDay(date) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }

@@ -121,9 +121,10 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   entries or failed — a manual one always, an automatic one only when there is something to say.
 - **Review** — a Markdown report of what happened, for a status meeting or a standup.
 - **Overview** — today at a glance, in nine tiles with a colour bar and count: today's appointments (the next one
-  marked), open entries with a due date, overdue entries, the open entries of each priority (high, medium, low) — open
+  marked), open entries still due and overdue ones (each in one tile only), the open entries of each priority (high, medium, low) — open
   means a task, goal, shopping item or idea that is not ticked off; notes, appointments and plans (containers, only
-  their steps count) are never open, and overdue means the due moment has passed ("since 3 d", "today" under a day) —
+  their steps count) are never open, and overdue means the due moment has passed — for an entry without a time, its day ("since 3 d" counts calendar
+  days, "today" on the due day) —
   reminders (led, on days when a topic fell asleep, by one quiet line for it: "„website“ ist eingeschlafen", quiet
   for how long and how many open entries — a click searches its tag, the archive button lets it go after one question,
   with undo; with several sleeping topics a different one each day, `GET /api/selection` → `topic`), what came in
