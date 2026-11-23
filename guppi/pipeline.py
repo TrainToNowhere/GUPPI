@@ -593,6 +593,52 @@ def _split_shopping(parsed: ParsedItems) -> None:
     parsed.items = result
 
 
+_PRIORITY_WORDS = (
+    (re.compile(r"\b(?:hoch|hohe[nr]?|high|wichtig|dringend)\b", re.IGNORECASE), "HIGH"),
+    (re.compile(r"\b(?:mittel|mittlere[nr]?|medium|normal)\b", re.IGNORECASE), "MEDIUM"),
+    (re.compile(r"\b(?:niedrig|niedrige[nr]?|low|unwichtig)\b", re.IGNORECASE), "LOW"),
+)
+_NEW_TITLE = re.compile(
+    r"(?:\bum\s+in|\bumbenennen\s+in|\bumbenannt\s+in|\bheißt\s+(?:jetzt|ab\s+jetzt)|\brename\w*\s+(?:it\s+)?to)"
+    r"\s+[„\"']?(?P<title>[^\"“”'.!?]+?)[“\"']?\s*[.!?]?\s*$",
+    re.IGNORECASE,
+)
+_DAY_WORD = re.compile(r"\b(?:" + "|".join(WEEKDAY_INDEX) + r"|übermorgen|morgen)\b", re.IGNORECASE)
+# Words that name the kind of entry, not the entry ("Podcast-Idee").
+_TYPE_WORDS = frozenset("idee aufgabe termin notiz ziel eintrag task idea note goal einkauf".split())
+
+
+def _priority_from_text(text: str) -> str | None:
+    """The one priority a sentence names, or None (none or several)."""
+    found = {level for pattern, level in _PRIORITY_WORDS if pattern.search(text or "")}
+    return found.pop() if len(found) == 1 else None
+
+
+def _new_title_from_text(text: str) -> str | None:
+    match = _NEW_TITLE.search(text or "")
+    return match.group("title").strip() if match else None
+
+
+def _day_from_text(text: str, target: datetime, now: datetime) -> str | None:
+    """The one day a sentence moves an entry to, as YYYY-MM-DD, or None."""
+    words = [word.casefold() for word in _DAY_WORD.findall(text or "")]
+    if len(words) != 1:
+        return None
+    word = words[0]
+    if word == "morgen":
+        return (now + timedelta(days=1)).date().isoformat()
+    if word == "übermorgen":
+        return (now + timedelta(days=2)).date().isoformat()
+    return _next_weekday(now, WEEKDAY_INDEX[word], target.strftime("%H:%M")).date().isoformat()
+
+
+def _compound_part(term: str) -> str | None:
+    """"Podcast-Idee" names the podcast: the one part left after the words
+    for a kind of entry. Two real parts ("Steuer-Erklärung") give None."""
+    parts = [part for part in re.split(r"[-–]", term) if len(part) >= 4 and part.casefold() not in _TYPE_WORDS]
+    return parts[0] if len(parts) == 1 and "-" in term else None
+
+
 _TO_WORD = re.compile(r"\b(?:auf|to|nach)\s+$", re.IGNORECASE)
 
 
@@ -605,6 +651,40 @@ def _target_time(text: str) -> str | None:
     if len(matches) > 1:
         matches = [m for m in matches if _TO_WORD.search(text[max(0, m.start() - 8):m.start()])]
     return _time_from_text(matches[0].group(0)) if len(matches) == 1 else None
+
+
+_DONE_WORDS = re.compile(
+    r"\b(?:gekauft|besorgt|geholt|erledigt|gemacht|bezahlt|abgeschickt|verschickt|bought|done|paid)\b", re.IGNORECASE
+)
+
+
+def _tick_off_twins(raw_text: str, summary: dict) -> None:
+    """"Druckerpapier hab ich gekauft": the router took it for a new entry and a
+    second "Druckerpapier" was created (corpus run E41). When the sentence says
+    something is done and a created entry is the twin of exactly one open
+    entry, that one is ticked off and the twin is not kept."""
+    if not _DONE_WORDS.search(raw_text or ""):
+        return
+    created_ids = {entry["id"] for entry in summary["created"]}
+    words = lambda text: {w.casefold() for w in re.findall(r"\w{4,}", text or "")}  # noqa: E731
+    open_rows = [
+        item for item in items_service.list_open_closable() if item.id not in created_ids
+    ]
+    for entry in list(summary["created"]):
+        mine = words(entry["title"])
+        if not mine or entry["type"] not in ("TASK", "SHOPPING_ITEM", "IDEA", "GOAL"):
+            continue
+        twins = [item for item in open_rows if words(item.title) == mine]
+        if len(twins) != 1:
+            continue
+        twin = twins[0]
+        items_service.delete_permanently(entry["id"])
+        summary["created"].remove(entry)
+        summary["applied"].append({
+            "item_id": twin.id, "action": "COMPLETE", "reason": t("chat.done_twin", title=twin.title),
+            "before": {"done": twin.done, "done_at": twin.done_at.isoformat() if twin.done_at else None},
+        })
+        items_service.set_done(twin.id, True)
 
 
 def _keep_cue(raw_text: str, summary: dict) -> None:
@@ -721,6 +801,7 @@ class Pipeline:
             # capturing too much beats silently dropping input.
             parsed = self._parse_items(raw_text, now)
             self._apply_items(parsed, capture_id, summary)
+            _tick_off_twins(raw_text, summary)
             _keep_cue(raw_text, summary)
             self._maybe_research(raw_text, summary, now)
         if route.commands:
@@ -1453,6 +1534,11 @@ class Pipeline:
     ) -> Item | None:
         candidates = self._search_candidates(terms, protected)
         if not candidates:
+            # "Podcast-Idee" is in no title; "Podcast" is (corpus run E41).
+            parts = [part for part in (_compound_part(term) for term in terms) if part]
+            if parts and len(parts) == len(terms):
+                candidates = self._search_candidates(parts, protected)
+        if not candidates:
             return None
         if len(candidates) == 1:
             return candidates[0]
@@ -1512,6 +1598,24 @@ class Pipeline:
         if target is None:
             summary["unresolved"].append(command.reason or " ".join(command.search_terms))
             return NO_TARGET
+
+        # The small model names the command and drops its content, which the
+        # sentence holds ("hohe Priorität", "um in Kickoff-Folien", "auf
+        # Donnerstag"; corpus run E41). Read it from there — one value only.
+        if command.action == "SET_PRIORITY" and not command.priority:
+            command = command.model_copy(update={"priority": _priority_from_text(raw_text)})
+        if command.action == "RENAME" and not command.new_title:
+            command = command.model_copy(update={"new_title": _new_title_from_text(raw_text)})
+        if (
+            command.action == "SET_DUE" and not command.due_date and target.due_at is not None
+            and _TIME.search(raw_text or "") is None
+        ):
+            day = _day_from_text(raw_text, target.due_at, datetime.now())
+            if day:
+                # A new day keeps the entry's time ("auf Donnerstag" moves the
+                # 9:30 appointment to Thursday 9:30).
+                keep = target.due_at.strftime("%H:%M")
+                command = command.model_copy(update={"due_date": day, "due_time": None if keep == "00:00" else keep})
 
         applied = {"item_id": target.id, "action": command.action, "reason": command.reason}
         if command.action == "RENAME" and command.new_title:

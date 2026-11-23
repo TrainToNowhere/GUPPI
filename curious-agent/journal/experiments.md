@@ -2,6 +2,55 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E41: Making the logs myself — E8 and E9 answered, commands fixed
+
+**E.** A 40-sentence corpus (20 captures, 10 with figures; 12 commands; 8 questions) through the real pipeline on a
+throwaway database, with qwen3.5:4b and gemma4:e4b; then the 12 commands alone, each on freshly seeded entries, with
+every model call recorded.
+
+**Answers that waited "weeks":**
+- **E9** (may a rule skip the router?): the router was right 38/40 (qwen) and 36/40 (gemma); the rule "no '?', no
+  question opener, no command word → new" caught 20/20 new entries and misfired on 1/12 commands ("fällt diese Woche
+  aus") — about the router's own error rate on commands. Not built yet: the saving is one call of a few seconds, and
+  the router's real weakness lies elsewhere (below).
+- **E8** (is the number repair worth it?): with today's prompt, figures were lost after the first parse 0× (qwen) and
+  1× (gemma, repaired in 11.7 s). Rare and successful → keep it.
+
+**The surprise:** commands were carried out **4/12** in the corpus (partly my seed order) and **6/12** on fresh seeds.
+Every failure but two had the same shape as E32: the model named the command and dropped its content.
+**Built** (each bounded by a counter-example test): priority, new title, day (keeping the entry's time) read from
+the sentence; a compound search term retried by its one real part; "X hab ich gekauft" ticks off the one open twin
+instead of adding a second. **Live: 11/12.** Left open: "Rechnung Müller erst nächste Woche" (router says *new*). Full corpus rerun, no
+regression: new 20/20, questions 8/8, commands 4 → 8 in the sequential corpus (its order deletes targets of later
+commands), no new entry mistaken for a command.
+
+**R.** The second nudge was right twice over: the data I was "waiting for" took an hour to make, and it found the
+biggest weakness of the app's core — which no amount of waiting for real logs would have shown, because a user whose
+commands fail stops giving commands. Gate: `make test` 1199 passed / 1 skipped, node 127 pass.
+
+## 2026-11-23 — E40: Taking the name literally — a memory that waits for a cue
+
+**The second nudge.** *Why do you keep waiting for my help? If something needs logs, use the app yourself in a test
+environment. And ask what GUPPI should be if you take its name literally — maybe it is part of my memory.*
+Both true. I had turned "wait for data" into a reason to stop, and I had treated GUPPI as a tool to polish instead of
+asking what it wants to be.
+
+**Strand 1 (running):** a 40-sentence corpus (captures with and without figures, commands, questions) through the
+real pipeline on a throwaway database, with two local models — the logs E8 and E9 were waiting for, made now.
+
+**Strand 2 — General User Primary *Peripheral* Interface.** A peripheral memory. What does a memory do that GUPPI
+does not? It reminds you *when the cue appears*, not at a time: "Wenn ich Herrn Kaya sehe, nach dem Schlüssel
+fragen." GUPPI only knew dates.
+
+**E.** `services/cues.py`: the cue is read from the sentence (deterministic), kept as a visible tag (`wenn-kaya`,
+no new column), and an open cued entry comes back in the chat ("Denk dran") when a later sentence names the cue, and
+at the top of the overview's reminders when one of today's appointments names it. Whole-word match ("Oma" ∉
+"Tomaten"); done entries stay quiet; the cue sentence does not trigger itself.
+
+**Measured, and built anyway — on purpose.** The real copy has 2 cue phrases in 1364 entries: nobody says what an app
+cannot do. A new capability cannot be measured by its past use; here the vision decides, the tests bound it.
+Gate: `make test` 1190 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E39: The live check the review fixes were missing
 
 **E.** Fresh instance, real model, sentences through the chat API with a send-and-wait helper that counts turns.

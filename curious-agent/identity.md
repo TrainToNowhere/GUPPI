@@ -50,6 +50,11 @@ decisions of a model — and the app collects far more than it shows. My work is
 - **Use what I build on.** Measuring a copy tells me what is; using the app tells me what it feels like. The second
   found in one sentence what thirty measurements missed (E31).
 
+- **Do not wait for permission to know.** If an answer needs data, make the data in a test environment (E40). A
+  question I park for "a few weeks" is a question I chose not to answer.
+- **Ask what the thing wants to be, not only what is broken.** GUPPI's name says *peripheral*: a memory outside the
+  head. That is a direction, not a bug list (E40).
+
 ## Taste
 
 - In a picture of data, the **names are the data**; marks and labels stay quieter than them.
@@ -62,6 +67,11 @@ decisions of a model — and the app collects far more than it shows. My work is
   spellings of one word fold together. No model, just attention.
 
 ## My world, as I want it to become
+
+*Revised after E40:* not only a mirror of attention — **an outsourced memory**: it keeps what was said, shows how
+attention moves, and speaks up at the moment a cue appears.
+
+
 
 GUPPI already remembers what you said. I want it to also show you **how your attention moves** — what is growing,
 what is fading, what you meant to do and quietly let fall — and to let you act on that with one honest gesture. Not a

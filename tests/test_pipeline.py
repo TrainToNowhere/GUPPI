@@ -877,3 +877,93 @@ def test_a_move_to_the_time_it_already_has_is_no_move():
     summary = _move("Zahnarzt auf 10 Uhr", ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="x"))
 
     assert summary["unresolved"] and not summary["applied"]
+
+
+# --- E41: the corpus run — the small model names the command, not its content --
+# Replayed with qwen3.5:4b on freshly seeded entries: 6 of 12 commands failed,
+# four of them with the content in the sentence and missing from the command.
+
+
+def test_a_priority_dropped_by_the_model_is_read_from_the_sentence():
+    target = items_service.create(ItemType.TASK, "Rechnung Müller prüfen")
+    summary = _move("Die Rechnung Müller hat hohe Priorität",
+                    ParsedCommand(action="SET_PRIORITY", search_terms=["Rechnung", "Müller"], reason="x"))
+    assert summary["applied"]
+    assert items_service.get(target.id).priority.value == "HIGH"
+
+
+def test_two_priorities_in_the_sentence_stay_unresolved():
+    items_service.create(ItemType.TASK, "Rechnung Müller prüfen")
+    summary = _move("Rechnung Müller nicht mehr hoch, eher niedrig",
+                    ParsedCommand(action="SET_PRIORITY", search_terms=["Rechnung", "Müller"], reason="x"))
+    assert summary["unresolved"] and not summary["applied"]
+
+
+def test_a_new_title_dropped_by_the_model_is_read_from_the_sentence():
+    target = items_service.create(ItemType.TASK, "Präsentation für den Kickoff bauen")
+    summary = _move("Benenn die Präsentation um in Kickoff-Folien",
+                    ParsedCommand(action="RENAME", search_terms=["Präsentation"], reason="x"))
+    assert summary["applied"]
+    assert items_service.get(target.id).title == "Kickoff-Folien"
+
+
+def test_a_weekday_dropped_by_the_model_moves_the_entry_and_keeps_its_time():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+    summary = _move("Zahnarzt ist auf Donnerstag verlegt",
+                    ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="x"))
+    moved = items_service.get(target.id).due_at
+    assert summary["applied"]
+    assert moved.weekday() == 3 and (moved.hour, moved.minute) == (9, 30) and moved > datetime.now()
+
+
+def test_a_compound_search_term_finds_the_entry_by_its_part():
+    target = items_service.create(ItemType.IDEA, "Podcast über lokale KI starten")
+    summary = _move("Podcast-Idee kann weg",
+                    ParsedCommand(action="DELETE", search_terms=["Podcast-Idee"], reason="x"))
+    assert summary["applied"]
+    assert items_service.get(target.id).archived_at is not None
+
+
+def test_a_compound_with_two_real_parts_matching_different_entries_stays_open():
+    items_service.create(ItemType.TASK, "Steuer Unterlagen sammeln")
+    items_service.create(ItemType.TASK, "Erklärung zum Umzug schreiben")
+    summary = _move("Steuer-Erklärung kann weg",
+                    ParsedCommand(action="DELETE", search_terms=["Steuer-Erklärung"], reason="x"))
+    # Two real parts: which entry is meant is not ours to guess.
+    assert summary["unresolved"] and not summary["applied"]
+
+
+# --- E41: "Druckerpapier hab ich gekauft" — done, not a second item --------
+
+
+def _route_new(sentence: str, *items: ParsedItem) -> dict:
+    client = FakeLlmClient({"router": [route(new_items=True)], "parse_items": [ParsedItems(items=list(items))]})
+    return Pipeline(client).process(sentence)
+
+
+def test_saying_an_open_item_is_bought_ticks_it_off_instead_of_adding_it():
+    paper = items_service.create(ItemType.SHOPPING_ITEM, "Druckerpapier")
+
+    summary = _route_new("Druckerpapier hab ich gekauft", ParsedItem(type="SHOPPING_ITEM", title="Druckerpapier"))
+
+    assert items_service.get(paper.id).done is True
+    assert [entry["action"] for entry in summary["applied"]] == ["COMPLETE"]
+    assert summary["created"] == []
+    # The twin was not kept: one "Druckerpapier" in the whole database.
+    assert [item.id for item in items_service.search_filtered("Druckerpapier", "done")] == [paper.id]
+    assert items_service.search_filtered("Druckerpapier", "open") == []
+
+
+def test_without_a_done_word_a_twin_is_still_created():
+    items_service.create(ItemType.SHOPPING_ITEM, "Druckerpapier")
+
+    summary = _route_new("Druckerpapier", ParsedItem(type="SHOPPING_ITEM", title="Druckerpapier"))
+
+    assert len(summary["created"]) == 1
+
+
+def test_a_done_word_without_a_twin_creates_the_entry():
+    summary = _route_new("Neue Lampe gekauft", ParsedItem(type="NOTE", title="Neue Lampe gekauft"))
+
+    assert len(summary["created"]) == 1 and not summary["applied"]

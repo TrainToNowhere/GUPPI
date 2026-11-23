@@ -80,7 +80,13 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   appointment, the undated tasks, ideas, goals and purchases named in that clause get the appointment's moment as
   their due date ("…, vorher Angebot kalkulieren. Außerdem Steuererklärung machen" leaves the tax return undated). With two
   appointments it stays open which one is meant, and an entry with its own date keeps it (`pipeline._anchor_before`).
-- **Changes in a sentence** — "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
+- **Changes in a sentence** — the small model reliably names the *kind* of change and often drops its content; the
+  sentence holds it, so the app reads it from there, one value only: "hohe Priorität" → high (two priorities → left
+  open), "Benenn die Präsentation um in Kickoff-Folien" → the new title, "Zahnarzt ist auf Donnerstag verlegt" →
+  Thursday at the entry's own time, "Podcast-Idee kann weg" finds "Podcast …" (a compound with two real parts is left
+  open). "Druckerpapier hab ich gekauft", taken for a new entry, ticks off the one open "Druckerpapier" instead of
+  adding a second. Measured on a 12-command corpus with qwen3.5:4b, each on fresh entries: 6 of 12 commands were
+  carried out before, 11 after. "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
   without a day keeps the day the entry has, and a time the model left out of the command (the small model writes
   "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself — when it holds one time, or several of which exactly one follows "auf"/"to"/"nach" ("von 9 Uhr auf 10 Uhr" moves
   to 10:00, "A auf 10 und B auf 11" stays unresolved), and a move to
