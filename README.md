@@ -59,6 +59,10 @@ next to them.
   counts ("Was beschäftigt mich?", "Welche Themen
   habe ich?", "What am I working on?"); "Themen für das Meeting sammeln" stays a task. The full picture is the
   **Themen** tab of the statistics.
+- **"Vorher" means before** — "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren":
+  when a sentence says "vorher", "davor", "zuvor", "bis dahin" (or "before that") and holds exactly one dated
+  appointment, its undated tasks, ideas, goals and purchases get the appointment's moment as their due date. With two
+  appointments it stays open which one is meant, and an entry with its own date keeps it (`pipeline._anchor_before`).
 - **Changes in a sentence** — "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
   without a day keeps the day the entry has, and a time the model left out of the command (the small model writes
   "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself. A change that could

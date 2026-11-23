@@ -326,3 +326,74 @@ def test_the_when_stays_on_the_desktop():
     wire = mail_sync.payload(capture, ChatMessage(summary_json=summary), "me")
 
     assert json.loads(wire["summary"])["created"] == [{"id": 1, "type": "TASK", "title": "X"}]
+
+
+# --- "vorher" points at the appointment of the same sentence ----------------
+# Found by using the app (2026-11-23): "Kickoff Stadtwerke am Donnerstag um 15
+# Uhr, vorher noch das Angebot kalkulieren" gave the task no date at all.
+
+
+def _before_client(*items: ParsedItem) -> FakeLlmClient:
+    return FakeLlmClient({"router": [_route()], "parse_items": [_items(*items)]})
+
+
+NOW = datetime(2026, 11, 23, 15, 54)
+
+
+def test_vorher_gives_the_task_the_appointments_moment():
+    client = _before_client(
+        ParsedItem(type="APPOINTMENT", title="Kickoff Stadtwerke", due_date="2026-11-26", due_time="15:00"),
+        ParsedItem(type="TASK", title="Angebot kalkulieren"),
+    )
+
+    Pipeline(client).process("Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren",
+                             now=NOW)
+
+    task = items_service.list_active(ItemType.TASK)[0]
+    assert task.due_at == datetime(2026, 11, 26, 15, 0)
+
+
+@pytest.mark.parametrize("word", ["davor", "bis dahin", "before that"])
+def test_other_ways_of_saying_before(word):
+    client = _before_client(
+        ParsedItem(type="APPOINTMENT", title="Termin", due_date="2026-11-26", due_time="09:00"),
+        ParsedItem(type="TASK", title="Unterlagen drucken"),
+    )
+
+    Pipeline(client).process(f"Termin Donnerstag 9 Uhr, {word} Unterlagen drucken", now=NOW)
+
+    assert items_service.list_active(ItemType.TASK)[0].due_at == datetime(2026, 11, 26, 9, 0)
+
+
+def test_without_a_before_word_the_task_stays_undated():
+    client = _before_client(
+        ParsedItem(type="APPOINTMENT", title="Kickoff", due_date="2026-11-26", due_time="15:00"),
+        ParsedItem(type="TASK", title="Angebot kalkulieren"),
+    )
+
+    Pipeline(client).process("Kickoff am Donnerstag um 15 Uhr und Angebot kalkulieren", now=NOW)
+
+    assert items_service.list_active(ItemType.TASK)[0].due_at is None
+
+
+def test_two_appointments_leave_it_open_which_one_is_meant():
+    client = _before_client(
+        ParsedItem(type="APPOINTMENT", title="A", due_date="2026-11-26", due_time="15:00"),
+        ParsedItem(type="APPOINTMENT", title="B", due_date="2026-11-27", due_time="10:00"),
+        ParsedItem(type="TASK", title="Folien bauen"),
+    )
+
+    Pipeline(client).process("A am Donnerstag 15 Uhr, B Freitag 10 Uhr, vorher Folien bauen", now=NOW)
+
+    assert items_service.list_active(ItemType.TASK)[0].due_at is None
+
+
+def test_a_task_with_its_own_date_keeps_it():
+    client = _before_client(
+        ParsedItem(type="APPOINTMENT", title="Kickoff", due_date="2026-11-26", due_time="15:00"),
+        ParsedItem(type="TASK", title="Angebot", due_date="2026-11-25"),
+    )
+
+    Pipeline(client).process("Kickoff Donnerstag 15 Uhr, vorher bis Mittwoch das Angebot", now=NOW)
+
+    assert items_service.list_active(ItemType.TASK)[0].due_at.date().isoformat() == "2026-11-25"

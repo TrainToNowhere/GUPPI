@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E33: "Vorher" means before
+
+**From using the app (E31):** "Kickoff … am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren" gave the task
+no date. **E.** `pipeline._anchor_before`: a sentence with "vorher / davor / zuvor / bis dahin / before that" and
+exactly one dated appointment gives its undated closable entries that moment. Two appointments → left open; an own
+date → kept; series untouched.
+
+**R.** Real model, fresh instance (send verified this time: turn count checked first): the task stands under "Fällig
+26.11 15:00", both bubbles read "Do., 26. November · 15:00". The README's own example finally does what the README
+promises. Gate: `make test` 1152 passed / 1 skipped, node 127 pass.
+
+**O (new).** The chat's dock button is labelled "Erfassen", not "Chat" — on the empty first screen that word is the
+only invitation there is, and it sits in a tooltip.
+
 ## 2026-11-23 — E32: "Verschieb den Zahnarzt auf 10 Uhr"
 
 **Used.** The obvious next sentence of a real day. Answer: "1 BEFEHL(E) NICHT ZUORDENBAR · Zahnarzttermin auf 10:00

@@ -520,6 +520,28 @@ def _recurrence_from_text(text: str) -> tuple[str | None, int | None]:
     return None, None
 
 
+# "Kickoff Donnerstag 15 Uhr, vorher noch das Angebot kalkulieren": the task
+# belongs before the appointment of the same sentence. The small model leaves
+# it undated (found by using the app, 2026-11-23).
+_BEFORE = re.compile(r"\b(?:vorher|davor|zuvor|bis\s+dahin|before\s+that|beforehand)\b", re.IGNORECASE)
+_ANCHORED_TYPES = ("TASK", "IDEA", "GOAL", "SHOPPING_ITEM")
+
+
+def _anchor_before(parsed: ParsedItems, raw_text: str) -> None:
+    """Undated tasks of a sentence that says "vorher" get the moment of its
+    one dated appointment. Only then: with two appointments it is open which
+    one is meant, and an entry with a date of its own keeps it."""
+    if not _BEFORE.search(raw_text or ""):
+        return
+    dated = [item for item in parsed.items if item.type == "APPOINTMENT" and item.due_date]
+    if len(dated) != 1:
+        return
+    anchor = dated[0]
+    for item in parsed.items:
+        if item.type in _ANCHORED_TYPES and not item.due_date and not item.recurrence:
+            item.due_date, item.due_time = anchor.due_date, anchor.due_time
+
+
 def _time_from_text(text: str) -> str | None:
     match = _TIME.search(text or "")
     if not match:
@@ -1225,6 +1247,7 @@ class Pipeline:
                 item.due_date = None
                 item.due_time = None
         _ensure_recurrence(parsed, raw_text, now)
+        _anchor_before(parsed, raw_text)
         return parsed
 
     @staticmethod
