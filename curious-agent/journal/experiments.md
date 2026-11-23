@@ -2,6 +2,15 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E21: The lens belongs to the tab
+
+**E.** The lens "Bereiche | Themen" moved from the flow card's head into the stats toolbar, next to the period, shown
+only on the Themen tab (`StatsView` owns it, `TopicsTab` takes it as a prop). Both lens-dependent cards name the lens
+in their title ("Fluss der Bereiche", "Wartezeit je Bereich").
+
+**R.** Small, but it fixes a lie of layout: a control inside one card that silently changed another card. Where a
+control sits says what it governs. Gate: `make test` 1131 passed / 1 skipped, node 127 pass; browser check.
+
 ## 2026-11-23 — E20: The planner (not built) and waiting by area
 
 **Measured, not built.** "Plan against reality" for the planner: the real copy holds 10 plans (9 archived), 5 steps,

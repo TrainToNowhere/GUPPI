@@ -14,6 +14,11 @@ import LoadError from '../components/ui/LoadError.vue'
 const TABS = ['entries', 'topics', 'ai']
 const PERIODS = ['7d', '30d', '90d', 'year']
 const TAB_KEY = 'guppi.stats.tab'
+// The lens of the Themen tab: by area (default — on a real database the areas
+// drew 41 % of the movement, the tags 18 %) or by topic. It belongs to the
+// whole tab, so it stands in the toolbar, not in one card.
+const LENSES = ['categories', 'topics']
+const LENS_KEY = 'guppi.stats.flowLens'
 const PERIOD_KEY = 'guppi.stats.period'
 // Keys of the removed tile board; a stale layout must not stay behind.
 const OLD_KEYS = ['guppi.stats.content', 'guppi.stats.infrastructure']
@@ -25,6 +30,13 @@ function remembered(key, allowed, fallback) {
 
 const tab = ref(remembered(TAB_KEY, TABS, 'entries'))
 const period = ref(remembered(PERIOD_KEY, PERIODS, '30d'))
+const lens = ref(remembered(LENS_KEY, LENSES, 'categories'))
+const lenses = computed(() => LENSES.map((value) => ({value, label: t(`stats.topics.flow.lens.${value}`)})))
+
+function pickLens(value) {
+  lens.value = value
+  writeStored(LENS_KEY, value)
+}
 const data = ref(null)
 const loadError = ref('')
 const creditsBusy = ref(false)
@@ -95,6 +107,14 @@ watch(() => store.dataTick, load)
           {{ option.label }}
         </button>
       </div>
+      <div v-if="tab === 'topics'" :aria-label="t('stats.topics.flow.lens')"
+           class="segmented segmented--text stats-lens" role="group">
+        <button v-for="option in lenses" :key="option.value" :aria-pressed="lens === option.value"
+                :class="{ 'is-active': lens === option.value }" class="segment" type="button"
+                @click="pickLens(option.value)">
+          {{ option.label }}
+        </button>
+      </div>
       <div :aria-label="t('stats.periods')" class="segmented segmented--text" role="group">
         <button v-for="option in periods" :key="option.value" :aria-pressed="period === option.value"
                 :class="{ 'is-active': period === option.value }" class="segment" type="button"
@@ -107,7 +127,7 @@ watch(() => store.dataTick, load)
     <div v-if="data" class="stats-scroll">
       <div class="stats-stack">
         <EntriesTab v-if="tab === 'entries'" :entries="data.entries" :period="data.period"/>
-        <TopicsTab v-else-if="tab === 'topics'" :topics="data.topics"/>
+        <TopicsTab v-else-if="tab === 'topics'" :lens="lens" :topics="data.topics"/>
         <AiTab v-else :ai="data.ai" :credits-busy="creditsBusy" :period="data.period"
                @refresh-credits="refreshCredits"/>
       </div>

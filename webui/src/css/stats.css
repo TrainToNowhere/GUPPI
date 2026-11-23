@@ -14,6 +14,11 @@
     padding: 0 var(--sp-0-5);
 }
 
+/* The Themen tab's lens stands right, next to the period. */
+.stats-lens {
+    margin-left: auto;
+}
+
 .stats-scroll {
     flex: 1;
     min-height: 0;
