@@ -1,0 +1,141 @@
+<script setup>
+import {computed, ref} from 'vue'
+import {openSearchFor, t} from '../../store'
+import {num} from '../../statsFormat'
+import StatCard from './StatCard.vue'
+import StatKpi from './StatKpi.vue'
+
+// Tab "Themen": the tags seen as topics (services/topics.py). A landscape of
+// the active topics — the size is the activity, pointing at one lights up the
+// topics it is used together with —, how they moved against the period before,
+// and the topics that fell asleep with open entries. Every topic searches for
+// its tag on click.
+const props = defineProps({
+  topics: {type: Object, required: true},
+})
+
+const MOVER_LIMIT = 8
+
+const kpis = computed(() => props.topics.kpis)
+const active = computed(() => props.topics.active)
+const dormant = computed(() => props.topics.dormant)
+
+// The landscape in alphabetical order, so a topic keeps its place while the
+// period changes; the size carries the ranking.
+const landscape = computed(() => {
+  const peak = Math.max(1, ...active.value.map(activity))
+  return [...active.value]
+      .sort((a, b) => a.tag.localeCompare(b.tag))
+      .map((row) => ({...row, weight: activity(row) / peak}))
+})
+
+const movers = computed(() => active.value
+    .filter((row) => row.trend !== 'steady')
+    .sort((a, b) => Math.abs(b.created - b.created_prev) - Math.abs(a.created - a.created_prev)
+        || a.tag.localeCompare(b.tag))
+    .slice(0, MOVER_LIMIT))
+const peakMove = computed(() => Math.max(1, ...movers.value.flatMap((row) => [row.created, row.created_prev])))
+
+// The topic pointed at, and the ones it is used together with.
+const focused = ref(null)
+const near = computed(() => {
+  const row = active.value.find((entry) => entry.tag === focused.value)
+  return new Set(row ? row.neighbours : [])
+})
+
+function activity(row) {
+  return row.created + row.closed
+}
+
+function chipState(row) {
+  if (!focused.value) return {}
+  return {
+    'is-focus': row.tag === focused.value,
+    'is-near': near.value.has(row.tag),
+    'is-dim': row.tag !== focused.value && !near.value.has(row.tag),
+  }
+}
+
+function tip(row) {
+  const parts = [t('stats.topics.tip', {created: num(row.created), closed: num(row.closed), open: num(row.open)})]
+  if (row.neighbours.length) parts.push(t('stats.topics.tip.with', {names: row.neighbours.join(', ')}))
+  return parts.join(' · ')
+}
+
+function sleepTip(row) {
+  return row.neighbours.length ? t('stats.topics.tip.with', {names: row.neighbours.join(', ')}) : null
+}
+
+function search(row) {
+  openSearchFor(row.search)
+}
+
+// The landscape marks a trend with a sign, not a word: sixteen "new" labels
+// drown the names. Steady topics carry none.
+const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
+</script>
+
+<template>
+  <div class="stat-kpis">
+    <StatKpi :label="t('stats.topics.active')" :sub="t('stats.topics.active.sub')" :value="num(kpis.active)"/>
+    <StatKpi :label="t('stats.topics.new')" :sub="t('stats.topics.new.sub')" :value="num(kpis.new)"/>
+    <StatKpi :label="t('stats.topics.dormant')" :sub="t('stats.topics.dormant.sub')" :value="num(kpis.dormant)"
+             danger/>
+  </div>
+
+  <div class="stat-grid">
+    <StatCard :empty="active.length ? '' : t('stats.empty.topics')" :title="t('stats.topics.map')" icon="tag" wide>
+      <template #head>
+        <span class="stat-legend"><b class="topic-sign--new">•</b> {{ t('stats.topics.trend.new') }}</span>
+        <span class="stat-legend"><b class="topic-sign--rising">↑</b> {{ t('stats.topics.trend.rising') }}</span>
+        <span class="stat-legend"><b>↓</b> {{ t('stats.topics.trend.falling') }}</span>
+        <span class="stat-legend stat-muted">{{ t('stats.topics.map.hint') }}</span>
+      </template>
+      <div class="topic-map" @mouseleave="focused = null">
+        <button v-for="row in landscape" :key="row.tag" :class="[`topic-chip--${row.trend}`, chipState(row)]"
+                :data-tip="tip(row)" :style="{'--w': row.weight}" class="topic-chip tip" type="button"
+                @blur="focused = null" @click="search(row)" @focus="focused = row.tag"
+                @mouseenter="focused = row.tag">
+          <span class="topic-chip-name">{{ row.tag }}</span>
+          <span v-if="TREND_SIGNS[row.trend]" :aria-label="t(`stats.topics.trend.${row.trend}`)"
+                class="topic-chip-trend" role="img">{{ TREND_SIGNS[row.trend] }}</span>
+        </button>
+      </div>
+    </StatCard>
+
+    <StatCard :empty="dormant.length ? '' : t('stats.empty.sleep')" :title="t('stats.topics.sleep')" icon="clock">
+      <div class="stat-rows">
+        <button v-for="row in dormant" :key="row.tag" :class="{tip: sleepTip(row)}" :data-tip="sleepTip(row)"
+                class="stat-row stat-row--link topic-sleep" type="button" @click="search(row)">
+          <span class="truncate"><strong>{{ row.tag }}</strong></span>
+          <span class="stat-muted">{{ t('stats.topics.sleep.quiet', {days: num(row.quiet_days)}) }}</span>
+          <span class="topic-open">{{ t('stats.topics.sleep.open', {count: num(row.open)}) }}</span>
+        </button>
+      </div>
+    </StatCard>
+
+    <StatCard :empty="movers.length ? '' : t('stats.empty.moves')" :title="t('stats.topics.moves')" icon="stats"
+              wide>
+      <template #head>
+        <span class="stat-legend"><i class="stat-swatch topic-bar-before"/>{{ t('stats.topics.moves.before') }}</span>
+        <span class="stat-legend"><i class="stat-swatch stat-swatch--accent"/>{{ t('stats.topics.moves.now') }}</span>
+      </template>
+      <div class="stat-rows">
+        <button v-for="row in movers" :key="row.tag" class="stat-row stat-row--link topic-move" type="button"
+                @click="search(row)">
+          <span class="truncate"><strong>{{ row.tag }}</strong></span>
+          <span class="topic-move-bars">
+            <span class="stat-share-track"><i :style="{width: `${row.created_prev / peakMove * 100}%`}"
+                                              class="topic-bar-before"/></span>
+            <span class="stat-share-track"><i :style="{width: `${row.created / peakMove * 100}%`}"
+                                              class="topic-bar-now"/></span>
+          </span>
+          <span class="topic-move-count">{{ num(row.created_prev) }} → <strong>{{ num(row.created) }}</strong></span>
+          <span :class="`topic-trend--${row.trend}`" class="topic-trend">
+            {{ t(`stats.topics.trend.${row.trend}`) }}
+          </span>
+        </button>
+      </div>
+    </StatCard>
+  </div>
+</template>

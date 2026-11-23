@@ -1,0 +1,203 @@
+"""The tags seen as topics: what grows, what fades, what fell asleep.
+
+Entries that belong together share a tag (the linked entries are gone, see the
+README), so the tags are the only map of what the user is busy with — and no
+view showed that map. This module reads it, without any model: per topic how
+many entries arrived in the period and in the one before, how many were closed,
+which other topics it is used together with, and when anything last happened.
+
+Two lists come out of it. *Active* topics are the ones something happened to in
+the period, ordered by how much. *Dormant* topics still have open entries, but
+nothing was added, closed or changed for weeks — the things that quietly slid
+out of view, as a group instead of one entry at a time (services/resurface.py
+does the single entries).
+
+Spellings fold onto one topic the way the taxonomy writes tags
+(`taxonomy.slug`), and tags that are only ever used together ("website" and
+"relaunch" on the same entries) are one topic under both names — two rows that
+always say the same thing are one row. The placeholder tag an entry gets when nothing else fits is
+no topic. Plans are containers and archived entries are put away — both stay
+out, as everywhere in the statistics.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from sqlalchemy import select
+
+from guppi.db.engine import session
+from guppi.db.models import Item
+from guppi.i18n import TRANSLATIONS
+from guppi.services import recurrence, taxonomy
+from guppi.services.stats_period import CLOSABLE, Window
+
+# A topic is dormant after this many days without any activity.
+DORMANT_DAYS = 21
+ACTIVE_LIMIT = 24
+DORMANT_LIMIT = 8
+NEIGHBOUR_LIMIT = 3
+
+# The placeholder tag in every language: it says "no topic", so it is none.
+_PLACEHOLDERS = frozenset(
+    taxonomy.slug(strings["taxonomy.tag.default"])
+    for strings in TRANSLATIONS.values()
+    if "taxonomy.tag.default" in strings
+)
+
+
+@dataclass
+class _Topic:
+    spellings: Counter = field(default_factory=Counter)
+    created: int = 0
+    created_prev: int = 0
+    closed: int = 0
+    open: int = 0
+    last: datetime | None = None
+    neighbours: Counter = field(default_factory=Counter)
+    ids: set = field(default_factory=set)
+
+    @property
+    def name(self) -> str:
+        # The spelling used most; ties go to the alphabetically first one.
+        return min(self.spellings.items(), key=lambda pair: (-pair[1], pair[0]))[0]
+
+    @property
+    def trend(self) -> str:
+        if self.created_prev == 0:
+            return "new" if self.created else "steady"
+        if self.created > self.created_prev:
+            return "rising"
+        if self.created < self.created_prev:
+            return "falling"
+        return "steady"
+
+
+@dataclass
+class _Group:
+    """One or more tags with exactly the same entries: one topic."""
+
+    keys: list[str]
+    topic: _Topic  # the figures, equal for every tag of the group
+    names: list[str]
+
+    @property
+    def name(self) -> str:
+        return " · ".join(self.names)
+
+
+def _between(value: datetime | None, start: datetime, end: datetime) -> bool:
+    return value is not None and start <= value < end
+
+
+def _keys(tags: list[str] | None) -> dict[str, str]:
+    """slug → spelling of an entry's tags, without the placeholder."""
+    result: dict[str, str] = {}
+    for tag in tags or []:
+        key = taxonomy.slug(tag)
+        if key and key not in _PLACEHOLDERS and key not in result:
+            result[key] = tag.strip().lstrip("#")
+    return result
+
+
+def _collect(win: Window) -> dict[str, _Topic]:
+    with session() as s:
+        rows = [
+            item
+            for item in s.scalars(
+                select(Item).where(Item.archived_at.is_(None), Item.plan_kind.is_(None))
+            ).all()
+            if not recurrence.is_exception(item)
+        ]
+        s.expunge_all()
+    found: dict[str, _Topic] = defaultdict(_Topic)
+    for item in rows:
+        keys = _keys(item.tags)
+        moments = [m for m in (item.created_at, item.updated_at, item.done_at) if m is not None]
+        latest = max(moments) if moments else None
+        is_open = item.type in CLOSABLE and not item.done
+        for key, spelling in keys.items():
+            topic = found[key]
+            topic.spellings[spelling] += 1
+            topic.created += _between(item.created_at, win.start, win.end)
+            topic.created_prev += _between(item.created_at, win.prev_start, win.start)
+            topic.closed += bool(item.done) and _between(item.done_at, win.start, win.end)
+            topic.open += is_open
+            if latest is not None and (topic.last is None or latest > topic.last):
+                topic.last = latest
+            topic.neighbours.update(other for other in keys if other != key)
+            topic.ids.add(item.id)
+    return found
+
+
+def _groups(found: dict[str, _Topic]) -> tuple[list[_Group], dict[str, _Group]]:
+    by_ids: dict[frozenset, list[str]] = defaultdict(list)
+    for key in sorted(found):
+        by_ids[frozenset(found[key].ids)].append(key)
+    groups = [
+        _Group(keys, found[keys[0]], sorted(found[key].name for key in keys))
+        for keys in by_ids.values()
+    ]
+    return groups, {key: group for group in groups for key in group.keys}
+
+
+def _neighbour_names(group: _Group, found: dict[str, _Topic], of: dict[str, _Group]) -> list[str]:
+    shared: Counter = Counter()
+    for key in group.keys:
+        for other, count in found[key].neighbours.items():
+            if other not in group.keys:
+                # A neighbour group counts once per entry, not once per tag.
+                shared[of[other].name] = max(shared[of[other].name], count)
+    ranked = sorted(shared.items(), key=lambda pair: (-pair[1], pair[0]))
+    return [name for name, _ in ranked[:NEIGHBOUR_LIMIT]]
+
+
+def topics(win: Window, now: datetime | None = None) -> dict:
+    now = now or datetime.now()
+    found = _collect(win)
+    groups, of = _groups(found)
+
+    active = [group for group in groups if group.topic.created or group.topic.closed]
+    active.sort(key=lambda g: (-(g.topic.created + g.topic.closed), g.name))
+
+    dormant = [
+        group
+        for group in groups
+        if group.topic.open and group.topic.last is not None
+        and (now - group.topic.last).days >= DORMANT_DAYS
+    ]
+    dormant.sort(key=lambda g: (-g.topic.open, g.topic.last, g.name))
+
+    return {
+        "kpis": {
+            "active": len(active),
+            "new": sum(group.topic.trend == "new" for group in active),
+            "dormant": len(dormant),
+        },
+        "active": [
+            {
+                "tag": group.name,
+                "search": group.names[0],
+                "created": group.topic.created,
+                "created_prev": group.topic.created_prev,
+                "closed": group.topic.closed,
+                "open": group.topic.open,
+                "trend": group.topic.trend,
+                "neighbours": _neighbour_names(group, found, of),
+            }
+            for group in active[:ACTIVE_LIMIT]
+        ],
+        "dormant": [
+            {
+                "tag": group.name,
+                "search": group.names[0],
+                "open": group.topic.open,
+                "quiet_days": (now - group.topic.last).days,
+                "last": group.topic.last.isoformat(timespec="minutes"),
+                "neighbours": _neighbour_names(group, found, of),
+            }
+            for group in dormant[:DORMANT_LIMIT]
+        ],
+    }

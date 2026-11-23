@@ -31,7 +31,7 @@ from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, ics_sync, items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
-from guppi.services import stream, tasklist, taxonomy, transfer, voice
+from guppi.services import stream, tasklist, taxonomy, topics as topics_service, transfer, voice
 from guppi.web import serializers, settings_schema
 from guppi.web.faq import build_faq
 from guppi.web.guard import LocalOnlyMiddleware
@@ -1294,6 +1294,9 @@ def create_app(
           per model and bucket, purposes, the model table, the latest requests,
           every request with a known cost (`costs`) and the OpenRouter balance
           (`null` without a key).
+        * `topics` - the tags seen as topics: active ones with their trend
+          against the previous period and their neighbour tags, and dormant
+          ones (open entries, no activity for weeks) - services/topics.py.
         * `credits` - the OpenRouter balance as a state, never an error: a
           missing key returns `state: "no_key"`.
 
@@ -1320,6 +1323,7 @@ def create_app(
             "period": win.key,
             "entries": stats_period.entries(win),
             "ai": stats_period.ai(win, None if credits.state == "no_key" else credits_payload),
+            "topics": topics_service.topics(win),
             "credits": credits_payload,
         }
 

@@ -652,3 +652,115 @@
 .heat-none {
     background: transparent;
 }
+
+/* --- Topics tab ----------------------------------------------------------------------
+   The landscape: one chip per active topic, --w (0..1) its activity against the
+   busiest one. Pointing at a chip dims every topic it is not used together with. */
+.topic-map {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-2) var(--sp-2-5);
+    padding: var(--sp-4);
+}
+
+.topic-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--sp-1);
+    padding: var(--sp-1) var(--sp-2);
+    border: var(--border) solid transparent;
+    border-radius: var(--r-sm);
+    background: color-mix(in oklab, var(--ui-chip) calc(40% + var(--w) * 60%), transparent);
+    color: var(--ui-text);
+    font: inherit;
+    font-size: calc(var(--fs-sm) + var(--w) * (var(--fs-xl) - var(--fs-sm)));
+    font-weight: var(--fw-semibold);
+    line-height: 1.15;
+    cursor: pointer;
+    transition: opacity var(--dur-mid) var(--ease), background var(--dur-mid) var(--ease);
+}
+
+.topic-chip:hover,
+.topic-chip.is-focus {
+    background: var(--ui-focus);
+}
+
+.topic-chip.is-near {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent-soft);
+}
+
+.topic-chip.is-dim {
+    opacity: .35;
+}
+
+.topic-chip-trend {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-muted);
+}
+
+.topic-chip--new .topic-chip-trend,
+.topic-chip--rising .topic-chip-trend,
+.topic-sign--new,
+.topic-sign--rising {
+    color: var(--ui-accent-text);
+}
+
+.topic-sleep {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.topic-open {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-danger);
+    white-space: nowrap;
+}
+
+.topic-move {
+    grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr) 4rem 4.5rem;
+    gap: var(--sp-3);
+}
+
+.topic-move-bars {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+}
+
+.topic-move-bars > .stat-share-track {
+    flex: none;
+    display: block;
+    height: .3125rem;
+}
+
+.topic-move-count {
+    text-align: right;
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-muted);
+    white-space: nowrap;
+}
+
+.topic-bar-before {
+    background: var(--ui-bar-fill);
+    opacity: .45;
+}
+
+.topic-bar-now {
+    background: var(--ui-accent);
+}
+
+.topic-trend {
+    font-size: var(--fs-xs);
+    text-align: right;
+    color: var(--ui-muted);
+}
+
+.topic-trend--new,
+.topic-trend--rising {
+    color: var(--ui-accent-text);
+    font-weight: var(--fw-semibold);
+}

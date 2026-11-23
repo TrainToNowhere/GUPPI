@@ -320,8 +320,8 @@ Was hilft, in dieser Reihenfolge:
 
 ### Statistics: what the app did and what it cost
 
-The statistics page (left rail → **Statistik**) has no page header. On the window background the two tabs **Einträge**
-and **KI-Nutzung** stand on the left and the period **7 Tage / 30 Tage / 90 Tage / Jahr** on the right. The app
+The statistics page (left rail → **Statistik**) has no page header. On the window background the three tabs
+**Einträge**, **Themen** and **KI-Nutzung** stand on the left and the period **7 Tage / 30 Tage / 90 Tage / Jahr** on the right. The app
 remembers tab and period per browser in local storage (`guppi.stats.tab`, `guppi.stats.period`). The charts are plain
 HTML/CSS bars, there is no chart library.
 
@@ -329,6 +329,16 @@ HTML/CSS bars, there is no chart library.
 closed; average lead time; currently overdue), "created vs. closed" (daily for 7 days, otherwise weekly), "overdue over
 time", "types & lead times", the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens
 the entry).
+
+**Themen** — the tags seen as topics (services/topics.py, no model involved). Entries that belong together share a tag,
+so the tags are the map of what you are busy with; this tab draws it. Three key figures (active topics, new ones, ones
+that fell asleep), the **Themenlandschaft** — one chip per topic something happened to in the period, its size the
+number of entries captured and closed, • new, ↑ rising, ↓ falling against the previous period; pointing at a chip
+lights up the topics it is used together with and dims the rest —, **Eingeschlafen** (topics that still have open
+entries but nothing was added, closed or changed for 21 days, the open count in red) and **Entwicklung** (the topics
+that moved most, previous period against this one). A click on any topic opens the search with its tag. Spellings fold
+like the taxonomy writes tags, the placeholder tag is no topic, plans and archived entries stay out, and tags that are
+only ever used together ("website" and "relaunch" on the same entries) are one topic under both names.
 
 **KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored the cost figure
 shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),
@@ -355,7 +365,8 @@ How the numbers come about:
   a sum of `cost_usd`; the catalogue price is never used to estimate.
 - **Period.** `GET /api/stats?period=7d|30d|90d|year` (default `30d`, `year` = since 1 January, anything else → HTTP
     400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend), `ai` (key
-         figures, requests per model and bucket, features, models, latest requests) and `credits`. A cost is `null` when
+         figures, requests per model and bucket, features, models, latest requests), `topics` (key figures, active and
+         dormant topics with trend and neighbour topics) and `credits`. A cost is `null` when
          no row of the group has a `cost_usd`.
 
 Colours separate the data series: every type, every category and every model has its own colour, and a type keeps it

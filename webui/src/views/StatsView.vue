@@ -6,11 +6,12 @@ import {api} from '../api'
 import {readStored, removeStored, writeStored} from '../storage'
 import EntriesTab from '../components/stats/EntriesTab.vue'
 import AiTab from '../components/stats/AiTab.vue'
+import TopicsTab from '../components/stats/TopicsTab.vue'
 import LoadError from '../components/ui/LoadError.vue'
 
-// Statistics: two tabs (entries, AI usage) over one period. The period and
+// Statistics: three tabs (entries, topics, AI usage) over one period. The period and
 // the tab are remembered per window.
-const TABS = ['entries', 'ai']
+const TABS = ['entries', 'topics', 'ai']
 const PERIODS = ['7d', '30d', '90d', 'year']
 const TAB_KEY = 'guppi.stats.tab'
 const PERIOD_KEY = 'guppi.stats.period'
@@ -106,6 +107,7 @@ watch(() => store.dataTick, load)
     <div v-if="data" class="stats-scroll">
       <div class="stats-stack">
         <EntriesTab v-if="tab === 'entries'" :entries="data.entries" :period="data.period"/>
+        <TopicsTab v-else-if="tab === 'topics'" :topics="data.topics"/>
         <AiTab v-else :ai="data.ai" :credits-busy="creditsBusy" :period="data.period"
                @refresh-credits="refreshCredits"/>
       </div>

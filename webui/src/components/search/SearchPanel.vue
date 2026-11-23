@@ -61,6 +61,15 @@ watch(query, () => {
 
 watch(filter, runSearch)
 
+// A text handed over from elsewhere (openSearchFor) replaces the query.
+function takeSeed() {
+  if (!store.searchSeed) return
+  query.value = store.searchSeed
+  store.searchSeed = ''
+}
+
+watch(() => store.searchSeed, takeSeed)
+
 function clearQuery() {
   clearTimeout(timer)
   requestId += 1
@@ -82,6 +91,7 @@ function choose(item, event) {
 }
 
 onMounted(() => {
+  takeSeed()
   inputEl.value?.focus()
 })
 
