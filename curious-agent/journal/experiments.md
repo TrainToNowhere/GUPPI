@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E12: Waiting, per topic
+
+**E.** Third piece of the vision: how long intentions wait. `topics._waiting`: per topic the median days from capture
+to done (closed in the period) and the median age of what is open now; a side needs two entries. A card "Wartezeit"
+with two thin bars per topic on one shared scale, longest first, click searches.
+
+**R.**
+- Median, not mean: one task that waited a year must not make a whole topic look slow.
+- On the demo the card reads well, but the demo's "done after 1 day" is an artefact of my seed script, not a finding.
+- **Self-critique:** the Themen tab now has eight cards. Each one is honest; together they start to feel like a
+  dashboard, and my identity says *a mirror, not a dashboard*. Next time I touch this tab, I should make it calmer —
+  order by question ("what moves?", "what waits?", "what fell asleep?") rather than add.
+- Gate: `make test` 1106 passed / 1 skipped, node 127 pass; browser check on the demo.
+
 ## 2026-11-23 — E11: What became of what was meant
 
 **E.** Second piece of the vision ("what you meant to do and quietly let fall"): a cohort card on the Einträge tab.

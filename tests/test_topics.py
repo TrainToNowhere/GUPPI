@@ -290,3 +290,42 @@ def test_the_flow_of_a_week_has_one_bucket_per_day():
 
     assert len(flow["buckets"]) == 7
     assert flow["series"][0]["values"][-1] == 1
+
+
+# --- waiting: how long intentions wait, per topic ---------------------------
+
+
+def test_waiting_is_the_median_time_to_done_and_the_median_age_of_what_is_open():
+    for created, done in ((10, 8), (12, 6), (20, 2)):  # waited 2, 6, 18 days
+        close(entry("d", ["steuer"], created), done)
+    entry("o1", ["steuer"], 30)
+    entry("o2", ["steuer"], 10)
+
+    row = by_name(payload()["waiting"])["steuer"]
+
+    assert row["done_days"] == 6
+    assert row["done_count"] == 3
+    assert row["open_days"] == 20
+    assert row["open_count"] == 2
+
+
+def test_waiting_needs_two_entries_on_either_side():
+    close(entry("d", ["kunde"], 5), 1)
+    entry("o", ["kunde"], 3)
+
+    assert payload()["waiting"] == []
+
+
+def test_waiting_counts_only_closings_inside_the_period():
+    close(entry("alt", ["garten"], 90), 60)
+    close(entry("alt2", ["garten"], 80), 50)
+
+    assert payload()["waiting"] == []
+
+
+def test_waiting_puts_the_longest_wait_first():
+    for n in range(2):
+        close(entry("a", ["schnell"], 3), 2)
+        close(entry("b", ["langsam"], 25), 1)
+
+    assert [row["tag"] for row in payload()["waiting"]] == ["langsam", "schnell"]

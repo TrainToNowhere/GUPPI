@@ -23,6 +23,7 @@ out, as everywhere in the statistics.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from statistics import median
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -39,6 +40,9 @@ DORMANT_DAYS = 21
 ACTIVE_LIMIT = 24
 DORMANT_LIMIT = 8
 NEIGHBOUR_LIMIT = 3
+# Waiting times: a side needs this many entries, and this many topics are shown.
+WAIT_MIN = 2
+WAIT_LIMIT = 8
 # The flow shows this many topics as their own stream; the rest is one band.
 FLOW_TOPICS = 6
 
@@ -100,7 +104,7 @@ def _keys(tags: list[str] | None) -> dict[str, str]:
     return result
 
 
-def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple[datetime, datetime | None]]]:
+def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple[datetime, datetime | None, bool]]]:
     with session() as s:
         rows = [
             item
@@ -113,8 +117,9 @@ def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple[datetime, 
     found: dict[str, _Topic] = defaultdict(_Topic)
     # When each entry arrived and, if it is done, when it was closed: the flow
     # places both in their bucket.
-    moments_of: dict[int, tuple[datetime, datetime | None]] = {
-        item.id: (item.created_at, item.done_at if item.done else None) for item in rows
+    moments_of: dict[int, tuple[datetime, datetime | None, bool]] = {
+        item.id: (item.created_at, item.done_at if item.done else None, item.type in CLOSABLE and not item.done)
+        for item in rows
     }
     for item in rows:
         keys = _keys(item.tags)
@@ -170,7 +175,7 @@ def _flow(win: Window, active: list[_Group], moments_of: dict) -> dict:
         for start, end in bounds:
             n = 0
             for item_id in group.topic.ids:
-                created, closed = moments_of[item_id]
+                created, closed, _ = moments_of[item_id]
                 n += _between(created, start, end) + _between(closed, start, end)
             counts.append(n)
         return counts
@@ -184,6 +189,38 @@ def _flow(win: Window, active: list[_Group], moments_of: dict) -> dict:
         "series": [{"tag": g.name, "search": g.names[0], "values": values(g)} for g in shown],
         "other": other,
     }
+
+
+def _waiting(win: Window, groups: list[_Group], moments_of: dict, now: datetime) -> list[dict]:
+    """How long intentions wait, per topic: the median days from capture to
+    done of what was closed in the period, and the median age of what is open
+    now. A median of one is an anecdote, so a side needs two entries; a topic
+    with neither side is left out. Longest wait first."""
+    rows = []
+    for group in groups:
+        done, open_ = [], []
+        for item_id in group.topic.ids:
+            created, closed, is_open = moments_of[item_id]
+            if closed is not None and _between(closed, win.start, win.end):
+                done.append((closed - created).total_seconds() / 86400)
+            elif is_open:
+                open_.append((now - created).total_seconds() / 86400)
+        done_days = round(median(done)) if len(done) >= WAIT_MIN else None
+        open_days = round(median(open_)) if len(open_) >= WAIT_MIN else None
+        if done_days is None and open_days is None:
+            continue
+        rows.append(
+            {
+                "tag": group.name,
+                "search": group.names[0],
+                "done_days": done_days,
+                "done_count": len(done),
+                "open_days": open_days,
+                "open_count": len(open_),
+            }
+        )
+    rows.sort(key=lambda r: (-max(r["done_days"] or 0, r["open_days"] or 0), r["tag"]))
+    return rows[:WAIT_LIMIT]
 
 
 def topics(win: Window, now: datetime | None = None) -> dict:
@@ -233,6 +270,7 @@ def topics(win: Window, now: datetime | None = None) -> dict:
             for group in dormant[:DORMANT_LIMIT]
         ],
         "flow": _flow(win, active, moments_of),
+        "waiting": _waiting(win, groups, moments_of, now),
         # Spellings of one tag, offered for merging (services/tag_variants.py).
         "variants": tag_variants.groups(),
     }

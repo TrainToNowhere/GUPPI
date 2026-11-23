@@ -38,6 +38,18 @@ const landscape = computed(() => {
       .map((row) => ({...row, weight: activity(row) / peak}))
 })
 
+// How long intentions wait per topic: median days to done, median age of
+// what is open — on one shared scale so the topics compare.
+const waiting = computed(() => props.topics.waiting || [])
+const peakWait = computed(() => Math.max(1, ...waiting.value.flatMap((r) => [r.done_days || 0, r.open_days || 0])))
+
+function waitLine(row) {
+  const parts = []
+  if (row.done_days !== null) parts.push(t('stats.topics.wait.done', {days: num(row.done_days), n: num(row.done_count)}))
+  if (row.open_days !== null) parts.push(t('stats.topics.wait.open', {days: num(row.open_days), n: num(row.open_count)}))
+  return parts.join(' · ')
+}
+
 const movers = computed(() => active.value
     .filter((row) => row.trend !== 'steady')
     .sort((a, b) => Math.abs(b.created - b.created_prev) - Math.abs(a.created - a.created_prev)
@@ -227,6 +239,26 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
           <span :class="`topic-trend--${row.trend}`" class="topic-trend">
             {{ t(`stats.topics.trend.${row.trend}`) }}
           </span>
+        </button>
+      </div>
+    </StatCard>
+  
+    <StatCard :empty="waiting.length ? '' : t('stats.empty.wait')" :title="t('stats.topics.wait')" icon="clock" wide>
+      <template #head>
+        <span class="stat-legend"><i class="stat-swatch stat-swatch--accent"/>{{ t('stats.topics.wait.legend.done') }}</span>
+        <span class="stat-legend"><i class="stat-swatch topic-bar-before"/>{{ t('stats.topics.wait.legend.open') }}</span>
+      </template>
+      <div class="stat-rows">
+        <button v-for="row in waiting" :key="row.tag" class="stat-row stat-row--link topic-wait" type="button"
+                @click="search(row)">
+          <span class="truncate"><strong>{{ row.tag }}</strong></span>
+          <span class="topic-move-bars">
+            <span class="stat-share-track"><i :style="{width: `${(row.done_days || 0) / peakWait * 100}%`}"
+                                              class="topic-bar-now"/></span>
+            <span class="stat-share-track"><i :style="{width: `${(row.open_days || 0) / peakWait * 100}%`}"
+                                              class="topic-bar-before"/></span>
+          </span>
+          <span class="topic-wait-text">{{ waitLine(row) }}</span>
         </button>
       </div>
     </StatCard>

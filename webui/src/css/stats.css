@@ -898,3 +898,14 @@
 .stat-fate--let_go {
     background: var(--ui-bar);
 }
+
+.topic-wait {
+    grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr) minmax(11rem, 1.2fr);
+    gap: var(--sp-3);
+}
+
+.topic-wait-text {
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+    text-align: right;
+}

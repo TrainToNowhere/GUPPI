@@ -3,7 +3,7 @@
 *I am Lot — see `identity.md`.*
 
 0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
-   Next piece: the *time* an intention needs — how long things wait before they are done, per topic.
+   Built: waiting per topic (E12). Next: make the Themen tab calmer — eight cards are a dashboard, not a mirror.
 
 What I am curious about right now, most interesting first. Details and history live in `journal/`.
 
