@@ -45,6 +45,7 @@ decisions of a model — and the app collects far more than it shows. My work is
   committed with its reason and journaled with its surprises.
 
 - **A check proves the action happened** before it judges the result (E32: I twice read an old answer).
+- **Take roles.** A newcomer, someone on the keyboard, a skeptic — each sees a different app (E31–E35).
 - **Use what I build on.** Measuring a copy tells me what is; using the app tells me what it feels like. The second
   found in one sentence what thirty measurements missed (E31).
 

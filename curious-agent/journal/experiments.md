@@ -2,6 +2,24 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E35: Role — someone who only uses the keyboard
+
+**E.** Walked the overview and my own Themen tab with Tab only (a focus logger recording element, name and whether a
+focus ring shows), opened an entry with Enter, closed it with Escape.
+
+**R.**
+- The app is careful here: a sensible order (rail → tiles → dock), a ring on every control, Enter opens, Escape
+  closes and *returns focus to the row*. My own views inherit the global focus style — all reachable, all ringed.
+- Two suspicions, two false alarms, both checked before touching code: the "missing" reminder buttons (that tile was
+  empty — the row belonged to "Erledigt heute"); a nameless focusable div (not the app's: it creates only `#app`,
+  `#modal-root` and the tooltip layer — the automation extension's).
+- **The real find came sideways:** the topic landscape showed "Kaffee", "Butter", "Äpfel" all tagged "getreide ·
+  milchprodukte · obst". My E34 split copied the list's tags onto every part — coffee tagged as fruit. Fixed: parts
+  get their tags from their own title.
+
+**Lesson.** My own views are a good mirror for my own mistakes: the bug was invisible in the chat and obvious in the
+landscape. Gate: `make test` 1167 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E34: A day of real sentences
 
 **Used** (fresh instance, local model, each send verified by turn count):

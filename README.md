@@ -61,7 +61,8 @@ next to them.
   **Themen** tab of the statistics.
 - **A shopping list is a list** — "Kaffee, Butter und Äpfel kaufen" becomes three shopping items, one to tick off
   each (the small model returns one item with the whole sentence). Conservative on purpose: every part has three
-  words at most, and a "für"/"for" binds the parts into one thing ("Geschenk für Anna und Tom" stays one item).
+  words at most, and a "für"/"for" binds the parts into one thing ("Geschenk für Anna und Tom" stays one item); the parts take their tags from their own titles,
+  not the list's — which tag belongs to which part is unknown).
 - **"Vorher" means before** — "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren":
   when a sentence says "vorher", "davor", "zuvor", "bis dahin" (or "before that") and holds exactly one dated
   appointment, its undated tasks, ideas, goals and purchases get the appointment's moment as their due date. With two

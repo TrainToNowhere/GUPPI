@@ -432,16 +432,21 @@ def test_what_is_one_thing_stays_one_thing(title):
     assert len(_shop(title)) == 1
 
 
-def test_split_items_keep_list_and_tags():
+def test_split_items_keep_the_list_but_not_the_whole_lists_tags():
+    """Seen in the topic landscape (2026-11-23): "Kaffee, Butter und Äpfel"
+    split into three items that all carried "getreide, milchprodukte, obst" —
+    coffee tagged as fruit. Which tag belongs to which part is unknown, so the
+    parts get their tags from their own title, like any entry without tags."""
     client = FakeLlmClient(
         {"router": [_route()], "parse_items": [_items(
-            ParsedItem(type="SHOPPING_ITEM", title="Milch und Eier kaufen", tags=["frühstück"])
+            ParsedItem(type="SHOPPING_ITEM", title="Kaffee und Äpfel kaufen", tags=["getränke", "obst"])
         )]}
     )
 
-    summary = Pipeline(client).process("Milch und Eier kaufen", now=NOW)
+    summary = Pipeline(client).process("Kaffee und Äpfel kaufen", now=NOW)
 
-    rows = items_service.list_active(ItemType.SHOPPING_ITEM)
+    rows = {item.title: item for item in items_service.list_active(ItemType.SHOPPING_ITEM)}
     assert len(summary["created"]) == 2
-    assert all("frühstück" in item.tags for item in rows)
-    assert len({item.category for item in rows}) == 1
+    assert "obst" not in rows["Kaffee"].tags
+    assert rows["Kaffee"].tags and rows["Äpfel"].tags
+    assert len({item.category for item in rows.values()}) == 1

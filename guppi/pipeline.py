@@ -562,7 +562,10 @@ def _split_shopping(parsed: ParsedItems) -> None:
             parts = [part.strip(" .") for part in _LIST_SEPARATOR.split(body) if part.strip(" .")]
         if len(parts) >= 2 and all(len(part.split()) <= MAX_SHOPPING_PART_WORDS for part in parts):
             for part in parts:
-                result.append(item.model_copy(update={"title": part[0].upper() + part[1:]}))
+                # Not the whole list's tags: which tag belongs to which part is
+                # unknown ("obst" on the coffee); the taxonomy derives them
+                # from each part's own title, as for any entry without tags.
+                result.append(item.model_copy(update={"title": part[0].upper() + part[1:], "tags": []}))
         else:
             result.append(item)
     parsed.items = result
