@@ -90,6 +90,11 @@ class IdsIn(BaseModel):
     ids: list[int]
 
 
+class AliasIn(BaseModel):
+    variant: str
+    target: str
+
+
 class TagMerge(BaseModel):
     target: str
     variants: list[str]
@@ -1362,6 +1367,16 @@ def create_app(
         """Archive the open entries of a topic (services/topics.py); the ids
         come back so the undo can restore exactly these."""
         return {"archived": topics_service.let_go(payload.tag)}
+
+    @app.post("/api/tags/aliases")
+    def remember_alias(payload: AliasIn):
+        """Put one remembered spelling back (the undo of forgetting it); no
+        entry is touched."""
+        try:
+            tag_variants.remember(payload.variant, payload.target)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        return {"ok": True}
 
     @app.delete("/api/tags/aliases/{variant}")
     def forget_alias(variant: str):

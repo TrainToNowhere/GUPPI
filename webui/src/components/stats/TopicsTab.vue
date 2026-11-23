@@ -39,14 +39,14 @@ const dormant = computed(() => props.topics.dormant)
 const variants = computed(() => props.topics.variants || [])
 const aliases = computed(() => props.topics.aliases || [])
 
-// A remembered spelling can be forgotten; the undo merges it back, which also
-// folds any entry that got the spelling in the meantime.
+// A remembered spelling can be forgotten; the undo puts the alias back and
+// touches no entry (review 2026-11-23).
 async function forgetAlias(alias) {
   try {
     await api(`/api/tags/aliases/${encodeURIComponent(alias.variant)}`, {method: 'DELETE'})
     refreshData()
     notify(t('stats.aliases.forgotten', {variant: alias.variant}), 'ok', t('action.undo'), async () => {
-      await api('/api/tags/merge', {method: 'POST', body: JSON.stringify({target: alias.target, variants: [alias.variant]})})
+      await api('/api/tags/aliases', {method: 'POST', body: JSON.stringify(alias)})
       refreshData()
     })
   } catch (error) {
@@ -229,7 +229,7 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
 
   <h2 class="stat-section">{{ t('stats.topics.section.waits') }}</h2>
   <div class="stat-grid">
-    <StatCard :empty="waiting.length ? '' : t('stats.empty.wait')"
+    <StatCard :empty="waiting.length ? '' : t(lens === 'categories' ? 'stats.empty.wait.areas' : 'stats.empty.wait')"
               :title="t(lens === 'categories' ? 'stats.topics.wait.areas' : 'stats.topics.wait')" icon="clock" wide>
       <template #head>
         <span class="stat-legend"><i class="stat-swatch stat-swatch--accent"/>{{ t('stats.topics.wait.legend.done') }}</span>

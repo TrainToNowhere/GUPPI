@@ -375,7 +375,7 @@ its own — "post" and "posten" would be offered too —; "Zusammenlegen" asks o
 `taxonomy.ensure_tags` applies to every new capture: the model may write "Kunden", the entry gets "kunde". The
 remembered spellings stand in their own card, **Gemerkte Schreibweisen** ("kunden → kunde"); the × forgets one
 (`DELETE /api/tags/aliases/{variant}`) — new entries keep that spelling again, existing entries stay as they are, and
-the notice's undo merges it back.
+the notice's undo puts the alias back (`POST /api/tags/aliases`) without touching any entry.
 
 **KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored the cost figure
 shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),

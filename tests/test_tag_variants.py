@@ -186,3 +186,26 @@ def test_the_api_lists_and_forgets_aliases():
 
     assert client.delete("/api/tags/aliases/kunden").json() == {"forgotten": True}
     assert client.delete("/api/tags/aliases/kunden").status_code == 404
+
+
+def test_remembering_again_restores_only_the_alias():
+    """Review 2026-11-23: the undo of "forget" must not rewrite entries — a
+    merge would put the slug in place of a capitalised target."""
+    keep = entry("Kunde", "kunden")
+    entry("Kunde")
+    tag_variants.merge("Kunde", ["kunden"])
+    tag_variants.forget("kunden")
+    with session() as s:
+        s.get(Item, keep.id).tags = ["Kunde", "kunden"]
+
+    tag_variants.remember("kunden", "kunde")
+
+    assert tags_of(keep) == ["Kunde", "kunden"]
+    assert tag_variants.alias_list() == [{"variant": "kunden", "target": "kunde"}]
+
+
+def test_the_api_remembers_an_alias():
+    client = TestClient(create_app())
+
+    assert client.post("/api/tags/aliases", json={"variant": "kunden", "target": "kunde"}).json() == {"ok": True}
+    assert client.post("/api/tags/aliases", json={"variant": "kunde", "target": "kunde"}).status_code == 400

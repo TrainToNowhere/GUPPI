@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E25: Second outside review (E19–E24)
+
+`/code-review high 6666515..HEAD`: 4 nits, no important finding (the first review had 2). All handled:
+1. Undo of "forget a spelling" re-ran a merge and could put a slug in place of a capitalised target. Now
+   `tag_variants.remember` + `POST /api/tags/aliases` restores only the alias, touching no entry.
+2. Empty text said "je Thema" under the area lens → own text per lens.
+3. Heatmap test depended on the wall clock (midnight) → reads the day off the entry.
+4. Externally closed entries in the heatmap: decided, not changed — the syncs archive, they never tick off
+   (checked in ics_sync / atlassian_sync), so "done" was done here. Written into the docstring.
+
+**R.** Fewer and smaller findings than the first review — the shared functions from E18 seem to hold. Finding 1 is a
+familiar shape: an "undo" that is not the exact inverse (cf. E4). Gate: `make test` 1136 passed / 1 skipped,
+node 127 pass.
+
 ## 2026-11-23 — E24: An activity map that shows activity
 
 **Measured** (real copy, counts only): of 184 logged events, 179 were automatic sync summaries (calendar 80, mail 69,

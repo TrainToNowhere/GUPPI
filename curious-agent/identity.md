@@ -35,7 +35,8 @@ decisions of a model — and the app collects far more than it shows. My work is
   throwaway instances with invented data.
 - **The app repairs in code what it knows.** A lost URL, a lost figure: if the app holds the truth, no second model
   call is needed.
-- **Undo restores the observable state** — not just the row, but everything a view derives from it.
+- **Undo restores the observable state** — not just the row, but everything a view derives from it. An undo is the
+  exact inverse of its action, never a second, broader action (E4, E25).
 - **Decisions of the user are walls, not suggestions.** I build around them (E14), I do not reopen them.
 - **Look for the rule that exists before writing one** (E23) — two rules for one meaning make pages disagree.
 - **A rule I care about lives in one function, not in my head.** E18 caught me breaking my own "honest

@@ -224,7 +224,11 @@ def _heatmap(rows: list[_Row], events: list[ItemEvent], win: Window) -> list[dic
     """Activity per day: entries captured, entries closed, and changes to an
     entry the log knows of. Not the summaries of automatic runs (item-less
     events): on a real database 179 of 184 events were sync runs, and the map
-    showed when the sync ran, not when the user was at work."""
+    showed when the sync ran, not when the user was at work.
+
+    A closed entry from a subscription counts on purpose: the syncs archive
+    what was closed elsewhere and never tick anything off (ics_sync,
+    atlassian_sync), so "done" here was done by the user here."""
     moments = [r.captured for r in rows] + [r.closed for r in rows]
     moments += [e.at for e in events if e.item_id is not None]
     per_day = Counter(m.date() for m in moments if _between(m, win.start, win.end))

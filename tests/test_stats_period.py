@@ -415,7 +415,10 @@ def test_the_heatmap_counts_what_was_captured_and_closed_not_syncs():
     with session() as s:
         s.get(Item, mirror.id).external_source = "ics"
 
-    heat = stats("7d")["entries"]["heatmap"]
+    # Read the day off the entries themselves, so a run across midnight does
+    # not move the expected bucket (review 2026-11-23).
+    with session() as s:
+        day = s.get(Item, done.id).created_at.date().isoformat()
+    heat = {cell["date"]: cell["count"] for cell in stats("7d")["entries"]["heatmap"]}
 
-    assert heat[-1]["date"] == date.today().isoformat()
-    assert heat[-1]["count"] == 3  # two captured, one closed
+    assert heat[day] == 3  # two captured, one closed

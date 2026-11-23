@@ -77,6 +77,17 @@ def forget(variant: str) -> bool:
     return True
 
 
+def remember(variant: str, target: str) -> None:
+    """Put one alias back without touching any entry — the undo of `forget`
+    (a merge would rewrite entries and could change the target's spelling)."""
+    key, goal = taxonomy.slug(variant), taxonomy.slug(target)
+    if not key or not goal or key == goal:
+        raise ValueError("an alias needs two different tags")
+    known = aliases()
+    known[key] = goal
+    settings.set(SETTING, json.dumps(known, ensure_ascii=False, sort_keys=True))
+
+
 def _counts() -> tuple[Counter, dict[str, str]]:
     """Entries per tag slug (archive included) and the spelling used most."""
     counts: Counter = Counter()
