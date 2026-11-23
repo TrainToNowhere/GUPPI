@@ -873,14 +873,14 @@ def create_app(
     # --- appointments -----------------------------------------------------
 
     @app.get("/api/search")
-    def search_all_items(query: str = "", filter: str = "open"):
+    def search_all_items(query: str = "", filter: str = "open", category: str = ""):
         """The search over every entry, in one of the three states.
 
         The filter is the three chips of the search panel: open, closed and
         archived. The archive is hidden everywhere else, so it has to be
         reachable here.
         """
-        rows = items_service.search_filtered(query, filter)
+        rows = items_service.search_filtered(query, filter, category or None)
         return {"items": [serializers.item(item) for item in rows]}
 
     @app.get("/api/appointments/search")

@@ -17,6 +17,10 @@ const loading = ref(false)
 const inputEl = ref(null)
 // The archive is hidden everywhere else, so it has to be reachable here.
 const filter = ref('open')
+// An area (category) the search is narrowed to, shown as a removable chip:
+// a category is a filter, not a word — searched as text, a category name
+// found up to 5.5 times its entries on a real database.
+const area = ref('')
 let timer = null
 let requestId = 0
 
@@ -38,14 +42,15 @@ async function runSearch() {
   const needle = query.value.trim()
   const current = ++requestId
   clearTimeout(timer)
-  if (!needle) {
+  if (!needle && !area.value) {
     results.value = []
     loading.value = false
     return
   }
   loading.value = true
   try {
-    const data = await api(`/api/search?query=${encodeURIComponent(needle)}&filter=${filter.value}`)
+    const areaParam = area.value ? `&category=${encodeURIComponent(area.value)}` : ''
+    const data = await api(`/api/search?query=${encodeURIComponent(needle)}&filter=${filter.value}${areaParam}`)
     if (current === requestId) results.value = data.items || []
   } catch (_) {
     if (current === requestId) results.value = []
@@ -60,12 +65,22 @@ watch(query, () => {
 })
 
 watch(filter, runSearch)
+watch(area, runSearch)
 
 // A text handed over from elsewhere (openSearchFor) replaces the query.
 function takeSeed() {
-  if (!store.searchSeed) return
-  query.value = store.searchSeed
+  const seed = store.searchSeed
+  if (!seed) return
   store.searchSeed = ''
+  if (typeof seed === 'object') {
+    // An area: the chip carries it, the text field starts empty.
+    query.value = ''
+    area.value = seed.category || ''
+    runSearch()
+  } else {
+    area.value = ''
+    query.value = seed
+  }
 }
 
 watch(() => store.searchSeed, takeSeed)
@@ -119,8 +134,17 @@ onUnmounted(() => clearTimeout(timer))
       </label>
       <span class="count-badge">{{ t('search.results', {n: total}) }}</span>
     </div>
+    <div v-if="area" class="search-area-row">
+      <span class="search-area">
+        {{ t('search.area', {name: area}) }}
+        <button :aria-label="t('search.area.clear')" :data-tip="t('search.area.clear')"
+                class="icon-btn search-clear tip" type="button" @click="area = ''">
+          <Icon :size="ICON_SIZE.row" name="x"/>
+        </button>
+      </span>
+    </div>
     <div class="search-rows">
-      <EmptyState v-if="!query.trim()" class="search-empty">{{ t('search.hint') }}</EmptyState>
+      <EmptyState v-if="!query.trim() && !area" class="search-empty">{{ t('search.hint') }}</EmptyState>
       <EmptyState v-else-if="loading" class="search-empty">{{ t('search.loading') }}</EmptyState>
       <EmptyState v-else-if="!results.length" class="search-empty">{{ t('list.empty.search', {query}) }}</EmptyState>
       <template v-for="group in groups" :key="group.type">

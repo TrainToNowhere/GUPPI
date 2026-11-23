@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E27: An area is a filter, not a word
+
+**Measured** (real copy): area clicks searched the category name as text — median 1.25 times its entries, but two
+areas 4.8 and 5.5 times. No category syntax exists in the app (checked, E23's rule); the question mode leaves
+categories to the model.
+
+**E.** No new text syntax. Instead a visible filter: an area click opens the search with a chip "Bereich: Arbeit" in
+its own row under the field, × removes it, typed text narrows within the area. Backend: `search_filtered(...,
+category=)`, `GET /api/search?category=`; store: `openSearchInArea`.
+
+**R.**
+- First browser look: the chip in the toolbar squeezed the input to a sliver in the narrow search window → own row.
+- A chip is honest in a way a syntax is not: you see the filter and you see how to drop it.
+- Gate: `make test` 1139 passed / 1 skipped, node 127 pass; browser check (open, narrow, clear).
+
 ## 2026-11-23 — E26: A topic click that finds the topic
 
 **Measured** (real copy, counts only): every topic click in my views opened the search with the tag as plain text.

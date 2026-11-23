@@ -98,3 +98,26 @@ def test_a_hash_written_in_the_text_is_still_found():
 
     assert items_service.matches(item, "#42")
     assert items_service.matches(item, "#")  # a lone "#" is plain text
+
+
+# --- an area is a filter, not a word ----------------------------------------
+# Measured on a real database: searching a category name as text returned up to
+# 5.5 times the entries filed in it. An area click filters by the category.
+
+
+def test_the_search_filters_by_category():
+    from fastapi.testclient import TestClient
+
+    from guppi.db.models import ItemType
+    from guppi.services import items as items_service
+    from guppi.web.app import create_app
+
+    filed = items_service.create(ItemType.TASK, "Modell testen", category="KI")
+    items_service.create(ItemType.TASK, "Kickoff KI-Projekt", category="Arbeit")
+    client = TestClient(create_app())
+
+    everything = client.get("/api/search", params={"category": "ki"}).json()["items"]
+    narrowed = client.get("/api/search", params={"category": "KI", "query": "kickoff"}).json()["items"]
+
+    assert [item["id"] for item in everything] == [filed.id]
+    assert narrowed == []

@@ -173,7 +173,10 @@ next to them.
   cursor.
   `#tag` searches the tag itself, as in the question mode: "#ki" finds the entries tagged "ki", not every text with
   the letters ("Kickoff") — on a real database a text search for one of the 40 most used tags returned a median 2.1
-  times the tagged entries. A literal "#ki" in a text still counts. A click on a topic anywhere searches this way.
+  times the tagged entries. A literal "#ki" in a text still counts. A click on a topic anywhere searches this way. A click on an *area* (a category, in the area lens of the statistics) opens the search narrowed to it: a
+  chip "Bereich: Arbeit" under the search field, × removes it, text typed narrows within the area
+  (`GET /api/search?category=`) — a category is a filter, not a word (searched as text, a category name found up to
+  5.5 times its entries on a real database).
 - **Calendar subscription** — point it at an `.ics` address (Outlook, Nextcloud, Google, iCloud and others publish
   calendars that way) and its appointments show up in the calendar and on the overview, refreshed every fifteen minutes,
   and a pull that changed the week says so in a message bottom left. Series are expanded on arrival, so a moved

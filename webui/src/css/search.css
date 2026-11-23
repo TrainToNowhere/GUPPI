@@ -102,3 +102,24 @@
 .search-row.is-focused, .cal-event.is-focused {
     background: var(--ui-focus);
 }
+
+/* The area the search is narrowed to: a chip with its own × (an area click on
+   the statistics page opens the search this way). */
+.search-area {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    flex: none;
+    padding: 0 0 0 var(--sp-2);
+    border-radius: var(--r-sm);
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-text);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+}
+
+.search-area-row {
+    display: flex;
+    padding: 0 var(--sp-4) var(--sp-2);
+}

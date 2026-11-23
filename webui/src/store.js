@@ -28,8 +28,8 @@ export const store = reactive({
     // one of them is open at a time.
     chatOpen: false,
     searchOpen: false,
-    // A text the search takes over when it opens next (or at once, while it
-    // is open): a topic on the statistics page searches for its tag.
+    // What the search takes over when it opens next (or at once, while it is
+    // open): a text (a topic searches "#tag") or {category} for an area.
     searchSeed: '',
     // Entries dropped on the chat button, waiting for the chat to take them as
     // context (ChatPanel empties the queue).
@@ -116,6 +116,13 @@ export function toggleSearch() {
 export function openSearchFor(text) {
     store.chatOpen = false
     store.searchSeed = text
+    store.searchOpen = true
+}
+
+// Open the search narrowed to one area (category), shown as a removable chip.
+export function openSearchInArea(category) {
+    store.chatOpen = false
+    store.searchSeed = {category}
     store.searchOpen = true
 }
 

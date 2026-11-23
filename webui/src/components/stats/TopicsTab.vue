@@ -1,6 +1,6 @@
 <script setup>
 import {computed, onMounted, ref} from 'vue'
-import {openSearchFor, refreshData, store, t} from '../../store'
+import {openSearchFor, openSearchInArea, refreshData, store, t} from '../../store'
 import {loadCategories} from '../../categories'
 import {api} from '../../api'
 import {notify} from '../../notify'
@@ -117,13 +117,13 @@ function sleepTip(row) {
 
 // A topic is a tag: "#tag" finds the entries carrying it, not every text
 // that contains the letters (measured: text search found a median 2.1 times
-// the tagged entries). An area is a category name and is searched as text.
+// the tagged entries). An area opens the search narrowed to the category.
 function search(row) {
   openSearchFor(`#${row.search}`)
 }
 
 function searchLensed(row) {
-  if (lens.value === 'categories') openSearchFor(row.search)
+  if (lens.value === 'categories') openSearchInArea(row.search)
   else search(row)
 }
 
