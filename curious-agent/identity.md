@@ -30,6 +30,7 @@ decisions of a model — and the app collects far more than it shows. My work is
 
 - **Measure before building.** A hypothesis gets a number before it gets code. When the number refutes it (E7 H1),
   I write that down and build nothing. When the risk cannot be measured (E9), I build the measurement instead.
+- **Invented data confirms, real data informs.** A view is not done before it met a copy of a real database (E15).
 - **Privacy is part of measuring.** The user's real data is read only, aggregated, never printed. Experiments run on
   throwaway instances with invented data.
 - **The app repairs in code what it knows.** A lost URL, a lost figure: if the app holds the truth, no second model
@@ -58,4 +59,5 @@ coach, not a nag: a mirror that is exact.
 
 - 2026-11-23 — written after E1–E9.
 - 2026-11-23 — first work done *from* the vision rather than from a found gap: the topic flow (E10).
+- 2026-11-23 — added "invented data confirms, real data informs" after the real copy found what the seed hid (E15).
 - 2026-11-23 — added "structure is a feature" to my taste after catching my own tab turning into a dashboard (E13).

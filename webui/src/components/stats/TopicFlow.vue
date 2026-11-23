@@ -7,8 +7,8 @@ import {num} from '../../statsFormat'
 
 // The topic flow (services/topics.py `_flow`): how attention moved over the
 // period. One stream per busy topic, stacked around a centre line so the whole
-// river widens and narrows with the activity; the quieter topics share one
-// grey band. Pointing at a stream lets the others step back; a click searches.
+// river widens and narrows with the activity; the quieter topics are counted
+// in the legend. Pointing at a stream lets the others step back; a click searches.
 const props = defineProps({
   flow: {type: Object, required: true},
 })
@@ -20,19 +20,19 @@ const PAD = 6
 
 const focused = ref(null)
 
-const streams = computed(() => {
-  const rows = props.flow.series.map((row, index) => ({...row, key: row.tag, colour: `var(--data-${index + 1})`}))
-  if (props.flow.other.some(Boolean)) {
-    rows.push({tag: t('stats.topics.flow.other'), search: null, values: props.flow.other, key: '', colour: 'var(--ui-bar)'})
-  }
-  return rows
-})
+// The quieter topics are not drawn: on a real tag set (72 % of the tags used
+// once) their band was four times as wide as all streams together and buried
+// them. The legend names how much activity they hold instead.
+const streams = computed(() => props.flow.series
+    .map((row, index) => ({...row, key: row.tag, colour: `var(--data-${index + 1})`})))
+const otherTotal = computed(() => props.flow.other.reduce((a, b) => a + b, 0))
 
 const count = computed(() => props.flow.buckets.length)
 const totals = computed(() => Array.from({length: count.value},
     (_, i) => streams.value.reduce((sum, row) => sum + row.values[i], 0)))
 const peak = computed(() => Math.max(1, ...totals.value))
 const hasData = computed(() => totals.value.some(Boolean))
+
 
 function x(i) {
   return count.value < 2 ? WIDTH / 2 : (i / (count.value - 1)) * WIDTH
@@ -108,6 +108,9 @@ function pick(row) {
         <i :style="{background: row.colour}" class="stat-swatch"/>{{ row.tag }}
         <span class="stat-muted">{{ num(row.total) }}</span>
       </button>
+      <span v-if="otherTotal" class="topic-flow-rest stat-muted">{{
+          t('stats.topics.flow.rest', {n: num(otherTotal), topics: num(props.flow.other_topics)})
+        }}</span>
     </div>
   </div>
 </template>

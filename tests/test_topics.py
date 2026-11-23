@@ -281,6 +281,7 @@ def test_the_flow_keeps_the_busiest_topics_and_folds_the_rest():
     assert len(flow["series"]) == topics.FLOW_TOPICS
     assert flow["series"][0]["tag"] == f"thema{topics.FLOW_TOPICS + 1}"
     assert sum(flow["other"]) == 1 + 2  # the two quietest topics
+    assert flow["other_topics"] == 2
 
 
 def test_the_flow_of_a_week_has_one_bucket_per_day():
@@ -366,3 +367,33 @@ def test_the_selection_endpoint_carries_the_topic():
     body = TestClient(create_app()).get("/api/selection").json()
 
     assert body["topic"]["tag"] == "website"
+
+
+# --- bulk stamps are no activity ------------------------------------------
+# Measured on a real database (2026-11-23): 897 of 1364 entries carried an
+# updated_at shared by 20 or more entries in the same minute — the mail sync's
+# first run and its sends, before E6 kept them out. Nobody edits twenty entries
+# in one minute; such a stamp says nothing about a topic.
+
+
+def _stamp_updated(item: Item, moment: datetime) -> None:
+    with session() as s:
+        s.get(Item, item.id).updated_at = moment
+
+
+def test_a_bulk_stamp_does_not_keep_a_topic_awake():
+    stamp = NOW - timedelta(days=2)
+    sleeping = entry("alt", ["website"], 60)
+    _stamp_updated(sleeping, stamp)
+    for n in range(topics.BULK_STAMP - 1):
+        _stamp_updated(entry(f"x{n}", [f"anderes{n}"], 60), stamp)
+
+    # All twenty topics sleep — the shared stamp woke none of them.
+    assert payload()["kpis"]["dormant"] == topics.BULK_STAMP
+
+
+def test_a_single_edit_still_counts_as_activity():
+    edited = entry("alt", ["website"], 60)
+    _stamp_updated(edited, NOW - timedelta(days=2))
+
+    assert payload()["dormant"] == []

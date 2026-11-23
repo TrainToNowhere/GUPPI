@@ -40,6 +40,9 @@ DORMANT_DAYS = 21
 ACTIVE_LIMIT = 24
 DORMANT_LIMIT = 8
 NEIGHBOUR_LIMIT = 3
+# This many entries "updated" in the same minute are a bulk stamp, no activity.
+# Measured on a real database: 897 of 1364 entries sat in six such minutes.
+BULK_STAMP = 20
 # Waiting times: a side needs this many entries, and this many topics are shown.
 WAIT_MIN = 2
 WAIT_LIMIT = 8
@@ -104,6 +107,10 @@ def _keys(tags: list[str] | None) -> dict[str, str]:
     return result
 
 
+def _minute(moment: datetime | None) -> datetime | None:
+    return moment.replace(second=0, microsecond=0) if moment is not None else None
+
+
 def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple[datetime, datetime | None, bool]]]:
     with session() as s:
         rows = [
@@ -121,9 +128,13 @@ def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple[datetime, 
         item.id: (item.created_at, item.done_at if item.done else None, item.type in CLOSABLE and not item.done)
         for item in rows
     }
+    # A minute in which many entries were "updated" at once was bookkeeping
+    # (the sync before E6, an import), not a person at work.
+    per_minute = Counter(_minute(item.updated_at) for item in rows if item.updated_at is not None)
     for item in rows:
         keys = _keys(item.tags)
-        moments = [m for m in (item.created_at, item.updated_at, item.done_at) if m is not None]
+        updated = item.updated_at if per_minute[_minute(item.updated_at)] < BULK_STAMP else None
+        moments = [m for m in (item.created_at, updated, item.done_at) if m is not None]
         latest = max(moments) if moments else None
         is_open = item.type in CLOSABLE and not item.done
         for key, spelling in keys.items():
@@ -188,6 +199,7 @@ def _flow(win: Window, active: list[_Group], moments_of: dict) -> dict:
         "buckets": [start.isoformat() for start in starts],
         "series": [{"tag": g.name, "search": g.names[0], "values": values(g)} for g in shown],
         "other": other,
+        "other_topics": len(rest),
     }
 
 

@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E15: The mirror meets a real life
+
+**E.** Ran E10–E14 on a *copy* of the user's database in the scratchpad (counts only, copy deleted afterwards).
+
+**R — two things the seed script had hidden.**
+- **No topic could ever fall asleep.** 0 dormant topics among 634. Cause: 897 of 1364 entries carry an `updated_at`
+  from just six minutes (302, 238, 137, 135, 58, 27 entries) — the bulk stamps of the sync before E6. E6 stops new
+  ones; the old ones stay. Fix: `updated_at` shared by ≥ 20 entries in one minute is no activity
+  (`topics.BULK_STAMP`); created and done times still count, so a wrong call is harmless. After the fix: 1 dormant
+  topic (21 days) — plausible for data that is mostly from October and November.
+- **The flow was a grey river.** 731 of 1009 tags are used once; the "other topics" band carried 1544 movements
+  against 343 in the six streams and buried them. The band is no longer drawn; the legend says "nicht gezeichnet:
+  n weitere in m kleineren Themen".
+- Lesson, the most important one so far: *invented data confirms what I built; real data tells me what I built.*
+  From now on every view gets a real-copy check before I call it done.
+- Gate: `make test` 1112 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E14: One quiet line on the overview
 
 **E.** The mirror leaves the statistics: the overview's reminders tile ("Liegt herum") is led — only on days when a

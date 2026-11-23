@@ -924,3 +924,8 @@
 .stat-card--full {
     grid-column: 1 / -1;
 }
+
+.topic-flow-rest {
+    font-size: var(--fs-xs);
+    align-self: center;
+}

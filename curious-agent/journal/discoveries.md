@@ -2,6 +2,11 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-23 — The shape of a real tag set
+
+- **O.** 1009 tags on 1364 entries; 731 used once, 149 twice, only 75 four times or more. 25 categories, one of them
+  holding 360 entries. The tags are a long tail; the categories are the coarse layer.
+
 ## 2026-11-23 — Where the time actually goes (real DB, aggregates only)
 
 - **O.** `parse_items` 305 calls / 173 min; `briefing` 43 / 167 min (4 min each!); `parse_items_repair` 42 / 86 min;
