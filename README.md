@@ -88,7 +88,9 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   open), "Benenn die Präsentation um in Kickoff-Folien" → the new title, "Zahnarzt ist auf Donnerstag verlegt" →
   Thursday at the entry's own time, "Podcast-Idee kann weg" finds "Podcast …" (a compound with two real parts is left
   open). "Druckerpapier hab ich gekauft", taken for a new entry, ticks off the one open "Druckerpapier" instead of
-  adding a second. Measured on a 12-command corpus with qwen3.5:4b, each on fresh entries: 6 of 12 commands were
+  adding a second; "Rechnung Müller erst nächste Woche" (a postponing word — erst, lieber, später, verschieb… — and a
+  new date) moves the one open entry it names, keeping its time when only a day was said (corpus
+  `curious-agent/tools/elliptic_move.py`: 11 of 16 → 14 of 16, no new entry moved). Measured on a 12-command corpus with qwen3.5:4b, each on fresh entries: 6 of 12 commands were
   carried out before, 11 after. "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
   without a day keeps the day the entry has, and a time the model left out of the command (the small model writes
   "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself — when it holds one time, or several of which exactly one follows "auf"/"to"/"nach" ("von 9 Uhr auf 10 Uhr" moves

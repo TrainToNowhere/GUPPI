@@ -687,6 +687,51 @@ def _tick_off_twins(raw_text: str, summary: dict) -> None:
         items_service.set_done(twin.id, True)
 
 
+_POSTPONE_WORDS = re.compile(
+    r"\b(?:erst|lieber|später|verschieb\w*|verschoben|postpone\w*|not until|rather)\b", re.IGNORECASE
+)
+
+
+def _move_twins(raw_text: str, summary: dict) -> None:
+    """"Rechnung Müller erst nächste Woche": the router took it for a new entry
+    and a second, dated "Rechnung Müller" was created (E41, corpus E48 — a
+    router example moved the wrong entry instead). When the sentence postpones
+    and a created entry with a date names exactly one open entry (all of that
+    entry's words, perhaps one more: "… bezahlen"), that one gets the date and
+    the twin is not kept. A day without a time keeps the entry's time."""
+    if not _POSTPONE_WORDS.search(raw_text or ""):
+        return
+    created_ids = {entry["id"] for entry in summary["created"]}
+    words = lambda text: {w.casefold() for w in re.findall(r"\w{4,}", text or "")}  # noqa: E731
+    open_rows = [item for item in items_service.list_open_closable() if item.id not in created_ids]
+    for entry in list(summary["created"]):
+        made = items_service.get(entry["id"])
+        mine = words(entry["title"])
+        if made is None or made.due_at is None or not mine or entry["type"] not in ("TASK", "IDEA", "GOAL"):
+            continue
+        twins = [
+            item for item in open_rows
+            if words(item.title) and words(item.title) <= mine and len(mine - words(item.title)) <= 1
+        ]
+        if len(twins) != 1 or twins[0].due_at == made.due_at:
+            continue
+        twin = twins[0]
+        due_at = made.due_at
+        if due_at.strftime("%H:%M") == "00:00" and twin.due_at is not None:
+            due_at = datetime.combine(due_at.date(), twin.due_at.time())
+        before = twin.due_at.isoformat() if twin.due_at else None
+        try:
+            planner.update_item(twin.id, due_at=due_at)
+        except planner.PlannerError:
+            continue
+        items_service.delete_permanently(entry["id"])
+        summary["created"].remove(entry)
+        summary["applied"].append({
+            "item_id": twin.id, "action": "SET_DUE", "reason": t("chat.moved_twin", title=twin.title),
+            "before": {"due_at": before},
+        })
+
+
 def _keep_cue(raw_text: str, summary: dict) -> None:
     """"Wenn ich Herrn Kaya sehe, …": the cue becomes a visible tag on the
     closable entries the sentence created (services/cues.py)."""
@@ -815,6 +860,7 @@ class Pipeline:
             parsed = self._parse_items(raw_text, now)
             self._apply_items(parsed, capture_id, summary)
             _tick_off_twins(raw_text, summary)
+            _move_twins(raw_text, summary)
             _keep_cue(raw_text, summary)
             self._maybe_research(raw_text, summary, now)
         if route.commands:

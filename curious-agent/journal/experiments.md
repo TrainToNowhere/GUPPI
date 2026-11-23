@@ -2,6 +2,25 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E48: "Erst nächste Woche" — moving what is already there
+
+**E.** Open since E41 (#1370 in my GUPPI category): "Rechnung Müller erst nächste Woche" made a second "Rechnung
+Müller" instead of moving the first. Corpus first (`curious-agent/tools/elliptic_move.py`, qwen3.5:4b): 8 + 8 held-out
+sentences, each against one seeded task — half postponements, half new entries that look like them ("Bericht an
+Lisa erst Donnerstag" next to "Bericht an Jonas").
+
+**R.**
+- Baseline: 5/8 and 6/8 — postponements 3/8, look-alikes 8/8. The router calls them new; the model then writes a
+  dated twin, sometimes with a word more ("Rechnung Müller bezahlen").
+- Router example ("… erst nächste Woche" → commands): **worse**, 4/8 and 5/8 — "Bericht an Lisa erst Donnerstag"
+  moved Jonas's report. A command searches by words; one shared word was enough. Reverted.
+- Rule in code instead, next to E41's "gekauft" twin: a postponing word, a created entry with a date, and exactly one
+  open entry whose words it contains (at most one more) → that entry gets the date (a bare day keeps its time), the
+  twin is not kept, the chat says "verschoben — es stand schon auf der Liste". **7/8 and 7/8**, look-alikes 8/8.
+- Both misses have no date from the model ("im Dezember" became a note, "am Wochenende" no date) — not chased.
+*Lesson: the router decides blind; a check against what exists can afford to be bolder than a guess about it.*
+Gate: `make test` 1223 passed / 1 skipped, node 130 pass.
+
 ## 2026-11-23 — E47: One entry, one tile
 
 **E.** From my GUPPI category (#1356, filed by the user): overdue tasks also stood under "Fällig". The overview's

@@ -967,3 +967,68 @@ def test_a_done_word_without_a_twin_creates_the_entry():
     summary = _route_new("Neue Lampe gekauft", ParsedItem(type="NOTE", title="Neue Lampe gekauft"))
 
     assert len(summary["created"]) == 1 and not summary["applied"]
+
+
+# --- E48: "Rechnung Müller erst nächste Woche" — a move, not a second entry --
+
+
+def test_postponing_an_open_entry_by_its_name_moves_it_instead_of_adding_it():
+    bill = items_service.create(ItemType.TASK, "Rechnung Müller", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Rechnung Müller erst nächste Woche",
+                         ParsedItem(type="TASK", title="Rechnung Müller bezahlen", due_date="2026-11-30"))
+
+    # A new day keeps the entry's time, as a SET_DUE command does.
+    assert items_service.get(bill.id).due_at == datetime(2026, 11, 30, 10, 0)
+    assert summary["created"] == []
+    assert summary["applied"][0]["action"] == "SET_DUE"
+    assert summary["applied"][0]["before"] == {"due_at": "2026-11-24T10:00:00"}
+    assert [item.id for item in items_service.search_filtered("Rechnung", "all")] == [bill.id]
+
+
+def test_a_postponement_with_its_own_time_takes_that_time():
+    tyres = items_service.create(ItemType.TASK, "Reifen wechseln", due_at=datetime(2026, 11, 24, 10, 0))
+
+    _route_new("Reifen wechseln lieber am Samstag um 9",
+               ParsedItem(type="TASK", title="Reifen wechseln", due_date="2026-11-28", due_time="09:00"))
+
+    assert items_service.get(tyres.id).due_at == datetime(2026, 11, 28, 9, 0)
+
+
+def test_a_postponement_naming_someone_else_stays_a_new_entry():
+    jonas = items_service.create(ItemType.TASK, "Bericht an Jonas", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Bericht an Lisa erst Donnerstag",
+                         ParsedItem(type="TASK", title="Bericht an Lisa", due_date="2026-11-26"))
+
+    assert len(summary["created"]) == 1 and not summary["applied"]
+    assert items_service.get(jonas.id).due_at == datetime(2026, 11, 24, 10, 0)
+
+
+def test_without_a_postponing_word_a_dated_twin_is_still_created():
+    items_service.create(ItemType.TASK, "Präsentation vorbereiten", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Präsentation vorbereiten am Mittwoch",
+                         ParsedItem(type="TASK", title="Präsentation vorbereiten", due_date="2026-11-25"))
+
+    assert len(summary["created"]) == 1
+
+
+def test_a_postponement_without_a_new_date_moves_nothing():
+    window = items_service.create(ItemType.TASK, "Fenster putzen", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Fenster putzen erst irgendwann", ParsedItem(type="TASK", title="Fenster putzen"))
+
+    assert len(summary["created"]) == 1
+    assert items_service.get(window.id).due_at == datetime(2026, 11, 24, 10, 0)
+
+
+def test_a_postponement_matching_two_open_entries_moves_neither():
+    first = items_service.create(ItemType.TASK, "Angebot Schulz", due_at=datetime(2026, 11, 24, 10, 0))
+    items_service.create(ItemType.TASK, "Angebot Schulz", due_at=datetime(2026, 11, 25, 10, 0))
+
+    summary = _route_new("Angebot Schulz erst Montag",
+                         ParsedItem(type="TASK", title="Angebot Schulz", due_date="2026-11-30"))
+
+    assert len(summary["created"]) == 1 and not summary["applied"]
+    assert items_service.get(first.id).due_at == datetime(2026, 11, 24, 10, 0)
