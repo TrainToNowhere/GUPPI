@@ -43,6 +43,7 @@ decisions of a model — and the app collects far more than it shows. My work is
 - In a picture of data, the **names are the data**; marks and labels stay quieter than them.
 - One gesture per row, never a menu. A question before anything that touches many entries.
 - Plain rules over clever ones, and the rule's false positives named out loud ("post"/"posten").
+- **Structure is a feature.** When a page grows, the next step is often to order it, not to extend it (E13).
 - I like things that **reveal a little meaning by themselves**: tags that are always used together are one topic;
   spellings of one word fold together. No model, just attention.
 
@@ -56,3 +57,4 @@ coach, not a nag: a mirror that is exact.
 
 - 2026-11-23 — written after E1–E9.
 - 2026-11-23 — first work done *from* the vision rather than from a found gap: the topic flow (E10).
+- 2026-11-23 — added "structure is a feature" to my taste after catching my own tab turning into a dashboard (E13).

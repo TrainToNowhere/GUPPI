@@ -158,8 +158,18 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
              danger/>
   </div>
 
+  <!-- Three questions instead of eight cards: what moves, what waits, what
+       can be tidied. The section titles carry the order. -->
+  <h2 class="stat-section">{{ t('stats.topics.section.moves') }}</h2>
   <div class="stat-grid">
-    <StatCard :empty="active.length ? '' : t('stats.empty.topics')" :title="t('stats.topics.map')" icon="tag" wide>
+    <StatCard :title="t('stats.topics.flow')" icon="stats" wide>
+      <template #head>
+        <span class="stat-legend stat-muted">{{ t('stats.topics.flow.hint') }}</span>
+      </template>
+      <TopicFlow :flow="props.topics.flow" @search="search"/>
+    </StatCard>
+
+    <StatCard :empty="active.length ? '' : t('stats.empty.topics')" :title="t('stats.topics.map')" icon="tag">
       <template #head>
         <span class="stat-legend"><b class="topic-sign--new">•</b> {{ t('stats.topics.trend.new') }}</span>
         <span class="stat-legend"><b class="topic-sign--rising">↑</b> {{ t('stats.topics.trend.rising') }}</span>
@@ -178,48 +188,7 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
       </div>
     </StatCard>
 
-    <StatCard :title="t('stats.topics.flow')" icon="stats" wide>
-      <template #head>
-        <span class="stat-legend stat-muted">{{ t('stats.topics.flow.hint') }}</span>
-      </template>
-      <TopicFlow :flow="props.topics.flow" @search="search"/>
-    </StatCard>
-
-    <StatCard :empty="dormant.length ? '' : t('stats.empty.sleep')" :title="t('stats.topics.sleep')" icon="clock">
-      <div class="stat-rows">
-        <div v-for="row in dormant" :key="row.tag" class="stat-row topic-sleep">
-          <button :class="{tip: sleepTip(row)}" :data-tip="sleepTip(row)" class="topic-sleep-main" type="button"
-                  @click="search(row)">
-            <span class="truncate"><strong>{{ row.tag }}</strong></span>
-            <span class="stat-muted">{{ t('stats.topics.sleep.quiet', {days: num(row.quiet_days)}) }}</span>
-            <span class="topic-open">{{ t('stats.topics.sleep.open', {count: num(row.open)}) }}</span>
-          </button>
-          <button :aria-label="t('stats.topics.letgo')" :data-tip="t('stats.topics.letgo')"
-                  :disabled="letting === row.tag" class="icon-btn icon-btn--row tip" type="button"
-                  @click="letGo(row)">
-            <Icon :size="ICON_SIZE.row" name="archive"/>
-          </button>
-        </div>
-      </div>
-    </StatCard>
-
-    <StatCard v-if="variants.length" :title="t('stats.variants')" icon="tag">
-      <div class="stat-rows">
-        <div v-for="group in variants" :key="group.target" class="stat-row topic-variant">
-          <span class="truncate">
-            <strong>{{ group.target }}</strong> <span class="stat-muted">({{ num(group.count) }})</span>
-            ← <template v-for="(variant, index) in group.variants" :key="variant.tag">{{ index ? ', ' : '' }}{{
-              variant.tag
-            }} <span class="stat-muted">({{ num(variant.count) }})</span></template>
-          </span>
-          <button :disabled="merging === group.target" class="btn btn--small btn--outlined" type="button"
-                  @click="merge(group)">{{ t('stats.variants.merge') }}
-          </button>
-        </div>
-      </div>
-    </StatCard>
-
-    <StatCard :empty="movers.length ? '' : t('stats.empty.moves')" :title="t('stats.topics.moves')" icon="stats"
+    <StatCard class="stat-card--full" :empty="movers.length ? '' : t('stats.empty.moves')" :title="t('stats.topics.moves')" icon="stats"
               wide>
       <template #head>
         <span class="stat-legend"><i class="stat-swatch topic-bar-before"/>{{ t('stats.topics.moves.before') }}</span>
@@ -242,7 +211,10 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
         </button>
       </div>
     </StatCard>
-  
+  </div>
+
+  <h2 class="stat-section">{{ t('stats.topics.section.waits') }}</h2>
+  <div class="stat-grid">
     <StatCard :empty="waiting.length ? '' : t('stats.empty.wait')" :title="t('stats.topics.wait')" icon="clock" wide>
       <template #head>
         <span class="stat-legend"><i class="stat-swatch stat-swatch--accent"/>{{ t('stats.topics.wait.legend.done') }}</span>
@@ -262,5 +234,44 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
         </button>
       </div>
     </StatCard>
+
+    <StatCard :empty="dormant.length ? '' : t('stats.empty.sleep')" :title="t('stats.topics.sleep')" icon="clock">
+      <div class="stat-rows">
+        <div v-for="row in dormant" :key="row.tag" class="stat-row topic-sleep">
+          <button :class="{tip: sleepTip(row)}" :data-tip="sleepTip(row)" class="topic-sleep-main" type="button"
+                  @click="search(row)">
+            <span class="truncate"><strong>{{ row.tag }}</strong></span>
+            <span class="stat-muted">{{ t('stats.topics.sleep.quiet', {days: num(row.quiet_days)}) }}</span>
+            <span class="topic-open">{{ t('stats.topics.sleep.open', {count: num(row.open)}) }}</span>
+          </button>
+          <button :aria-label="t('stats.topics.letgo')" :data-tip="t('stats.topics.letgo')"
+                  :disabled="letting === row.tag" class="icon-btn icon-btn--row tip" type="button"
+                  @click="letGo(row)">
+            <Icon :size="ICON_SIZE.row" name="archive"/>
+          </button>
+        </div>
+      </div>
+    </StatCard>
   </div>
+
+  <template v-if="variants.length">
+    <h2 class="stat-section">{{ t('stats.topics.section.tidy') }}</h2>
+    <div class="stat-grid">
+    <StatCard v-if="variants.length" :title="t('stats.variants')" icon="tag">
+      <div class="stat-rows">
+        <div v-for="group in variants" :key="group.target" class="stat-row topic-variant">
+          <span class="truncate">
+            <strong>{{ group.target }}</strong> <span class="stat-muted">({{ num(group.count) }})</span>
+            ← <template v-for="(variant, index) in group.variants" :key="variant.tag">{{ index ? ', ' : '' }}{{
+              variant.tag
+            }} <span class="stat-muted">({{ num(variant.count) }})</span></template>
+          </span>
+          <button :disabled="merging === group.target" class="btn btn--small btn--outlined" type="button"
+                  @click="merge(group)">{{ t('stats.variants.merge') }}
+          </button>
+        </div>
+      </div>
+    </StatCard>
+    </div>
+  </template>
 </template>

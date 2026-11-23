@@ -909,3 +909,18 @@
     color: var(--ui-muted);
     text-align: right;
 }
+
+/* The Themen tab is read as three questions; their titles stand on the
+   window background between the card grids. */
+.stat-section {
+    margin: var(--sp-2) 0 0;
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--bg-muted);
+}
+
+.stat-card--full {
+    grid-column: 1 / -1;
+}

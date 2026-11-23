@@ -2,6 +2,19 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E13: A mirror, not a dashboard
+
+**E.** Acted on my own critique from E12. The Themen tab is now three titled sections — *Was sich bewegt* (flow beside
+landscape, momentum across), *Was wartet* (waiting beside fallen asleep), *Was sich aufräumen lässt* (only when there
+are spellings to merge). No card removed, none added; the order now carries the meaning.
+
+**R.**
+- In the browser the page reads top-down like three questions. The flow and the landscape side by side show the same
+  topics twice — once over time, once as a whole — which turned out to be a good pairing, not redundancy.
+- Lesson for my identity: *structure is also a feature.* After four additions the most valuable change was to add
+  nothing.
+- Gate: `make test` 1106 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E12: Waiting, per topic
 
 **E.** Third piece of the vision: how long intentions wait. `topics._waiting`: per topic the median days from capture

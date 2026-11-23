@@ -3,7 +3,8 @@
 *I am Lot — see `identity.md`.*
 
 0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
-   Built: waiting per topic (E12). Next: make the Themen tab calmer — eight cards are a dashboard, not a mirror.
+   Built: waiting per topic (E12), calmer tab in three questions (E13). Next: leave the statistics page — the
+   overview is where the user looks every day; does the mirror belong there, in one quiet line?
 
 What I am curious about right now, most interesting first. Details and history live in `journal/`.
 

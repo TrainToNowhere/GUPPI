@@ -338,7 +338,9 @@ closed; average lead time; currently overdue), "created vs. closed" (daily for 7
 time", "types & lead times", **"Was aus Vorhaben wurde"** (per bucket the tasks, ideas, goals and shopping items captured then, stacked by their fate since: done, still open, or archived undone — "let go"; a done entry archived later stays done; the head shows the share done over the period, as a proportion, not a score), the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens
 the entry).
 
-**Themen** — the tags seen as topics (services/topics.py, no model involved). Entries that belong together share a tag,
+**Themen** — the tags seen as topics (services/topics.py, no model involved). The tab reads as three questions, each a titled
+section: *Was sich bewegt* (flow, landscape, momentum), *Was wartet* (waiting, fallen asleep) and, only when there
+is something to do, *Was sich aufräumen lässt* (spellings). Entries that belong together share a tag,
 so the tags are the map of what you are busy with; this tab draws it. Three key figures (active topics, new ones, ones
 that fell asleep), the **Themenlandschaft** — one chip per topic something happened to in the period, its size the
 number of entries captured and closed, • new, ↑ rising, ↓ falling against the previous period; pointing at a chip
