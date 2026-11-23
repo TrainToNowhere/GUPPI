@@ -2,6 +2,16 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E37: A way in
+
+**From the newcomer role (E31):** nine empty tiles, no way in. **E.** Not a new element (the grid is the user's design
+and the strip above it stays free): the empty text of "Neu heute" — the tile where the first entries will appear,
+next to the chat button — says how everything begins, *only* when every tile is empty. An experienced user never sees
+it. The user's answer on E36 ("passt") keeps the automatic research on by default; nothing changed there.
+
+**R.** Browser, empty instance: the sentence sits where the eye ends, beside the button it points to. Gate: `make test`
+1168 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E36: Role — a skeptical privacy reviewer
 
 **Claim under test:** the README's first paragraph, "Nothing is sent anywhere".

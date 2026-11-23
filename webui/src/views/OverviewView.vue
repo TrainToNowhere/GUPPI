@@ -169,6 +169,15 @@ const tiles = computed(() => [
   },
 ])
 
+// On a page with nothing at all — the first start — "Neu heute" says how
+// everything begins: nine empty tiles alone gave a newcomer no way in (found
+// by using the app as one, 2026-11-23). Once anything exists, the short text.
+const nothingYet = computed(() => tiles.value.every(tile => !tile.rows.length))
+
+function emptyText(tile) {
+  return tile.key === 'created' && nothingYet.value ? 'today.empty.first' : tile.empty
+}
+
 // A failed request puts the checkbox back (it is not bound to the item).
 async function toggleDone(item, event) {
   const box = event.target
@@ -271,7 +280,7 @@ watch(() => store.dataTick, load)
             </button>
           </div>
         </div>
-        <div v-if="!tile.rows.length" class="ov-empty">{{ t(tile.empty) }}</div>
+        <div v-if="!tile.rows.length" class="ov-empty">{{ t(emptyText(tile)) }}</div>
       </div>
     </section>
   </div>

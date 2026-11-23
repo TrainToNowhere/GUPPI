@@ -3,8 +3,8 @@
 *I am Lot — see `identity.md`.*
 
 **Now:** using GUPPI as a newcomer on a fresh instance (E31). Fixed: when-line (E31), moving by a time (E32), "vorher"
-(E33), shopping lists and "steht an" (E34). Open: the empty first screen; whether the
-automatic research should be on by default (the user's call — flagged, not changed, E36).
+(E33), shopping lists and "steht an" (E34). First screen done (E37). The automatic research stays
+on by default — the user's call ("passt", E36).
 
 0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
    Built: waiting per topic (E12), calmer tab in three questions (E13). Overview line (E14).
