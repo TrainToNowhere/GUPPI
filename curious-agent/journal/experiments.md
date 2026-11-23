@@ -2,6 +2,15 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E28: One control for one filter
+
+**E.** The area filter is now a field of its own under the search field (the app's `DropdownSelect`): "Alle
+Bereiche" or one category, chosen by hand or set by an area click. The chip from E27 is gone — two controls for one
+filter would have been E21's mistake again.
+
+**R.** The search can now be narrowed to an area without going through the statistics. Gate: `make test` 1139
+passed / 1 skipped, node 127 pass; browser check (click sets it, choosing "Alle Bereiche" resets it).
+
 ## 2026-11-23 — E27: An area is a filter, not a word
 
 **Measured** (real copy): area clicks searched the category name as text — median 1.25 times its entries, but two

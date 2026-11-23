@@ -10,6 +10,8 @@ import {hasTextSelection, isLinkClick} from '../../dom'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import DropdownSelect from '../ui/DropdownSelect.vue'
+import {loadCategories} from '../../categories'
 
 const query = ref('')
 const results = ref([])
@@ -21,6 +23,13 @@ const filter = ref('open')
 // a category is a filter, not a word — searched as text, a category name
 // found up to 5.5 times its entries on a real database.
 const area = ref('')
+// The category list, plus whatever area a click handed over that is not on
+// it (Kalender, a shopping list), so the field can show it.
+const areaOptions = computed(() => {
+  const names = [...store.categories]
+  if (area.value && !names.includes(area.value)) names.push(area.value)
+  return [{value: '', label: t('search.area.all')}, ...names.map((name) => ({value: name, label: name}))]
+})
 let timer = null
 let requestId = 0
 
@@ -106,6 +115,7 @@ function choose(item, event) {
 }
 
 onMounted(() => {
+  if (!store.categories.length) loadCategories().catch(() => {})
   takeSeed()
   inputEl.value?.focus()
 })
@@ -134,14 +144,11 @@ onUnmounted(() => clearTimeout(timer))
       </label>
       <span class="count-badge">{{ t('search.results', {n: total}) }}</span>
     </div>
-    <div v-if="area" class="search-area-row">
-      <span class="search-area">
-        {{ t('search.area', {name: area}) }}
-        <button :aria-label="t('search.area.clear')" :data-tip="t('search.area.clear')"
-                class="icon-btn search-clear tip" type="button" @click="area = ''">
-          <Icon :size="ICON_SIZE.row" name="x"/>
-        </button>
-      </span>
+    <!-- The area filter: one control for the click from the statistics and
+         for choosing here (a category is a filter, not a word). -->
+    <div class="search-area-row">
+      <DropdownSelect v-model="area" :aria-label="t('search.area.label')" :options="areaOptions"
+                      class="search-area-select"/>
     </div>
     <div class="search-rows">
       <EmptyState v-if="!query.trim() && !area" class="search-empty">{{ t('search.hint') }}</EmptyState>

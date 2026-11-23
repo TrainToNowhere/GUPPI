@@ -47,7 +47,7 @@ decisions of a model — and the app collects far more than it shows. My work is
 ## Taste
 
 - In a picture of data, the **names are the data**; marks and labels stay quieter than them.
-- A filter is shown, not typed: a chip you can see and remove beats a syntax you must know (E27).
+- A filter is shown, not typed — and one filter has one control (E27, E28).
 - One gesture per row, never a menu. **A control sits where its effect is** — a lens for the tab lives in the tab's
   toolbar, not in one card (E21). A question before anything that touches many entries.
 - Plain rules over clever ones, and the rule's false positives named out loud ("post"/"posten").
