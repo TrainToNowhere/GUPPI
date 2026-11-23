@@ -371,3 +371,17 @@ def test_fate_without_intentions_has_no_rate():
 
     assert fate["kept"] is None
     assert len(fate["buckets"]) == 7
+
+
+def test_calendar_mirrors_are_not_captured_entries():
+    """Measured on a real database: 21 % of "created" were appointments of a
+    subscribed calendar, most of them in bulk imports — a sync, not a capture."""
+    items_service.create(ItemType.TASK, "selbst erfasst")
+    mirror = items_service.create(ItemType.APPOINTMENT, "Jour fixe")
+    with session() as s:
+        s.get(Item, mirror.id).external_source = "ics"
+
+    entries = stats("7d")["entries"]
+
+    assert entries["kpis"]["created"] == 1
+    assert [row["type"] for row in entries["types"]] == ["TASK"]

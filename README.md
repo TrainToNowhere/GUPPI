@@ -389,7 +389,9 @@ a placeholder text instead of an empty chart.
 
 How the numbers come about:
 
-- **Entries.** Captured, closed, overdue and the type distribution come from the same table the lists read; the heatmap
+- **Entries.** Captured, closed, overdue and the type distribution come from the same table the lists read —
+  without the appointments of a subscribed calendar, which arrive by sync (on a real database they were a fifth of
+  "captured", mostly bulk imports; Jira/Confluence tasks count, they are work); the heatmap
   and the activity log from `ItemEvent`.
 - **OpenRouter credit.** The remaining credit is fetched from `GET /api/v1/credits` whenever the page opens (2 minute
   cache). Without a stored key, or with the cloud switched off, a state stands there instead of a number — no error, no

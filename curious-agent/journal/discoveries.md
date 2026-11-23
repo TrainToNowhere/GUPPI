@@ -2,6 +2,13 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-23 — Knowing and doing live in different areas
+
+- **O.** Notes cluster in areas with almost no tasks, tasks in areas with almost no notes. The wiki is not the
+  backstage of the work; it is a second, separate life in the same app.
+- **H.** A mirror of "what I know about what I do" would need a bridge (shared tags: 130 of 315 notes). Left open on
+  purpose — the user removed the last bridge (linked entries).
+
 ## 2026-11-23 — The shape of a real tag set
 
 - **O.** 1009 tags on 1364 entries; 731 used once, 149 twice, only 75 four times or more. 25 categories, one of them

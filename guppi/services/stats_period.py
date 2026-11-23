@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from guppi.db.engine import session
 from guppi.db.models import InferenceLog, Item, ItemEvent, ItemType
-from guppi.services import recurrence
+from guppi.services import ics_sync, recurrence
 
 PERIODS = ("7d", "30d", "90d", "year")
 DEFAULT_PERIOD = "30d"
@@ -123,7 +123,10 @@ def _item_rows() -> list[_Row]:
         return [
             _Row(i.type, i.created_at, i.done_at, bool(i.done), i.archived_at, i.due_at, i.plan_kind is not None)
             for i in s.scalars(select(Item)).all()
-            if not recurrence.is_exception(i)
+            # A subscribed calendar's appointments arrive by sync, mostly in
+            # bulk: counted as "captured" they made a fifth of the figure on a
+            # real database. Jira/Confluence tasks stay — that is real work.
+            if not recurrence.is_exception(i) and i.external_source != ics_sync.SOURCE
         ]
 
 

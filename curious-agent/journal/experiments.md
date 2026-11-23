@@ -2,6 +2,24 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E22: The wiki (not built) and an honest "Erfasst"
+
+**Measured** (real copy, counts only): 315 notes, median 2378 characters (real wiki pages), only 17 from a capture.
+Areas split sharply into *knowing* and *doing* (one area 70 notes / 1 task, another 8 notes / 76 tasks); 130 notes
+share a tag with a task or idea.
+
+**Not built.**
+- "Notes on the same topic" in the editor: too close to the linked-entries panel the user removed on purpose.
+- A card "Wissen und Tun" per area: true, but a ninth card — the tab would be a dashboard again (E13).
+  Kept as a finding.
+
+**Built.** While measuring, the existing Einträge statistics turned out to count calendar mirrors as "captured": 265
+of 1258 (21 %), 204 of them in bulk-import minutes. `stats_period._item_rows` now leaves them out, like the topic views
+since E17. Jira/Confluence tasks stay.
+
+**R.** The most useful thing in this round was found next to the thing I was looking for. Gate: `make test` 1132
+passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E21: The lens belongs to the tab
 
 **E.** The lens "Bereiche | Themen" moved from the flow card's head into the stats toolbar, next to the period, shown
