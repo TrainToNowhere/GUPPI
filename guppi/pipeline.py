@@ -528,24 +528,39 @@ _ANCHORED_TYPES = ("TASK", "IDEA", "GOAL", "SHOPPING_ITEM")
 
 
 def _anchor_before(parsed: ParsedItems, raw_text: str) -> None:
-    """Undated tasks of a sentence that says "vorher" get the moment of its
-    one dated appointment. Only then: with two appointments it is open which
-    one is meant, and an entry with a date of its own keeps it."""
+    """Undated entries named in the clause that says "vorher" get the moment of
+    the sentence's one dated appointment. With two appointments it is open
+    which one is meant, and an entry with a date of its own keeps it."""
     if not _BEFORE.search(raw_text or ""):
         return
     dated = [item for item in parsed.items if item.type == "APPOINTMENT" and item.due_date]
     if len(dated) != 1:
         return
     anchor = dated[0]
-    for item in parsed.items:
-        if item.type in _ANCHORED_TYPES and not item.due_date and not item.recurrence:
+    candidates = [
+        item for item in parsed.items
+        if item.type in _ANCHORED_TYPES and not item.due_date and not item.recurrence
+    ]
+    # "vorher" belongs to its own clause, not to the whole dictation: only the
+    # entries named there are meant ("…, vorher Angebot kalkulieren. Außerdem
+    # Steuererklärung" leaves the tax return undated; review 2026-11-23).
+    clause = next(
+        (part for part in re.split(r"[.;!?]+|\baußerdem\b|\bausserdem\b|\balso\b", raw_text, flags=re.IGNORECASE)
+         if _BEFORE.search(part)),
+        "",
+    )
+    clause_words = {word.casefold() for word in re.findall(r"\w{4,}", clause)}
+    for item in candidates:
+        if {word.casefold() for word in re.findall(r"\w{4,}", item.title)} & clause_words:
             item.due_date, item.due_time = anchor.due_date, anchor.due_time
 
 
 # "Milch, Eier und Brot kaufen" is three things to tick off, not one; the small
 # model returns one item with the whole sentence (found by using the app).
 _BUY_VERB = re.compile(r"\s+(?:kaufen|besorgen|holen|mitbringen|einkaufen|buy|get|pick\s+up)\s*$", re.IGNORECASE)
-_LIST_SEPARATOR = re.compile(r"\s*(?:,|;|\s+und\s+|\s+and\s+|\s*&\s*)\s*", re.IGNORECASE)
+# A comma between digits is a decimal ("1,5 Liter"), and "&" is part of names
+# ("Ben & Jerry's") — neither separates a list (review 2026-11-23).
+_LIST_SEPARATOR = re.compile(r"\s*(?:(?<!\d),(?!\d)|;|\s+und\s+|\s+and\s+)\s*", re.IGNORECASE)
 _BINDS_ALL = re.compile(r"\b(?:für|fuer|for|zum|zur)\b", re.IGNORECASE)
 MAX_SHOPPING_PART_WORDS = 3
 
@@ -560,12 +575,19 @@ def _split_shopping(parsed: ParsedItems) -> None:
         if item.type == "SHOPPING_ITEM" and not _BINDS_ALL.search(item.title):
             body = _BUY_VERB.sub("", item.title.strip())
             parts = [part.strip(" .") for part in _LIST_SEPARATOR.split(body) if part.strip(" .")]
-        if len(parts) >= 2 and all(len(part.split()) <= MAX_SHOPPING_PART_WORDS for part in parts):
-            for part in parts:
+        if (
+            len(parts) >= 2
+            and all(len(part.split()) <= MAX_SHOPPING_PART_WORDS for part in parts)
+            and not any(part.replace(",", "").replace(".", "").isdigit() for part in parts)
+        ):
+            for index, part in enumerate(parts):
                 # Not the whole list's tags: which tag belongs to which part is
                 # unknown ("obst" on the coffee); the taxonomy derives them
                 # from each part's own title, as for any entry without tags.
-                result.append(item.model_copy(update={"title": part[0].upper() + part[1:], "tags": []}))
+                # The notes stand once, on the first part, not on every one.
+                result.append(item.model_copy(update={
+                    "title": part[0].upper() + part[1:], "tags": [], "notes": item.notes if index == 0 else None,
+                }))
         else:
             result.append(item)
     parsed.items = result
@@ -1101,6 +1123,7 @@ class Pipeline:
         # itself: a dictation is private (privacy review 2026-11-23).
         search_query = (need.query or "").strip()
         if not search_query:
+            logging.getLogger(__name__).info("research skipped: the model gave no search query")
             return
         try:
             results = research.search(search_query)
@@ -1471,10 +1494,12 @@ class Pipeline:
         elif command.action == "SET_DUE":
             due_date = command.due_date
             due_time = command.due_time
-            if not due_date and not due_time:
+            if not due_date and not due_time and len(_TIME.findall(raw_text or "")) == 1:
                 # The small model drops the time it writes into its own reason
                 # ("auf 10:00 verschoben", due_time null — replayed with
-                # qwen3.5:4b). The sentence holds it; read it from there.
+                # qwen3.5:4b). The sentence holds it; read it from there — but
+                # only when it holds exactly one ("von 9 auf 10", "A auf 10 und
+                # B auf 11" stay unresolved; review 2026-11-23).
                 due_time = _time_from_text(raw_text)
             if not due_date and due_time and target.due_at is not None:
                 # "Verschieb den Zahnarzt auf 10 Uhr" names a time, not a day:
@@ -1482,6 +1507,11 @@ class Pipeline:
                 # the app — the command used to be dropped as invalid).
                 due_date = target.due_at.date().isoformat()
             due_at, plausible = _resolve_due(due_date, due_time)
+            if due_at is not None and due_at == target.due_at:
+                # A "move" to where it already is changed nothing and must not
+                # be reported as done.
+                summary["unresolved"].append(command.reason or " ".join(command.search_terms))
+                return INVALID
             # No date on a SET_DUE means the model failed to resolve one — report
             # it, never let it through as a null that would CLEAR the due date
             # (smaller models drop the date here; see BENCHMARK-quick.md).

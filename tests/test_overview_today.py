@@ -60,3 +60,20 @@ def test_subscribed_appointments_do_not_count_as_new():
     from guppi.services import agenda
 
     assert agenda.today_entries()["created"] == []
+
+
+def test_today_says_whether_there_is_anything_at_all():
+    """Review 2026-11-23: the first-start hint read empty tiles as an empty
+    app — a database of notes alone has empty tiles too."""
+    from fastapi.testclient import TestClient
+
+    from guppi.db.models import ItemType
+    from guppi.services import items as items_service
+    from guppi.web.app import create_app
+
+    client = TestClient(create_app())
+    assert client.get("/api/today").json()["has_entries"] is False
+
+    items_service.create(ItemType.NOTE, "Eine alte Notiz")
+
+    assert client.get("/api/today").json()["has_entries"] is True

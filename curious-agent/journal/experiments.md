@@ -2,6 +2,27 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E38: Third outside review — my core changes were too eager
+
+`/code-review high 1effa08..HEAD` over E31–E37: **5 important findings**, all in code I wrote while "using the app".
+The common shape: *a deterministic repair that reached further than the case that motivated it.*
+
+1. Time from the sentence took the *first* time: "von 9 auf 10 Uhr" → 09:00, nothing moved, chat said "moved".
+   Now only with exactly one time in the sentence, and a move to the same moment is reported as not made.
+2. Shopping split: "1,5 Liter Milch" → "1" + "5 Liter Milch"; "Ben & Jerry's" → two items; notes copied to all.
+   Now no decimal comma, no "&", no purely numeric part; notes on the first part only.
+3. "vorher" anchored *every* undated entry of the dictation. Now only the entries named in its own clause.
+4. The first-start hint read empty tiles as an empty app (and flashed before loading). Now `has_entries` from the
+   API, shown only after loading.
+5. "steht … an" matched any later "an" ("… Anruf an Frau Berger?") and hid done entries. Now only as the closing
+   phrase.
+Nits: strike-through only for whole sentences; a log line when research is skipped; a chat key moved to the chat
+block; a broken README parenthesis.
+
+**R.** The review after a run is earning its keep: the first review (E18) found my statistics too loose, this one
+found my repairs too eager. Every rule now carries the counter-example that bounds it, in its test.
+Gate: `make test` 1176 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E37: A way in
 
 **From the newcomer role (E31):** nine empty tiles, no way in. **E.** Not a new element (the grid is the user's design

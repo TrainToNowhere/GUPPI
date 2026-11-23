@@ -836,3 +836,31 @@ def test_a_time_the_model_dropped_is_read_from_the_sentence():
 
     assert summary["unresolved"] == []
     assert items_service.get(target.id).due_at == tomorrow.replace(hour=10, minute=0)
+
+
+# --- review 2026-11-23: the time fallback only when the sentence is unambiguous
+
+
+def _move(sentence: str, *commands: ParsedCommand) -> dict:
+    client = FakeLlmClient({"router": [route(commands=True)], "parse_commands": [ParsedCommands(commands=list(commands))]})
+    return Pipeline(client).process(sentence)
+
+
+def test_two_times_in_the_sentence_leave_the_move_unresolved():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+
+    summary = _move("Verschieb den Zahnarzt von 9 Uhr auf 10 Uhr",
+                    ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="verschoben"))
+
+    assert summary["unresolved"] and not summary["applied"]
+    assert items_service.get(target.id).due_at == tomorrow
+
+
+def test_a_move_to_the_time_it_already_has_is_no_move():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+    items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+
+    summary = _move("Zahnarzt auf 10 Uhr", ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="x"))
+
+    assert summary["unresolved"] and not summary["applied"]

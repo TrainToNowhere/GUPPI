@@ -1,4 +1,12 @@
 <script setup>
+// A line of `unresolved` is either the model's sentence worded as done
+// ("Zahnarzttermin auf 10:00 verschoben.") — struck through, so it cannot read
+// as a confirmation — or a bare fallback (search words, a count), which stays
+// plain: a struck-through single word says nothing (review 2026-11-23).
+function isSentence(text) {
+  return String(text || '').trim().split(/\s+/).length >= 3
+}
+
 import {computed} from 'vue'
 import {store, t} from '../../store'
 import {dateTime, dueLabel, timeOnly} from '../../format'
@@ -159,7 +167,7 @@ function copyText() {
                change that did not happen is struck through, so the sentence
                cannot be read as a confirmation. -->
           <div v-for="(reason, index) in summary.unresolved" :key="index" class="muted chat-unresolved-line">
-            • <s>{{ reason }}</s>
+            • <s v-if="isSentence(reason)">{{ reason }}</s><template v-else>{{ reason }}</template>
           </div>
         </template>
         <div v-if="summary.undone" class="muted">{{ t('chat.undone') }}</div>

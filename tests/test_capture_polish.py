@@ -414,7 +414,7 @@ def test_an_enumeration_becomes_one_item_each():
     assert _shop("Milch, Eier und Brot kaufen") == ["Brot", "Eier", "Milch"]
 
 
-@pytest.mark.parametrize("title", ["Milch und Eier besorgen", "Milch & Eier", "milk and eggs"])
+@pytest.mark.parametrize("title", ["Milch und Eier besorgen", "Milch; Eier", "milk and eggs"])
 def test_other_enumerations_are_split_too(title):
     assert len(_shop(title)) == 2
 
@@ -450,3 +450,42 @@ def test_split_items_keep_the_list_but_not_the_whole_lists_tags():
     assert "obst" not in rows["Kaffee"].tags
     assert rows["Kaffee"].tags and rows["Äpfel"].tags
     assert len({item.category for item in rows.values()}) == 1
+
+
+# --- review 2026-11-23: "vorher" anchors its own clause, lists split only at list commas
+
+
+def test_vorher_anchors_only_the_entry_of_its_own_clause():
+    client = _before_client(
+        ParsedItem(type="APPOINTMENT", title="Kickoff", due_date="2026-11-26", due_time="15:00"),
+        ParsedItem(type="TASK", title="Angebot kalkulieren"),
+        ParsedItem(type="TASK", title="Steuererklärung machen"),
+        ParsedItem(type="SHOPPING_ITEM", title="Milch"),
+    )
+
+    Pipeline(client).process("Kickoff am Donnerstag um 15 Uhr, vorher Angebot kalkulieren. "
+                             "Außerdem Steuererklärung machen und Milch kaufen.", now=NOW)
+
+    due = {item.title: item.due_at for kind in (ItemType.TASK, ItemType.SHOPPING_ITEM)
+           for item in items_service.list_active(kind)}
+    assert due["Angebot kalkulieren"] == datetime(2026, 11, 26, 15, 0)
+    assert due["Steuererklärung machen"] is None
+    assert due["Milch"] is None
+
+
+# "&" no longer separates at all: "Milch & Eier" stays one item — the price of
+# keeping "Ben & Jerry's" whole (review 2026-11-23).
+@pytest.mark.parametrize("title", ["1,5 Liter Milch kaufen", "Ben & Jerry's Eis kaufen", "Milch & Eier"])
+def test_a_decimal_comma_or_a_brand_is_no_list(title):
+    assert len(_shop(title)) == 1
+
+
+def test_only_the_first_part_keeps_the_notes():
+    client = FakeLlmClient({"router": [_route()], "parse_items": [_items(
+        ParsedItem(type="SHOPPING_ITEM", title="Milch und Eier kaufen", notes="beim Bio-Laden")
+    )]})
+
+    Pipeline(client).process("Milch und Eier kaufen, beim Bio-Laden", now=NOW)
+
+    notes = {item.title: item.notes for item in items_service.list_active(ItemType.SHOPPING_ITEM)}
+    assert notes == {"Milch": "beim Bio-Laden", "Eier": None}

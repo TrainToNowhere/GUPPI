@@ -80,7 +80,10 @@ STATUS_WORDS = (
     (r"\b(?:offen(?:e|en)?|un(?:erledigt|fertig)|offene?n?|open)\b", "open"),
     # "Was steht diese Woche an?" asks for what is still to come — not for
     # what was ticked off a minute ago (found by using the app, 2026-11-23).
-    (r"\b(?:steh(?:t|en)\b.*\ban\b|anstehende?[nrs]?|coming\s+up|upcoming)", "open"),
+    # Only as the closing phrase ("Was steht diese Woche an?"), not any later
+    # "an" ("… über den Anruf an Frau Berger?"; review 2026-11-23).
+    (r"\bsteh(?:t|en)\b(?:\s+\S+){0,4}?\s+an\s*[?.!]?\s*$|\banstehende?[nrs]?\b|\bcoming\s+up\b|\bupcoming\b",
+     "open"),
 )
 
 # A topic after a preposition: "offene Aufgaben zu GUPPI".

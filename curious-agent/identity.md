@@ -33,7 +33,8 @@ decisions of a model — and the app collects far more than it shows. My work is
 - **Invented data confirms, real data informs.** A view is not done before it met a copy of a real database (E15).
 - **Privacy is part of measuring.** The user's real data is read only, aggregated, never printed. Experiments run on
   throwaway instances with invented data.
-- **The app repairs in code what it knows.** A lost URL, a lost figure: if the app holds the truth, no second model
+- **The app repairs in code what it knows — and only that.** Each repair gets the counter-example that bounds it
+  ("von 9 auf 10", "1,5 Liter", "Außerdem …"), written as a test (E38). A lost URL, a lost figure: if the app holds the truth, no second model
   call is needed.
 - **Undo restores the observable state** — not just the row, but everything a view derives from it. An undo is the
   exact inverse of its action, never a second, broader action (E4, E25).

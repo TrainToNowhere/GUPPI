@@ -30,6 +30,7 @@ async function load() {
     const [today, selection] = await Promise.all([api('/api/today'), api('/api/selection')])
     todayKey.value = toDateKey(new Date())
     data.value = {...today, selection: selection.items || [], topic: selection.topic || null}
+    loaded.value = true
   } catch (error) {
     notify(error.message, 'error')
   }
@@ -169,10 +170,14 @@ const tiles = computed(() => [
   },
 ])
 
-// On a page with nothing at all — the first start — "Neu heute" says how
+// On the first start — nothing in the database at all — "Neu heute" says how
 // everything begins: nine empty tiles alone gave a newcomer no way in (found
 // by using the app as one, 2026-11-23). Once anything exists, the short text.
-const nothingYet = computed(() => tiles.value.every(tile => !tile.rows.length))
+// Only once the data is in, and only when the database really holds nothing
+// (`has_entries` from /api/today) — not when the tiles merely happen to be
+// empty (review 2026-11-23).
+const loaded = ref(false)
+const nothingYet = computed(() => loaded.value && data.value.has_entries === false)
 
 function emptyText(tile) {
   return tile.key === 'created' && nothingYet.value ? 'today.empty.first' : tile.empty

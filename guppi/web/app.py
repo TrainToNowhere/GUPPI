@@ -839,6 +839,9 @@ def create_app(
             "created_today": [serializers.item(item) for item in created],
             "done_today": [serializers.item(item) for item in done],
             "open_closable": [serializers.item(item) for item in open_closable],
+            # Whether anything exists at all, archive included: the overview's
+            # first-start hint must not read empty tiles as an empty app.
+            "has_entries": items_service.any_entry(),
         }
 
     @app.get("/api/selection")

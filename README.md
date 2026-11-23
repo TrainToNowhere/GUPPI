@@ -64,15 +64,19 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   **Themen** tab of the statistics.
 - **A shopping list is a list** — "Kaffee, Butter und Äpfel kaufen" becomes three shopping items, one to tick off
   each (the small model returns one item with the whole sentence). Conservative on purpose: every part has three
-  words at most, and a "für"/"for" binds the parts into one thing ("Geschenk für Anna und Tom" stays one item); the parts take their tags from their own titles,
-  not the list's — which tag belongs to which part is unknown).
+  words at most, a "für"/"for" binds the parts into one thing ("Geschenk für Anna und Tom" stays one item), a comma
+  between digits is a decimal ("1,5 Liter Milch") and "&" belongs to names ("Ben & Jerry's"). The parts take their
+  tags from their own titles, not the list's, because which tag belongs to which part is unknown; the notes stay on
+  the first part.
 - **"Vorher" means before** — "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren":
   when a sentence says "vorher", "davor", "zuvor", "bis dahin" (or "before that") and holds exactly one dated
-  appointment, its undated tasks, ideas, goals and purchases get the appointment's moment as their due date. With two
+  appointment, the undated tasks, ideas, goals and purchases named in that clause get the appointment's moment as
+  their due date ("…, vorher Angebot kalkulieren. Außerdem Steuererklärung machen" leaves the tax return undated). With two
   appointments it stays open which one is meant, and an entry with its own date keeps it (`pipeline._anchor_before`).
 - **Changes in a sentence** — "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
   without a day keeps the day the entry has, and a time the model left out of the command (the small model writes
-  "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself. A change that could
+  "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself — when it holds exactly one time ("von 9 auf 10" stays unresolved), and a move to
+  the time the entry already has is reported as not made. A change that could
   not be made says so — "1 Änderung nicht ausgeführt" — and its sentence is struck through, because the model words
   every change as already done.
 - **One transcript per mode** — capturing, asking, reviewing and meetings are four conversations sharing one input line.

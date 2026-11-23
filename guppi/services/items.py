@@ -233,6 +233,11 @@ def matches(item: Item, needle: str) -> bool:
     return any(needle in part.casefold() for part in haystack)
 
 
+def any_entry() -> bool:
+    with session() as s:
+        return s.scalar(select(Item.id).limit(1)) is not None
+
+
 def get(item_id: int) -> Item | None:
     with session() as s:
         return s.get(Item, item_id)

@@ -320,3 +320,5 @@ def test_a_closed_question_is_not_taken_for_an_open_one():
 
     assert status_from_text("Was habe ich diese Woche erledigt?") == "done"
     assert status_from_text("Was ist am Donnerstag?") is None
+    # Review 2026-11-23: "steht … an" only as the closing phrase of the question.
+    assert status_from_text("Was steht in meinen Notizen über den Anruf an Frau Berger?") is None
