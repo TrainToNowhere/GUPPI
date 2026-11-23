@@ -2,6 +2,17 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E49: The statistics count by the same day
+
+**E.** Left from E47 (#1378): the overview and the entry list call an entry without a time due all of its day; the
+statistics (`stats_period._Row.overdue_at`) called it overdue from 00:00. Measured first, read-only, on the user's
+instance: of 6 open dated entries, 2 are due today without a time — the overview said "Fällig", the statistics
+"überfällig". Now `_overdue_from(due)` adds a day for a 00:00 due; the KPI and the per-bucket trend both use it, so a
+day's bucket no longer counts an entry on its own due day.
+
+**R.** Two tests (KPI, buckets); the old bucket tests still hold (their dues carry a time). Gate: `make test` 1225
+passed / 1 skipped. *Lesson: a rule fixed in one view is a promise to every other view that answers the same question.*
+
 ## 2026-11-23 — E48: "Erst nächste Woche" — moving what is already there
 
 **E.** Open since E41 (#1370 in my GUPPI category): "Rechnung Müller erst nächste Woche" made a second "Rechnung

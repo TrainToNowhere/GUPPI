@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
 
@@ -122,8 +122,16 @@ class _Row:
 
     def overdue_at(self, moment: datetime) -> bool:
         return (
-            self.countable and self.due is not None and self.due < moment and self.open_at(moment)
+            self.countable and self.due is not None and _overdue_from(self.due) < moment
+            and self.open_at(moment)
         )
+
+
+def _overdue_from(due: datetime) -> datetime:
+    """A timed entry is overdue once its moment has passed; one without a time
+    (stored as 00:00) is due all of its day — the overview's and the entry
+    list's rule (webui dates.isOverdue, format.dueLabel)."""
+    return due + timedelta(days=1) if due.time() == time(0, 0) else due
 
 
 def _item_rows() -> list[_Row]:

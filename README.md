@@ -388,7 +388,8 @@ remembers tab and period per browser in local storage (`guppi.stats.tab`, `guppi
 HTML/CSS bars, there is no chart library.
 
 **Einträge** — four key figures (captured, with a comparison to the previous period or "since 1 January" for the year;
-closed; average lead time; currently overdue), "created vs. closed" (daily for 7 days, otherwise weekly), "overdue over
+closed; average lead time; currently overdue — by the overview's rule: an entry without a time is overdue from the
+next day), "created vs. closed" (daily for 7 days, otherwise weekly), "overdue over
 time", "types & lead times", **"Zeit in Terminen"** (hours of timed appointments per bucket, series expanded by the calendar's own logic —
 `agenda.appointment_spans`, shared with `/api/appointments` —, all-day entries and spans over 12 hours left out; a
 subscribed calendar counts here, its meetings are real time), **"Was aus Vorhaben wurde"** (per bucket the tasks, ideas, goals and shopping items captured then, stacked by their fate since: done, still open, or archived undone — "let go"; a done entry archived later stays done; the head shows the share done over the period, as a proportion, not a score), the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens

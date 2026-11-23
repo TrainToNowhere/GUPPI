@@ -446,3 +446,24 @@ def test_time_in_appointments_counts_hours_per_bucket_series_included():
     assert len(time) == 7
     assert time[-1]["hours"] == 2.5  # workshop 2 h + daily 0.5 h
     assert sum(b["hours"] for b in time) == 2 + 7 * 0.5
+
+
+def test_an_entry_without_a_time_is_due_all_day_and_overdue_from_the_next():
+    """E49: the same day rule as the overview (dates.isOverdue) and the entry
+    list — "Einkaufen" due today without a time is due, not overdue."""
+    midnight = datetime.combine(date.today(), datetime.min.time())
+    items_service.create(ItemType.TASK, "heute ohne Zeit", due_at=midnight)
+    items_service.create(ItemType.TASK, "gestern ohne Zeit", due_at=midnight - timedelta(days=1))
+
+    assert stats("30d")["entries"]["kpis"]["overdue"] == 1
+
+
+def test_a_bucket_does_not_count_an_entry_without_a_time_on_its_own_day():
+    midnight = datetime.combine(date.today(), datetime.min.time())
+    item = items_service.create(ItemType.TASK, "x", due_at=midnight - timedelta(days=3))
+    aged(item, 6)
+
+    buckets = stats("7d")["entries"]["buckets"]
+
+    # Due three days ago: overdue at the end of the two days after it and today.
+    assert [b["overdue"] for b in buckets] == [0, 0, 0, 0, 1, 1, 1]
