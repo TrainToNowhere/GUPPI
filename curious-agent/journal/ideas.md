@@ -14,3 +14,5 @@ Not built yet. Roughly by how much they pull at me.
   anyway. Measure the success rate per model first (needs the repair outcome logged per call, not just the warning).
 - ~~Tell the two repairs apart~~ → E8. Revisit "skip the number repair on slow models" once the log has a few weeks
   of `number repair succeeded/failed (model …)` lines.
+- ~~Log the router's decision per capture~~ → done with E9 (`router decided new_items=… (model …)`). Was: cheap, and it is the
+  ground truth E9 was missing to decide whether a rule may skip the router.

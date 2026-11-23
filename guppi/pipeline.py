@@ -602,6 +602,12 @@ class Pipeline:
             "router", prompts.load("router", with_language_rule=False),
             _user_message(raw_text, now) + _context_block(context), RouterResult, _router_model(),
         )
+        # The decision, one line per capture: the ground truth for whether a
+        # rule could ever take the router's place (journal E9).
+        logging.getLogger(__name__).info(
+            "router decided new_items=%s commands=%s question=%s (model %s)",
+            route.new_items, route.commands, route.question, _router_model(),
+        )
         summary: dict = {
             "created": [], "links_created": 0, "applied": [], "unresolved": [], "uncategorised": [],
         }

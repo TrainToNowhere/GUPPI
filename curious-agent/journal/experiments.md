@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E9 (not built): Skip the router by rule?
+
+**H.** Most captures are plainly new entries; a rule (no "?", no question opener, no command verb) could skip the
+router call (~10 s, 322 calls) for them.
+
+**E.** Ran the rule over the retained real captures (read-only, counts only), with what the pipeline actually did as
+ground truth (entries created / existing changed / answered).
+
+**R.**
+- 65 captures retained: 63 pure new entries, 2 "other", **0 commands, 0 questions**.
+- The rule would skip the router for 53 of 63 (84 %) with no error — but the dangerous side (a command taken for a
+  new entry) cannot be measured on data that holds no commands. Only 65 of 322 router runs are still in the
+  transcript; the rest was cleared.
+- **Decision: not built.** An 84 % speed-up resting on an unmeasurable risk is a guess, not a result. Kept as a
+  hypothesis with its numbers. What would settle it: log the router's decision per capture (feature + outcome), then
+  re-run the rule against a few weeks of real decisions.
+
 ## 2026-11-23 — E8: Make the repairs measurable
 
 **O first.** `briefing` (167 min in the log) no longer exists — removed in `29e46cf`, last run 2026-11-11. History,

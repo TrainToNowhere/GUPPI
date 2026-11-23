@@ -258,3 +258,14 @@ def test_the_log_says_per_model_whether_the_number_repair_worked(caplog):
     Pipeline(client).process("Angebot mit Rabatt 8 Prozent")
 
     assert "number repair succeeded (model " in caplog.text
+
+
+def test_the_router_decision_is_logged(caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="guppi.pipeline")
+    client = FakeLlmClient({"router": [_route()], "parse_items": [_items(ParsedItem(type="TASK", title="X"))]})
+
+    Pipeline(client).process("X erledigen")
+
+    assert "router decided new_items=True commands=False question=False (model " in caplog.text
