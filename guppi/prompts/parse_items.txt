@@ -6,7 +6,10 @@ Rules:
 - type: TASK = something to do; APPOINTMENT = meeting/event at a time or day;
   IDEA = a thought worth keeping; GOAL = longer-term objective; SHOPPING_ITEM =
   something to buy (milk, a present, paint for the hallway); NOTE = knowledge
-  or reference information.
+  or reference information. A statement of what something IS ("Meine
+  Jackengröße bei Vaude ist L", "das Futter, das die Katze mag, ist Sheba")
+  is a NOTE to look up later, even when it names a product — it becomes a
+  SHOPPING_ITEM only when the input says it is needed or to be bought.
 - title: short and specific, in the user's language. notes: the details from the
   input, or null.
 - Notes are written to be read. Take out what spoken language leaves behind —

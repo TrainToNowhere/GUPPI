@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E45: A size is not a shopping list
+
+**E.** Found in E44: "Meine Jackengröße bei Vaude ist L" → SHOPPING_ITEM "Jacke kaufen"; the fact (size L) was
+gone as a fact. One sentence in `parse_items.txt`: a statement of what something *is* is a NOTE, even when it names a
+product; a purchase needs the input to say it is needed or to be bought.
+
+**R.**
+- Corpus 1 (8 facts, 8 purchases incl. "Klopapier ist alle", "Spülmittel"): 14/16 → 16/16.
+- Two of its sentences now stand almost verbatim in the prompt, so a **held-out corpus** (8 + 8 new sentences) with
+  the old and the new prompt: 14/16 → 16/16. The old prompt filed "Der Staubsaugerbeutel für den Miele ist Typ GN"
+  as a purchase. All 16 purchases stayed purchases in both corpora.
+- `git stash` for the A/B was denied (state-changing); the script read the old prompt from `git show` instead.
+*Lesson: a rule whose examples come from the test set needs a second set it has never seen.*
+Gate: `make test` 1206 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E44: One form of address
 
 **E.** The app says "du" everywhere (i18n, FAQ); the model's answers said "Ihre Kundennummer" in ~5 of 20 (E43

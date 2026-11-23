@@ -48,6 +48,16 @@ def test_the_parse_prompt_keeps_material_instead_of_condensing_it():
     assert "Changing the content is forbidden" in text  # …and what has to survive
 
 
+def test_a_statement_about_a_product_is_a_note_not_a_purchase():
+    """Measured (E45): "Meine Jackengröße bei Vaude ist L" became the shopping
+    item "Jacke kaufen". With the rule, 16/16 on a held-out corpus (was 14/16),
+    every real purchase still a purchase."""
+    text = prompts.load("parse_items", with_language_rule=False)
+
+    assert "A statement of what something IS" in text
+    assert "only when the input says it is needed or to be bought" in text
+
+
 def test_the_parse_prompt_does_not_talk_about_lists_that_are_not_in_the_message():
     """The category and tag bullets once pointed at an "Existing …" list that
     the message no longer carries — a rule about something the model cannot
