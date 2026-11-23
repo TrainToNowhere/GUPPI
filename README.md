@@ -393,7 +393,9 @@ How the numbers come about:
   "Captured" means captured: what a subscription delivered (calendar, Jira, Confluence) arrived, it was not captured —
   the same rule as the overview's "Neu heute"; on a real database calendar mirrors alone were a fifth of the figure,
   mostly bulk imports. Such entries still count as closed, open and overdue; the heatmap
-  and the activity log from `ItemEvent`.
+  counts per day what was captured, closed or changed (not the summaries of automatic sync runs — on a real database
+  179 of 184 logged events were those, and the map showed when the sync ran); the activity log, which does show the
+  sync runs, comes from `ItemEvent`.
 - **OpenRouter credit.** The remaining credit is fetched from `GET /api/v1/credits` whenever the page opens (2 minute
   cache). Without a stored key, or with the cloud switched off, a state stands there instead of a number — no error, no
   empty page. The refresh icon forces a fresh request. The cloud switch is irrelevant here: it says whether inputs may

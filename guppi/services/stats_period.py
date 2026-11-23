@@ -220,8 +220,14 @@ def _entry_fate(rows: list[_Row], win: Window) -> dict:
     return {"buckets": buckets, "kept": kept}
 
 
-def _heatmap(events: list[ItemEvent], win: Window) -> list[dict]:
-    per_day = Counter(e.at.date() for e in events if _between(e.at, win.start, win.end))
+def _heatmap(rows: list[_Row], events: list[ItemEvent], win: Window) -> list[dict]:
+    """Activity per day: entries captured, entries closed, and changes to an
+    entry the log knows of. Not the summaries of automatic runs (item-less
+    events): on a real database 179 of 184 events were sync runs, and the map
+    showed when the sync ran, not when the user was at work."""
+    moments = [r.captured for r in rows] + [r.closed for r in rows]
+    moments += [e.at for e in events if e.item_id is not None]
+    per_day = Counter(m.date() for m in moments if _between(m, win.start, win.end))
     days = (win.end - win.start).days
     return [
         {"date": (win.start + timedelta(days=i)).date().isoformat(), "count": per_day[(win.start + timedelta(days=i)).date()]}
@@ -258,7 +264,7 @@ def entries(win: Window, now: datetime | None = None) -> dict:
         "buckets": _entry_buckets(rows, win, now),
         "types": _entry_types(rows, win, now),
         "fate": _entry_fate(rows, win),
-        "heatmap": _heatmap(events, win),
+        "heatmap": _heatmap(rows, events, win),
         "log": _event_log(events),
     }
 

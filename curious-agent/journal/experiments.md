@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E24: An activity map that shows activity
+
+**Measured** (real copy, counts only): of 184 logged events, 179 were automatic sync summaries (calendar 80, mail 69,
+Atlassian 30), 5 were changes to an entry. Local edits are not logged at all. The "Aktivität" heatmap — built from
+these events — showed when the sync ran.
+
+**E.** The heatmap now counts per day what was captured (by E23's rule), closed, or changed per the log (events with
+an entry). Item-less summaries stay in the activity log beneath, where showing the sync is the point. Tooltip:
+"n erfasst, erledigt oder geändert".
+
+**R.** Third honesty fix in a row on numbers I did not build (E22–E24). The pattern: the app is careful at its
+edges (the overview had the rule) but the statistics page read raw tables. Gate: `make test` 1134 passed /
+1 skipped, node 127 pass.
+
 ## 2026-11-23 — E23: Follow the rule that was already there
 
 **O.** Looking for more places where "created" is read as "captured", I found the app already had the answer:

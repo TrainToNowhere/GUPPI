@@ -399,3 +399,23 @@ def test_subscribed_tasks_count_as_closed_but_not_as_captured():
 
     assert kpis["created"] == 0
     assert kpis["closed"] == 1
+
+
+def test_the_heatmap_counts_what_was_captured_and_closed_not_syncs():
+    """Measured on a real database: 179 of 184 events were automatic sync runs;
+    the heatmap showed when the sync ran, not when the user was active."""
+    from guppi.services import activity
+
+    activity.record("sync_ics", "Kalender: 0 neu")
+    activity.record("sync_mail", "Mail: nichts")
+    items_service.create(ItemType.TASK, "erfasst")
+    done = items_service.create(ItemType.TASK, "erledigt")
+    items_service.set_done(done.id, True)
+    mirror = items_service.create(ItemType.APPOINTMENT, "Spiegel")
+    with session() as s:
+        s.get(Item, mirror.id).external_source = "ics"
+
+    heat = stats("7d")["entries"]["heatmap"]
+
+    assert heat[-1]["date"] == date.today().isoformat()
+    assert heat[-1]["count"] == 3  # two captured, one closed
