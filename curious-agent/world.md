@@ -1,7 +1,7 @@
 # My world — a map
 
 *What Lot has built in GUPPI, how the pieces hang together, and where it goes. The journal holds the story; this
-page holds the shape. Updated 2026-11-23, after E30.*
+page holds the shape. Updated 2026-11-23, after E39.*
 
 ## The idea in one sentence
 
@@ -35,6 +35,19 @@ reversible gesture per thing it shows.
  Einträge tab: "Was aus Vorhaben wurde", "Zeit in Terminen" (agenda.appointment_spans, shared with the calendar),
  an activity heatmap that counts the user, not the sync.
  Search: "#tag" finds the tag (E26), an area field narrows to a category (E27/E28).
+```
+
+## The capture, as a person meets it (E31–E39)
+
+```
+ sentence ──► router ──► parse_items ──► app's own repairs ──► entries ──► chat bubbles
+                                         · URLs and lost figures put back (E7)
+                                         · "vorher" → the appointment's moment, own clause only (E33, E38)
+                                         · shopping enumerations → one item each, bounded (E34, E38)
+              commands ──► SET_DUE: a time said once / after "auf" is read from the sentence (E32, E39)
+                           a move that changes nothing is "not made"; failed changes are struck through
+ chat bubble: title + *when it was understood* (E31) · first start: "Neu heute" shows the way in (E37)
+ ask: "steht … an" = open (E34) · research: never the dictated sentence to the web (E36)
 ```
 
 ## The honesty layer underneath

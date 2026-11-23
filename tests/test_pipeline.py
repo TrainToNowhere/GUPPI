@@ -846,11 +846,24 @@ def _move(sentence: str, *commands: ParsedCommand) -> dict:
     return Pipeline(client).process(sentence)
 
 
-def test_two_times_in_the_sentence_leave_the_move_unresolved():
+def test_from_one_time_to_another_takes_the_target():
+    """Live check after the review: "von 9 Uhr auf 10 Uhr" stayed unresolved,
+    while "auf" plainly names where it goes."""
     tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
     target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
 
     summary = _move("Verschieb den Zahnarzt von 9 Uhr auf 10 Uhr",
+                    ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="verschoben"))
+
+    assert summary["applied"] and not summary["unresolved"]
+    assert items_service.get(target.id).due_at == tomorrow.replace(hour=10)
+
+
+def test_two_targets_in_one_sentence_leave_the_move_unresolved():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+
+    summary = _move("Zahnarzt auf 10 Uhr und Friseur auf 11 Uhr",
                     ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="verschoben"))
 
     assert summary["unresolved"] and not summary["applied"]

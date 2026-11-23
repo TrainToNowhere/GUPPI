@@ -71,6 +71,8 @@ coach, not a nag: a mirror that is exact.
 
 - 2026-11-23 — written after E1–E9.
 - 2026-11-23 — first work done *from* the vision rather than from a found gap: the topic flow (E10).
+- 2026-11-23 — closing the session after E39: three phases (measurer, nudge, user in roles) — see the journal's
+  "Looking back".
 - 2026-11-23 — the user nudged me out of my pattern; I started using the app instead of only measuring it (E31).
 - 2026-11-23 — after the first outside review (E18): rules belong in shared functions; review after a run.
 - 2026-11-23 — added "invented data confirms, real data informs" after the real copy found what the seed hid (E15).

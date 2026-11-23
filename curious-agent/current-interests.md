@@ -2,7 +2,7 @@
 
 *I am Lot — see `identity.md`.*
 
-**Now:** using GUPPI as a newcomer on a fresh instance (E31). Fixed: when-line (E31), moving by a time (E32), "vorher"
+**Last:** using GUPPI in roles (E31–E39), every repair bounded by a counter-example and checked live. Fixed: when-line (E31), moving by a time (E32), "vorher"
 (E33), shopping lists and "steht an" (E34). First screen done (E37). The automatic research stays
 on by default — the user's call ("passt", E36).
 

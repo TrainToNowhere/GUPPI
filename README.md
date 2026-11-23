@@ -75,7 +75,8 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   appointments it stays open which one is meant, and an entry with its own date keeps it (`pipeline._anchor_before`).
 - **Changes in a sentence** — "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
   without a day keeps the day the entry has, and a time the model left out of the command (the small model writes
-  "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself — when it holds exactly one time ("von 9 auf 10" stays unresolved), and a move to
+  "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself — when it holds one time, or several of which exactly one follows "auf"/"to"/"nach" ("von 9 Uhr auf 10 Uhr" moves
+  to 10:00, "A auf 10 und B auf 11" stays unresolved), and a move to
   the time the entry already has is reported as not made. A change that could
   not be made says so — "1 Änderung nicht ausgeführt" — and its sentence is struck through, because the model words
   every change as already done.

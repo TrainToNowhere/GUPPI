@@ -593,6 +593,20 @@ def _split_shopping(parsed: ParsedItems) -> None:
     parsed.items = result
 
 
+_TO_WORD = re.compile(r"\b(?:auf|to|nach)\s+$", re.IGNORECASE)
+
+
+def _target_time(text: str) -> str | None:
+    """The one time a move is about: the only time in the sentence, or — when
+    there are several ("von 9 Uhr auf 10 Uhr") — the only one after "auf",
+    "to" or "nach". Anything else ("A auf 10 und B auf 11") is not one target
+    and gives None (review 2026-11-23, live check)."""
+    matches = list(_TIME.finditer(text or ""))
+    if len(matches) > 1:
+        matches = [m for m in matches if _TO_WORD.search(text[max(0, m.start() - 8):m.start()])]
+    return _time_from_text(matches[0].group(0)) if len(matches) == 1 else None
+
+
 def _time_from_text(text: str) -> str | None:
     match = _TIME.search(text or "")
     if not match:
@@ -1494,13 +1508,11 @@ class Pipeline:
         elif command.action == "SET_DUE":
             due_date = command.due_date
             due_time = command.due_time
-            if not due_date and not due_time and len(_TIME.findall(raw_text or "")) == 1:
+            if not due_date and not due_time:
                 # The small model drops the time it writes into its own reason
                 # ("auf 10:00 verschoben", due_time null — replayed with
-                # qwen3.5:4b). The sentence holds it; read it from there — but
-                # only when it holds exactly one ("von 9 auf 10", "A auf 10 und
-                # B auf 11" stay unresolved; review 2026-11-23).
-                due_time = _time_from_text(raw_text)
+                # qwen3.5:4b). The sentence holds it; read it from there.
+                due_time = _target_time(raw_text)
             if not due_date and due_time and target.due_at is not None:
                 # "Verschieb den Zahnarzt auf 10 Uhr" names a time, not a day:
                 # the entry moves on the day it already has (found by using

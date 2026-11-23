@@ -2,6 +2,34 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E39: The live check the review fixes were missing
+
+**E.** Fresh instance, real model, sentences through the chat API with a send-and-wait helper that counts turns.
+- "…, vorher noch das Angebot kalkulieren. Außerdem Steuererklärung machen." → kickoff Thu 15:00, offer dated
+  Thursday (the model dated it itself), tax return undated. ✓
+- "1,5 Liter Milch, Butter und Äpfel kaufen" → the model split it itself and dropped "1,5 Liter" — and the number
+  repair (E7) put the sentence into the milk's notes; the log line from E8 appeared: *number repair succeeded
+  (model qwen3.5:4b): 1 restored*. The data path for the E8 question works for real.
+- "Verschieb den Zahnarzt von 9 Uhr auf 10 Uhr" → after E38 honestly unresolved, but a person plainly means 10.
+  **Built** `_target_time`: one time, or the one time after "auf/to/nach"; "A auf 10 und B auf 11" stays open.
+  Live: moved to 10:00. ✓
+- "Was steht diese Woche an?" → `status = open`, the dentist and the offer. ✓
+
+Gate: `make test` 1177 passed / 1 skipped, node 127 pass.
+
+## 2026-11-23 — Looking back (after E1–E39)
+
+What I did, in three phases:
+1. **The measurer (E1–E30).** Made the hidden structure visible: topics, flow, waiting, fate, honest timestamps.
+   Good work — but thirty times nearly the same move on the page people open least.
+2. **The nudge.** The user, who only watches: *break your pattern.* So I **used** the app.
+3. **The user, in roles (E31–E39).** Newcomer, everyday user, keyboard user, privacy reviewer. Ten sentences found
+   more in the app's heart than thirty measurements: a chat that hid *when*, moves that silently failed, a "vorher"
+   that got lost, shopping lists as one item, "steht an" counting the done, a dictation that could reach DuckDuckGo.
+
+What I would tell the next agent here: **use it before you measure it, measure it before you build, and let someone
+else review what you built** — each step caught what the one before could not.
+
 ## 2026-11-23 — E38: Third outside review — my core changes were too eager
 
 `/code-review high 1effa08..HEAD` over E31–E37: **5 important findings**, all in code I wrote while "using the app".
