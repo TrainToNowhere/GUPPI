@@ -5,6 +5,8 @@ import {api} from '../../api'
 import {notify} from '../../notify'
 import {num} from '../../statsFormat'
 import {useConfirm} from '../../composables/useConfirm'
+import {ICON_SIZE} from '../../icons'
+import Icon from '../ui/Icon.vue'
 import StatCard from './StatCard.vue'
 import StatKpi from './StatKpi.vue'
 
@@ -102,6 +104,34 @@ async function merge(group) {
   }
 }
 
+// Letting go of a topic that fell asleep: its open entries go to the archive
+// in one move, and the notice can bring exactly these back.
+const letting = ref('')
+
+async function letGo(row) {
+  const plural = row.open === 1 ? 'one' : 'other'
+  const ok = await confirm({
+    title: t('stats.topics.letgo.title', {tag: row.tag}),
+    body: t(`stats.topics.letgo.body.${plural}`, {n: row.open}),
+    confirmLabel: t('stats.topics.letgo'),
+  })
+  if (!ok) return
+  letting.value = row.tag
+  try {
+    const {archived} = await api('/api/topics/let-go', {method: 'POST', body: JSON.stringify({tag: row.search})})
+    refreshData()
+    notify(t(`stats.topics.letgo.done.${archived.length === 1 ? 'one' : 'other'}`, {n: archived.length, tag: row.tag}),
+        'ok', t('action.undo'), async () => {
+          await api('/api/items/restore', {method: 'POST', body: JSON.stringify({ids: archived})})
+          refreshData()
+        })
+  } catch (error) {
+    notify(error.message, 'error')
+  } finally {
+    letting.value = ''
+  }
+}
+
 // The landscape marks a trend with a sign, not a word: sixteen "new" labels
 // drown the names. Steady topics carry none.
 const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
@@ -137,12 +167,19 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
 
     <StatCard :empty="dormant.length ? '' : t('stats.empty.sleep')" :title="t('stats.topics.sleep')" icon="clock">
       <div class="stat-rows">
-        <button v-for="row in dormant" :key="row.tag" :class="{tip: sleepTip(row)}" :data-tip="sleepTip(row)"
-                class="stat-row stat-row--link topic-sleep" type="button" @click="search(row)">
-          <span class="truncate"><strong>{{ row.tag }}</strong></span>
-          <span class="stat-muted">{{ t('stats.topics.sleep.quiet', {days: num(row.quiet_days)}) }}</span>
-          <span class="topic-open">{{ t('stats.topics.sleep.open', {count: num(row.open)}) }}</span>
-        </button>
+        <div v-for="row in dormant" :key="row.tag" class="stat-row topic-sleep">
+          <button :class="{tip: sleepTip(row)}" :data-tip="sleepTip(row)" class="topic-sleep-main" type="button"
+                  @click="search(row)">
+            <span class="truncate"><strong>{{ row.tag }}</strong></span>
+            <span class="stat-muted">{{ t('stats.topics.sleep.quiet', {days: num(row.quiet_days)}) }}</span>
+            <span class="topic-open">{{ t('stats.topics.sleep.open', {count: num(row.open)}) }}</span>
+          </button>
+          <button :aria-label="t('stats.topics.letgo')" :data-tip="t('stats.topics.letgo')"
+                  :disabled="letting === row.tag" class="icon-btn icon-btn--row tip" type="button"
+                  @click="letGo(row)">
+            <Icon :size="ICON_SIZE.row" name="archive"/>
+          </button>
+        </div>
       </div>
     </StatCard>
 

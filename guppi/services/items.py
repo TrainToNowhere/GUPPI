@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from sqlalchemy import or_, select
+from sqlalchemy import update as sql_update
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
@@ -279,6 +280,26 @@ def archive(item_id: int) -> Item | None:
     if archived is not None:
         planner.sync_done(item_id)  # a plan whose last open step left is done
     return archived
+
+
+def set_archived_quietly(item_id: int, archived: bool) -> bool:
+    """Archive or restore an entry without counting it as an edit.
+
+    Putting a whole topic away and its undo are bookkeeping: `updated_at` keeps
+    the moment the entry was last really changed, so the statistics do not
+    see activity that never happened. The value is written as itself in the
+    UPDATE, which is what stops `onupdate` from replacing it.
+    """
+    with session() as s:
+        result = s.execute(
+            sql_update(Item)
+            .where(Item.id == item_id)
+            .values(archived_at=datetime.now() if archived else None, updated_at=Item.updated_at)
+        )
+    if not result.rowcount:
+        return False
+    planner.sync_done(item_id)
+    return True
 
 
 def delete_permanently(item_id: int) -> None:

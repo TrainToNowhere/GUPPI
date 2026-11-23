@@ -30,6 +30,7 @@ from sqlalchemy import select
 
 from guppi.db.engine import session
 from guppi.db.models import Item
+from guppi.services import items as items_service
 from guppi.services import recurrence, tag_variants, taxonomy
 from guppi.services.stats_period import CLOSABLE, Window
 
@@ -198,3 +199,32 @@ def topics(win: Window, now: datetime | None = None) -> dict:
         # Spellings of one tag, offered for merging (services/tag_variants.py).
         "variants": tag_variants.groups(),
     }
+
+
+def let_go(tag: str) -> list[int]:
+    """Archive the open entries of a topic; returns their ids for an undo.
+
+    The answer to a topic that fell asleep, as a group: what is still open
+    under it goes to the archive in one move — not deleted, a restore brings
+    every entry back. Open means what the statistics count as open (a
+    closable type, not done, not a plan); notes and appointments stay.
+    """
+    key = taxonomy.slug(tag)
+    if not key:
+        return []
+    with session() as s:
+        ids = [
+            item.id
+            for item in s.scalars(
+                select(Item).where(
+                    Item.archived_at.is_(None),
+                    Item.plan_kind.is_(None),
+                    Item.done.is_(False),
+                    Item.type.in_(CLOSABLE),
+                )
+            ).all()
+            if key in _keys(item.tags)
+        ]
+    # Putting away is not activity on the topic: the moment each entry was
+    # last touched stays, so an undo leaves it exactly as asleep as it was.
+    return [item_id for item_id in ids if items_service.set_archived_quietly(item_id, True)]

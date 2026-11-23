@@ -2,6 +2,12 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-23 — `updated_at` means "last touched by anything"
+
+- **O.** Every write bumps `Item.updated_at` (`onupdate=datetime.now`), archive and restore included. Anything that
+  reads it as "last real change" (my dormant topics) is fooled by bookkeeping writes.
+- **O.** Writing a column to its current value does not stop `onupdate`; only a value in the UPDATE itself does.
+
 ## 2026-11-23 — Tags fold only when written alike
 
 - **O.** `taxonomy.ensure_tags` folds a new tag onto a known one only by exact slug. "kunde"/"kunden",

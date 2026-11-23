@@ -341,7 +341,10 @@ so the tags are the map of what you are busy with; this tab draws it. Three key 
 that fell asleep), the **Themenlandschaft** — one chip per topic something happened to in the period, its size the
 number of entries captured and closed, • new, ↑ rising, ↓ falling against the previous period; pointing at a chip
 lights up the topics it is used together with and dims the rest —, **Eingeschlafen** (topics that still have open
-entries but nothing was added, closed or changed for 21 days, the open count in red) and **Entwicklung** (the topics
+entries but nothing was added, closed or changed for 21 days, the open count in red; the archive button next to one
+**lets go** of it after one question: its open tasks, ideas, goals and shopping items go to the archive
+(`POST /api/topics/let-go`), the notice bottom left can undo it (`POST /api/items/restore` with the ids). Neither
+counts as an edit — `updated_at` stays, so an undone topic is exactly as asleep as before) and **Entwicklung** (the topics
 that moved most, previous period against this one). A click on any topic opens the search with its tag. Spellings fold
 like the taxonomy writes tags, the placeholder tag is no topic, plans and archived entries stay out, and tags that are
 only ever used together ("website" and "relaunch" on the same entries) are one topic under both names.

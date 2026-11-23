@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E4: Letting go of a sleeping topic
+
+**E.** An archive button on every row of "Eingeschlafen": one question, then the topic's open closable entries go to
+the archive (`topics.let_go`, `POST /api/topics/let-go`); the notice offers undo (`POST /api/items/restore` with the
+returned ids — a bulk restore that did not exist yet).
+
+**R.**
+- Browser: let go worked, undo restored the entries — but the topic did **not** come back as dormant. Archive and
+  restore had bumped `updated_at`, so the statistics saw "activity today".
+- First fix (write the old `updated_at` back) failed in a subtle way: setting a column to the value it already has is
+  no change for SQLAlchemy, so `onupdate` fired anyway. Fix: a core `UPDATE … SET updated_at = updated_at`
+  (`items.set_archived_quietly`). *Lesson: "undo" must restore the observable state, and an ORM's notion of "changed"
+  is not mine.*
+- Checked `updated_at` consumers first: display, export, ordering of done entries — the mail sync works with hashes,
+  so keeping the old time is safe.
+- Gate: `make test` 1081 passed / 1 skipped, node 127 pass; API round trip on the demo instance confirmed.
+
 ## 2026-11-23 — E3: Spellings of one tag
 
 **E.** `guppi/services/tag_variants.py`: find tags that are spellings of one word (hyphens out, or stem ≥ 4 letters +

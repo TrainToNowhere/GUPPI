@@ -182,3 +182,64 @@ def test_a_single_tag_searches_for_itself():
     entry("a", ["kunde"], 1)
 
     assert payload()["active"][0]["search"] == "kunde"
+
+
+def test_letting_go_archives_the_open_entries_of_a_topic():
+    a = entry("a", ["website"], 60)
+    b = entry("b", ["website", "seo"], 50)
+    done = entry("c", ["website"], 70)
+    close(done, 65)
+    other = entry("d", ["seo"], 1)
+    note = entry("n", ["website"], 60, ItemType.NOTE)
+
+    archived = topics.let_go("website")
+
+    assert sorted(archived) == sorted([a.id, b.id])
+    with session() as s:
+        assert s.get(Item, a.id).archived_at is not None
+        assert s.get(Item, done.id).archived_at is None
+        assert s.get(Item, other.id).archived_at is None
+        assert s.get(Item, note.id).archived_at is None
+
+
+def test_letting_go_folds_spellings_like_the_topics_do():
+    a = entry("a", ["Website"], 60)
+
+    assert topics.let_go("website") == [a.id]
+
+
+def test_an_unknown_or_empty_topic_lets_go_of_nothing():
+    entry("a", ["website"], 60)
+
+    assert topics.let_go("garten") == []
+    assert topics.let_go("") == []
+
+
+def test_the_api_lets_go_and_restores():
+    a = entry("a", ["website"], 60)
+    client = TestClient(create_app())
+
+    response = client.post("/api/topics/let-go", json={"tag": "website"})
+    assert response.status_code == 200
+    assert response.json() == {"archived": [a.id]}
+
+    restored = client.post("/api/items/restore", json={"ids": [a.id]})
+    assert restored.status_code == 200
+    assert restored.json() == {"restored": [a.id]}
+    with session() as s:
+        assert s.get(Item, a.id).archived_at is None
+
+
+def test_letting_go_and_undoing_leaves_the_topic_asleep():
+    """Archive and restore are no activity on the topic: after the undo it is
+    exactly as dormant as before."""
+    a = entry("a", ["website"], 60)
+    client = TestClient(create_app())
+    before = payload()["dormant"]
+
+    archived = client.post("/api/topics/let-go", json={"tag": "website"}).json()["archived"]
+    client.post("/api/items/restore", json={"ids": archived})
+
+    assert payload()["dormant"] == before
+    with session() as s:
+        assert s.get(Item, a.id).updated_at == NOW - timedelta(days=60)

@@ -81,6 +81,14 @@ class ItemIn(BaseModel):
     recurrence: str | None = None
 
 
+class TopicIn(BaseModel):
+    tag: str
+
+
+class IdsIn(BaseModel):
+    ids: list[int]
+
+
 class TagMerge(BaseModel):
     target: str
     variants: list[str]
@@ -778,6 +786,13 @@ def create_app(
             raise HTTPException(404, str(error)) from error
         return {"ok": True}
 
+    @app.post("/api/items/restore")
+    def restore_items(payload: IdsIn):
+        """Restore several archived entries at once (the undo of a bulk
+        archive); unknown ids are skipped and `updated_at` stays."""
+        # An undo is no edit: the entries keep the moment they last changed.
+        return {"restored": [i for i in payload.ids if items_service.set_archived_quietly(i, False)]}
+
     @app.post("/api/items/{item_id}/restore")
     def restore_item(item_id: int):
         item = items_service.update(item_id, archived_at=None)
@@ -1331,6 +1346,12 @@ def create_app(
             "topics": topics_service.topics(win),
             "credits": credits_payload,
         }
+
+    @app.post("/api/topics/let-go")
+    def let_go_of_topic(payload: TopicIn):
+        """Archive the open entries of a topic (services/topics.py); the ids
+        come back so the undo can restore exactly these."""
+        return {"archived": topics_service.let_go(payload.tag)}
 
     @app.post("/api/tags/merge")
     def merge_tags(payload: TagMerge):

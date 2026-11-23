@@ -709,7 +709,27 @@
 }
 
 .topic-sleep {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--sp-1);
+}
+
+.topic-sleep-main {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--sp-2);
+    align-items: center;
+    min-width: 0;
+    padding: var(--sp-1) 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.topic-sleep-main:hover strong {
+    text-decoration: underline;
 }
 
 .topic-open {
