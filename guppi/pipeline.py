@@ -542,6 +542,32 @@ def _anchor_before(parsed: ParsedItems, raw_text: str) -> None:
             item.due_date, item.due_time = anchor.due_date, anchor.due_time
 
 
+# "Milch, Eier und Brot kaufen" is three things to tick off, not one; the small
+# model returns one item with the whole sentence (found by using the app).
+_BUY_VERB = re.compile(r"\s+(?:kaufen|besorgen|holen|mitbringen|einkaufen|buy|get|pick\s+up)\s*$", re.IGNORECASE)
+_LIST_SEPARATOR = re.compile(r"\s*(?:,|;|\s+und\s+|\s+and\s+|\s*&\s*)\s*", re.IGNORECASE)
+_BINDS_ALL = re.compile(r"\b(?:für|fuer|for|zum|zur)\b", re.IGNORECASE)
+MAX_SHOPPING_PART_WORDS = 3
+
+
+def _split_shopping(parsed: ParsedItems) -> None:
+    """One shopping item per thing in an enumeration. Conservative on purpose:
+    every part short (three words at most), and no "für"/"for", which binds
+    the parts into one thing ("Geschenk für Anna und Tom")."""
+    result: list[ParsedItem] = []
+    for item in parsed.items:
+        parts: list[str] = []
+        if item.type == "SHOPPING_ITEM" and not _BINDS_ALL.search(item.title):
+            body = _BUY_VERB.sub("", item.title.strip())
+            parts = [part.strip(" .") for part in _LIST_SEPARATOR.split(body) if part.strip(" .")]
+        if len(parts) >= 2 and all(len(part.split()) <= MAX_SHOPPING_PART_WORDS for part in parts):
+            for part in parts:
+                result.append(item.model_copy(update={"title": part[0].upper() + part[1:]}))
+        else:
+            result.append(item)
+    parsed.items = result
+
+
 def _time_from_text(text: str) -> str | None:
     match = _TIME.search(text or "")
     if not match:
@@ -1248,6 +1274,7 @@ class Pipeline:
                 item.due_time = None
         _ensure_recurrence(parsed, raw_text, now)
         _anchor_before(parsed, raw_text)
+        _split_shopping(parsed)
         return parsed
 
     @staticmethod

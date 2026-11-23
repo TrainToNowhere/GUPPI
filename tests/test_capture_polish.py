@@ -397,3 +397,51 @@ def test_a_task_with_its_own_date_keeps_it():
     Pipeline(client).process("Kickoff Donnerstag 15 Uhr, vorher bis Mittwoch das Angebot", now=NOW)
 
     assert items_service.list_active(ItemType.TASK)[0].due_at.date().isoformat() == "2026-11-25"
+
+
+# --- a list of things to buy is a list (found by using the app, 2026-11-23) --
+
+
+def _shop(title: str, **fields) -> list[str]:
+    client = FakeLlmClient(
+        {"router": [_route()], "parse_items": [_items(ParsedItem(type="SHOPPING_ITEM", title=title, **fields))]}
+    )
+    Pipeline(client).process(title, now=NOW)
+    return sorted(item.title for item in items_service.list_active(ItemType.SHOPPING_ITEM))
+
+
+def test_an_enumeration_becomes_one_item_each():
+    assert _shop("Milch, Eier und Brot kaufen") == ["Brot", "Eier", "Milch"]
+
+
+@pytest.mark.parametrize("title", ["Milch und Eier besorgen", "Milch & Eier", "milk and eggs"])
+def test_other_enumerations_are_split_too(title):
+    assert len(_shop(title)) == 2
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Geschenk für Anna und Tom",  # one present for two people
+        "Farbe für den Flur kaufen",  # one thing
+        "Rotwein und Käse für den Abend mit Freunden",  # "für" binds both
+        "Brot kaufen",  # nothing to split
+    ],
+)
+def test_what_is_one_thing_stays_one_thing(title):
+    assert len(_shop(title)) == 1
+
+
+def test_split_items_keep_list_and_tags():
+    client = FakeLlmClient(
+        {"router": [_route()], "parse_items": [_items(
+            ParsedItem(type="SHOPPING_ITEM", title="Milch und Eier kaufen", tags=["frühstück"])
+        )]}
+    )
+
+    summary = Pipeline(client).process("Milch und Eier kaufen", now=NOW)
+
+    rows = items_service.list_active(ItemType.SHOPPING_ITEM)
+    assert len(summary["created"]) == 2
+    assert all("frühstück" in item.tags for item in rows)
+    assert len({item.category for item in rows}) == 1

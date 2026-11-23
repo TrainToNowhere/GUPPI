@@ -300,3 +300,23 @@ def test_a_category_is_matched_exactly_and_not_as_a_pattern():
     assert [i.title for i in entry_query.run("where category = arbeit")] == ["A"]
     assert [i.title for i in entry_query.run("where category = Wiki_1")] == ["C"]
     assert [i.title for i in entry_query.run("where category = %")] == []
+
+
+# Found by using the app (2026-11-23): "Was steht diese Woche an?" listed a task
+# ticked off a minute earlier — "anstehen" means what is still open.
+@pytest.mark.parametrize(
+    "text",
+    ["Was steht diese Woche an?", "Was steht morgen an", "Welche Termine stehen an?", "anstehende Aufgaben",
+     "what is coming up this week"],
+)
+def test_what_is_coming_up_is_what_is_open(text):
+    from guppi.services.query import status_from_text
+
+    assert status_from_text(text) == "open"
+
+
+def test_a_closed_question_is_not_taken_for_an_open_one():
+    from guppi.services.query import status_from_text
+
+    assert status_from_text("Was habe ich diese Woche erledigt?") == "done"
+    assert status_from_text("Was ist am Donnerstag?") is None

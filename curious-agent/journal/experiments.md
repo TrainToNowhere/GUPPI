@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E34: A day of real sentences
+
+**Used** (fresh instance, local model, each send verified by turn count):
+- "Milch, Eier und Brot kaufen" → *one* shopping item with the sentence as title. Built `_split_shopping`: an
+  enumeration becomes one item each; conservative (≤ 3 words per part, no "für"/"for": "Geschenk für Anna und Tom"
+  stays one). Live: "Kaffee, Butter und Äpfel kaufen" → three items.
+- "Angebot kalkulieren ist erledigt" → done, undoable. Works — no change.
+- Ask: "Was steht diese Woche an?" → listed the task ticked off a minute before. "anstehen" was no status word; now
+  "steht … an / anstehend / coming up" mean open. Live: only the open kickoff is named. (The request then showed
+  `type = APPOINTMENT` — checked, by design: `resolve` names the type when all hits share it.)
+
+**R.** Four sentences, two real fixes, one confirmation that something works, one false alarm checked before it
+became a "fix". Gate: `make test` 1167 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E33: "Vorher" means before
 
 **From using the app (E31):** "Kickoff … am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren" gave the task

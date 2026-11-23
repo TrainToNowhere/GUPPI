@@ -38,7 +38,7 @@ next to them.
   markdown is rendered. Every capture can be undone.
 - **Ask** — questions answered from your own entries, **including their notes**: a wiki page *is* its text, so a
   question about a decision, a number or a name is answered from there and not from the heading. Read-only: asking can
-  never create or change anything. A period in a question means one of two dates, and both work: when an entry is due (
+  never create or change anything. "Was steht diese Woche an?" asks for what is still open — a task ticked off a minute ago is not "anstehend". A period in a question means one of two dates, and both work: when an entry is due (
   "what is on next week") or when it was added ("what did I capture today") — a freshly captured entry usually has no
   due date at all. Categories and tags are filters, not search words: "was ist in der Kategorie Arbeit offen?" and
   "was habe ich mit #kunde?" cross the period with the category or tag instead of mixing everything together.
@@ -59,6 +59,9 @@ next to them.
   counts ("Was beschäftigt mich?", "Welche Themen
   habe ich?", "What am I working on?"); "Themen für das Meeting sammeln" stays a task. The full picture is the
   **Themen** tab of the statistics.
+- **A shopping list is a list** — "Kaffee, Butter und Äpfel kaufen" becomes three shopping items, one to tick off
+  each (the small model returns one item with the whole sentence). Conservative on purpose: every part has three
+  words at most, and a "für"/"for" binds the parts into one thing ("Geschenk für Anna und Tom" stays one item).
 - **"Vorher" means before** — "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren":
   when a sentence says "vorher", "davor", "zuvor", "bis dahin" (or "before that") and holds exactly one dated
   appointment, its undated tasks, ideas, goals and purchases get the appointment's moment as their due date. With two
