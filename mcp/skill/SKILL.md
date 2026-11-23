@@ -18,11 +18,13 @@ nicht möglich** – nur archivieren (`guppi_archive`, rückgängig mit `guppi_r
 | Eintrag vollständig lesen | `guppi_get(item_id)`                                  |
 | Heute                     | `guppi_today`                                         |
 | Woran arbeite ich gerade? | `guppi_focus`                                         |
+| Alles einer Kategorie     | `guppi_category(category, filter)`                    |
+| Was wartet auf X?         | `guppi_recall(text)` – Erinnerungen mit Anlass        |
 | Termine im Zeitraum       | `guppi_appointments(start, end)`                      |
 | Kategorien                | `guppi_categories`, `guppi_add_category`              |
 | Anlegen / ändern          | `guppi_create`, `guppi_update`                        |
 | Erledigen / archivieren   | `guppi_set_done`, `guppi_archive`, `guppi_restore`    |
-| Freitext an GUPPI         | `guppi_capture`                                       |
+| Freitext an GUPPI         | `guppi_capture(text, wait=false)`                     |
 
 ## Regeln
 
@@ -39,4 +41,4 @@ nicht möglich** – nur archivieren (`guppi_archive`, rückgängig mit `guppi_r
    alten Inhalt – vorher `guppi_get` lesen und zusammenführen.
 6. **IDs:** Einträge werden als `#123` angezeigt; Tools erwarten nur die Zahl.
 7. `guppi_create` für klar umrissene Einträge; `guppi_capture` nur, wenn der Nutzer Freitext „an GUPPI geben“ will – das
-   Ergebnis erscheint dann asynchron im Chat der App.
+   Ergebnis erscheint dann asynchron im Chat der App; mit `wait=true` nennt das Tool es selbst (bis 3 Minuten).

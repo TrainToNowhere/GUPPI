@@ -30,13 +30,16 @@ TAG_PREFIX = "wenn-"
 
 _CUE = re.compile(
     r"^\s*(?:wenn|sobald|falls)\s+ich\s+(?P<condition>.+?)\s+"
-    r"(?:sehe|treffe|spreche|anrufe|besuche|bin|gehe|fahre|telefoniere|schreibe|erreiche)\b",
+    r"(?:sehe|treffe|spreche|anrufe|besuche|bin|gehe|fahre|telefoniere|schreibe|erreiche"
+    # Work on a thing is a cue as well: "wenn ich parse_items.txt anfasse" (E46).
+    r"|anfasse|öffne|bearbeite|ändere|arbeite)(?![\wäöüß])",
     re.IGNORECASE,
 )
 # Words of a condition that never are the cue itself.
 _NOISE = frozenset(
     """das der die dem den des ein eine einem einen einer im in am an auf bei beim mit zum zur nach
-    nächste nächsten mal wieder herrn herr frau hr fr doktor dr noch mal kurz""".split()
+    nächste nächsten mal wieder herrn herr frau hr fr doktor dr noch mal kurz
+    fertig zurück fit wach müde krank gesund soweit bereit frei dran""".split()
 )
 
 

@@ -73,6 +73,20 @@ def build_server(client: GuppiClient) -> FastMCP:
 
     @mcp.tool()
     @_friendly
+    def guppi_category(category: str, filter: str = "open") -> str:
+        """Alle Einträge einer Kategorie, alle Typen in einer Antwort, mit Notizanfang.
+        filter: open, today, done, all."""
+        return items.category(client, category, filter)
+
+    @mcp.tool()
+    @_friendly
+    def guppi_recall(text: str = "") -> str:
+        """Was wartet auf diesen Anlass? Offene Erinnerungen („Wenn ich X sehe/anfasse, …“), deren Anlass der
+        Text nennt – z. B. ein Name, ein Ort oder eine Datei, bevor man sie bearbeitet. Ohne Text: alle."""
+        return items.recall(client, text)
+
+    @mcp.tool()
+    @_friendly
     def guppi_categories() -> str:
         """Die Kategorienliste für Aufgaben, Ideen, Ziele und Wiki-Einträge."""
         return items.categories(client)
@@ -143,11 +157,12 @@ def build_server(client: GuppiClient) -> FastMCP:
     @mcp.tool(
         description=WRITE
         + "Freitext an GUPPIs Erfassung übergeben, wie eine Chat-Eingabe in der App. GUPPIs lokales Modell "
-        "zerlegt ihn im Hintergrund in Einträge. Für genau definierte Einträge besser guppi_create."
+        "zerlegt ihn im Hintergrund in Einträge. Für genau definierte Einträge besser guppi_create. "
+        "wait=true wartet (bis 3 Minuten) und nennt, was angelegt wurde."
     )
     @_friendly
-    def guppi_capture(text: str) -> str:
-        return items.capture(client, text)
+    def guppi_capture(text: str, wait: bool = False) -> str:
+        return items.capture(client, text, wait)
 
     return mcp
 

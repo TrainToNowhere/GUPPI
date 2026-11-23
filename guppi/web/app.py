@@ -1365,6 +1365,20 @@ def create_app(
         for the MCP server: markdown, counted from the tags, no model."""
         return {"answer": focus_service.summary()["answer"]}
 
+    @app.get("/api/cues")
+    def waiting_cues(text: str = ""):
+        """Open entries that wait for a cue (services/cues.py): the ones a
+        text names, or all of them without a text. For the MCP server — a
+        reminder must also speak up to someone who works outside the chat."""
+        if text:
+            return {"cues": cues_service.triggered_by(text)}
+        return {
+            "cues": [
+                {"id": item.id, "title": item.title, "cue": " ".join(tokens)}
+                for item, tokens in cues_service.open_cues()
+            ]
+        }
+
     @app.post("/api/topics/let-go")
     def let_go_of_topic(payload: TopicIn):
         """Archive the open entries of a topic (services/topics.py); the ids

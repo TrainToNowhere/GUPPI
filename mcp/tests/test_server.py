@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+import httpx
 import respx
 
 from guppi_mcp.client import GuppiClient
@@ -10,7 +11,7 @@ from guppi_mcp.server import WRITE, build_server
 
 BASE = "http://127.0.0.1:8765"
 READ = {"guppi_search", "guppi_list", "guppi_get", "guppi_today", "guppi_appointments", "guppi_categories",
-        "guppi_focus"}
+        "guppi_focus", "guppi_category", "guppi_recall"}
 EDIT = {"guppi_create", "guppi_update", "guppi_set_done", "guppi_archive", "guppi_restore", "guppi_add_category",
         "guppi_capture"}
 
@@ -205,3 +206,75 @@ def test_focus_returns_the_answer_of_the_app(server):
 def test_focus_on_an_old_backend_says_so(server):
     respx.get(f"{BASE}/api/focus").respond(404, json={"detail": "Not Found"})
     assert _call(server, "guppi_focus").startswith("Fehler:")
+
+
+# ---- for an assistant that keeps its own memory in GUPPI (E46) ----
+
+def _items_route(type_, items):
+    return respx.get(f"{BASE}/api/items", params={"type": type_}).respond(200, json={"items": items, "counts": {}})
+
+
+@respx.mock
+def test_category_lists_every_type_in_one_call(server):
+    for kind in ("TASK", "IDEA", "GOAL", "APPOINTMENT", "SHOPPING_ITEM", "NOTE"):
+        _items_route(kind, [])
+    _items_route("TASK", [ITEM | {"id": 1, "category": "Lot", "title": "Messen"},
+                          ITEM | {"id": 2, "category": "Arbeit", "title": "Fremd"}])
+    _items_route("IDEA", [ITEM | {"id": 3, "type": "IDEA", "category": "lot", "title": "Idee", "due_at": None}])
+
+    out = _call(server, "guppi_category", category="Lot")
+
+    assert "#1 [TASK] Messen" in out and "#3 [IDEA] Idee" in out
+    assert "Fremd" not in out
+
+
+@respx.mock
+def test_category_without_entries_says_so(server):
+    for kind in ("TASK", "IDEA", "GOAL", "APPOINTMENT", "SHOPPING_ITEM", "NOTE"):
+        _items_route(kind, [])
+    assert _call(server, "guppi_category", category="Lot") == "Keine Einträge in „Lot“."
+
+
+@respx.mock
+def test_recall_asks_what_waits_for_a_text(server):
+    route = respx.get(f"{BASE}/api/cues").respond(
+        200, json={"cues": [{"id": 9, "title": "Korpus laufen lassen", "cue": "parse_items txt"}]}
+    )
+    out = _call(server, "guppi_recall", text="parse_items.txt")
+    assert route.calls[0].request.url.params["text"] == "parse_items.txt"
+    assert out == "#9 Korpus laufen lassen · wartet auf: parse_items txt"
+
+
+@respx.mock
+def test_recall_with_nothing_waiting(server):
+    respx.get(f"{BASE}/api/cues").respond(200, json={"cues": []})
+    assert _call(server, "guppi_recall", text="x") == "Nichts wartet darauf."
+
+
+@respx.mock
+def test_capture_can_wait_for_what_it_created(server, monkeypatch):
+    from guppi_mcp import items
+    monkeypatch.setattr(items, "_sleep", lambda seconds: None)
+    respx.post(f"{BASE}/api/chat").respond(200, json={"capture": {"id": 69, "status": "PENDING"}})
+    turn = {"capture": {"id": 69, "status": "DONE"},
+            "message": {"summary": {"created": [{"id": 1373, "type": "TASK", "title": "Korpus laufen lassen"}]}}}
+    respx.get(f"{BASE}/api/chat").mock(side_effect=[
+        httpx.Response(200, json={"turns": [turn | {"capture": {"id": 69, "status": "PROCESSING"}}]}),
+        httpx.Response(200, json={"turns": [turn]}),
+    ])
+
+    out = _call(server, "guppi_capture", text="Wenn ich parse_items.txt anfasse, Korpus laufen lassen", wait=True)
+
+    assert out == "Erfassung #69 fertig. Angelegt:\n#1373 [TASK] Korpus laufen lassen"
+
+
+@respx.mock
+def test_capture_that_runs_too_long_says_where_to_look(server, monkeypatch):
+    from guppi_mcp import items
+    monkeypatch.setattr(items, "_sleep", lambda seconds: None)
+    respx.post(f"{BASE}/api/chat").respond(200, json={"capture": {"id": 5, "status": "PENDING"}})
+    respx.get(f"{BASE}/api/chat").respond(200, json={"turns": [{"capture": {"id": 5, "status": "PROCESSING"}}]})
+
+    out = _call(server, "guppi_capture", text="Etwas", wait=True)
+
+    assert out.startswith("Erfassung #5 läuft noch")

@@ -64,13 +64,14 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   **Themen** tab of the statistics.
 - **Reminders that wait for a cue, not a time** — "Wenn ich Herrn Kaya sehe, nach dem Schlüssel fragen": a memory
   brings that back when Kaya turns up, not at nine o'clock. A sentence opening with "wenn/sobald ich … sehe / treffe /
-  spreche / anrufe / besuche / bin …" keeps its cue as a visible tag on the entry it created (`wenn-kaya`; searchable,
+  spreche / anrufe / besuche / bin / anfasse / bearbeite …" keeps its cue as a visible tag on the entry it created (`wenn-kaya`; searchable,
   removable like any tag — services/cues.py, no model involved); with one entry, its title is the sentence's own
   action ("Nach dem Beamer fragen" — the small model had made it "Herrn Kaya nachfragen", and the reminder came back
   without the beamer). Later, while the entry is open, the cue brings it
   back: in the chat, under "Denk dran", when a new sentence or what it created names the cue; on the overview, at the
   top of the reminders, when one of today's appointments names it ("zu ‚Jour fixe mit Kaya' heute"). A cue matches as
-  a whole word ("Oma" is not in "Tomaten").
+  a whole word ("Oma" is not in "Tomaten"). A state is no cue: "wenn ich fertig bin, …" stays a plain entry. Outside
+  the app, the MCP tool `guppi_recall` asks what waits for a name, a place or a file (`GET /api/cues`).
 - **A shopping list is a list** — "Kaffee, Butter und Äpfel kaufen" becomes three shopping items, one to tick off
   each (the small model returns one item with the whole sentence). Conservative on purpose: every part has three
   words at most, a "für"/"for" binds the parts into one thing ("Geschenk für Anna und Tom" stays one item), a comma

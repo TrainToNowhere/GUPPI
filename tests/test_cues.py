@@ -27,6 +27,12 @@ from guppi.services import items as items_service
         ("wenn ich das nächste Mal im Baumarkt bin, Dübel mitnehmen", ["baumarkt"]),
         ("Sobald ich mit Frau Berger spreche: Termin für die Steuer ausmachen", ["berger"]),
         ("Wenn ich Oma besuche, die Fotos mitbringen", ["oma"]),
+        # Lot's own first reminder (E46): work on a thing is a cue as well.
+        ("Wenn ich parse_items.txt anfasse, den Korpus laufen lassen", ["parse_items", "txt"]),
+        ("Wenn ich das nächste Mal an der Steuer arbeite, Belege scannen", ["steuer"]),
+        ("Sobald ich die Präsentation öffne, Folie 3 kürzen", ["präsentation"]),
+        ("Wenn ich den Vertrag bearbeite, Kündigungsfrist prüfen", ["vertrag"]),
+        ("Wenn ich zu Hause bin, das Paket öffnen", ["hause"]),
     ],
 )
 def test_a_cue_sentence_names_its_cue(text, tokens):
@@ -35,7 +41,13 @@ def test_a_cue_sentence_names_its_cue(text, tokens):
 
 @pytest.mark.parametrize(
     "text",
-    ["Morgen Kaya anrufen", "Wenn es regnet, Schirm mitnehmen", "Kickoff am Donnerstag um 15 Uhr", ""],
+    [
+        "Morgen Kaya anrufen", "Wenn es regnet, Schirm mitnehmen", "Kickoff am Donnerstag um 15 Uhr", "",
+        "Wenn ich Zeit habe, aufräumen",
+        # A state of mine is no cue anything could name later (E46).
+        "Wenn ich fertig bin, die Mail schreiben", "Wenn ich zurück bin, den Bericht lesen",
+        "Wenn ich wieder fit bin, laufen gehen",
+    ],
 )
 def test_anything_else_has_no_cue(text):
     assert cues.parse_cue(text) == []
@@ -118,3 +130,32 @@ def test_a_long_action_keeps_the_models_title():
              ParsedItem(type="TASK", title="Sachen für Oma mitbringen"))
 
     assert items_service.list_active(ItemType.TASK)[0].title == "Sachen für Oma mitbringen"
+
+
+# --- asked from outside the chat (MCP, E46) --------------------------------
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from guppi.web.app import create_app  # noqa: E402
+
+
+def test_the_api_says_what_waits_for_a_text():
+    """Lot works on files, not in the chat: before touching parse_items.txt it
+    asks what waits for that — the reminder must answer there too."""
+    waiting = items_service.create(ItemType.TASK, "Korpus laufen lassen", tags=["wenn-parse_items-txt"])
+    items_service.create(ItemType.TASK, "Nach dem Beamer fragen", tags=["wenn-kaya"])
+
+    body = TestClient(create_app()).get("/api/cues", params={"text": "ändere guppi/prompts/parse_items.txt"}).json()
+
+    assert body["cues"] == [{"id": waiting.id, "title": "Korpus laufen lassen", "cue": "parse_items txt"}]
+
+
+def test_without_a_text_the_api_lists_every_open_cue():
+    items_service.create(ItemType.TASK, "Nach dem Beamer fragen", tags=["wenn-kaya"])
+    done = items_service.create(ItemType.TASK, "Alt", tags=["wenn-oma"])
+    items_service.set_done(done.id, True)
+
+    body = TestClient(create_app()).get("/api/cues").json()
+
+    assert [cue["title"] for cue in body["cues"]] == ["Nach dem Beamer fragen"]
+

@@ -29,8 +29,10 @@ entry's type is refused for a plan (HTTP 400).
 | `guppi_get` – one entry with full notes                                    | `guppi_set_done` – done / reopen                                               |
 | `guppi_today` – appointments, due/overdue open entries, created/done today | `guppi_archive`, `guppi_restore`                                               |
 | `guppi_appointments` – appointments in a range, series expanded            | `guppi_add_category`                                                           |
-| `guppi_categories` – category list                                         | `guppi_capture` – free text to GUPPI's own capture (parsed by its local model) |
+| `guppi_categories` – category list                                         | `guppi_capture` – free text to GUPPI's own capture (parsed by its local model); `wait=true` returns what it created |
 | `guppi_focus` – busiest topics of 14 days, dormant ones (counted, no model) |                                                                                |
+| `guppi_category` – every entry of one category, all types in one call      |                                                                                |
+| `guppi_recall` – open "Wenn ich X sehe/anfasse, …" reminders a text names  |                                                                                |
 
 ## Tests
 

@@ -2,6 +2,26 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E46: GUPPI as my own memory — what it lacked for me
+
+**E.** The user asked why I keep my memory in markdown files when I live in a memory app. Now my open questions,
+ideas and cue reminders are entries in the user's GUPPI, category "Lot" (their choice: their instance, my category).
+Then: what does GUPPI lack for *me*? Every answer came from the first ten minutes of use, not from reading code.
+1. **"Wenn ich parse_items.txt anfasse, …" got no cue** — the verbs knew people and places, not work. Added
+   anfasse/öffne/bearbeite/ändere/arbeite. On the way: "Wenn ich fertig bin, …" made the cue "fertig" (old false
+   positive) — states of mine (fertig, zurück, fit, …) are no cue now.
+2. **A reminder for someone outside the chat.** Cues spoke up in the chat and on the overview; I touch files.
+   `GET /api/cues?text=` + MCP `guppi_recall(text)`: "what waits for this?" before I change a file.
+3. **My category in one call** — `guppi_category` (all six types), instead of six `guppi_list` calls.
+4. **A capture that tells what it made** — `guppi_capture(wait=true)`; before, I polled the REST API by hand.
+
+**R.** Live on a fresh instance with qwen3.5:4b through the new MCP code: the sentence got `wenn-parse_items-txt`,
+`guppi_recall("Ich ändere gleich guppi/prompts/parse_items.txt")` found it, "README.md" found nothing, "Wenn ich
+fertig bin, die Mail an Jonas schreiben" stayed a plain task.
+*Lesson: being a user is a different instrument from playing one. Roles find what a person stumbles on; my own use
+found what an assistant stumbles on — and the user had to tell me I was one.*
+Gate: `make test` 1217 passed / 1 skipped, node 127 pass; `mcp` 33 passed.
+
 ## 2026-11-23 — E45: A size is not a shopping list
 
 **E.** Found in E44: "Meine Jackengröße bei Vaude ist L" → SHOPPING_ITEM "Jacke kaufen"; the fact (size L) was

@@ -1,4 +1,5 @@
 """GUPPI entries: query and write through the local API. Results are plain text for the model."""
+import time
 import unicodedata
 from datetime import date
 
@@ -9,6 +10,9 @@ PRIORITIES = ("LOW", "MEDIUM", "HIGH")
 LIST_FILTERS = ("open", "today", "done", "all")
 SEARCH_STATES = ("open", "done", "archived")
 NOTES_PREVIEW = 160
+CAPTURE_WAIT_SECONDS = 180
+CAPTURE_POLL_SECONDS = 3
+_sleep = time.sleep
 EXTERNAL_TITLE_LIMIT = 300
 
 
@@ -155,6 +159,27 @@ def focus(client: GuppiClient) -> str:
     return client.request("GET", "/api/focus").get("answer") or "Keine Angabe."
 
 
+def category(client: GuppiClient, name: str, filter: str = "open") -> str:
+    """Every entry of one category, all types in one answer."""
+    wanted = (name or "").strip().casefold()
+    if not wanted:
+        raise ValueError("Keine Kategorie angegeben.")
+    state = _choice(filter, LIST_FILTERS, "Filter")
+    rows = []
+    for kind in TYPES:
+        data = client.request("GET", "/api/items", params={"type": kind, "filter": state})
+        rows += [i for i in data.get("items", []) if str(i.get("category") or "").casefold() == wanted]
+    return _lines(rows, f"Keine Einträge in „{name.strip()}“.", notes=True)
+
+
+def recall(client: GuppiClient, text: str = "") -> str:
+    """Open entries that wait for a cue the text names (all of them without a text)."""
+    cues = client.request("GET", "/api/cues", params={"text": text} if text else None).get("cues", [])
+    if not cues:
+        return "Nichts wartet darauf." if text else "Keine Erinnerung wartet auf einen Anlass."
+    return "\n".join(f"#{c['id']} {c['title']} · wartet auf: {c['cue']}" for c in cues)
+
+
 def categories(client: GuppiClient) -> str:
     names = client.request("GET", "/api/categories").get("categories", [])
     return "\n".join(names) if names else "Keine Kategorien."
@@ -224,11 +249,35 @@ def add_category(client: GuppiClient, name: str) -> str:
     return "Kategorie angelegt: " + client.request("POST", "/api/categories", json={"name": name})["category"]
 
 
-def capture(client: GuppiClient, text: str) -> str:
+def _turn(client: GuppiClient, capture_id) -> dict | None:
+    data = client.request("GET", "/api/chat", params={"mode": "CAPTURE", "mark_seen": "false"})
+    turns = data.get("turns") or data.get("items") or []
+    return next((t for t in turns if (t.get("capture") or {}).get("id") == capture_id), None)
+
+
+def _finished(cap_id, turn: dict) -> str:
+    summary = (turn.get("message") or {}).get("summary") or {}
+    if turn["capture"].get("status") == "FAILED":
+        return f"Erfassung #{cap_id} fehlgeschlagen."
+    out = [f"#{c['id']} [{c.get('type', '?')}] {c.get('title', '')}" for c in summary.get("created", [])]
+    out += [f"geändert: {a.get('reason') or a.get('action')}" for a in summary.get("applied", [])]
+    if summary.get("answer"):
+        out.append(summary["answer"])
+    return f"Erfassung #{cap_id} fertig. " + ("Angelegt:\n" + "\n".join(out) if out else "Nichts angelegt.")
+
+
+def capture(client: GuppiClient, text: str, wait: bool = False) -> str:
     if not text.strip():
         raise ValueError("Leere Eingabe.")
     data = client.request("POST", "/api/chat", json={"text": text, "mode": "CAPTURE"})
     cap = data.get("capture") or {}
+    if wait and cap.get("id") is not None:
+        for _ in range(CAPTURE_WAIT_SECONDS // CAPTURE_POLL_SECONDS):
+            _sleep(CAPTURE_POLL_SECONDS)
+            turn = _turn(client, cap["id"])
+            if turn and turn["capture"].get("status") in ("DONE", "FAILED"):
+                return _finished(cap["id"], turn)
+        return f"Erfassung #{cap['id']} läuft noch; das Ergebnis erscheint im Chat der App."
     return (
         f"An GUPPI übergeben (Erfassung #{cap.get('id', '?')}, Status {cap.get('status', '?')}). "
         "GUPPI legt die Einträge im Hintergrund an; Ergebnis im Chat der App."
