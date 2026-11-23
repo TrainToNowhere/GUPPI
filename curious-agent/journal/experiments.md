@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E23: Follow the rule that was already there
+
+**O.** Looking for more places where "created" is read as "captured", I found the app already had the answer:
+`agenda.today_entries` ("Neu heute") counts nothing a subscription delivered — calendar, Jira, Confluence. My E22 had
+invented a slightly different rule (only calendar) an hour earlier.
+
+**E.** The entry statistics now follow the existing rule: `_Row.external` + `captured`; created, created-prev, the
+buckets, the type table and the fate cohorts read `captured`; closed, open and overdue still count external entries
+(a Jira task ticked off here was closed here). The topic views keep their own, different question — attention, where
+an assigned Jira task does belong.
+
+**R.** *Before writing a rule, look for the one that exists.* Two rules for one meaning in one app is how numbers
+start to disagree between pages. Gate: `make test` 1133 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E22: The wiki (not built) and an honest "Erfasst"
 
 **Measured** (real copy, counts only): 315 notes, median 2378 characters (real wiki pages), only 17 from a capture.

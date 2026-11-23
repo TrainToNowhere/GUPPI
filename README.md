@@ -389,9 +389,10 @@ a placeholder text instead of an empty chart.
 
 How the numbers come about:
 
-- **Entries.** Captured, closed, overdue and the type distribution come from the same table the lists read —
-  without the appointments of a subscribed calendar, which arrive by sync (on a real database they were a fifth of
-  "captured", mostly bulk imports; Jira/Confluence tasks count, they are work); the heatmap
+- **Entries.** Captured, closed, overdue and the type distribution come from the same table the lists read.
+  "Captured" means captured: what a subscription delivered (calendar, Jira, Confluence) arrived, it was not captured —
+  the same rule as the overview's "Neu heute"; on a real database calendar mirrors alone were a fifth of the figure,
+  mostly bulk imports. Such entries still count as closed, open and overdue; the heatmap
   and the activity log from `ItemEvent`.
 - **OpenRouter credit.** The remaining credit is fetched from `GET /api/v1/credits` whenever the page opens (2 minute
   cache). Without a stored key, or with the cloud switched off, a state stands there instead of a number — no error, no

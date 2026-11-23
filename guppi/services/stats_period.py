@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from guppi.db.engine import session
 from guppi.db.models import InferenceLog, Item, ItemEvent, ItemType
-from guppi.services import ics_sync, recurrence
+from guppi.services import recurrence
 
 PERIODS = ("7d", "30d", "90d", "year")
 DEFAULT_PERIOD = "30d"
@@ -102,6 +102,14 @@ class _Row:
     archived: datetime | None
     due: datetime | None
     is_plan: bool = False  # a plan is a container: it never counts as open or overdue
+    # Delivered by a subscription (calendar, Jira, Confluence): it arrived, it
+    # was not captured — the same rule as the overview's "new today"
+    # (agenda.today_entries). It still counts as closed, open and overdue.
+    external: bool = False
+
+    @property
+    def captured(self) -> datetime | None:
+        return None if self.external else self.created
 
     @property
     def countable(self) -> bool:
@@ -121,12 +129,12 @@ class _Row:
 def _item_rows() -> list[_Row]:
     with session() as s:
         return [
-            _Row(i.type, i.created_at, i.done_at, bool(i.done), i.archived_at, i.due_at, i.plan_kind is not None)
+            _Row(
+                i.type, i.created_at, i.done_at, bool(i.done), i.archived_at, i.due_at, i.plan_kind is not None,
+                bool(i.external_source),
+            )
             for i in s.scalars(select(Item)).all()
-            # A subscribed calendar's appointments arrive by sync, mostly in
-            # bulk: counted as "captured" they made a fifth of the figure on a
-            # real database. Jira/Confluence tasks stay — that is real work.
-            if not recurrence.is_exception(i) and i.external_source != ics_sync.SOURCE
+            if not recurrence.is_exception(i)
         ]
 
 
@@ -142,8 +150,8 @@ def _lead_days(rows: list[_Row], win: Window) -> float | None:
 
 def _entry_kpis(rows: list[_Row], win: Window, now: datetime) -> dict:
     return {
-        "created": sum(_between(r.created, win.start, win.end) for r in rows),
-        "created_prev": sum(_between(r.created, win.prev_start, win.start) for r in rows),
+        "created": sum(_between(r.captured, win.start, win.end) for r in rows),
+        "created_prev": sum(_between(r.captured, win.prev_start, win.start) for r in rows),
         "closed": sum(_between(r.closed, win.start, win.end) for r in rows),
         "lead_days": _lead_days(rows, win),
         "overdue": sum(r.overdue_at(now) for r in rows),
@@ -158,7 +166,7 @@ def _entry_buckets(rows: list[_Row], win: Window, now: datetime) -> list[dict]:
             {
                 "label": _label(win, start),
                 "start": start.isoformat(),
-                "created": sum(_between(r.created, start, end) for r in rows),
+                "created": sum(_between(r.captured, start, end) for r in rows),
                 "closed": sum(_between(r.closed, start, end) for r in rows),
                 "overdue": sum(r.overdue_at(min(end, now)) for r in rows),
             }
@@ -170,7 +178,7 @@ def _entry_types(rows: list[_Row], win: Window, now: datetime) -> list[dict]:
     result = []
     for kind in ItemType:
         mine = [r for r in rows if r.type == kind]
-        created = [r for r in mine if _between(r.created, win.start, win.end)]
+        created = [r for r in mine if _between(r.captured, win.start, win.end)]
         if not created:
             continue
         result.append(
@@ -195,7 +203,7 @@ def _entry_fate(rows: list[_Row], win: Window) -> dict:
     """
     buckets = []
     for start, end in _bucket_bounds(win):
-        cohort = [r for r in rows if r.countable and _between(r.created, start, end)]
+        cohort = [r for r in rows if r.countable and _between(r.captured, start, end)]
         done = sum(r.done for r in cohort)
         let_go = sum(not r.done and r.archived is not None for r in cohort)
         buckets.append(

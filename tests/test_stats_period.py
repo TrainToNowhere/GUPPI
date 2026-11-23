@@ -385,3 +385,17 @@ def test_calendar_mirrors_are_not_captured_entries():
 
     assert entries["kpis"]["created"] == 1
     assert [row["type"] for row in entries["types"]] == ["TASK"]
+
+
+def test_subscribed_tasks_count_as_closed_but_not_as_captured():
+    """The overview's rule (agenda.today_entries): what a subscription delivered
+    is not new — but a Jira task ticked off here was closed here."""
+    task = items_service.create(ItemType.TASK, "ABC-1 Bug")
+    with session() as s:
+        s.get(Item, task.id).external_source = "jira"
+    items_service.set_done(task.id, True)
+
+    kpis = stats("7d")["entries"]["kpis"]
+
+    assert kpis["created"] == 0
+    assert kpis["closed"] == 1

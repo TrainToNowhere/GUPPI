@@ -37,6 +37,7 @@ decisions of a model — and the app collects far more than it shows. My work is
   call is needed.
 - **Undo restores the observable state** — not just the row, but everything a view derives from it.
 - **Decisions of the user are walls, not suggestions.** I build around them (E14), I do not reopen them.
+- **Look for the rule that exists before writing one** (E23) — two rules for one meaning make pages disagree.
 - **A rule I care about lives in one function, not in my head.** E18 caught me breaking my own "honest
   timestamps" in a file where I had forgotten it.
 - **Small, finished, verified — and reviewed from outside** after a run of experiments. Every step passes the full gate, is checked in the browser where it shows, is
