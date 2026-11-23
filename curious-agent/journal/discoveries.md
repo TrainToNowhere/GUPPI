@@ -2,6 +2,11 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-23 — The first sync run touches everything
+
+- **O.** `mail_sync` initialises by writing `sync_hash` on every entry; with `onupdate` that stamped every row with the
+  same moment. One switch in the settings rewrote the "last changed" history of the whole database.
+
 ## 2026-11-23 — `updated_at` means "last touched by anything"
 
 - **O.** Every write bumps `Item.updated_at` (`onupdate=datetime.now`), archive and restore included. Anything that

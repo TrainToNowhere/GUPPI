@@ -24,7 +24,9 @@ from sqlalchemy import (
     Text,
     text,
 )
+from sqlalchemy import event, inspect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm.attributes import flag_modified
 
 
 class Base(DeclarativeBase):
@@ -172,6 +174,23 @@ class Item(Base):
             sqlite_where=text("sync_id IS NOT NULL"),
         ),
     )
+
+
+# Columns the app writes for its own bookkeeping: the hash the mail sync keeps
+# of what it last sent, and when a reminder last fired. Writing them is no
+# change to the entry, so `updated_at` must not move — otherwise the first
+# sync run makes every entry "changed today" and no topic can fall asleep.
+BOOKKEEPING_COLUMNS = frozenset({"sync_hash", "reminded_at"})
+
+
+@event.listens_for(Item, "before_update")
+def _keep_updated_at_for_bookkeeping(mapper, connection, target: Item) -> None:
+    state = inspect(target)
+    changed = {attr.key for attr in state.attrs if attr.history.has_changes()}
+    if changed and changed <= BOOKKEEPING_COLUMNS:
+        # Unchanged values are left out of the UPDATE, and then `onupdate`
+        # fills in "now"; marked as modified, the old value is written back.
+        flag_modified(target, "updated_at")
 
 
 class PlanSuggestion(Base):

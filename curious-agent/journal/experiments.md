@@ -2,6 +2,22 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E6: Honest timestamps
+
+**E.** Followed my own question from E4: who else bumps `updated_at` without changing an entry? Grepped every write
+of the item's bookkeeping columns. Found two: the mail sync writes `sync_hash` after each send — and on its *first*
+run on every entry there is —, and the reminder loop writes `reminded_at` when a reminder fires. Fix in one place: a
+`before_update` listener on `Item` that, when only bookkeeping columns changed, marks `updated_at` as modified so its
+old value is written back instead of `onupdate`'s "now".
+
+**R.**
+- Consequence before the fix: for anyone with mail sync, every entry was "changed" the day sync was switched on, and
+  every sent entry again after each send — no topic could fall asleep, "done today" sorted by wrong times, and the
+  export carried them.
+- The same `onupdate` trap as E4, solved the opposite way: `flag_modified` forces the unchanged value into the UPDATE.
+- Old polluted values cannot be repaired (no history). Documented in the README.
+- Gate: `make test` 1087 passed / 1 skipped, node 127 pass. 5 tests in `tests/test_honest_timestamps.py`.
+
 ## 2026-11-23 — E5: guppi_focus for other agents
 
 **E.** `GET /api/focus` returns the focus answer of E2; the MCP server got a read tool `guppi_focus` that hands it on

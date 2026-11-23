@@ -640,6 +640,11 @@ make build-webui                       # build the Vue frontend only
 make benchmark-parse                   # quick parse benchmark against the standard model (MODEL=... overrides)
 ```
 
+**`updated_at` is the last real change.** Bookkeeping writes leave it alone: the mail sync's `sync_hash` and a fired
+reminder's `reminded_at` (`BOOKKEEPING_COLUMNS` and a `before_update` listener in `db/models.py`), and putting a topic
+away or its undo (`items.set_archived_quietly`). Before this, the first mail sync run stamped every entry with that
+moment; values written back then cannot be told apart from real edits and stay as they are.
+
 `make swap` is not part of the setup: it rebuilds the machine's swapfile (`sudo`, `SWAP_MB` MiB) to give local inference
 room to spill. Run it when you mean it.
 
