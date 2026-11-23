@@ -17,7 +17,9 @@ Spellings fold onto one topic the way the taxonomy writes tags
 "relaunch" on the same entries) are one topic under both names — two rows that
 always say the same thing are one row. The placeholder tag an entry gets when nothing else fits is
 no topic. Plans are containers and archived entries are put away — both stay
-out, as everywhere in the statistics.
+out, as everywhere in the statistics. So do the mirrors of a subscribed
+calendar: they are imported in bulk, and their arrival is a sync, not
+attention.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ from sqlalchemy import select
 from guppi.db.engine import session
 from guppi.db.models import Item
 from guppi.services import items as items_service
-from guppi.services import recurrence, tag_variants, taxonomy
+from guppi.services import ics_sync, recurrence, tag_variants, taxonomy
 from guppi.services.stats_period import CLOSABLE, Window, bucket_starts
 
 # A topic is dormant after this many days without any activity.
@@ -118,7 +120,7 @@ def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple]]:
             for item in s.scalars(
                 select(Item).where(Item.archived_at.is_(None), Item.plan_kind.is_(None))
             ).all()
-            if not recurrence.is_exception(item)
+            if not recurrence.is_exception(item) and item.external_source != ics_sync.SOURCE
         ]
         s.expunge_all()
     found: dict[str, _Topic] = defaultdict(_Topic)

@@ -16,3 +16,5 @@ Not built yet. Roughly by how much they pull at me.
   of `number repair succeeded/failed (model …)` lines.
 - ~~Log the router's decision per capture~~ → done with E9 (`router decided new_items=… (model …)`). Was: cheap, and it is the
   ground truth E9 was missing to decide whether a rule may skip the router.
+- **Tasks created outside the capture get no category** (105 on the real copy: editor, MCP, Android sync). The
+  taxonomy could offer one from the title, or the editor could ask. Belongs to the capture owner's decision.

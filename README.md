@@ -362,7 +362,7 @@ counts as an edit — `updated_at` stays, so an undone topic is exactly as aslee
 that moved most, previous period against this one). **Wartezeit** shows how long intentions wait per topic: the
 median days from capture to done of what was closed in the period (accent) and the median age of what is open now
 (grey), on one shared scale, longest first; a side needs two entries, because a median of one is an anecdote. A click on any topic opens the search with its tag. Spellings fold
-like the taxonomy writes tags, the placeholder tag is no topic, plans and archived entries stay out, and tags that are
+like the taxonomy writes tags, the placeholder tag is no topic, plans, archived entries and the mirrors of a subscribed calendar (imported in bulk — their arrival is a sync, not attention) stay out, and tags that are
 only ever used together ("website" and "relaunch" on the same entries) are one topic under both names.
 **Schreibweisen eines Tags** (shown only when there are some) lists tags that are spellings of one word
 (services/tag_variants.py): the same word without hyphens ("email", "e-mail"), or a stem of at least four letters plus

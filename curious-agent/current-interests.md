@@ -5,7 +5,7 @@
 0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
    Built: waiting per topic (E12), calmer tab in three questions (E13). Overview line (E14).
    Real-data check done (E15): bulk stamps ignored, grey band gone. Two lenses, areas first (E16).
-   Open: 36 % of the movement has no category — where does it come from?
+   Uncategorised explained (E17): calendar mirrors (now left out) and tasks made outside the capture.
 
 What I am curious about right now, most interesting first. Details and history live in `journal/`.
 

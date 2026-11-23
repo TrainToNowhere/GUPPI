@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E17: Where the uncategorised come from
+
+**Measured** (real copy, counts only): entries without a category are 208 subscribed calendar appointments (`ics`),
+105 local tasks not created through a capture (editor, MCP, Android sync), 33 local appointments, 13 ideas, 1 goal.
+
+**E.** Calendar mirrors leave the topic views (`external_source == "ics"`): imported in bulk, their `created_at` is the
+moment of a sync, not of attention. Jira/Confluence tasks stay — they are work assigned to the user.
+
+**R.**
+- The "ohne Kategorie" note in the area flow now names entries a person could actually have filed.
+- Found, not fixed (not my world's centre, and it touches capture paths other people use): tasks created outside the
+  capture pipeline never get a category. Noted in ideas.
+- Gate: `make test` 1115 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E16: Two lenses — areas first, topics on demand
 
 **H.** On a long tail of tags, the categories should carry the coarse picture.

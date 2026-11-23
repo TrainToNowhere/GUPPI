@@ -433,3 +433,17 @@ def test_entries_without_a_category_are_counted_apart():
 
     assert [row["tag"] for row in flow["series"]] == ["Arbeit"]
     assert sum(flow["uncategorised"]) == 1
+
+
+def test_calendar_mirrors_are_no_attention():
+    """A subscribed calendar is imported in bulk: its created_at is the import,
+    not a moment the user turned to anything (208 of the uncategorised entries
+    on a real database were such mirrors)."""
+    mirror = entry("Jour fixe", ["meeting"], 1, ItemType.APPOINTMENT)
+    with session() as s:
+        s.get(Item, mirror.id).external_source = "ics"
+
+    data = payload()
+
+    assert data["active"] == []
+    assert sum(data["flow_categories"]["uncategorised"]) == 0
