@@ -30,7 +30,9 @@ next to them.
   four types into their tags. **What is stored is written, not dictated**: filler words, false starts and repetitions
   are taken out, punctuation and case fixed, and material with several points comes back as headings and bullets — while
   the content itself stays put. Numbers are counted afterwards, and a capture whose notes lost a figure goes back to the
-  model once (measured on a dictation: "also ähm das angebot muss bis freitag raus ja und dann…" became two clean
+  model once — and when the figure is still missing after that round (on the measured machine at least 25 of 42
+  rounds, at two to four minutes each), the app puts the words around it into the notes itself, verbatim as a quote
+  ("> … der Betrag ist 4488 Euro …"), in the entry that shares the most words with them (measured on a dictation: "also ähm das angebot muss bis freitag raus ja und dann…" became two clean
   entries, 8 % and 4488 intact). A URL the model dropped is appended to the notes by the app itself, without a second
   call, and a bare link to an image file (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`) is shown as the image wherever
   markdown is rendered. Every capture can be undone.

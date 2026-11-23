@@ -153,3 +153,85 @@ def test_a_second_failure_is_not_retried_forever():
         "parse_items_repair",
     ]
     assert items_service.list_active(ItemType.TASK)  # the capture still landed
+
+
+# --- what the second failure leaves behind ---------------------------------
+#
+# Measured on the author's machine (2026-11-23): the log names a failed repair
+# 25 times against at most 42 repair rounds, at 2-4 minutes each. A figure the
+# model dropped twice is put back by the app, like a lost URL: the sentence it
+# stood in goes into the notes verbatim.
+
+
+def _twice_dropped(*items: ParsedItem) -> FakeLlmClient:
+    return FakeLlmClient(
+        {"router": [_route()], "parse_items": [_items(*items)], "parse_items_repair": [_items(*items)]}
+    )
+
+
+def test_a_figure_dropped_twice_is_put_back_with_its_sentence():
+    client = _twice_dropped(ParsedItem(type="TASK", title="Rechnung prüfen", notes="Bitte prüfen."))
+
+    Pipeline(client).process("Rechnung prüfen. Der Betrag ist 4488 Euro, fällig bald.")
+
+    notes = items_service.list_active(ItemType.TASK)[0].notes
+    assert notes.startswith("Bitte prüfen.")
+    assert "Der Betrag ist 4488 Euro, fällig bald." in notes
+
+
+def test_the_sentence_goes_to_the_entry_it_is_about():
+    client = _twice_dropped(
+        ParsedItem(type="TASK", title="Angebot Stadtwerke kalkulieren"),
+        ParsedItem(type="SHOPPING_ITEM", title="Druckerpapier kaufen"),
+    )
+
+    Pipeline(client).process("Angebot Stadtwerke kalkulieren, Rabatt 8 %. Druckerpapier kaufen.")
+
+    offer = items_service.list_active(ItemType.TASK)[0]
+    paper = items_service.list_active(ItemType.SHOPPING_ITEM)[0]
+    assert "8 %" in (offer.notes or "")
+    assert "8 %" not in (paper.notes or "")
+
+
+def test_a_sentence_with_several_lost_figures_stands_once():
+    client = _twice_dropped(ParsedItem(type="TASK", title="Budget planen"))
+
+    Pipeline(client).process("Budget planen: 40.000 für Hardware und 12.500 für Lizenzen.")
+
+    notes = items_service.list_active(ItemType.TASK)[0].notes
+    assert notes.count("40.000 für Hardware") == 1
+    assert "12.500" in notes
+
+
+def test_a_decimal_point_does_not_cut_the_sentence():
+    client = _twice_dropped(ParsedItem(type="TASK", title="Messwert notieren"))
+
+    Pipeline(client).process("Messwert notieren: der Druck lag bei 3.5 bar")
+
+    assert "der Druck lag bei 3.5 bar" in items_service.list_active(ItemType.TASK)[0].notes
+
+
+def test_a_repaired_figure_needs_nothing_put_back():
+    client = FakeLlmClient(
+        {
+            "router": [_route()],
+            "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
+            "parse_items_repair": [_items(ParsedItem(type="TASK", title="Rechnung prüfen", notes="Betrag 4488 €"))],
+        }
+    )
+
+    Pipeline(client).process("Rechnung prüfen, Betrag 4488 Euro")
+
+    assert items_service.list_active(ItemType.TASK)[0].notes == "Betrag 4488 €"
+
+
+def test_a_long_dictated_sentence_is_cut_to_the_words_around_the_figure():
+    filler = " ".join(["und dann noch etwas"] * 10)
+    client = _twice_dropped(ParsedItem(type="TASK", title="Rechnung prüfen"))
+
+    Pipeline(client).process(f"Rechnung prüfen {filler} der Betrag ist 4488 Euro {filler} ende")
+
+    notes = items_service.list_active(ItemType.TASK)[0].notes
+    assert "der Betrag ist 4488 Euro" in notes
+    assert notes.startswith("> …") and notes.endswith("…")
+    assert len(notes) < 200

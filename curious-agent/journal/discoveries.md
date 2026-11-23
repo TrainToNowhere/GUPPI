@@ -2,6 +2,13 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-23 — Where the time actually goes (real DB, aggregates only)
+
+- **O.** `parse_items` 305 calls / 173 min; `briefing` 43 / 167 min (4 min each!); `parse_items_repair` 42 / 86 min;
+  `router` 322 / 52 min; ask (query + answer) together only 36 min. The expensive parts are capture and briefing, not
+  questions.
+- **O.** Both repair kinds (dates, numbers) share one feature name, so the log cannot tell them apart.
+
 ## 2026-11-23 — The first sync run touches everything
 
 - **O.** `mail_sync` initialises by writing `sync_hash` on every entry; with `onupdate` that stamped every row with the

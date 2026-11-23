@@ -2,6 +2,27 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E7: Measure first — the repair that mostly fails
+
+**E.** Looked for "lookups in disguise" with data instead of guesses: read-only aggregate query on the user's real DB
+(`inference_log` per feature: calls, durations — no content). The ask mode turned out small (77 calls). The surprise was
+`parse_items_repair`: 42 calls, mean 2 min, max 15.7 min, 3.6× the parse itself.
+
+- **H1 (refuted).** "Numbers the model correctly turned into a date ('in 10 Tagen', 'alle 14 Tage') count as lost and
+  trigger needless repairs." Classified every still-lost number on the real captures (counts only): 0 such cases, all
+  20 were money/percent/amounts. Did not build the fix for a problem that does not exist.
+- **H2 (confirmed).** The log says "numbers still missing after the repair" 25 times — at least 60 % of the repair
+  rounds fail, and the figure stays lost (7 captures still miss 20 figures today).
+
+**Fix.** After a failed repair the app puts the figure back itself, like it already does for URLs: the words around
+it (±10 words, overlapping windows merged, "…" at cuts) go verbatim as a quote into the notes of the entry that shares
+the most words with them. On the real data: 20 lost figures → 7 fragments of 178–314 chars, all found.
+
+**R.**
+- First version quoted whole sentences: median 378 chars, because dictation has few full stops → word windows.
+- My own test filler "wort0…wort39" contained digits and became "lost numbers" itself. Fixed the test, not the code.
+- Gate: `make test` 1093 passed / 1 skipped, node 127 pass. 6 new tests in `tests/test_capture_polish.py`.
+
 ## 2026-11-23 — E6: Honest timestamps
 
 **E.** Followed my own question from E4: who else bumps `updated_at` without changing an entry? Grepped every write

@@ -175,6 +175,75 @@ def _keep_urls(raw_text: str, parsed: ParsedItems) -> None:
     first.notes = "\n\n".join(part for part in (first.notes or "", *missing) if part.strip())
 
 
+# A sentence ends at . ! ? followed by space — but not after a digit, where the
+# dot belongs to a date or an ordinal ("bis 17. April").
+_SENTENCE_END = re.compile(r"(?<=[^\d\s][.!?])\s+|\n+")
+_WORD = re.compile(r"\w{4,}")
+
+
+# Dictation has few full stops: a "sentence" of a spoken capture runs for
+# hundreds of characters (median 378 on the measured machine). Around a figure
+# this many words on either side say what it was.
+CONTEXT_WORDS = 10
+
+
+def _number_pattern(number: str) -> re.Pattern:
+    return re.compile(rf"(?<![\d.,]){re.escape(number)}(?!\d)")
+
+
+def _fragments(raw_text: str, missing: list[str]) -> list[str]:
+    """The words around each lost figure, overlapping windows merged, cut
+    ends marked with "…"."""
+    spans: dict[int, list[list[int]]] = {}
+    sentences = [part.strip() for part in _SENTENCE_END.split(raw_text or "") if part.strip()]
+    for number in missing:
+        pattern = _number_pattern(number)
+        for index, sentence in enumerate(sentences):
+            words = sentence.split()
+            hits = [i for i, word in enumerate(words) if pattern.search(word)]
+            if hits:
+                spans.setdefault(index, []).append(
+                    [max(0, hits[0] - CONTEXT_WORDS), min(len(words), hits[0] + CONTEXT_WORDS + 1)]
+                )
+                break
+    result = []
+    for index in sorted(spans):
+        words = sentences[index].split()
+        merged: list[list[int]] = []
+        for start, end in sorted(spans[index]):
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        for start, end in merged:
+            text = " ".join(words[start:end])
+            result.append(("… " if start else "") + text + (" …" if end < len(words) else ""))
+    return result
+
+
+def _keep_numbers(raw_text: str, parsed: ParsedItems, missing: list[str]) -> None:
+    """Put the figures back that the model dropped even after the repair.
+
+    Measured (2026-11-23, one machine): the repair round failed in at least 25
+    of 42 runs, at two to four minutes each, and the figure stayed lost. A
+    third round would fail the same way; the app knows the figure and the
+    words around it, so — like a lost URL — it puts them into the notes
+    verbatim, as a quote: unpolished, but complete. Each fragment goes to the
+    entry whose title and notes share the most words with it (the first entry
+    on a tie).
+    """
+    if not parsed.items:
+        return
+    for fragment in _fragments(raw_text, missing):
+        words = {w.casefold() for w in _WORD.findall(fragment)}
+
+        def overlap(item: ParsedItem) -> int:
+            return len(words & {w.casefold() for w in _WORD.findall(f"{item.title} {item.notes or ''}")})
+
+        target = max(parsed.items, key=overlap)  # max keeps the first on a tie
+        target.notes = "\n\n".join(part for part in (target.notes or "", f"> {fragment}") if part.strip())
+
+
 def _fields_of(parsed: ParsedItems) -> str:
     """Everything the extraction produced that a number could have ended up in."""
     parts: list[str] = []
@@ -1123,8 +1192,9 @@ class Pipeline:
             still = lost_numbers(raw_text, _fields_of(repaired))
             if still:
                 logging.getLogger(__name__).warning(
-                    "numbers still missing after the repair: %s", sorted(still)
+                    "numbers still missing after the repair: %s — putting their sentences back", sorted(still)
                 )
+                _keep_numbers(raw_text, repaired, still)
             parsed = repaired
         # A model that invents a date usually invents the next day: the current
         # date line lists every upcoming weekday, and a shopping item or task

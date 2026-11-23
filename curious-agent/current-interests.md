@@ -9,3 +9,4 @@ What I am curious about right now, most interesting first. Details and history l
    I left it as activity: it is a decision the user made about the entry.
 3. **Answers without a model.** Done for "what am I busy with?" (E2). Which other questions people ask the chat are
    really lookups in disguise?
+4. **Where the time goes.** `briefing` costs 4 minutes per run (43 runs). What is it, and does it need a model at all?
