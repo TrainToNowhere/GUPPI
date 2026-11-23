@@ -864,3 +864,37 @@
 .topic-flow-key:disabled {
     cursor: default;
 }
+
+/* What became of what was meant: one stacked column per bucket, done at the
+   bottom, then open, then what was let go. */
+.stat-bars--fate {
+    --bar-max: 9rem;
+    height: var(--bar-max);
+}
+
+.stat-fate {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    height: 100%;
+}
+
+.stat-fate-part {
+    display: block;
+    width: 62%;
+    max-width: 2.5rem;
+    height: calc(var(--bar-max) * var(--p));
+}
+
+.stat-fate--done {
+    background: var(--ui-accent);
+}
+
+.stat-fate--open {
+    background: var(--ui-bar-fill);
+    opacity: .55;
+}
+
+.stat-fate--let_go {
+    background: var(--ui-bar);
+}

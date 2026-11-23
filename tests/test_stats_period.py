@@ -334,3 +334,40 @@ def test_plan_roots_are_left_out_of_created_closed_and_types():
     assert entries["kpis"]["created"] == 0
     assert entries["kpis"]["closed"] == 0
     assert entries["types"] == []
+
+
+# --- what became of what was meant (cohorts) ------------------------------
+
+
+def test_fate_follows_each_entry_from_the_bucket_it_was_captured_in():
+    kept = aged(items_service.create(ItemType.TASK, "erledigt"), 3)
+    items_service.set_done(kept.id, True)
+    aged(items_service.create(ItemType.IDEA, "offen"), 3)
+    dropped = aged(items_service.create(ItemType.GOAL, "losgelassen"), 3)
+    items_service.archive(dropped.id)
+    aged(items_service.create(ItemType.NOTE, "notiz zählt nicht"), 3)
+    aged(items_service.create(ItemType.TASK, "zu alt"), 40)
+
+    fate = stats("30d")["entries"]["fate"]
+
+    totals = {key: sum(bucket[key] for bucket in fate["buckets"]) for key in ("done", "open", "let_go")}
+    assert totals == {"done": 1, "open": 1, "let_go": 1}
+    assert fate["kept"] == pytest.approx(1 / 3, abs=0.01)
+
+
+def test_a_done_entry_that_was_archived_later_still_counts_as_done():
+    item = aged(items_service.create(ItemType.TASK, "x"), 2)
+    items_service.set_done(item.id, True)
+    items_service.archive(item.id)
+
+    fate = stats("7d")["entries"]["fate"]
+
+    assert sum(bucket["done"] for bucket in fate["buckets"]) == 1
+    assert sum(bucket["let_go"] for bucket in fate["buckets"]) == 0
+
+
+def test_fate_without_intentions_has_no_rate():
+    fate = stats("7d")["entries"]["fate"]
+
+    assert fate["kept"] is None
+    assert len(fate["buckets"]) == 7

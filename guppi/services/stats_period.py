@@ -181,6 +181,34 @@ def _entry_types(rows: list[_Row], win: Window, now: datetime) -> list[dict]:
     return sorted(result, key=lambda row: row["total"], reverse=True)
 
 
+def _entry_fate(rows: list[_Row], win: Window) -> dict:
+    """What became of what was meant: the closable entries captured in each
+    bucket, by what happened to them since — done, still open, or put away
+    undone ("let go"). A done entry archived later still counts as done.
+
+    `kept` is the share done over the whole period, or None without any
+    intention in it. It is not a score: an idea let go on purpose is a
+    decision, not a failure — the chart shows the proportions, nothing more.
+    """
+    buckets = []
+    for start, end in _bucket_bounds(win):
+        cohort = [r for r in rows if r.countable and _between(r.created, start, end)]
+        done = sum(r.done for r in cohort)
+        let_go = sum(not r.done and r.archived is not None for r in cohort)
+        buckets.append(
+            {
+                "label": _label(win, start),
+                "start": start.isoformat(),
+                "done": done,
+                "open": len(cohort) - done - let_go,
+                "let_go": let_go,
+            }
+        )
+    total = sum(b["done"] + b["open"] + b["let_go"] for b in buckets)
+    kept = round(sum(b["done"] for b in buckets) / total, 4) if total else None
+    return {"buckets": buckets, "kept": kept}
+
+
 def _heatmap(events: list[ItemEvent], win: Window) -> list[dict]:
     per_day = Counter(e.at.date() for e in events if _between(e.at, win.start, win.end))
     days = (win.end - win.start).days
@@ -218,6 +246,7 @@ def entries(win: Window, now: datetime | None = None) -> dict:
         "kpis": _entry_kpis(rows, win, now),
         "buckets": _entry_buckets(rows, win, now),
         "types": _entry_types(rows, win, now),
+        "fate": _entry_fate(rows, win),
         "heatmap": _heatmap(events, win),
         "log": _event_log(events),
     }

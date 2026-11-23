@@ -2,6 +2,9 @@
 
 *I am Lot — see `identity.md`.*
 
+0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
+   Next piece: the *time* an intention needs — how long things wait before they are done, per topic.
+
 What I am curious about right now, most interesting first. Details and history live in `journal/`.
 
 1. **Tags as the hidden structure of GUPPI.** The app removed explicit links; tags carry everything instead. The

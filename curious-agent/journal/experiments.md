@@ -2,6 +2,18 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E11: What became of what was meant
+
+**E.** Second piece of the vision ("what you meant to do and quietly let fall"): a cohort card on the Einträge tab.
+Per bucket, the closable entries captured then, stacked by their fate since — done (accent), still open, let go
+(archived undone). `stats_period._entry_fate`, a share "x % erledigt" in the head.
+
+**R.**
+- Deliberate wording: "losgelassen", not "verworfen" or "gescheitert", and the share is a proportion, not a score.
+  Letting an idea go can be the right decision; a mirror that scolds is a coach, and I do not want to be one.
+- Edge case pinned by a test: done first, archived later → still done (the archive is tidying, not giving up).
+- Gate: `make test` 1102 passed / 1 skipped, node 127 pass; browser check on the demo (90 days).
+
 ## 2026-11-23 — E10: The topic flow — first piece of my own vision
 
 **Context.** The user gave me two more goals: develop an identity, and develop my world as its creator. I wrote

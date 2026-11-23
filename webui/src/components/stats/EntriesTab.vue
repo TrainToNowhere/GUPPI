@@ -35,6 +35,17 @@ const hasData = computed(() => props.entries.types.some((row) => row.total > 0)
 const peakFlow = computed(() => Math.max(1, ...buckets.value.flatMap((b) => [b.created, b.closed])))
 const peakOverdue = computed(() => Math.max(1, ...buckets.value.map((b) => b.overdue)))
 const hasOverdue = computed(() => buckets.value.some((b) => b.overdue > 0))
+// What became of what was meant: per bucket the closable entries captured
+// then, stacked by their fate since.
+const fate = computed(() => props.entries.fate || {buckets: [], kept: null})
+const peakFate = computed(() => Math.max(1, ...fate.value.buckets.map((b) => b.done + b.open + b.let_go)))
+const hasFate = computed(() => fate.value.buckets.some((b) => b.done + b.open + b.let_go > 0))
+const FATES = ['done', 'open', 'let_go']
+
+function fateTip(bucket) {
+  return t('stats.fate.tip', {done: bucket.done, open: bucket.open, let_go: bucket.let_go})
+}
+
 const typeRows = computed(() => props.entries.types.filter((row) => row.total > 0))
 const hasHeat = computed(() => props.entries.heatmap.some((day) => day.count > 0))
 
@@ -92,6 +103,22 @@ function repeatsLabel(row) {
              :style="{'--p': bucket.overdue / peakOverdue}"
              :data-tip="t('stats.entries.overdue.tip', {count: bucket.overdue})"
              class="stat-bar stat-bar--overdue tip"/>
+        </div>
+      </StatBarChart>
+    </StatCard>
+
+    <StatCard :empty="hasFate ? '' : t('stats.empty.fate')" :title="t('stats.fate')" icon="checkbox" wide>
+      <template #head>
+        <span v-for="key in FATES" :key="key" class="stat-legend"><i :class="`stat-fate--${key}`"
+                                                                    class="stat-swatch"/>{{ t(`stats.fate.${key}`) }}</span>
+        <span v-if="fate.kept !== null" class="stat-legend stat-strong">{{
+            t('stats.fate.kept', {percent: num(fate.kept * 100)})
+          }}</span>
+      </template>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="fate">
+        <div v-for="bucket in fate.buckets" :key="bucket.start" :data-tip="fateTip(bucket)" class="stat-fate tip">
+          <i v-for="key in FATES" :key="key" :class="`stat-fate--${key}`"
+             :style="{'--p': bucket[key] / peakFate}" class="stat-fate-part"/>
         </div>
       </StatBarChart>
     </StatCard>
