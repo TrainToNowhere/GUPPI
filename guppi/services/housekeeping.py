@@ -31,6 +31,7 @@ from sqlalchemy import select
 from guppi import paths
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureStatus
+from guppi.i18n import t
 from guppi.services import capture as capture_service
 from guppi.services import settings
 
@@ -53,6 +54,11 @@ def is_media(path: Path) -> bool:
     if path.suffix.lower() in AUDIO_SUFFIXES:
         return True
     return bool(_SCREEN.search(path.name))
+
+
+def removed_notice(count: int) -> str:
+    """The short in-app notice after `count` old media files were deleted."""
+    return t("media.removed.one") if count == 1 else t("media.removed.other", n=count)
 
 
 def sweep(now: datetime | None = None) -> int:

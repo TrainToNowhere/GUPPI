@@ -17,6 +17,13 @@ test('a callout gets its type class and title', () => {
     assert.doesNotMatch(html, /\[!WARNING\]/)
 })
 
+test('a callout without a translate function falls back to the English title', () => {
+    const md = new MarkdownIt({html: false, linkify: true})
+    configureMarkdown(md)
+    const html = md.render('> [!TIP]\n> hint')
+    assert.match(html, /<div class="md-callout-title">Tip<\/div>/)
+})
+
 test('a plain quote stays a quote', () => {
     assert.match(render('> hi'), /<blockquote class="md-quote">/)
 })

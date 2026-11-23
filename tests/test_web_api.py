@@ -35,7 +35,7 @@ def test_the_window_and_bootstrap_are_served(client):
     boot = client.get("/api/bootstrap").json()
     assert boot["language"] in ("de", "en")
     assert any(item["key"] == "nav.today" for item in boot["nav"])
-    assert "nav.guide" not in {item["key"] for item in boot["nav"]}
+    assert "nav.faq" not in {item["key"] for item in boot["nav"]}
     assert boot["strings"]["nav.shopping"]
 
 
@@ -442,9 +442,16 @@ def test_a_copied_image_path_is_read_on_the_server(client, monkeypatch, tmp_path
     assert "text" in response.json()
 
 
-def test_guide_and_stats_pages_have_data(client):
-    guide = client.get("/api/guide").json()
-    assert guide["sections"] and guide["sections"][0]["title"]
+def test_faq_and_stats_pages_have_data(client):
+    faq = client.get("/api/faq").json()
+    assert faq["subtitle"]
+    assert faq["groups"]
+    for group in faq["groups"]:
+        assert set(group) == {"key", "title", "items"}
+        assert group["title"] and group["items"]
+        for item in group["items"]:
+            assert set(item) == {"key", "question", "answer"}
+            assert item["question"] and item["answer"]
 
     stats = client.get("/api/stats").json()
     # One payload for both tabs of the page, plus the balance as a state.

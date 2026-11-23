@@ -1,7 +1,7 @@
 // Shared markdown-it configuration. It is used in two places:
 //
 //   * at build time by unplugin-vue-markdown for static .md files
-//   * at runtime by src/markdown/index.js for notes, chat answers and the guide
+//   * at runtime by src/markdown/index.js for notes, chat answers and the FAQ
 //
 // Keeping both on the same configuration means a table, a task list or a
 // mermaid block looks the same no matter where it comes from.
@@ -18,13 +18,14 @@ const CALLOUT_KEYS = {
     CAUTION: 'markdown.callout.caution',
 }
 
+// English titles by i18n key, used when no translate function is given.
 const CALLOUT_FALLBACK = {
-    NOTE: 'Note',
-    INFO: 'Info',
-    TIP: 'Tip',
-    IMPORTANT: 'Important',
-    WARNING: 'Warning',
-    CAUTION: 'Caution',
+    [CALLOUT_KEYS.NOTE]: 'Note',
+    [CALLOUT_KEYS.INFO]: 'Info',
+    [CALLOUT_KEYS.TIP]: 'Tip',
+    [CALLOUT_KEYS.IMPORTANT]: 'Important',
+    [CALLOUT_KEYS.WARNING]: 'Warning',
+    [CALLOUT_KEYS.CAUTION]: 'Caution',
 }
 
 function calloutRule(md, translate) {

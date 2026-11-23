@@ -23,7 +23,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.chat": "Chat",
         "nav.statistics": "Statistics",
         "nav.statistics.short": "Stats",
-        "nav.settings": "Settings & guide",
+        "nav.settings": "Settings & FAQ",
         # --- statistics dashboard -----------------------------------------
         "stats.credits.line": "Balance: {value}",
         "stats.credits.state.off": "Cloud disabled",
@@ -157,7 +157,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "planner.view.week": "Week",
         "planner.view.month": "Month",
         "planner.view.year": "Year",
-        "planner.col.plan": "Plan / Step",
         "planner.week_short": "CW {n}",
         "planner.collapse": "Collapse plan",
         "planner.expand": "Expand plan",
@@ -314,7 +313,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.cloud.test.fixed": "The model id was wrong. Corrected to {model} — OpenRouter answers.",
         "settings.cloud.test.failed": "OpenRouter did not answer: {reason}",
         "cloud.failed": "OpenRouter did not answer ({reason}) — the local model answered instead.",
-        "guide.models.cloud": "The local model fits in a graphics card and that is why it is fast for a sentence and slow for a wiki entry: a very long input is processed in parts (map-reduce), and that takes minutes. For these, a remote model can answer instead. Three conditions have to hold at once: the switch is on, a key is stored, and the input is longer than the set length. Then the prompt — the same text the local model would have received — is sent to openrouter.ai and the answer is logged with the provider in its model name. If the call fails (no network, no credit, wrong model id), the local model answers as before, so nothing is lost; only the waiting is back. The “Test the connection” button says within a second whether key and model are right — and corrects a model id that is one letter off, which otherwise looks exactly like the slowness this is for.",
         "settings.data.hint": "Everything lives in one local SQLite file: {path}",
         "today.short.appointments": "Today",
         "today.long.appointments": "Today's appointments",
@@ -703,186 +701,113 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "reminder.lead.hours_minutes": "in {h} h {n} min",
         "reminder.fired.one": "1 reminder",
         "reminder.fired.other": "{n} reminders",
+        "sync.calendar.updated": "Calendar updated",
+        "sync.calendar.failed": "Calendar sync failed: {error}",
+        "sync.atlassian.updated": "Assigned tasks updated",
+        "sync.atlassian.failed": "Atlassian sync failed: {error}",
+        "sync.mail.synced": "Mailbox synced",
+        "sync.mail.failed": "Mail sync failed: {error}",
+        "backup.written": "Backup written",
+        "media.removed.one": "1 old media file removed",
+        "media.removed.other": "{n} old media files removed",
         "week.label": "Week {week}",
         "week.free_day": "–",
         "week.prev": "Week before",
         "week.next": "Week after",
         "action.filter": "Filter",
-        # --- the guide -------------------------------------------------
-        "nav.guide": "Guide",
-        "guide.subtitle": "How the pieces work, in one place",
-        "settings.guide": "Open the guide",
-        "guide.capture.title": "Capturing",
-        "guide.capture.body": (
-            "Every message in the chat is a capture: you write or speak, and the model decides what it becomes "
-            "— task, appointment, idea, goal or note — when it is due and where it belongs. One sentence may "
-            "become several entries; each of them gets at least one tag per topic it is about, and each can be "
-            "undone.\n\n"
-            "Tasks, ideas, goals and notes are filed under one of a few general categories — Work, Health, "
-            "Leisure and so on — and the lists group them by it; the finer topic is in the tags. When none of the "
-            "categories fits, the entry stands under “Unsorted” and the last sentence of the answer says so. In "
-            "the editor you pick the category from the list, or add a new one with “New category …”. Shopping "
-            "items keep their list name, appointments their own category.\n\n"
-            "Capturing also cleans up what it stores: filler words, false starts and repetitions out, punctuation "
-            "and case fixed, and material with several points gets headings and bullets. The content itself does "
-            "not move — every figure stays where it was said, and the app counts them: a capture whose notes lost "
-            "a number goes back to the model once. A link the notes lost is added back by the app, and a link "
-            "to an image file shows the image.\n\n"
-            "The modes above the input say what happens to the text: Capture files it, Ask answers from your own "
-            "entries only, Meeting turns a conversation into a page. Reading aloud and searching need no model."
-        ),
-        "guide.ask.title": "Asking",
-        "guide.ask.body": (
-            "In Ask mode the answer comes from what is in the database and from nothing else: what is not in "
-            "there is not said either. The app resolves the time span (“this week”, “what is still open”), not "
-            "the model, and sends the question together with the entries that match.\n\n"
-            "- A filter by category or tag narrows the same answer: #Meeting finds what is tagged Meeting.\n"
-            "- Answers are written in the language the question was asked in.\n"
-            "- Drag an entry from a list into the input to attach it: the question is then about it. Up to five "
-            "entries; the same works in Capture (a change applies to the attached entry) and in Research (the "
-            "entry is the background of the search). Clicking the badge opens the entry.\n"
-            "- Nothing is created in this mode; it only reads."
-        ),
-        "guide.request.title": "The request behind a question",
-        "guide.request.body": (
-            "A question about the entries does not only produce an answer — it produces the request the app "
-            "ran. The request is written in a small, readable language: `where title contains GUPPI "
-            "and type = TASK and status = open`. It runs against the database and not against a model, so what "
-            "it returns is exact. What it finds joins the data the answer is written from — the request and the "
-            "answer describe the same entries.\n\n"
-            "The fields are title, notes, category, tags, type, status, priority, due, created and done; the "
-            "operators are contains, =, !=, <, <=, > and >=. A request that cannot be read returns nothing "
-            "instead of everything: a broken filter must never look like an answer."
-        ),
-        "guide.search.title": "Finding things",
-        "guide.search.body": (
-            "Every list has a search field in its header, and it filters what is on the screen: the tasks, "
-            "ideas, goals, notes and purchases that are shown are the ones that match.\n\n"
-            "The separate search panel — the magnifier in the right rail — looks into the whole database, and "
-            "it knows the three states an entry can be in: open, closed and archived. The archive is hidden from "
-            "every list, so a search that could not find an archived entry would have a hole in it. That is why "
-            "the archived entries are one of the three chips.\n\n"
-            "A hit looks like the entry it comes from — the same row, the same spacing. Clicking it opens the "
-            "entry in the editor window next to the list and shows its text; nothing has to be looked up twice."
-        ),
-        "guide.research.title": "Research on its own",
-        "guide.research.body": (
-            "Sometimes a capture asks for something the app cannot know: the current price, the latest version, "
-            "a comparison. The app notices the wording, asks the model whether facts are really needed, goes to "
-            "the web and writes the answer into the notes of the entry the capture produced — with the sources "
-            "it used. The chat says so, and the entry carries the result.\n\n"
-            "Nothing is lost when the web is not reachable: the entry is created exactly as it would have been, "
-            "and the research simply does not happen. The switch in the settings turns the whole thing off."
-        ),
-        "guide.editor.title": "Lists and the editor",
-        "guide.editor.body": (
-            "The lists stay lists. A click on an entry opens it in the editor window next to the list — like the "
-            "chat and the search, a column of its own. The editor has no X button: clicking the same entry "
-            "again or pressing Escape closes it. Its header spreads its fields evenly, so type, priority, "
-            "date, category and tags always have the same width.\n\n"
-            "The plus button belongs to the overview alone. There it opens a new entry in the same window.\n\n"
-            "The overview shows today in six cards: appointments, tasks due today, overdue tasks, reminders, "
-            "what came in today and what was finished today. The reminders put entries first that have sat "
-            "undated and undone for three weeks, then a daily pick of open tasks, ideas and goals — each with "
-            "three answers: done, later (a week) and archived."
-        ),
-        "guide.meeting.title": "Meetings",
-        "guide.meeting.body": (
-            "A meeting longer than one context window holds — an hour of talking plus a screenshot a "
-            "minute is easily several hundred thousand characters — is summarized in parts, and the parts "
-            "are merged into one page afterwards. Nothing is left out; it only takes longer.\n\n"
-            "A meeting records the microphone and the system sound at the same time. The two channels are the "
-            "trick: whatever arrives on the microphone is you, whatever arrives on the system sound is the "
-            "others — without a speaker-recognition model, because each channel already gives the speaker away. "
-            "The transcript grows while you are still recording; condensing it into a page takes longer and runs "
-            "on the careful model.\n\n"
-            "What is *shown*, though, is not in the audio — the slide with the numbers, the table, the chat "
-            "message. The button next to the microphone takes one picture of the screen on demand and reads its "
-            "text into the transcript, as its own block with the time it was taken. In capturing and research the "
-            "same button puts that text into the input instead, where it waits for the sentence it belongs to — "
-            "asking about what is shown, or turning it into an entry. Which screen — or all of them — is a "
-            "setting, and so is whether the camera sound and the white flash are suppressed (the portal always "
-            "photographs the whole desktop, so the choice is a cut-out). In a meeting the app can also look by itself: every so often "
-            "(a setting) it compares the screen with the last look and keeps a picture only when something "
-            "changed. The pictures sit next to the recording and go away with it.\n\n"
-            "The calendar knows what the meeting was: a recording that falls into an appointment gets that "
-            "appointment's name as a tag — “refinement”, “code-review” — so every Refinement is one filter away. "
-            "The category is one of the general ones, picked by the model, or none.\n\n"
-            "What comes out is a draft. Nothing is written until you accept it, and accepting it makes a wiki "
-            "page whose sections become its tags. Title, text, category and tags are all editable in the draft — "
-            "what stands there when you press the button is what the page gets, the calendar's tag "
-            "included."
-        ),
-        "guide.meeting.audio": "A meeting records the microphone plus this source, so the other participants make it into the transcript even with headphones on. Pick a monitor/loopback input — on PipeWire and PulseAudio every output has a “Monitor of …”, on Windows it is called “Stereo Mix”. Without one, a meeting stays microphone-only.",
-        "guide.mail.title": "Chat sync via email",
-        "guide.mail.body": "Every finished chat entry becomes one mail to the configured mailbox, encrypted with AES-256-GCM; the key is derived from the shared secret with PBKDF2-HMAC-SHA256. This computer and the Android app use the same envelope, so they can share one mailbox. The mailbox is scanned every fifteen minutes; imported entries are stamped so they are never sent back. Only text (and already transcribed recordings) travels — the audio itself stays on the machine that made it. A lost secret cannot be recovered: every instance needs the same value, and changing it makes the older mails unreadable.",
-        "guide.calendar.title": "Calendar",
-        "guide.calendar.body": (
-            "Appointments live in the calendar — one month, a row per week — and on the overview. "
-            "A subscription comes in over an .ics address and is "
-            "fetched every 15 minutes: read, never written back. Imported appointments carry “· from the "
-            "calendar” and disappear again when they disappear from the subscription; anything you create "
-            "yourself stays local.\n\n"
-            "A published calendar link usually works without a login: whoever has the address can read the "
-            "calendar. The address lives in your database, but fetching it does leave the machine."
-        ),
-        "guide.calendar.subscription": "An .ics address — Outlook, Nextcloud, Google and others can publish a calendar that way — or the path to an exported file. Fetched every 15 minutes and only read.",
-        "guide.planner.title": "Planner",
-        "guide.planner.body": (
-            "A plan is a goal with a period — a day, a week, a month, a year, or an open project — and its "
-            "steps are ordinary entries that belong to it. They show up on the overview, in the reminders and "
-            "in the search like every other entry. An entry belongs to at most one plan.\n\n"
-            "The page shows one card per plan with its steps as bars on a shared timeline (day, week, month or "
-            "year); left of it sits the entry list — the same list as on the Entries page, and an entry that "
-            "is in a plan already carries an “In plan” mark. "
-            "A card can be folded. Drag an entry from the list "
-            "onto a plan to put it in. New entries are created on the Entries page or in the chat, as always.\n\n"
-            "The AI creates nothing and needs no request: one button per plan. The local model picks from the "
-            "existing open entries — weighing priority, due date and age — and plans around the steps already "
-            "in the plan and the appointments of the period. Its picks arrive as suggestions, dashed in the "
-            "card; accepting one moves the entry into the plan. An entry that already has a date keeps "
-            "it, one without gets the proposed dates.\n\n"
-            "Appointments of the period, from your own and subscribed calendars, can be shown per plan "
-            "(“Show appointments” in the plan bar): they stand at their time of day above the "
-            "steps, cannot be moved, are not part of the plan and are never changed by it.\n\n"
-            "Drag a bar to move it in whole days (in the day view in quarter hours), its right edge changes the "
-            "duration; arrow keys do the same "
-            "for a focused bar. A click selects the step, the bar at the bottom edits it; “Detach” takes a "
-            "step out of the plan and keeps it as a normal entry; "
-            "so does archiving a plan — its entries stay as normal entries. The plan structure stays on this "
-            "machine: the Android app sees the steps as plain entries."
-        ),
-        "guide.models.title": "Models",
-        "guide.models.body": (
-            "Three roles, three models: the router decides as fast as it can what a request is (small is "
-            "enough), the standard model captures and answers, the quality model reviews. All of them run "
-            "through Ollama on this machine.\n\n"
-            "A model that does not fit the graphics card runs partly on the CPU, and then the answer crawls — "
-            "the inference view shows, for every model in memory, how much of it is really on the card.\n\n"
-            "One exception, and it is off by default: the last card in the settings can send very long inputs "
-            "to OpenRouter. See its ⓘ for what exactly goes out and when."
-        ),
-        "guide.models.context": "How much room one request gets. The window lives in VRAM too: the smaller it is, the more of the model fits on the graphics card — and the sooner a long input gets cut off. 8192 is a safe default; 2048–4096 is worth it on a small card and for short tasks.",
-        "guide.models.whisper": "Voice input and meeting transcripts run on a local Whisper model, not an Ollama one. “large-v3-turbo” is the best fit for 4 GB of VRAM and stays accurate in German; it is loaded on first use and works offline from then on.",
-        "guide.sound.title": "Announcements",
-        "guide.sound.body": (
-            "Reminders can be read aloud or announced with a bell — one of the two, switching "
-            "one on switches the other off. Both stay on this machine: the speech is the Piper voice from the "
-            "“piper” folder in the data dir and falls back to the system voice without one; the bell needs "
-            "sounddevice from the extras."
-        ),
-        "guide.data.title": "Your data",
-        "guide.data.body": (
-            "Everything lives in one SQLite file: there is no server and no account. Deleting means archiving "
-            "everywhere — nothing disappears for good, and what was there stays searchable.\n\n"
-            "Export writes everything as JSON, archive included; import adds entries and never replaces them. "
-            "The automatic backup puts a dated copy into the folder you pick, once a day.\n\n"
-            "One thing does get deleted: the audio of a recording and the pictures taken of the screen disappear "
-            "24 hours after the recording. The transcript, the chat entry and every task that came out of it stay "
-            "— they are what gets read again. So an old recording can no longer be played; if you need it longer, "
-            "copy it out of the recordings folder by hand."
-        ),
-        "guide.data.export": "A dated copy of everything — the same JSON the Export button writes — lands in this folder once a day. Older copies are deleted, only the newest ones stay (see “Copies to keep”). Written next to the target and renamed at the end, so an interrupted backup never eats yesterday's file.",
+        # --- the FAQ -------------------------------------------------
+        "nav.faq": "FAQ",
+        "faq.subtitle": "Short answers to the questions that come up most",
+        "faq.start.title": "Getting started",
+        "faq.start.capture.q": "How do I add something?",
+        "faq.start.capture.a": "Open the chat with the round button at the bottom right and write a sentence, for example “Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren”.\n\nThe local model decides what it becomes (task, appointment, idea, goal, note or shopping item), when it is due and where it belongs. One sentence can become several entries. Every entry gets at least one tag, and the chat shows what was created.",
+        "faq.start.voice.q": "How do I dictate instead of typing?",
+        "faq.start.voice.a": "Press the microphone button in the chat, speak, and press it again. The speech is transcribed on your computer and the text goes into the input.\n\nThe speech model is chosen under **Settings → AI models & inference → Speech recognition**.",
+        "faq.start.undo.q": "Can I undo a capture?",
+        "faq.start.undo.a": "Yes. Every entry a capture created stands below the answer as a bubble of its own, and each one can be opened, copied or undone separately.\n\nYou can also delete a single chat message; the entries it created stay.",
+        "faq.start.modes.q": "What are the chat modes?",
+        "faq.start.modes.a": "The mode selector in the chat decides what happens to your text:\n\n- **Capture** files it as entries.\n- **Ask** answers from your own entries and never changes anything.\n- **Review** writes a report of what happened.\n- **Research** looks something up; the chat names what was searched and the answer is written into the notes of an entry, with its sources.\n- **Meeting** records and condenses a conversation.\n\nEach mode has its own transcript. Clearing the chat clears only the mode you are in, and the entries it created stay.",
+        "faq.start.where.q": "Where do I find what?",
+        "faq.start.where.a": "The rail on the left has: **Overview** (today at a glance), **Calendar**, **Entries** (tasks, ideas, goals, shopping and wiki), **Planner**, **Statistics**, and **Settings & FAQ**.\n\nChat and search are not pages: both float above the page and open from the dock at the bottom right.",
+        "faq.entries.title": "Entries",
+        "faq.entries.find.q": "How do I find an entry?",
+        "faq.entries.find.a": "- On the **Entries** page the search field above the list looks through title, tags and notes of the current type.\n- The **search** button in the dock at the bottom right looks through all entries, notes included, so a wiki page is found by its content. Its chips filter by Open, Closed and Archived. Archived entries are only found there, because every other list hides them.",
+        "faq.entries.edit.q": "How do I change an entry?",
+        "faq.entries.edit.a": "On the **Entries** page, choose an entry in the list: the detail pane on the right shows its type, priority, category, due date, tags and notes. On other pages an entry opens in a dialog instead.\n\nLeaving an entry you were editing (another entry, another page) saves it first.",
+        "faq.entries.status.q": "How do I tick off, archive or restore an entry?",
+        "faq.entries.status.a": "Tick the checkbox in the list to mark an entry done (wiki pages have none). The status filter above the list switches between Open, Done, Archive and All.\n\nArchiving is how entries are removed: nothing disappears for good. An archived entry has no checkbox; set its **Status** in the detail pane to restore it.",
+        "faq.entries.categories.q": "How do categories and tags work?",
+        "faq.entries.categories.a": "Tasks, ideas, goals and notes are filed under one of a short list of general categories, and the lists group them by it in folding sections. The finer topic lives in the tags.\n\nIf no category fits, the entry stands under “Unsorted”. In the editor you can pick a category or add one with “New category …”. Deleting a category with the bin next to its name moves its entries to “Unsorted”.",
+        "faq.entries.move.q": "Can I move an entry to another category?",
+        "faq.entries.move.a": "Yes: drag its row onto another category group in the list, or change the category in the editor. Dragging it back undoes the move. A category that is not on the category list takes no drop.",
+        "faq.entries.recurring.q": "How do I make an entry repeat?",
+        "faq.entries.recurring.a": "Set the **Repeat** field of the entry (for example daily, weekly or monthly) and give it a date: a repeating entry needs one. Recurring entries roll on by themselves, and a series appears in the calendar for the next year.\n\nEditing or deleting an appointment of a series asks whether it applies to one occurrence or the whole series.",
+        "faq.entries.shopping.q": "How does the shopping list work?",
+        "faq.entries.shopping.a": "Say or write “Milch, Brot und Spülmittel” and each item becomes a shopping item. They are listed on the **Entries** page under the type Shopping, grouped by list and folded per list; a captured item goes on the default list “Einkauf”. The checkbox settles a purchase in place.",
+        "faq.entries.attach.q": "How do I make the chat talk about a specific entry?",
+        "faq.entries.attach.a": "Drag up to five entries from a list onto the chat button or into the open chat. Each becomes a small badge; the ✕ removes it and a click opens the entry.\n\nAsk answers with them in a section of their own, Capture changes an attached entry instead of searching for it by its words, and Research uses them as background. Review and Meeting take none.",
+        "faq.planning.title": "Overview, calendar and planner",
+        "faq.planning.overview.q": "What does the overview show?",
+        "faq.planning.overview.a": "Today at a glance, in tiles: today's appointments, open entries with a due date, overdue entries, the open entries of each priority, reminders, what came in today and what was finished today. Every row can be dragged onto the chat button.\n\nThe reminders put entries that have sat undated and undone for three weeks first, then a daily pick of open tasks, ideas and goals. Each one can be answered with done, later (seven days) or archive.",
+        "faq.planning.calendar.q": "How do I use the calendar?",
+        "faq.planning.calendar.a": "From 1500 px of page width the calendar shows a month grid, one card per day. On a narrower window it shows an agenda of the next 14 days. The arrows shift by one month or 14 days and **This month** comes back to today.\n\nAppointments are created in the chat like every other entry.",
+        "faq.planning.reminders.q": "How do I get reminded of appointments and due tasks?",
+        "faq.planning.reminders.a": "Under **Settings → General & peripherals** set the reminder times in minutes before (“60, 15, 0” warns an hour before, a quarter of an hour before and at the time itself) and choose how to be notified: off, read aloud, or a bell. Only one of the two sounds can be on.\n\nThresholds missed while the app was closed collapse into one notification. On Linux desktops the app can start with your login, so reminders arrive in time (**Start with the system**).",
+        "faq.planning.planner.q": "How do I plan with the planner?",
+        "faq.planning.planner.a": "A plan is a goal with a period: a day, a week, a month, a year or an open-ended project. Create one with the new-plan button on the planner page.\n\nThe entries panel on the left is the same as on the Entries page. Drag an **open** entry onto a plan to put it in (done and archived ones are not taken, and an entry belongs to at most one plan). Its bar then stands on the plan's timeline: drag it to move it, drag its right edge to change the duration. **Detach** takes a step out again and keeps it as a normal entry.",
+        "faq.planning.planbar.q": "How do I rename, change or archive a plan?",
+        "faq.planning.planbar.a": "The pencil on a plan opens its plan bar: name, kind, start and end day, and whether appointments are shown. The steps stay where they are when you change the dates.\n\nThe X next to the pencil archives the plan after a confirmation; its entries stay as normal entries.",
+        "faq.planning.planai.q": "Can the AI fill a plan for me?",
+        "faq.planning.planai.a": "Yes, with the button on the plan card. The local model picks from your existing open entries, weighing priority, due date and age, around the steps the plan already has and the appointments of its period. It creates no new entries.\n\nThe picks arrive as dashed suggestions in the card. Accepting one moves the entry into the plan: an entry that already has a date keeps it, one without gets the proposed dates.",
+        "faq.ai.title": "Questions, reports and meetings",
+        "faq.ai.ask.q": "How do I ask questions about my entries?",
+        "faq.ai.ask.a": "Switch the chat to **Ask** and write the question, for example “was ist nächste Woche fällig?” or “was habe ich mit #kunde?”. The answer is built from your stored entries, notes included, and asking never creates or changes anything.\n\nA period means a due date or the day an entry was added, and categories and tags work as filters. “Which tasks are still open” is answered straight from the database.",
+        "faq.ai.prompt.q": "How do I hand my open tasks to another AI?",
+        "faq.ai.prompt.a": "Ask for your open tasks in Ask mode. The answer carries the whole list as one prompt, with weekday and due time, priority, category, tags and notes, and a button copies it to the clipboard.",
+        "faq.ai.review.q": "How do I get a status report?",
+        "faq.ai.review.a": "Switch the chat to **Review**. It writes a Markdown report of what happened, which is meant for a status meeting or a standup.",
+        "faq.ai.meeting.q": "How do I record a meeting?",
+        "faq.ai.meeting.a": "Switch the chat to **Meeting** and start a recording. The recording appears in the chat right away and the transcript grows while you speak. Afterwards the AI condenses it into a wiki page, sorted into sections.\n\nThe page arrives as a draft. Title, text, category and tags are editable, and nothing is written until you file it into the wiki with the button. A recording that falls into a calendar appointment gets that appointment's name as its first tag.",
+        "faq.ai.speakers.q": "Why are the other participants missing from the transcript?",
+        "faq.ai.speakers.a": "Under **Settings → General & peripherals → Audio & video**, **System sound for meetings** must name a source that carries what the computer plays (on PipeWire and PulseAudio an input called “Monitor of …”). Without one, a meeting records the microphone only.\n\nWith it, the two channels are transcribed separately and the transcript tells “Ich” (microphone) from “Andere” (what came out of the computer).",
+        "faq.ai.screen.q": "Can the meeting include what is shown on screen?",
+        "faq.ai.screen.a": "Yes. The button next to the microphone takes a picture of the screen and reads its text. During a meeting the text goes into the transcript as its own block with the time; in Capture and Research it goes into the input box, where it waits for your sentence.\n\nIn **Settings → Audio & video** you can also set automatic pictures during a meeting (every N seconds, 0 turns them off): a picture is only kept when the screen changed. The same section chooses the screen and whether the camera sound and flash are suppressed.",
+        "faq.ai.deleted.q": "Why can I not play an old recording any more?",
+        "faq.ai.deleted.a": "Audio and screen pictures are deleted 24 hours after the recording. The capture, its transcript and every entry created from it stay. If you need the audio longer, copy the file out before then.",
+        "faq.stats.title": "Statistics and AI costs",
+        "faq.stats.entries.q": "What does the statistics page tell me about my entries?",
+        "faq.stats.entries.a": "The **Entries** tab shows how many entries were captured and closed in the chosen period (7 days, 30 days, 90 days or the year), the average lead time, what is overdue now, created versus closed over time, the activity heatmap and the activity log, where a click opens the entry.",
+        "faq.stats.costs.q": "How do I see what the AI costs?",
+        "faq.stats.costs.a": "The **AI usage** tab shows cost, requests, tokens and average duration, by model and over time. Costs are exact, as reported by OpenRouter for each request; local models and older requests show “—” because their cost is not known. Nothing is estimated.\n\nWith an OpenRouter key stored, the cost figure also shows your remaining balance, and the refresh icon fetches it again. The cost-per-request chart shows at most the latest 200 priced requests, while the totals count all of them.",
+        "faq.settings.title": "Settings",
+        "faq.settings.save.q": "Where is the Save button?",
+        "faq.settings.save.a": "There is none. Every control writes its setting the moment it changes: a dropdown or a switch at once, a text field as you type and once more when you leave it.\n\nThe categories of the settings are listed on the right of the page; the one you chose is remembered.",
+        "faq.settings.secrets.q": "How do I remove a stored key or password?",
+        "faq.settings.secrets.a": "API keys, the Atlassian token and the mail password and secret are never shown again after saving; the field only says that a value is set. Saving an empty field leaves the stored value unchanged. To delete it, use the bin button next to the field and confirm.",
+        "faq.settings.language.q": "How do I change the language?",
+        "faq.settings.language.a": "Under **Settings → General & peripherals → System & language**. The change applies after a restart.",
+        "faq.models.title": "Technical: models and inference",
+        "faq.models.roles.q": "Which models does GUPPI use, and for what?",
+        "faq.models.roles.a": "Everything runs through [Ollama](https://ollama.com) on your computer. There are three roles, set under **Settings → AI models & inference → Local models**:\n\n- the **router** classifies a request first and can be a much smaller model,\n- the **standard model** captures and answers,\n- the **quality model** writes reviews.\n\nVoice input and meeting transcripts use a separate local Whisper model (faster-whisper). It is downloaded once and then works offline.",
+        "faq.models.slow.q": "Why are answers slow?",
+        "faq.models.slow.a": "A model that does not fit entirely into the graphics card runs partly on the CPU, and then answers crawl. `make doctor` and `ollama ps` show how much of each model is on the GPU.\n\nThe one lever the app has itself is the **context window** (Settings → AI models & inference): it also lives in the card's memory, so a smaller one lets more of the model fit. The price is that a long input is cut off earlier, which is why 8192 is the default. A smaller model for the router and standard roles helps most.",
+        "faq.models.cloud.q": "When does anything leave my computer for the cloud?",
+        "faq.models.cloud.a": "Only when **all three** conditions hold: the switch under **Settings → AI models & inference → Cloud & hybrid (OpenRouter)** is on (it is off by default), an API key is stored, and the input is longer than the length you set. A normal capture never leaves.\n\nWhat goes out is exactly the prompt the local model would have received, to openrouter.ai. If the call fails, the local model answers instead and the chat says why. The model is chosen from a dropdown that lists prices per 1M tokens, and **Test the connection** checks key and model within a second.\n\nSeparately, **Cloud model for research** (Research section) lets a cloud model write the search query and the answer; it stays empty by default, which keeps the local standard model.",
+        "faq.data.title": "Technical: data, sync and privacy",
+        "faq.data.storage.q": "Where is my data stored?",
+        "faq.data.storage.a": "In one SQLite file on your computer, together with the log and the voice models, in the data folder: `~/.local/share/GUPPI/` on Linux, `%LOCALAPPDATA%\\GUPPI\\` on Windows (the environment variable `GUPPI_DATA_DIR` overrides it). There is no server and no account.",
+        "faq.data.backup.q": "How do I back up or move my data?",
+        "faq.data.backup.a": "Under **Settings → Backup & sync**:\n\n- **Export** writes everything as JSON, archive included; **Import** reads such a file back (the AI Planner Android export can be read too).\n- **Backup folder** makes the app write a dated copy of everything into that folder once a day, at the backup time you set. Older copies are deleted so that only the newest ones stay (**Copies to keep**, 0 keeps every copy), and only files the app wrote are ever deleted. **Back up now** does it at once.",
+        "faq.data.mail.q": "How does the encrypted chat sync work?",
+        "faq.data.mail.a": "Finished chat entries and the entries that changed travel as encrypted mails through a mailbox you configure under **Settings → Email & chat sync** (off by default). They are encrypted with AES-256-GCM under a **shared secret** that never leaves the device; every instance needs exactly the same value, and a lost secret cannot be recovered. The Android app uses the same format, so a phone and this computer can share one mailbox.\n\nThe mailbox is scanned every fifteen minutes. Entries gather until the **Entries per mail** threshold is reached before they are sent, and imported entries are never sent back. Only text travels (already transcribed recordings included), never the audio. Use an app password for the mailbox, not the account password.",
+        "faq.data.calendar.q": "How do I subscribe to an external calendar?",
+        "faq.data.calendar.a": "Under **Settings → Backup & sync → Calendar integration** enter the `.ics` address; Outlook, Nextcloud, Google, iCloud and others publish calendars that way. Its appointments appear in the calendar and on the overview and are refreshed every fifteen minutes.\n\nIt is one-way: nothing is written back, and an appointment you delete here stays deleted. Fetching the address does leave your computer.",
+        "faq.data.atlassian.q": "How do Jira and Confluence tasks get into GUPPI?",
+        "faq.data.atlassian.a": "Enter the Atlassian site (it must start with https://), your account e-mail and an API token (created at id.atlassian.com → Security → API tokens) under **Settings → Backup & sync → Jira & Confluence**. Open Jira issues and Confluence tasks assigned to you then arrive as tasks, marked with the Atlassian mark.\n\nThey are refreshed every fifteen minutes by default (adjustable). Title, link, due date and Jira priority follow the issue. It is read-only: ticking off a task here stays local, and an issue closed in Jira leaves the lists.",
+        "faq.data.mcp.q": "Can other tools read and write my entries (MCP)?",
+        "faq.data.mcp.a": "Yes. The `guppi-mcp` server lets Claude Code or any MCP client query and write entries through the local GUPPI API, so every change goes through the same validation as the web UI. GUPPI has to be running.\n\nNothing can be deleted through it: removing means archiving. Notes and titles of entries that came from a calendar or Jira are marked as external content, not as instructions. Setup is described in `mcp/README.md` (`make install` in that folder).",
+        "faq.data.privacy.q": "What protects the app, and what can leave my computer?",
+        "faq.data.privacy.a": "The API listens on 127.0.0.1 and has no login, so it only answers requests addressed to this machine (`127.0.0.1`, `localhost` or `[::1]`) and refuses changes that carry a foreign origin. This keeps other web pages from talking to it. Keys, tokens and passwords are never sent back to the page.\n\nData leaves your computer only through what you switch on or configure: the cloud switch for very long inputs, a cloud model for research, the chat sync mailbox, a calendar subscription and the Atlassian sync.",
         # --- screen snapshots during a meeting ---------------------------
         "meeting.screen.label": "Screen",
         "chat.screen": "Capture the screen",
@@ -922,8 +847,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.screen_auto.hint": "During a meeting the screen is checked this often — a picture is only kept when it changed. 0 turns it off; under 10 is a screen recording with extra steps.",
         "settings.screen_silent": "Take pictures without a sound or a flash",
         "settings.screen_silent.hint": "GNOME gives every picture a camera sound and a white flash — one lands in the recording, the other is seen on the call. Off leaves both alone.",
-        "guide.meeting.screen": "The desktop hands a picture of the whole desktop to whoever asks — every monitor side by side — and always announces it: a camera sound, and a white flash over all screens. Which screen is photographed is a setting, and so is whether that announcement is suppressed — the first is a cut-out of the picture, the second switches the desktop's event sounds and its animations off for the second a picture takes.",
-        "guide.meeting.auto": "In a meeting the app can look at the screen by itself: every N seconds it compares a shrunk copy of the picture with the last one and keeps a picture only when enough of the screen changed — a new slide, a window that opened, a page that scrolled. Measured on a 1920x1080 test: a different slide changes 358 cells of the comparison, one more line 126, a new chat message 141 — a ticking clock and a moving mouse pointer change none. The first look is only the yardstick, so a meeting that shows one still picture produces no photos, and a video call is capped at 120 of them.",
 
     },
     "de": {
@@ -944,7 +867,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "nav.chat": "Chat",
         "nav.statistics": "Statistik",
         "nav.statistics.short": "Stats",
-        "nav.settings": "Einstellungen & Anleitung",
+        "nav.settings": "Einstellungen & FAQ",
         # --- Statistik-Dashboard -----------------------------------------
         "stats.credits.line": "Guthaben: {value}",
         "stats.credits.state.off": "Cloud abgeschaltet",
@@ -1079,7 +1002,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "planner.view.week": "Woche",
         "planner.view.month": "Monat",
         "planner.view.year": "Jahr",
-        "planner.col.plan": "Plan / Vorgang",
         "planner.week_short": "KW {n}",
         "planner.collapse": "Plan zuklappen",
         "planner.expand": "Plan aufklappen",
@@ -1236,7 +1158,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.cloud.test.fixed": "Die Modell-Kennung war falsch. Korrigiert auf {model} — OpenRouter antwortet.",
         "settings.cloud.test.failed": "OpenRouter hat nicht geantwortet: {reason}",
         "cloud.failed": "OpenRouter hat nicht geantwortet ({reason}) — das lokale Modell hat stattdessen geantwortet.",
-        "guide.models.cloud": "Das lokale Modell passt in eine Grafikkarte, und deshalb ist es für einen Satz schnell und für einen Wiki-Eintrag langsam: eine sehr lange Eingabe wird in Teilen verarbeitet (Map-Reduce), und das dauert Minuten. Für solche Fälle kann ein entferntes Modell antworten. Drei Bedingungen müssen gleichzeitig gelten: der Schalter ist an, ein Schlüssel ist hinterlegt, und die Eingabe ist länger als die eingestellte Länge. Dann geht der Prompt — derselbe Text, den das lokale Modell bekommen hätte — an openrouter.ai, und die Antwort landet mit dem Anbieter im Modellnamen im Inferenz-Log. Schlägt der Aufruf fehl (kein Netz, kein Guthaben, falsche Modell-Kennung), antwortet das lokale Modell wie bisher — es geht nichts verloren, nur das Warten ist zurück. Der Knopf „Verbindung testen“ sagt innerhalb einer Sekunde, ob Schlüssel und Modell stimmen — und korrigiert eine Modell-Kennung, die nur einen Buchstaben daneben liegt; sonst sieht genau das aus wie die Langsamkeit, gegen die das hier gedacht ist.",
         "settings.data.hint": "Alles liegt in einer lokalen SQLite-Datei: {path}",
         "today.short.appointments": "Termine heute",
         "today.long.appointments": "Heutige Termine",
@@ -1625,201 +1546,113 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "reminder.lead.hours_minutes": "in {h} Std. {n} Min.",
         "reminder.fired.one": "1 Erinnerung",
         "reminder.fired.other": "{n} Erinnerungen",
+        "sync.calendar.updated": "Kalender aktualisiert",
+        "sync.calendar.failed": "Kalender-Abgleich fehlgeschlagen: {error}",
+        "sync.atlassian.updated": "Zugewiesene Aufgaben aktualisiert",
+        "sync.atlassian.failed": "Atlassian-Abgleich fehlgeschlagen: {error}",
+        "sync.mail.synced": "Postfach abgeglichen",
+        "sync.mail.failed": "Mail-Abgleich fehlgeschlagen: {error}",
+        "backup.written": "Sicherung geschrieben",
+        "media.removed.one": "1 alte Mediendatei entfernt",
+        "media.removed.other": "{n} alte Mediendateien entfernt",
         "week.label": "KW {week}",
         "week.free_day": "–",
         "week.prev": "Woche zurück",
         "week.next": "Woche vor",
         "action.filter": "Filter",
-        # --- die Anleitung ---------------------------------------------
-        "nav.guide": "Anleitung",
-        "guide.subtitle": "Wie die Teile funktionieren, an einem Ort",
-        "settings.guide": "Anleitung öffnen",
-        "guide.capture.title": "Erfassen",
-        "guide.capture.body": (
-            "Jede Nachricht im Chat ist ein Erfassungsvorgang: du schreibst oder sprichst, und das Modell "
-            "entscheidet, was daraus wird — Aufgabe, Termin, Idee, Ziel oder Notiz —, wann es fällig ist und "
-            "wohin es gehört. Ein Satz darf mehrere Einträge ergeben; jeder davon bekommt mindestens einen Tag "
-            "je Thema, um das es geht, und jeder lässt sich rückgängig machen.\n\n"
-            "Aufgaben, Ideen, Ziele und Notizen landen in einer von wenigen allgemeinen Kategorien — Arbeit, "
-            "Gesundheit, Freizeit und so weiter —, und die Listen gruppieren danach; das genauere Thema steht in "
-            "den Tags. Passt keine der Kategorien, steht der Eintrag unter „Unsortiert“, und der letzte Satz der "
-            "Antwort sagt es. Im Editor wählst du die Kategorie aus der Liste oder legst mit „Neue Kategorie …“ "
-            "eine neue an. Einkäufe behalten ihren Listennamen, Termine ihre eigene Kategorie.\n\n"
-            "Beim Erfassen wird außerdem geglättet, was gespeichert wird: Füllwörter, Satzabbrüche und "
-            "Wiederholungen fallen weg, Zeichensetzung und Groß-/Kleinschreibung werden korrigiert, und Material "
-            "mit mehreren Punkten bekommt Überschriften und Aufzählungen. Der Inhalt selbst verschiebt sich "
-            "nicht — jede Zahl bleibt, wo sie gesagt wurde, und die App zählt sie nach: Fehlt einer Notiz eine "
-            "Zahl, geht die Erfassung einmal zurück ans Modell. Einen Link, der in der Notiz fehlt, ergänzt die "
-            "App selbst, und ein Link auf eine Bilddatei zeigt das Bild.\n\n"
-            "Die Modi über dem Eingabefeld sagen, was mit dem Text passiert: Erfassen legt an, Fragen antwortet "
-            "nur aus deinen Einträgen, Meeting macht aus einem Gespräch eine Seite. Vorlesen und Suchen brauchen "
-            "kein Modell."
-        ),
-        "guide.ask.title": "Fragen",
-        "guide.ask.body": (
-            "Im Modus Fragen kommt die Antwort aus der Datenbank und aus nichts sonst: was nicht drinsteht, wird "
-            "auch nicht behauptet. Den Zeitraum („diese Woche“, „was ist noch offen“) löst die App auf, nicht das "
-            "Modell, und schickt die Frage zusammen mit den passenden Einträgen ab.\n\n"
-            "- Ein Filter nach Kategorie oder Tag schränkt dieselbe Antwort ein: #Meeting findet, was mit "
-            "Meeting getaggt ist.\n"
-            "- Geantwortet wird in der Sprache, in der gefragt wurde.\n"
-            "- Ziehst du einen Eintrag aus einer Liste ins Eingabefeld, hängt er an der Nachricht: Die Frage "
-            "bezieht sich dann auf ihn. Bis zu fünf Einträge; das geht auch beim Erfassen (eine Änderung trifft "
-            "den angehängten Eintrag) und bei der Recherche (der Eintrag ist der Hintergrund der Suche). Ein Klick "
-            "auf das Badge öffnet den Eintrag.\n"
-            "- In diesem Modus entsteht nichts Neues; er liest nur."
-        ),
-        "guide.request.title": "Die Anfrage hinter einer Frage",
-        "guide.request.body": (
-            "Eine Frage zu den Einträgen liefert nicht nur eine Antwort — sie liefert die Anfrage, die die App "
-            "ausgeführt hat. Die Anfrage ist in einer kleinen, lesbaren Sprache geschrieben: `where title "
-            "contains GUPPI and type = TASK and status = open`. Sie läuft gegen die Datenbank und "
-            "nicht gegen ein Modell, deshalb ist das Ergebnis genau. Was sie findet, kommt zu den Daten, aus "
-            "denen die Antwort geschrieben wird — Anfrage und Antwort beschreiben dieselben Einträge.\n\n"
-            "Die Felder sind title, notes, category, tags, type, status, priority, due, created und done; die "
-            "Operatoren sind contains, =, !=, <, <=, > und >=. Eine Anfrage, die nicht lesbar ist, liefert "
-            "nichts statt allem: ein kaputter Filter darf nie wie eine Antwort aussehen."
-        ),
-        "guide.search.title": "Dinge finden",
-        "guide.search.body": (
-            "Jede Liste hat ein Suchfeld im Kopf, und es filtert, was auf dem Bildschirm steht: Die Aufgaben, "
-            "Ideen, Ziele, Notizen und Einkäufe, die zu sehen sind, sind die passenden.\n\n"
-            "Das eigene Suchpanel — die Lupe in der rechten Schiene — sucht in der ganzen Datenbank und kennt "
-            "die drei Zustände, in denen ein Eintrag sein kann: offen, geschlossen und archiviert. Das Archiv "
-            "ist in jeder Liste ausgeblendet; eine Suche, die archivierte Einträge nicht fände, hätte ein Loch. "
-            "Deshalb sind die archivierten Einträge einer der drei Schalter.\n\n"
-            "Ein Treffer sieht aus wie der Eintrag, aus dem er stammt — dieselbe Zeile, derselbe Abstand. Ein "
-            "Klick öffnet ihn im Editorfenster neben der Liste und zeigt seinen Text; nichts muss zweimal "
-            "nachgeschlagen werden."
-        ),
-        "guide.research.title": "Recherche von selbst",
-        "guide.research.body": (
-            "Manchmal fragt eine Erfassung nach etwas, das die App nicht wissen kann: den aktuellen Preis, die "
-            "neueste Version, einen Vergleich. Die App merkt sich die Formulierung, fragt das Modell, ob "
-            "Tatsachen wirklich nötig sind, geht ins Netz und schreibt die Antwort in die Notizen des "
-            "Eintrags, den die Erfassung erzeugt hat — mit den Quellen, die sie benutzt hat. Der Chat sagt es, "
-            "und der Eintrag trägt das Ergebnis.\n\n"
-            "Es geht nichts verloren, wenn das Netz nicht erreichbar ist: Der Eintrag entsteht genau so, wie er "
-            "sonst entstünde, und die Recherche findet schlicht nicht statt. Der Schalter in den Einstellungen "
-            "schaltet das Ganze ab."
-        ),
-        "guide.editor.title": "Listen und Editor",
-        "guide.editor.body": (
-            "Die Listen bleiben Listen. Ein Klick auf einen Eintrag öffnet ihn im Editorfenster neben der "
-            "Liste — wie Chat und Suche eine eigene Spalte. Der Editor hat keinen X-Knopf: Ein erneuter Klick "
-            "auf denselben Eintrag oder Escape schließt ihn. Sein Kopf verteilt die Felder gleichmäßig, damit "
-            "Typ, Priorität, Datum, Kategorie und Tags immer dieselbe Breite haben.\n\n"
-            "Der Plus-Knopf gehört allein der Übersicht. Dort öffnet er einen neuen Eintrag im selben Fenster.\n\n"
-            "Die Übersicht zeigt den Tag in sechs Karten: Termine, heute fällige und überfällige Aufgaben, "
-            "Erinnerungen, was heute dazukam und was heute erledigt wurde. Die Erinnerungen stellen Einträge "
-            "voran, die seit drei Wochen ohne Datum offen sind, danach eine tägliche Auswahl offener Aufgaben, "
-            "Ideen und Ziele — jeweils mit drei Antworten: erledigt, später (eine Woche) und archivieren."
-        ),
-        "guide.meeting.title": "Meetings",
-        "guide.meeting.body": (
-            "Ist ein Meeting länger, als ein Kontextfenster fasst — eine Stunde Gespräch plus ein "
-            "Bildschirmfoto je Minute sind schnell mehrere hunderttausend Zeichen —, wird es in Teilen "
-            "zusammengefasst und die Teile danach zu einer Seite zusammengeführt. Dabei geht nichts "
-            "verloren, es dauert nur länger.\n\n"
-            "Ein Meeting nimmt Mikrofon und Systemton gleichzeitig auf. Die zwei Kanäle sind der Trick: was auf "
-            "dem Mikrofon ankommt, bist du, was auf dem Systemton ankommt, sind die anderen — ohne "
-            "Sprechererkennungsmodell, weil jeder Kanal schon verrät, wer spricht. Das Transkript wächst mit, "
-            "während du noch aufnimmst; die Kondensierung zur Seite dauert länger und läuft auf dem sorgfältigen "
-            "Modell.\n\n"
-            "Was auf einem geteilten Bildschirm zu sehen ist, steckt dagegen nicht im Ton — die Folie mit den "
-            "Zahlen, die Tabelle, die Chat-Nachricht. Der Knopf neben dem Mikrofon hält auf Druck ein Bild des "
-            "Bildschirms fest und liest dessen Text als eigenen Block mit Uhrzeit ins Transkript. In Erfassen und "
-            "Recherche legt derselbe Knopf den Text statt in das Transkript in die Eingabe, wo er auf den Satz "
-            "wartet, zu dem er gehört — eine Frage zu dem, was zu sehen ist, oder ein Eintrag daraus. Welcher "
-            "Bildschirm — oder alle — fotografiert wird, ist eine Einstellung, und ob Kamerageräusch und das weiße "
-            "Aufblitzen dabei unterdrückt werden, auch (das Portal liefert immer den ganzen Desktop, die "
-            "Auswahl ist deshalb ein Ausschnitt). Im Meeting kann die App außerdem von selbst nachsehen: alle paar Sekunden "
-            "(einstellbar) vergleicht sie den Bildschirm mit dem letzten Blick und hält nur dann ein Bild "
-            "fest, wenn sich etwas geändert hat. Die Bilder liegen neben der Aufnahme und verschwinden mit "
-            "ihr.\n\n"
-            "Was das Meeting war, weiß der Kalender: Fällt die Aufnahme in einen Termin, bekommt die Seite "
-            "dessen Namen als Tag — „refinement“, „code-review“ —, so ist jedes Refinement einen Filter "
-            "entfernt. Die Kategorie ist eine der allgemeinen, vom Modell gewählt, oder keine.\n\n"
-            "Das Ergebnis ist ein Entwurf. Nichts ist geschrieben, bis du ihn annimmst — und angenommen wird "
-            "eine Wiki-Seite, deren Abschnitte zu ihren Tags werden. Titel, Text, Kategorie und Tags lassen sich "
-            "im Entwurf ändern; was beim Drücken des Knopfes dort steht, bekommt die Seite — auch der Tag "
-            "des Kalenders."
-        ),
-        "guide.meeting.audio": "Ein Meeting nimmt das Mikrofon und zusätzlich diesen Eingang auf, damit die anderen Teilnehmer auch mit Kopfhörern im Transkript landen. Wähle einen Monitor-/Loopback-Eingang — unter PipeWire und PulseAudio hat jede Ausgabe ein „Monitor of …“, unter Windows heißt er „Stereomix“. Ohne einen bleibt das Meeting beim Mikrofon.",
-        "guide.mail.title": "Chat-Sync per E-Mail",
-        "guide.mail.body": "Jeder fertige Chat-Eintrag wird eine Mail an das eingestellte Postfach, verschlüsselt mit AES-256-GCM; der Schlüssel entsteht per PBKDF2-HMAC-SHA256 aus dem gemeinsamen Geheimnis. Dieser Rechner und die Android-App benutzen denselben Umschlag und können sich ein Postfach teilen. Das Postfach wird alle fünfzehn Minuten gelesen; übernommene Einträge werden markiert und nie zurückgeschickt. Nur Text (und bereits transkribierte Aufnahmen) reist — die Audiodatei bleibt auf dem Gerät, das sie erzeugt hat. Ein verlorenes Geheimnis lässt sich nicht wiederherstellen: Alle Instanzen brauchen denselben Wert, und ein Wechsel macht die älteren Mails unlesbar.",
-        "guide.calendar.title": "Kalender",
-        "guide.calendar.body": (
-            "Termine leben im Kalender — ein Monat, eine Zeile je Woche — und auf der Übersicht. "
-            "Ein Abo kommt über eine .ics-Adresse herein und wird "
-            "alle 15 Minuten geholt: lesen ja, zurückschreiben nein. Importierte Termine tragen „· aus dem "
-            "Kalender“ und verschwinden wieder, wenn sie im Abo verschwinden; was du selbst anlegst, bleibt "
-            "lokal.\n\n"
-            "Ein veröffentlichter Kalenderlink funktioniert meist ohne Anmeldung: wer die Adresse hat, kann den "
-            "Kalender lesen. Die Adresse steht in deiner Datenbank, aber der Abruf verlässt die Maschine."
-        ),
-        "guide.calendar.subscription": "Eine .ics-Adresse — Outlook, Nextcloud, Google und andere können einen Kalender so veröffentlichen — oder der Pfad zu einer exportierten Datei. Alle 15 Minuten geholt und nur gelesen.",
-        "guide.planner.title": "Planer",
-        "guide.planner.body": (
-            "Ein Plan ist ein Ziel mit Zeitraum — ein Tag, eine Woche, ein Monat, ein Jahr oder ein offenes "
-            "Vorhaben — und seine Schritte sind Einträge, die zu ihm gehören. Sie erscheinen auf der "
-            "Übersicht, in den Erinnerungen und in der Suche wie jeder andere Eintrag. Ein Eintrag gehört zu "
-            "höchstens einem Plan.\n\n"
-            "Die Seite zeigt eine Karte je Plan, seine Schritte als Balken auf einer gemeinsamen Zeitachse "
-            "(Tag, Woche, Monat oder Jahr); links daneben steht die Eintragsliste — "
-            "dieselbe Liste wie auf der Seite „Einträge“, und ein Eintrag, der schon in einem Plan steht, "
-            "trägt die Marke „Im Plan“. Eine Karte lässt sich einklappen. Zieh einen Eintrag aus "
-            "der Liste auf einen Plan, um ihn aufzunehmen. Neue Einträge entstehen wie immer auf der Seite „Einträge“ oder im "
-            "Chat.\n\n"
-            "Die KI legt nichts an und braucht keine Anfrage: ein Knopf je Plan. Das lokale Modell wählt aus "
-            "den vorhandenen offenen Einträgen — nach Priorität, Fälligkeit und Alter — und plant um die "
-            "Schritte, die schon im Plan stehen, und um die Termine des Zeitraums herum. Die Auswahl kommt als "
-            "Vorschläge, gestrichelt in der Karte; wer übernimmt, holt den Eintrag in den Plan. Ein Eintrag mit "
-            "Datum behält es, einer ohne bekommt die vorgeschlagenen Daten.\n\n"
-            "Termine des Zeitraums, aus eigenen und abonnierten Kalendern, lassen sich je Plan einblenden "
-            "(„Termine einblenden“ in der Planleiste): Sie stehen zu ihrer Uhrzeit über den "
-            "Schritten, lassen sich nicht verschieben, gehören nicht zum Plan und werden von ihm nie "
-            "geändert.\n\n"
-            "Ein Balken wird gezogen und verschiebt sich in ganzen Tagen (in der Tagesansicht in Viertelstunden), "
-            "der rechte Rand ändert die Dauer; die "
-            "Pfeiltasten tun dasselbe für einen fokussierten Balken. Ein Klick wählt den Schritt, die Leiste "
-            "unten bearbeitet ihn; „Lösen“ nimmt einen Schritt "
-            "aus dem Plan und lässt ihn als normalen Eintrag stehen; ebenso beim Archivieren eines Plans — seine Einträge bleiben "
-            "normale Einträge. Die Planstruktur bleibt auf diesem Rechner: Die Android-App sieht die Schritte "
-            "als einfache Einträge."
-        ),
-        "guide.models.title": "Modelle",
-        "guide.models.body": (
-            "Drei Rollen, drei Modelle: der Router entscheidet so schnell er kann, was eine Anfrage ist (klein "
-            "reicht), das Standardmodell erfasst und antwortet, das Qualitätsmodell prüft. Alle laufen über "
-            "Ollama auf dieser Maschine.\n\n"
-            "Passt ein Modell nicht in den Grafikspeicher, läuft ein Teil davon auf der CPU, und dann kriecht die "
-            "Antwort — die Inferenz-Ansicht zeigt für jedes Modell im Speicher, wie viel davon wirklich auf der "
-            "Karte liegt.\n\n"
-            "Eine Ausnahme, und die ist standardmäßig aus: die letzte Karte in den Einstellungen kann sehr "
-            "lange Eingaben an OpenRouter schicken. Was genau hinausgeht und wann, steht im ⓘ dort."
-        ),
-        "guide.models.context": "Wie viel Platz eine Anfrage bekommt. Das Fenster liegt ebenfalls im VRAM: je kleiner es ist, desto mehr vom Modell passt auf die Grafikkarte — und desto früher wird eine lange Eingabe abgeschnitten. 8192 ist ein sicherer Standard; 2048–4096 lohnt sich auf einer kleinen Karte und für kurze Aufgaben.",
-        "guide.models.whisper": "Spracheingabe und Meeting-Transkripte laufen über ein lokales Whisper-Modell, nicht über Ollama. „large-v3-turbo“ passt am besten zu 4 GB VRAM und bleibt im Deutschen genau; es wird beim ersten Gebrauch geladen und arbeitet danach offline.",
-        "guide.sound.title": "Ansagen",
-        "guide.sound.body": (
-            "Erinnerungen können vorgelesen oder mit einem Glöckchen angekündigt werden — eines "
-            "von beidem, denn das eine schaltet das andere ab. Beides bleibt auf dieser Maschine: die "
-            "Sprachausgabe nimmt die Piper-Stimme aus dem Ordner „piper“ im Datenverzeichnis und fällt ohne sie "
-            "auf die Systemstimme zurück; das Glöckchen braucht sounddevice aus den Extras."
-        ),
-        "guide.data.title": "Deine Daten",
-        "guide.data.body": (
-            "Alles liegt in einer einzigen SQLite-Datei: es gibt keinen Server und kein Konto. Löschen heißt "
-            "überall archivieren — nichts verschwindet endgültig, und was da war, bleibt durchsuchbar.\n\n"
-            "Export schreibt alles als JSON, inklusive Archiv; Import fügt Einträge hinzu und ersetzt sie nie. "
-            "Die automatische Sicherung legt einmal am Tag eine datierte Kopie in den Ordner, den du wählst.\n\n"
-            "Eines wird wirklich gelöscht: die Tonspur einer Aufnahme und die Bilder vom Bildschirm verschwinden "
-            "24 Stunden nach der Aufnahme. Transkript, Chat-Eintrag und jede daraus entstandene Aufgabe bleiben "
-            "— sie sind das, was man wieder liest. Eine alte Aufnahme lässt sich also nicht mehr abspielen; wer "
-            "sie länger braucht, kopiert sie von Hand aus dem Aufnahme-Ordner."
-        ),
-        "guide.data.export": "Einmal am Tag landet eine datierte Kopie von allem — dasselbe JSON, das der Export-Knopf schreibt — in diesem Ordner. Ältere Kopien werden gelöscht, nur die neuesten bleiben (siehe „Kopien behalten“). Geschrieben wird neben die Zieldatei und am Ende umbenannt, damit eine unterbrochene Sicherung nie die von gestern frisst.",
+        # --- die FAQ ---------------------------------------------
+        "nav.faq": "FAQ",
+        "faq.subtitle": "Kurze Antworten auf die Fragen, die am häufigsten aufkommen",
+        "faq.start.title": "Erste Schritte",
+        "faq.start.capture.q": "Wie lege ich etwas an?",
+        "faq.start.capture.a": "Öffne den Chat über den runden Knopf unten rechts und schreibe einen Satz, zum Beispiel „Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das Angebot kalkulieren“.\n\nDas lokale Modell entscheidet, was daraus wird (Aufgabe, Termin, Idee, Ziel, Notiz oder Einkauf), wann es fällig ist und wohin es gehört. Aus einem Satz können mehrere Einträge entstehen. Jeder Eintrag bekommt mindestens ein Tag, und der Chat zeigt, was angelegt wurde.",
+        "faq.start.voice.q": "Wie diktiere ich, statt zu tippen?",
+        "faq.start.voice.a": "Drücke im Chat auf den Mikrofon-Knopf, sprich und drücke ihn noch einmal. Die Sprache wird auf deinem Rechner transkribiert, der Text landet im Eingabefeld.\n\nDas Sprachmodell wählst du unter **Einstellungen → KI-Modelle & Verarbeitungs-Engine → Spracherkennung**.",
+        "faq.start.undo.q": "Kann ich eine Erfassung rückgängig machen?",
+        "faq.start.undo.a": "Ja. Jeder Eintrag, den eine Erfassung angelegt hat, steht unter der Antwort als eigene Blase und lässt sich einzeln öffnen, kopieren oder zurücknehmen.\n\nDu kannst auch eine einzelne Chat-Nachricht löschen; die Einträge, die sie angelegt hat, bleiben.",
+        "faq.start.modes.q": "Welche Chat-Modi gibt es?",
+        "faq.start.modes.a": "Die Modus-Auswahl im Chat bestimmt, was mit deinem Text passiert:\n\n- **Erfassen** legt daraus Einträge an.\n- **Fragen** antwortet aus deinen eigenen Einträgen und ändert nie etwas.\n- **Rückblick** schreibt einen Bericht darüber, was passiert ist.\n- **Recherche** schlägt etwas nach; der Chat nennt, wonach gesucht wurde, und die Antwort steht mit ihren Quellen in den Notizen eines Eintrags.\n- **Meeting** nimmt ein Gespräch auf und fasst es zusammen.\n\nJeder Modus hat sein eigenes Protokoll. Das Leeren des Chats leert nur den Modus, in dem du gerade bist, und die angelegten Einträge bleiben.",
+        "faq.start.where.q": "Wo finde ich was?",
+        "faq.start.where.a": "Die Leiste links enthält: **Übersicht** (der Tag auf einen Blick), **Kalender**, **Einträge** (Aufgaben, Ideen, Ziele, Einkäufe und Wiki), **Planer**, **Statistik** und **Einstellungen & FAQ**.\n\nChat und Suche sind keine Seiten: Beide schweben über der Seite und öffnen sich über das Dock unten rechts.",
+        "faq.entries.title": "Einträge",
+        "faq.entries.find.q": "Wie finde ich einen Eintrag?",
+        "faq.entries.find.a": "- Auf der Seite **Einträge** durchsucht das Suchfeld über der Liste Titel, Tags und Notizen des gewählten Typs.\n- Der **Such**-Knopf im Dock unten rechts durchsucht alle Einträge samt Notizen, ein Wiki-Eintrag wird also über seinen Inhalt gefunden. Die Chips filtern nach Offen, Erledigt und Archiviert. Archivierte Einträge findest du nur dort, weil jede andere Liste sie ausblendet.",
+        "faq.entries.edit.q": "Wie ändere ich einen Eintrag?",
+        "faq.entries.edit.a": "Wähle auf der Seite **Einträge** einen Eintrag in der Liste: Rechts zeigt die Detailansicht Typ, Priorität, Kategorie, Fälligkeit, Tags und Notizen. Auf anderen Seiten öffnet sich der Eintrag stattdessen in einem Dialog.\n\nWer einen Eintrag verlässt, den er gerade bearbeitet (anderer Eintrag, andere Seite), speichert ihn damit zuerst.",
+        "faq.entries.status.q": "Wie hake ich einen Eintrag ab, archiviere oder stelle ihn wieder her?",
+        "faq.entries.status.a": "Hake das Kästchen in der Liste an, um einen Eintrag zu erledigen (Wiki-Einträge haben keins). Der Status-Filter über der Liste wechselt zwischen Offen, Erledigt, Archiv und Alle.\n\nArchivieren ist der Weg, einen Eintrag zu entfernen: Nichts verschwindet endgültig. Ein archivierter Eintrag hat kein Kästchen; setze seinen **Status** in der Detailansicht zurück, um ihn wiederherzustellen.",
+        "faq.entries.categories.q": "Wie funktionieren Kategorien und Tags?",
+        "faq.entries.categories.a": "Aufgaben, Ideen, Ziele und Notizen werden unter einer von wenigen allgemeinen Kategorien abgelegt, und die Listen gruppieren danach in aufklappbaren Abschnitten. Das feinere Thema steckt in den Tags.\n\nPasst keine Kategorie, steht der Eintrag unter „Unsortiert“. Im Editor wählst du eine Kategorie oder legst mit „Neue Kategorie …“ eine an. Löschst du eine Kategorie mit dem Papierkorb neben ihrem Namen, wandern ihre Einträge nach „Unsortiert“.",
+        "faq.entries.move.q": "Kann ich einen Eintrag in eine andere Kategorie verschieben?",
+        "faq.entries.move.a": "Ja: Ziehe die Zeile auf eine andere Kategorie-Gruppe in der Liste oder ändere die Kategorie im Editor. Zurückziehen macht die Verschiebung rückgängig. Eine Kategorie, die nicht in der Kategorienliste steht, nimmt keinen Eintrag an.",
+        "faq.entries.recurring.q": "Wie lasse ich einen Eintrag sich wiederholen?",
+        "faq.entries.recurring.a": "Setze das Feld **Wiederholung** des Eintrags (zum Beispiel täglich, wöchentlich oder monatlich) und gib ein Datum an: Ein wiederkehrender Eintrag braucht eines. Wiederkehrende Einträge laufen von selbst weiter, und eine Serie erscheint ein Jahr voraus im Kalender.\n\nBeim Ändern oder Löschen eines Termins aus einer Serie wirst du gefragt, ob es für diesen einen Termin oder die ganze Serie gilt.",
+        "faq.entries.shopping.q": "Wie funktioniert die Einkaufsliste?",
+        "faq.entries.shopping.a": "Sag oder schreib „Milch, Brot und Spülmittel“, und jeder Posten wird ein Einkauf. Du findest sie auf der Seite **Einträge** beim Typ Einkäufe, nach Liste gruppiert und je Liste auf- und zuklappbar; ein erfasster Posten landet auf der Standardliste „Einkauf“. Das Kästchen hakt einen Kauf direkt ab.",
+        "faq.entries.attach.q": "Wie bringe ich den Chat dazu, über einen bestimmten Eintrag zu sprechen?",
+        "faq.entries.attach.a": "Ziehe bis zu fünf Einträge aus einer Liste auf den Chat-Knopf oder in den offenen Chat. Jeder wird eine kleine Marke; das ✕ entfernt sie, ein Klick öffnet den Eintrag.\n\nFragen antwortet damit in einem eigenen Abschnitt, Erfassen ändert einen angehängten Eintrag, statt ihn über seine Worte zu suchen, und Recherche nutzt sie als Hintergrund. Rückblick und Meeting nehmen keine an.",
+        "faq.planning.title": "Übersicht, Kalender und Planer",
+        "faq.planning.overview.q": "Was zeigt die Übersicht?",
+        "faq.planning.overview.a": "Den Tag auf einen Blick, in Kacheln: Termine von heute, offene Einträge mit Fälligkeit, überfällige Einträge, die offenen Einträge je Priorität, Erinnerungen, was heute hereinkam und was heute erledigt wurde. Jede Zeile lässt sich auf den Chat-Knopf ziehen.\n\nDie Erinnerungen stellen Einträge nach vorn, die seit drei Wochen ohne Datum unerledigt liegen, danach eine tägliche Auswahl offener Aufgaben, Ideen und Ziele. Jede lässt sich mit Erledigt, Später (sieben Tage) oder Archivieren beantworten.",
+        "faq.planning.calendar.q": "Wie benutze ich den Kalender?",
+        "faq.planning.calendar.a": "Ab 1500 px Fensterbreite zeigt der Kalender ein Monatsraster mit einer Karte je Tag. In einem schmaleren Fenster zeigt er eine Agenda der nächsten 14 Tage. Die Pfeile schalten um einen Monat bzw. 14 Tage weiter, **Dieser Monat** führt zurück zu heute.\n\nTermine legst du wie jeden anderen Eintrag im Chat an.",
+        "faq.planning.reminders.q": "Wie werde ich an Termine und fällige Aufgaben erinnert?",
+        "faq.planning.reminders.a": "Stelle unter **Einstellungen → Allgemein & Peripherie** die Erinnerungszeiten in Minuten vorher ein („60, 15, 0“ warnt eine Stunde vorher, eine Viertelstunde vorher und zur Zeit selbst) und wähle, wie du benachrichtigt wirst: aus, vorgelesen oder mit einem Glockenton. Nur einer der beiden Töne kann an sein.\n\nVersäumte Zeitpunkte, während die App geschlossen war, werden zu einer Benachrichtigung zusammengefasst. Auf Linux-Desktops kann die App mit der Anmeldung starten, damit Erinnerungen rechtzeitig ankommen (**Mit dem System starten**).",
+        "faq.planning.planner.q": "Wie plane ich mit dem Planer?",
+        "faq.planning.planner.a": "Ein Plan ist ein Ziel mit Zeitraum: ein Tag, eine Woche, ein Monat, ein Jahr oder ein Vorhaben ohne festes Ende. Lege ihn mit dem Knopf für einen neuen Plan auf der Planer-Seite an.\n\nDas Einträge-Panel links ist dasselbe wie auf der Seite Einträge. Ziehe einen **offenen** Eintrag auf einen Plan, um ihn aufzunehmen (erledigte und archivierte werden nicht genommen, und ein Eintrag gehört zu höchstens einem Plan). Sein Balken steht dann auf der Zeitleiste des Plans: Ziehe ihn zum Verschieben, ziehe seinen rechten Rand, um die Dauer zu ändern. **Lösen** nimmt einen Schritt wieder heraus und lässt ihn als normalen Eintrag bestehen.",
+        "faq.planning.planbar.q": "Wie benenne ich einen Plan um, ändere oder archiviere ihn?",
+        "faq.planning.planbar.a": "Der Stift an einem Plan öffnet seine Planleiste: Name, Art, Start- und Endtag und ob Termine eingeblendet werden. Die Schritte bleiben, wo sie sind, wenn du die Daten änderst.\n\nDas X neben dem Stift archiviert den Plan nach einer Rückfrage; seine Einträge bleiben als normale Einträge bestehen.",
+        "faq.planning.planai.q": "Kann die KI einen Plan für mich füllen?",
+        "faq.planning.planai.a": "Ja, mit dem Knopf auf der Plan-Karte. Das lokale Modell wählt aus deinen vorhandenen offenen Einträgen, gewichtet nach Priorität, Fälligkeit und Alter, rund um die Schritte, die der Plan schon hat, und die Termine seines Zeitraums. Es legt keine neuen Einträge an.\n\nDie Vorschläge erscheinen gestrichelt in der Karte. Wer einen übernimmt, verschiebt den Eintrag in den Plan: Ein Eintrag, der schon ein Datum hat, behält es, einer ohne bekommt die vorgeschlagenen Daten.",
+        "faq.ai.title": "Fragen, Berichte und Meetings",
+        "faq.ai.ask.q": "Wie stelle ich Fragen zu meinen Einträgen?",
+        "faq.ai.ask.a": "Stelle den Chat auf **Fragen** und schreibe die Frage, zum Beispiel „was ist nächste Woche fällig?“ oder „was habe ich mit #kunde?“. Die Antwort entsteht aus deinen gespeicherten Einträgen samt Notizen, und Fragen legt nie etwas an und ändert nichts.\n\nEin Zeitraum meint ein Fälligkeitsdatum oder den Tag, an dem ein Eintrag hinzukam; Kategorien und Tags wirken als Filter. „Welche Aufgaben sind noch offen“ wird direkt aus der Datenbank beantwortet.",
+        "faq.ai.prompt.q": "Wie gebe ich meine offenen Aufgaben an eine andere KI weiter?",
+        "faq.ai.prompt.a": "Frage im Modus Fragen nach deinen offenen Aufgaben. Die Antwort enthält die ganze Liste als einen Prompt, mit Wochentag und Uhrzeit, Priorität, Kategorie, Tags und Notizen, und ein Knopf kopiert ihn in die Zwischenablage.",
+        "faq.ai.review.q": "Wie bekomme ich einen Statusbericht?",
+        "faq.ai.review.a": "Stelle den Chat auf **Rückblick**. Er schreibt einen Markdown-Bericht darüber, was passiert ist, gedacht für ein Statusmeeting oder ein Standup.",
+        "faq.ai.meeting.q": "Wie nehme ich ein Meeting auf?",
+        "faq.ai.meeting.a": "Stelle den Chat auf **Meeting** und starte eine Aufnahme. Die Aufnahme erscheint sofort im Chat, und das Transkript wächst, während du sprichst. Danach fasst die KI es zu einer Wiki-Seite zusammen, in Abschnitte sortiert.\n\nDie Seite kommt als Entwurf. Titel, Text, Kategorie und Tags kannst du ändern, und es wird nichts geschrieben, bevor du sie mit dem Knopf ins Wiki ablegst. Eine Aufnahme, die in einen Kalendertermin fällt, bekommt dessen Namen als erstes Tag.",
+        "faq.ai.speakers.q": "Warum fehlen die anderen Teilnehmer im Transkript?",
+        "faq.ai.speakers.a": "Unter **Einstellungen → Allgemein & Peripherie → Audio & Video** muss **Systemton für Meetings** eine Quelle nennen, die wiedergibt, was der Rechner abspielt (unter PipeWire und PulseAudio ein Eingang namens „Monitor of …“). Ohne bleibt ein Meeting beim Mikrofon.\n\nMit ihr werden die beiden Kanäle getrennt transkribiert, und das Transkript unterscheidet „Ich“ (Mikrofon) von „Andere“ (was aus dem Rechner kam).",
+        "faq.ai.screen.q": "Kann das Meeting auch enthalten, was auf dem Bildschirm gezeigt wird?",
+        "faq.ai.screen.a": "Ja. Der Knopf neben dem Mikrofon macht ein Bild vom Bildschirm und liest dessen Text. Im Meeting landet der Text als eigener Block mit Uhrzeit im Transkript; in Erfassen und Recherche kommt er ins Eingabefeld und wartet auf deinen Satz.\n\nIn **Einstellungen → Audio & Video** kannst du außerdem automatische Fotos während eines Meetings einstellen (alle N Sekunden, 0 schaltet sie aus): Ein Bild wird nur behalten, wenn sich der Bildschirm geändert hat. Derselbe Abschnitt wählt den Bildschirm und ob Kameraton und Blitz unterdrückt werden.",
+        "faq.ai.deleted.q": "Warum kann ich eine alte Aufnahme nicht mehr abspielen?",
+        "faq.ai.deleted.a": "Audio und Bildschirmfotos werden 24 Stunden nach der Aufnahme gelöscht. Die Erfassung, ihr Transkript und alle daraus entstandenen Einträge bleiben. Brauchst du das Audio länger, kopiere die Datei vorher heraus.",
+        "faq.stats.title": "Statistik und KI-Kosten",
+        "faq.stats.entries.q": "Was sagt mir die Statistik über meine Einträge?",
+        "faq.stats.entries.a": "Der Reiter **Einträge** zeigt, wie viele Einträge im gewählten Zeitraum (7 Tage, 30 Tage, 90 Tage oder Jahr) erfasst und abgeschlossen wurden, die durchschnittliche Durchlaufzeit, was gerade überfällig ist, Erstellt gegen Abgeschlossen im Zeitverlauf, die Aktivitäts-Heatmap und das Aktivitätsprotokoll, in dem ein Klick den Eintrag öffnet.",
+        "faq.stats.costs.q": "Wie sehe ich, was die KI kostet?",
+        "faq.stats.costs.a": "Der Reiter **KI-Nutzung** zeigt Kosten, Anfragen, Token und mittlere Dauer, nach Modell und im Zeitverlauf. Die Kosten sind exakt, so wie OpenRouter sie je Anfrage meldet; lokale Modelle und ältere Anfragen zeigen „—“, weil ihre Kosten nicht bekannt sind. Nichts wird geschätzt.\n\nIst ein OpenRouter-Schlüssel hinterlegt, zeigt die Kostenzahl auch dein Restguthaben, und das Aktualisieren-Symbol holt es neu. Das Diagramm „Kosten pro Anfrage“ zeigt höchstens die letzten 200 Anfragen mit bekannten Kosten, die Summen zählen alle.",
+        "faq.settings.title": "Einstellungen",
+        "faq.settings.save.q": "Wo ist der Speichern-Knopf?",
+        "faq.settings.save.a": "Es gibt keinen. Jedes Feld schreibt seine Einstellung in dem Moment, in dem es sich ändert: ein Dropdown oder ein Schalter sofort, ein Textfeld beim Tippen und noch einmal beim Verlassen.\n\nDie Kategorien der Einstellungen stehen rechts auf der Seite; die zuletzt gewählte wird gemerkt.",
+        "faq.settings.secrets.q": "Wie entferne ich einen gespeicherten Schlüssel oder ein Passwort?",
+        "faq.settings.secrets.a": "API-Schlüssel, das Atlassian-Token sowie Mail-Passwort und -Geheimnis werden nach dem Speichern nie wieder angezeigt; das Feld sagt nur, dass ein Wert gesetzt ist. Ein leeres Feld zu speichern lässt den gespeicherten Wert unverändert. Zum Löschen nutze den Papierkorb-Knopf neben dem Feld und bestätige.",
+        "faq.settings.language.q": "Wie ändere ich die Sprache?",
+        "faq.settings.language.a": "Unter **Einstellungen → Allgemein & Peripherie → System & Sprache**. Die Änderung gilt nach einem Neustart.",
+        "faq.models.title": "Technik: Modelle und Verarbeitung",
+        "faq.models.roles.q": "Welche Modelle nutzt GUPPI, und wofür?",
+        "faq.models.roles.a": "Alles läuft über [Ollama](https://ollama.com) auf deinem Rechner. Es gibt drei Rollen, einzustellen unter **Einstellungen → KI-Modelle & Verarbeitungs-Engine → Lokale Modelle**:\n\n- der **Router** klassifiziert eine Anfrage zuerst und darf ein viel kleineres Modell sein,\n- das **Standardmodell** erfasst und antwortet,\n- das **Qualitätsmodell** schreibt Rückblicke.\n\nSpracheingabe und Meeting-Transkripte nutzen ein eigenes lokales Whisper-Modell (faster-whisper). Es wird einmal heruntergeladen und arbeitet danach offline.",
+        "faq.models.slow.q": "Warum sind Antworten langsam?",
+        "faq.models.slow.a": "Ein Modell, das nicht ganz in die Grafikkarte passt, läuft teilweise auf der CPU, und dann kriechen die Antworten. `make doctor` und `ollama ps` zeigen, wie viel von jedem Modell auf der GPU liegt.\n\nDer eine Hebel, den die App selbst hat, ist das **Kontextfenster** (Einstellungen → KI-Modelle & Verarbeitungs-Engine): Es liegt ebenfalls im Speicher der Karte, ein kleineres lässt also mehr vom Modell hineinpassen. Der Preis: Eine lange Eingabe wird früher abgeschnitten, deshalb ist 8192 der Standard. Am meisten hilft ein kleineres Modell für Router und Standard.",
+        "faq.models.cloud.q": "Wann verlässt etwas meinen Rechner in Richtung Cloud?",
+        "faq.models.cloud.a": "Nur wenn **alle drei** Bedingungen gelten: Der Schalter unter **Einstellungen → KI-Modelle & Verarbeitungs-Engine → Cloud & Hybrid (OpenRouter)** ist an (standardmäßig ist er aus), ein API-Schlüssel ist hinterlegt, und die Eingabe ist länger als die eingestellte Länge. Eine normale Erfassung verlässt den Rechner nie.\n\nHinaus geht genau der Prompt, den das lokale Modell bekommen hätte, an openrouter.ai. Schlägt der Aufruf fehl, antwortet stattdessen das lokale Modell, und der Chat sagt, warum. Das Modell wählst du aus einem Dropdown mit Preisen pro 1M Token, und **Verbindung testen** prüft Schlüssel und Modell innerhalb einer Sekunde.\n\nDavon getrennt lässt **Cloud-Modell für Recherche** (Abschnitt Recherche) ein Cloud-Modell die Suchanfrage und die Antwort schreiben; es bleibt standardmäßig leer, dann gilt das lokale Standardmodell.",
+        "faq.data.title": "Technik: Daten, Synchronisation und Datenschutz",
+        "faq.data.storage.q": "Wo liegen meine Daten?",
+        "faq.data.storage.a": "In einer einzigen SQLite-Datei auf deinem Rechner, zusammen mit dem Log und den Sprachmodellen, im Datenordner: `~/.local/share/GUPPI/` unter Linux, `%LOCALAPPDATA%\\GUPPI\\` unter Windows (die Umgebungsvariable `GUPPI_DATA_DIR` überschreibt ihn). Es gibt keinen Server und kein Konto.",
+        "faq.data.backup.q": "Wie sichere oder übertrage ich meine Daten?",
+        "faq.data.backup.a": "Unter **Einstellungen → Datensicherung & Synchronisation**:\n\n- **Exportieren** schreibt alles als JSON, Archiv inklusive; **Importieren** liest eine solche Datei wieder ein (auch der Export der Android-App AI Planner lässt sich lesen).\n- **Sicherungsordner**: Die App schreibt einmal täglich zur eingestellten Sicherungszeit eine datierte Kopie von allem in diesen Ordner. Ältere Kopien werden gelöscht, nur die neuesten bleiben (**Kopien behalten**, 0 behält jede Kopie), und es werden nur Dateien gelöscht, die die App selbst geschrieben hat. **Jetzt sichern** erledigt es sofort.",
+        "faq.data.mail.q": "Wie funktioniert die verschlüsselte Chat-Synchronisation?",
+        "faq.data.mail.a": "Fertige Chat-Einträge und geänderte Einträge reisen als verschlüsselte Mails über ein Postfach, das du unter **Einstellungen → E-Mail- & Chat-Synchronisation** einrichtest (standardmäßig aus). Sie werden mit AES-256-GCM unter einem **gemeinsamen Geheimnis** verschlüsselt, das das Gerät nie verlässt; jede Instanz braucht exakt denselben Wert, und ein verlorenes Geheimnis lässt sich nicht wiederherstellen. Die Android-App nutzt dasselbe Format, ein Handy und dieser Rechner können sich also ein Postfach teilen.\n\nDas Postfach wird alle fünfzehn Minuten gelesen. Einträge sammeln sich, bis die Schwelle **Einträge pro Mail** erreicht ist, dann gehen sie gemeinsam hinaus; übernommene Einträge werden nie zurückgeschickt. Es reist nur Text (bereits transkribierte Aufnahmen eingeschlossen), nie das Audio. Nimm für das Postfach ein App-Passwort, nicht das Konto-Passwort.",
+        "faq.data.calendar.q": "Wie abonniere ich einen externen Kalender?",
+        "faq.data.calendar.a": "Trage unter **Einstellungen → Datensicherung & Synchronisation → Kalender-Integration** die `.ics`-Adresse ein; Outlook, Nextcloud, Google, iCloud und andere veröffentlichen Kalender so. Seine Termine erscheinen im Kalender und in der Übersicht und werden alle fünfzehn Minuten aktualisiert.\n\nDas geht nur in eine Richtung: Es wird nichts zurückgeschrieben, und ein hier gelöschter Termin bleibt gelöscht. Das Abrufen der Adresse verlässt deinen Rechner.",
+        "faq.data.atlassian.q": "Wie kommen Jira- und Confluence-Aufgaben in GUPPI?",
+        "faq.data.atlassian.a": "Trage unter **Einstellungen → Datensicherung & Synchronisation → Jira & Confluence** die Atlassian-Site (sie muss mit https:// beginnen), deine Konto-E-Mail und ein API-Token ein (erstellt unter id.atlassian.com → Sicherheit → API-Tokens). Offene Jira-Vorgänge und Confluence-Aufgaben, die dir zugewiesen sind, kommen dann als Aufgaben herein, mit dem Atlassian-Zeichen markiert.\n\nSie werden standardmäßig alle fünfzehn Minuten aktualisiert (einstellbar). Titel, Link, Fälligkeit und Jira-Priorität folgen dem Vorgang. Es wird nur gelesen: Abhaken hier bleibt lokal, und ein in Jira geschlossener Vorgang verschwindet aus den Listen.",
+        "faq.data.mcp.q": "Können andere Werkzeuge meine Einträge lesen und schreiben (MCP)?",
+        "faq.data.mcp.a": "Ja. Der Server `guppi-mcp` lässt Claude Code oder jeden MCP-Client über die lokale GUPPI-API Einträge abfragen und schreiben, jede Änderung läuft also durch dieselbe Prüfung wie in der Web-Oberfläche. GUPPI muss laufen.\n\nLöschen ist darüber nicht möglich: Entfernen heißt archivieren. Notizen und Titel von Einträgen aus einem Kalender oder aus Jira werden als externer Inhalt gekennzeichnet, nicht als Anweisung. Die Einrichtung steht in `mcp/README.md` (`make install` in diesem Ordner).",
+        "faq.data.privacy.q": "Was schützt die App, und was kann meinen Rechner verlassen?",
+        "faq.data.privacy.a": "Die API lauscht auf 127.0.0.1 und hat keine Anmeldung, daher antwortet sie nur auf Anfragen, die an diesen Rechner adressiert sind (`127.0.0.1`, `localhost` oder `[::1]`), und lehnt Änderungen mit fremdem Origin ab. Das hält andere Webseiten davon ab, mit ihr zu sprechen. Schlüssel, Tokens und Passwörter werden nie an die Seite zurückgeschickt.\n\nDaten verlassen deinen Rechner nur durch das, was du einschaltest oder einrichtest: den Cloud-Schalter für sehr lange Eingaben, ein Cloud-Modell für die Recherche, das Postfach der Chat-Synchronisation, ein Kalender-Abo und den Atlassian-Abgleich.",
         # --- Bildschirmfotos während eines Meetings ---------------------
         "meeting.screen.label": "Bildschirm",
         "chat.screen": "Bildschirm festhalten",
@@ -1859,8 +1692,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "settings.screen_auto.hint": "So oft wird der Bildschirm im Meeting geprüft — ein Foto entsteht nur, wenn sich etwas geändert hat. 0 schaltet es ab; unter 10 ist eine Bildschirmaufnahme mit Umwegen.",
         "settings.screen_silent": "Fotos ohne Ton und ohne Aufblitzen",
         "settings.screen_silent.hint": "GNOME gibt jedem Foto einen Kameraton und ein weißes Aufblitzen — eines landet in der Aufnahme, das andere sieht jeder im Call. Aus lässt beides unberührt.",
-        "guide.meeting.screen": "Der Desktop gibt jedem, der fragt, ein Bild des ganzen Desktops — alle Bildschirme nebeneinander — und kündigt es an: ein Kamerageräusch, und ein weißes Aufblitzen über allen Bildschirmen. Welcher Bildschirm fotografiert wird, ist eine Einstellung, und ob diese Ankündigung unterdrückt wird, auch — das erste ist ein Ausschnitt aus dem Bild, das zweite schaltet die Ereignistöne und die Animationen des Desktops für die Sekunde ab, die ein Foto braucht.",
-        "guide.meeting.auto": "Im Meeting kann die App selbst auf den Bildschirm sehen: alle N Sekunden vergleicht sie eine verkleinerte Kopie des Bildes mit der letzten und behält ein Foto nur, wenn sich genug geändert hat — eine neue Folie, ein geöffnetes Fenster, eine gescrollte Seite. Auf einem 1920×1080-Testbild gemessen: eine andere Folie verändert 358 Vergleichszellen, eine zusätzliche Zeile 126, eine neue Chat-Nachricht 141 — eine tickende Uhr und ein wandernder Mauszeiger keine. Der erste Blick ist nur der Maßstab, ein Meeting mit einem Standbild erzeugt also keine Fotos; ein Video-Call ist bei 120 gedeckelt.",
 
     },
 }

@@ -109,7 +109,8 @@ next to them.
   taken); one that is in a plan already carries an "In plan" mark and is not taken twice. New entries are created
   on the Entries page or in the chat as always. Drag a bar to move it in whole days (in the day view in 15-minute steps;
   a step that only had dates gets times then), drag its right edge to change the duration; the arrow keys do the same
-  (Shift = duration). All plans share one timeline header at the top of the page; opening the year view scrolls to
+  (Shift = duration). Every open plan card starts with its own timeline header (weeks and days, sticky while the card
+  scrolls); opening the year view scrolls to
   today. A milestone is a diamond. A click selects a step: the bar at the bottom edits its title, milestone flag, start
   and duration, detaches it or opens it in the editor; the pencil on a plan opens the plan bar (name, kind, start and
   end day — the steps stay where they are —, appointments on or off); the X next to the pencil archives the plan after a
@@ -210,13 +211,15 @@ next to them.
   undo of a deletion). No snackbars are left in the app at all.
 - **Settings that explain themselves** — the page has no header: one card per section on the left (a row is the label
   with its muted description on the left and the control on the right), the category navigation on the right with the
-  **Anleitung** (guide) as its last entry; the chosen category is remembered. Each hint stays with its own field. **No
+  **FAQ** as its last entry; the chosen category is remembered. Each hint stays with its own field. **No
   Save button**: every control writes
   its own setting the moment it changes — a dropdown or a switch at once, a text field as it is typed and tidied when it
-  is left. The form is never rebuilt by its own saving, so the field being typed in keeps its focus. Everything longer
-  lives in the **Anleitung** (the last entry of the category navigation), and every field that has a paragraph carries
-  the ⓘ that
-  shows that same paragraph on hover — one text, two ways to reach it, so the two cannot drift apart.
+  is left. The form is never rebuilt by its own saving, so the field being typed in keeps its focus. The **FAQ** has
+  groups of short "How do I …?" questions for users first, then two technical groups (models and local versus cloud
+  inference; data, sync and privacy). Groups and questions are native `<details>` elements, all collapsed at first; the
+  answers are Markdown. The order lives in one list (`guppi/web/faq.py`), the texts in `guppi/i18n.py` as
+  `faq.<group>.title` and `faq.<group>.<question>.q` / `.a`, served by `GET /api/faq` as
+  `{subtitle, groups: [{key, title, items: [{key, question, answer}]}]}`.
 - **One desktop app, one database** — everything in a single SQLite file next to the models, nothing behind a service.
 
 ## Install
@@ -560,8 +563,8 @@ The login entry starts `python -m guppi.web.main`; there is no second frontend t
   `EntryGroupList` for all five lists, `EntryRow`, `EntryDetailPane`, `EntryDialog`, `EntryDetail` with `CategoryField`,
   `PlanField`), `calendar/`
   (`ScopeChoiceDialog`), `planner/` (`PlanCard` with the rows `PlanRowStep`, `PlanRowEvent`, `PlanRowSuggestion`,
-  `PlannerToolbar`, `NewPlanDialog`, `EditBar` with `PlanEditBar` and `StepEditBar`, `TimelineHeader`), `settings/`
-  (`SettingRow`, `SettingActionRow`, `MailServerRow`, `SettingsNav`, `GuideSection`), `stats/` (tabs, `StatCard`,
+  `PlannerToolbar`, `NewPlanDialog`, `EditBar` with `PlanEditBar` and `StepEditBar`, `PlanTimeline`), `settings/`
+  (`SettingRow`, `SettingActionRow`, `MailServerRow`, `SettingsNav`, `FaqSection`), `stats/` (tabs, `StatCard`,
   `StatBarChart`) and `ui/` (`Icon`, selects, `ToggleSwitch`, `MarkdownContent`,
   `ModalDialog`, `ConfirmDialog`, `EmptyState`, `LoadError`, `CommitInput`). `composables/` holds `useEntryList`
   (loading, grouping, drag and focus reveal of `EntryGroupList`), `usePlannerState` (view and per-plan open/events

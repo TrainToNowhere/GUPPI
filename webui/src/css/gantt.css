@@ -1,14 +1,13 @@
 /* ============================================================================
    GUPPI — plan cards (PlanCard.vue)
    ----------------------------------------------------------------------------
-   One shared sticky head (weeks, days; TimelineHeader.vue), then one card per
-   plan: the plan's row and one row per step. Every row is a --gantt-left wide sticky cell (.gt-left) and the
+   One card per plan: the plan's row, and when it is open a head row (weeks,
+   days; PlanTimeline.vue) and one row per step. Every row is a --gantt-left wide sticky cell (.gt-left) and the
    timeline (.gt-time) of --len days of --dw each; things on the timeline sit at
    --x days from the range start (--n days long). The card sets --dw and --len.
    ========================================================================= */
 
-.plan-card,
-.gt-head--shared {
+.plan-card {
     --gt-width: calc(var(--len) * var(--dw));
 }
 
@@ -63,40 +62,24 @@
     overflow: hidden;
 }
 
-/* --- Head ------------------------------------------------------------------- */
-.gt-head {
-    display: flex;
+/* --- Head: the time header row at the top of an open card -------------------------
+   It covers the underlay (no weekend shading or today line behind it) and sticks
+   to the top of the scroll region while its card scrolls by. */
+.gt-row--head {
     position: sticky;
     top: 0;
     z-index: 4;
-    background: var(--ui-head);
-    border-bottom: var(--border) solid var(--ui-line2);
-}
-
-/* The page's one head: a bar of its own above the cards, which slide under it. */
-.gt-head--shared {
-    border: var(--border) solid var(--ui-line);
-    border-radius: var(--r-lg);
-    overflow: clip;
-    /* Closes the gap of the stack below it, so scrolled cards do not show there. */
-    margin-bottom: calc(var(--sp-1) - var(--sp-3));
-}
-
-.gt-head .gt-left {
-    z-index: 5;
     height: var(--gantt-head);
-    align-items: flex-end;
-    padding: 0 var(--sp-4) var(--sp-2) var(--sp-4);
     background: var(--ui-head);
-    font-size: var(--fs-2xs);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
-    font-weight: var(--fw-semibold);
-    color: var(--ui-muted);
+    border-bottom-color: var(--ui-line2);
 }
 
-.gt-head-time {
-    height: var(--gantt-head);
+.gt-row--head .gt-left {
+    background: var(--ui-head);
+}
+
+.gt-row--head .gt-time {
+    height: 100%;
 }
 
 .gt-week {

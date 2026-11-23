@@ -27,7 +27,6 @@ import {
 import PlanCard from '../components/planner/PlanCard.vue'
 import PlanEditBar from '../components/planner/PlanEditBar.vue'
 import StepEditBar from '../components/planner/StepEditBar.vue'
-import TimelineHeader from '../components/planner/TimelineHeader.vue'
 import PlannerToolbar from '../components/planner/PlannerToolbar.vue'
 import NewPlanDialog from '../components/planner/NewPlanDialog.vue'
 import EntriesPanel from '../components/entries/EntriesPanel.vue'
@@ -90,8 +89,9 @@ const TODAY_MARGIN = 24 // px of air between the line and the edge of the visibl
 async function showToday() {
   await nextTick()
   const box = scroller.value
-  const track = box?.querySelector('.gt-head-time')
-  const side = box?.querySelector('.gt-head-left')
+  // Every row of a card has the same track and name cell, an open or a folded one.
+  const track = box?.querySelector('.plan-card .gt-time')
+  const side = box?.querySelector('.plan-card .gt-left')
   if (!track || !side) return
   const line = dayPos(range.value, new Date()) * track.getBoundingClientRect().width / range.value.len
   const visible = box.clientWidth - side.offsetWidth
@@ -329,7 +329,6 @@ async function onPlanCreated(plan) {
         <div v-else-if="plans.length" ref="scroller" :aria-label="t('planner.list')"
              :class="{ 'planner-scroll--bar': editingPlan || selectedItem }" class="planner-scroll" role="region">
           <div class="planner-stack">
-            <TimelineHeader :range="range"/>
             <PlanCard v-for="plan in plans" :key="plan.id" :busy="sendingId === plan.id" :color="planColor(plan)"
                       :editing="editingId === plan.id" :expanded="isOpen(plan)" :plan="plan" :range="range"
                       :selected-id="selected?.planId === plan.id ? selected.id : null"

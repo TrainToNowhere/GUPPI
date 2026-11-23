@@ -17,7 +17,7 @@ export const ICONS = {
     // The statistics page: bars of different height — the dashboard the user
     // opens to count things, not to watch a model run.
     stats: '<path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3.5" height="5" rx="1"/><rect x="13" y="8" width="3.5" height="9" rx="1"/><rect x="18" y="14" width="3" height="3" rx="1"/>',
-    guide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.3-1.5 2.5M12 17h.01"/>',
+    faq: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.3-1.5 2.5M12 17h.01"/>',
     settings: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--ui-panel)"/><circle cx="16" cy="12" r="2" fill="var(--ui-panel)"/><circle cx="10" cy="17" r="2" fill="var(--ui-panel)"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     wheelbarrow: '<path d="M3 5h3l2.6 10h11.4"/><path d="M8.6 8h10.5l-2.7 6.2H10.3"/><circle cx="8" cy="19" r="2"/><path d="M20 15h1.5"/>',

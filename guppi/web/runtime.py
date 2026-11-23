@@ -139,35 +139,35 @@ class Runtime:
             return
         report = await asyncio.to_thread(ics_sync.sync_configured)
         if report.error:
-            self.events.push(f"calendar sync failed: {report.error}", "error")
+            self.events.push(t("sync.calendar.failed", error=report.error), "error")
         elif report.changed:
-            self.events.push("calendar updated", "ok")
+            self.events.push(t("sync.calendar.updated"), "ok")
 
     async def _maybe_sync_atlassian(self) -> None:
         if not atlassian_sync.is_due():
             return
         report = await asyncio.to_thread(atlassian_sync.sync_configured)
         if report.error:
-            self.events.push(f"atlassian sync failed: {report.error}", "error")
+            self.events.push(t("sync.atlassian.failed", error=report.error), "error")
         elif report.changed:
-            self.events.push("assigned tasks updated", "ok")
+            self.events.push(t("sync.atlassian.updated"), "ok")
 
     async def _maybe_sync_mail(self) -> None:
         if not mail_sync.is_due():
             return
         report = await asyncio.to_thread(mail_sync.run)
         if report.error:
-            self.events.push(f"mail sync failed: {report.error}", "error")
+            self.events.push(t("sync.mail.failed", error=report.error), "error")
         elif report.sent or report.received:
-            self.events.push("mailbox synced", "ok")
+            self.events.push(t("sync.mail.synced"), "ok")
 
     def _maybe_auto_export(self) -> None:
         if transfer.auto_is_due() and transfer.auto_export() is not None:
-            self.events.push("backup written", "ok")
+            self.events.push(t("backup.written"), "ok")
 
     async def _maybe_sweep(self) -> None:
         if not housekeeping.is_due():
             return
         removed = await asyncio.to_thread(housekeeping.sweep)
         if removed:
-            self.events.push(f"{removed} old media files removed", "info")
+            self.events.push(housekeeping.removed_notice(removed), "info")

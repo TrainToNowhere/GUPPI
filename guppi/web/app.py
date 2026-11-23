@@ -33,6 +33,7 @@ from guppi.services import mail_sync, meeting as meeting_service, ollama_check, 
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
 from guppi.services import stream, tasklist, taxonomy, transfer, voice
 from guppi.web import serializers, settings_schema
+from guppi.web.faq import build_faq
 from guppi.web.guard import LocalOnlyMiddleware
 from guppi.web.runtime import Runtime
 
@@ -60,21 +61,6 @@ COUNTED = {
     "nav.goals": ItemType.GOAL,
     "nav.wiki": ItemType.NOTE,
 }
-GUIDE_SECTIONS = (
-    "capture",
-    "ask",
-    "request",
-    "search",
-    "research",
-    "editor",
-    "meeting",
-    "calendar",
-    "planner",
-    "mail",
-    "models",
-    "sound",
-    "data",
-)
 
 
 class ChatIn(BaseModel):
@@ -1289,7 +1275,7 @@ def create_app(
             "error": report.error,
         }
 
-    # --- inference and guide ---------------------------------------------
+    # --- inference and FAQ ---------------------------------------------
 
     @app.get("/api/inference")
     def inference():
@@ -1355,18 +1341,8 @@ def create_app(
             "error": snapshot.error,
         }
 
-    @app.get("/api/guide")
-    def guide():
-        return {
-            "subtitle": t("guide.subtitle"),
-            "sections": [
-                {
-                    "key": key,
-                    "title": t(f"guide.{key}.title"),
-                    "body": t(f"guide.{key}.body"),
-                }
-                for key in GUIDE_SECTIONS
-            ],
-        }
+    @app.get("/api/faq")
+    def faq():
+        return build_faq()
 
     return app

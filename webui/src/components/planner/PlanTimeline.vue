@@ -1,12 +1,12 @@
 <script setup>
 import {computed} from 'vue'
-import {t} from '../../store'
 import {timelineDays, timelineWeeks} from '../../timeline'
 
-// The one header of the planner's timeline: the weeks (or the day, the year) and
-// below them the days (hours, months). It is as wide as the cards, sticks to the
-// top of the scroll region and scrolls sideways with them; its first cell sticks
-// to the left like the name column of every row.
+// The time header of an open plan card, as the card's top row: the weeks (or the
+// day, the year) and below them the days (hours, months). It has the geometry of
+// the card's other rows (an empty sticky name cell, then the time track of
+// --len days of --dw), so its columns line up with the bars below. It sticks to
+// the top of the scroll region while its card scrolls by.
 const props = defineProps({
   // {view, start, len, dw, days} — see gantt.js viewRange
   range: {type: Object, required: true},
@@ -14,13 +14,12 @@ const props = defineProps({
 
 const days = computed(() => timelineDays(props.range))
 const weeks = computed(() => timelineWeeks(props.range))
-const style = computed(() => ({'--dw': `${props.range.dw}rem`, '--len': props.range.len}))
 </script>
 
 <template>
-  <div :style="style" class="gt-head gt-head--shared">
-    <div class="gt-left gt-head-left">{{ t('planner.col.plan') }}</div>
-    <div class="gt-time gt-head-time">
+  <div class="gt-row gt-row--head">
+    <div aria-hidden="true" class="gt-left"></div>
+    <div class="gt-time">
       <template v-for="day in days" :key="`l${day.id}`">
         <span v-if="day.line" :style="{ '--x': day.x }" class="gt-vline gt-vline--head"></span>
       </template>

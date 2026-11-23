@@ -11,3 +11,5 @@ dist/
 webui/node_modules/
 guppi/web/vue_dist
 .claude
+design
+state.md

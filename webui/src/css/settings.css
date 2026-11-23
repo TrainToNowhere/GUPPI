@@ -1,6 +1,6 @@
 /* Settings page (bare page, no header): the section cards on the left, the
-   group navigation on the right. The guide is one more group and shows
-   its sections as cards of the same kind. */
+   group navigation on the right. The FAQ is one more group and shows
+   its groups as cards of the same kind. */
 .settings-page {
     height: 100%;
     min-height: 0;
@@ -187,13 +187,92 @@
     background: var(--ui-line2);
 }
 
-/* --- Guide cards: the markdown body inside a card --- */
-.guide-card {
-    gap: var(--sp-2);
-    padding-bottom: var(--sp-5);
+/* --- FAQ: groups and questions are native <details>, collapsed at first --- */
+.faq-lead {
+    margin: 0;
+    color: var(--ui-muted);
 }
 
-.guide-card .markdown {
+.faq-group {
+    padding-bottom: 0;
+    /* The heads and items reach the card's edges; the card clips their hover and
+       open backgrounds to its rounded corners. */
+    overflow: hidden;
+}
+
+.faq-group-head,
+.faq-question {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    cursor: pointer;
+    list-style: none;
+}
+
+.faq-group-head::-webkit-details-marker,
+.faq-question::-webkit-details-marker {
+    display: none;
+}
+
+.faq-group-head {
+    margin: 0 calc(-1 * var(--sp-5));
+    padding: var(--sp-3) var(--sp-5);
+    color: var(--ui-text);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+}
+
+.faq-group-head:hover,
+.faq-question:hover {
+    background: var(--ui-hover);
+}
+
+.faq-group[open] > .faq-group-head {
+    background: var(--ui-head);
+    border-bottom: var(--border) solid var(--ui-line2);
+}
+
+.faq-group-title,
+.faq-question-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.faq-chevron {
+    flex: none;
+    color: var(--ui-muted);
+    transition: transform var(--dur-slow) var(--ease);
+}
+
+details[open] > summary > .faq-chevron {
+    transform: rotate(180deg);
+}
+
+.faq-item {
+    margin: 0 calc(-1 * var(--sp-5));
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.faq-item:last-child {
+    border-bottom: 0;
+}
+
+.faq-question {
+    padding: var(--sp-2-5) var(--sp-5);
+    color: var(--ui-text);
+}
+
+.faq-item[open] {
+    background: var(--ui-head);
+}
+
+.faq-item[open] > .faq-question {
+    background: var(--ui-open-head);
+    font-weight: var(--fw-semibold);
+}
+
+.faq-answer {
+    padding: var(--sp-1) var(--sp-5) var(--sp-4);
     font-size: var(--fs-base);
 }
 

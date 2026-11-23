@@ -17,14 +17,15 @@ import {useBarDrag} from '../../composables/useBarDrag'
 import {carriesPlannableEntry, carriesShoppingList, readDroppedEntry, SHOPPING_LIST_MIME} from '../../groupDrag'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
+import PlanTimeline from './PlanTimeline.vue'
 import PlanRowEvent from './PlanRowEvent.vue'
 import PlanRowStep from './PlanRowStep.vue'
 import PlanRowSuggestion from './PlanRowSuggestion.vue'
 
 // One plan as a card: the plan's own row (summary bar), and a row per step, per
-// suggestion and (when shown) per appointment. The header with the weeks and days
-// is one for the page (TimelineHeader). The columns are days; the range comes
-// from the page, so all cards line up under one another. Bars drag in whole days
+// suggestion and (when shown) per appointment. An open card starts with the
+// header of the weeks and days (PlanTimeline). The columns are days; the range
+// comes from the page, so all cards line up under one another. Bars drag in whole days
 // (in the day view in quarter hours): the bar moves, the handle at its right
 // edge changes the duration (useBarDrag).
 const props = defineProps({
@@ -146,6 +147,8 @@ const hasSteps = computed(() => entries.value.length > 0 || suggestions.value.le
       </template>
     </div>
     <span v-if="todayX !== null" :style="{ '--x': todayX }" class="gt-today"></span>
+
+    <PlanTimeline v-if="expanded" :range="range"/>
 
     <!-- The plan's own row. -->
     <div :class="{ 'is-open': expanded }" class="gt-row gt-row--plan" @click="emit('toggle')">

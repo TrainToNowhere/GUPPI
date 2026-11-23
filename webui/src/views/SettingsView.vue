@@ -7,7 +7,7 @@ import {readStored, writeStored} from '../storage'
 import {useConfirm} from '../composables/useConfirm'
 import {ICON_SIZE} from '../icons'
 import Icon from '../components/ui/Icon.vue'
-import GuideSection from '../components/settings/GuideSection.vue'
+import FaqSection from '../components/settings/FaqSection.vue'
 import DropdownSelect from '../components/ui/DropdownSelect.vue'
 import ToggleSwitch from '../components/ui/ToggleSwitch.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
@@ -24,10 +24,11 @@ const loadError = ref('')
 // text instead of being overwritten by the server's value.
 const drafts = reactive({})
 const GROUP_STORAGE = 'guppi.settings.category' // storage key kept so the last group survives
-const GUIDE_KEY = 'guide'
+const FAQ_KEY = 'faq'
 
-// The group stays selected across visits.
-const activeKey = ref(readStored(GROUP_STORAGE) || null)
+// The group stays selected across visits; the FAQ was stored as 'guide' before.
+const storedGroup = readStored(GROUP_STORAGE)
+const activeKey = ref(storedGroup === 'guide' ? FAQ_KEY : storedGroup || null)
 const secrets = reactive({})
 const busy = reactive({})
 const fileInput = ref(null)
@@ -51,9 +52,9 @@ const MAIL_SERVERS = ['smtp', 'imap'].map((name) => ({
 const MAIL_SERVER_BY_HOST = Object.fromEntries(MAIL_SERVERS.map((server) => [server.host, server]))
 const serverParts = new Set(MAIL_SERVERS.flatMap((server) => [server.host, server.port, server.security]))
 
-const showingGuide = computed(() => activeKey.value === GUIDE_KEY)
+const showingFaq = computed(() => activeKey.value === FAQ_KEY)
 const activeGroup = computed(() => {
-  if (showingGuide.value) return null
+  if (showingFaq.value) return null
   const groups = schema.value?.groups || []
   return groups.find((group) => group.key === activeKey.value) || groups[0] || null
 })
@@ -87,7 +88,7 @@ async function load() {
   }
   loadError.value = ''
   const groups = schema.value.groups || []
-  if (activeKey.value !== GUIDE_KEY && !groups.some((group) => group.key === activeKey.value)) activeKey.value = groups[0]?.key || null
+  if (activeKey.value !== FAQ_KEY && !groups.some((group) => group.key === activeKey.value)) activeKey.value = groups[0]?.key || null
   await loadAutostart()
 }
 
@@ -310,9 +311,9 @@ watch(() => store.dataTick, load)
   <LoadError v-if="!schema && loadError" :error="loadError" @retry="load"/>
   <div v-else-if="schema" class="settings-page">
     <div class="settings-scroll">
-      <GuideSection v-if="showingGuide"/>
+      <FaqSection v-if="showingFaq"/>
 
-      <section v-for="(block, blockIndex) in (showingGuide ? [] : settingBlocks)" :key="blockIndex"
+      <section v-for="(block, blockIndex) in (showingFaq ? [] : settingBlocks)" :key="blockIndex"
                class="settings-card">
         <h2 class="settings-card-title">{{ block.title }}</h2>
         <template v-for="field in block.fields" :key="field.key">
@@ -412,7 +413,7 @@ watch(() => store.dataTick, load)
       </section>
     </div>
 
-    <SettingsNav :active-key="activeGroup?.key" :groups="schema.groups" :showing-guide="showingGuide"
-                 @guide="selectGroup(GUIDE_KEY)" @select="selectGroup"/>
+    <SettingsNav :active-key="activeGroup?.key" :groups="schema.groups" :showing-faq="showingFaq"
+                 @faq="selectGroup(FAQ_KEY)" @select="selectGroup"/>
   </div>
 </template>
