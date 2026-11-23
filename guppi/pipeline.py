@@ -1168,7 +1168,7 @@ class Pipeline:
                 "\nThese resolved dates are implausible (wrong year or too far away), "
                 "please fix them: " + "; ".join(implausible)
             )
-            parsed = self.client.structured("parse_items_repair", system, user, schema, _model())
+            parsed = self.client.structured("parse_items_repair_dates", system, user, schema, _model())
 
         # Before the numbers are counted: the digits of a restored URL are then
         # present and do not cost a repair round.
@@ -1186,15 +1186,21 @@ class Pipeline:
                 " all of these in it."
             )
             repaired = self.client.structured(
-                "parse_items_repair", system, user, schema, _model()
+                "parse_items_repair_numbers", system, user, schema, _model()
             )
             _keep_urls(raw_text, repaired)
             still = lost_numbers(raw_text, _fields_of(repaired))
+            # One line per round, with the model: whether the round is worth its
+            # minutes is a question per model, and the log is where it is answered.
+            log = logging.getLogger(__name__)
             if still:
-                logging.getLogger(__name__).warning(
-                    "numbers still missing after the repair: %s — putting their sentences back", sorted(still)
+                log.warning(
+                    "number repair failed (model %s): %d of %d still missing — putting their words back",
+                    _model(), len(still), len(missing),
                 )
                 _keep_numbers(raw_text, repaired, still)
+            else:
+                log.info("number repair succeeded (model %s): %d restored", _model(), len(missing))
             parsed = repaired
         # A model that invents a date usually invents the next day: the current
         # date line lists every upcoming weekday, and a shopping item or task

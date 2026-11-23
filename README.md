@@ -375,6 +375,11 @@ How the numbers come about:
   cache). Without a stored key, or with the cloud switched off, a state stands there instead of a number — no error, no
   empty page. The refresh icon forces a fresh request. The cloud switch is irrelevant here: it says whether inputs may
   leave the machine, the credit belongs to the account.
+- **Repairs.** The two repair rounds of a capture log under their own feature since 2026-11-23:
+  `parse_items_repair_dates` (implausible dates) and `parse_items_repair_numbers` (lost figures); older rows keep the
+  shared `parse_items_repair`. Whether a number repair worked stands in the log, with the model: `number repair
+  succeeded (model …)` or `number repair failed (model …): n of m still missing` — `grep` over `guppi.log` gives the
+  success rate per model.
 - **Tokens and cost per request.** The inference log records prompt and output tokens; the sums per period, model and
   feature come from it. Costs are exact, never estimated: on every OpenRouter call (streamed ones too) the inference log
   stores `usage.cost` from the response as `cost_usd` (migration 0016). Local models and rows from before 0016 have

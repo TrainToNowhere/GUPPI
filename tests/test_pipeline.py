@@ -66,10 +66,10 @@ def test_implausible_date_triggers_repair_retry():
     good = ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="X",
                                          due_date=repaired_at.strftime("%Y-%m-%d"))])
     client = FakeLlmClient(
-        {"router": [route(new_items=True)], "parse_items": [bad], "parse_items_repair": [good]}
+        {"router": [route(new_items=True)], "parse_items": [bad], "parse_items_repair_dates": [good]}
     )
     summary = Pipeline(client).process("Morgen X")
-    assert any(feature == "parse_items_repair" for feature, _ in client.calls)
+    assert any(feature == "parse_items_repair_dates" for feature, _ in client.calls)
     assert summary["created"][0]["title"] == "X"
     assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == repaired_at
 
@@ -602,7 +602,7 @@ def test_an_every_second_weekday_keeps_its_step():
             "parse_items": [
                 ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="Retro")])
             ],
-            "parse_items_repair": [
+            "parse_items_repair_numbers": [
                 ParsedItems(
                     items=[ParsedItem(type="APPOINTMENT", title="Retro", due_time="15:30")]
                 )

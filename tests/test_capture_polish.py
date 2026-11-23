@@ -67,7 +67,7 @@ def test_a_lost_number_goes_back_to_the_model_once():
         {
             "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
-            "parse_items_repair": [
+            "parse_items_repair_numbers": [
                 _items(ParsedItem(type="TASK", title="Rechnung 4488 prüfen", notes="Frau Zander"))
             ],
         }
@@ -76,8 +76,8 @@ def test_a_lost_number_goes_back_to_the_model_once():
     Pipeline(client).process("Rechnung 4488 mit Frau Zander prüfen")
 
     features = [feature for feature, _ in client.calls]
-    assert features == ["router", "parse_items", "parse_items_repair"]
-    repair_message = next(user for feature, user in client.calls if feature == "parse_items_repair")
+    assert features == ["router", "parse_items", "parse_items_repair_numbers"]
+    repair_message = next(user for feature, user in client.calls if feature == "parse_items_repair_numbers")
     assert "4488" in repair_message
     assert "every figure of the input has to stand in them" in repair_message
 
@@ -88,7 +88,7 @@ def test_the_repair_keeps_the_language_clean_instead_of_asking_for_a_copy():
         {
             "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
-            "parse_items_repair": [
+            "parse_items_repair_numbers": [
                 _items(ParsedItem(type="TASK", title="Rechnung 4488 prüfen"))
             ],
         }
@@ -96,7 +96,7 @@ def test_the_repair_keeps_the_language_clean_instead_of_asking_for_a_copy():
 
     Pipeline(client).process("Rechnung 4488 prüfen")
 
-    repair_message = next(user for feature, user in client.calls if feature == "parse_items_repair")
+    repair_message = next(user for feature, user in client.calls if feature == "parse_items_repair_numbers")
     assert "smoother" in repair_message
 
 
@@ -141,7 +141,7 @@ def test_a_second_failure_is_not_retried_forever():
         {
             "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
-            "parse_items_repair": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
+            "parse_items_repair_numbers": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
         }
     )
 
@@ -150,7 +150,7 @@ def test_a_second_failure_is_not_retried_forever():
     assert [feature for feature, _ in client.calls] == [
         "router",
         "parse_items",
-        "parse_items_repair",
+        "parse_items_repair_numbers",
     ]
     assert items_service.list_active(ItemType.TASK)  # the capture still landed
 
@@ -165,7 +165,7 @@ def test_a_second_failure_is_not_retried_forever():
 
 def _twice_dropped(*items: ParsedItem) -> FakeLlmClient:
     return FakeLlmClient(
-        {"router": [_route()], "parse_items": [_items(*items)], "parse_items_repair": [_items(*items)]}
+        {"router": [_route()], "parse_items": [_items(*items)], "parse_items_repair_numbers": [_items(*items)]}
     )
 
 
@@ -216,7 +216,7 @@ def test_a_repaired_figure_needs_nothing_put_back():
         {
             "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
-            "parse_items_repair": [_items(ParsedItem(type="TASK", title="Rechnung prüfen", notes="Betrag 4488 €"))],
+            "parse_items_repair_numbers": [_items(ParsedItem(type="TASK", title="Rechnung prüfen", notes="Betrag 4488 €"))],
         }
     )
 
@@ -235,3 +235,26 @@ def test_a_long_dictated_sentence_is_cut_to_the_words_around_the_figure():
     assert "der Betrag ist 4488 Euro" in notes
     assert notes.startswith("> …") and notes.endswith("…")
     assert len(notes) < 200
+
+
+def test_the_log_says_per_model_whether_the_number_repair_worked(caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="guppi.pipeline")
+    _twice_dropped_client = _twice_dropped(ParsedItem(type="TASK", title="Rechnung prüfen"))
+    Pipeline(_twice_dropped_client).process("Rechnung prüfen, Betrag 4488 Euro")
+
+    assert "number repair failed (model " in caplog.text
+    assert "1 of 1 still missing" in caplog.text
+
+    caplog.clear()
+    client = FakeLlmClient(
+        {
+            "router": [_route()],
+            "parse_items": [_items(ParsedItem(type="TASK", title="Angebot"))],
+            "parse_items_repair_numbers": [_items(ParsedItem(type="TASK", title="Angebot", notes="Rabatt 8 %"))],
+        }
+    )
+    Pipeline(client).process("Angebot mit Rabatt 8 Prozent")
+
+    assert "number repair succeeded (model " in caplog.text

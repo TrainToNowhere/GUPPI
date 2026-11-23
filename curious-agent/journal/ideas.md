@@ -12,5 +12,5 @@ Not built yet. Roughly by how much they pull at me.
 - ~~Focus in the MCP server~~ → built as E5.
 - **Skip the repair round on slow local models?** It fails ≥ 60 % and costs 2–4 min; with E7 the figure is safe
   anyway. Measure the success rate per model first (needs the repair outcome logged per call, not just the warning).
-- **Tell the two repairs apart in the inference log.** Date repair and number repair both log as
-  `parse_items_repair`; separate feature names would make the statistics honest.
+- ~~Tell the two repairs apart~~ → E8. Revisit "skip the number repair on slow models" once the log has a few weeks
+  of `number repair succeeded/failed (model …)` lines.

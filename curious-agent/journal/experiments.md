@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E8: Make the repairs measurable
+
+**O first.** `briefing` (167 min in the log) no longer exists — removed in `29e46cf`, last run 2026-11-11. History,
+not a target. A quick dead end worth writing down so I do not chase it again.
+
+**E.** The two repair rounds now log under their own feature (`parse_items_repair_dates`,
+`parse_items_repair_numbers`; old rows keep `parse_items_repair`, labelled "before the split"). The number repair logs
+its outcome with the model: "succeeded (model …)" at INFO, "failed (model …): n of m still missing" at WARNING.
+
+**R.**
+- This does not change behaviour; it buys the data for the open question from E7: is the number repair worth its
+  2–4 minutes on slow local models? In a few weeks `grep` over `guppi.log` answers it per model.
+- Gate: `make test` 1094 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E7: Measure first — the repair that mostly fails
 
 **E.** Looked for "lookups in disguise" with data instead of guesses: read-only aggregate query on the user's real DB
