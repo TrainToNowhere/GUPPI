@@ -152,10 +152,15 @@ function copyText() {
         </template>
         <template v-if="summary.unresolved?.length">
           <div class="kicker chat-unresolved">{{
-              t('chat.unresolved', {n: summary.unresolved.length})
+              t(`chat.unresolved.${summary.unresolved.length === 1 ? 'one' : 'other'}`, {n: summary.unresolved.length})
             }}
           </div>
-          <div v-for="(reason, index) in summary.unresolved" :key="index" class="muted">• {{ reason }}</div>
+          <!-- The model words each change as done ("auf 10:00 verschoben"); a
+               change that did not happen is struck through, so the sentence
+               cannot be read as a confirmation. -->
+          <div v-for="(reason, index) in summary.unresolved" :key="index" class="muted chat-unresolved-line">
+            • <s>{{ reason }}</s>
+          </div>
         </template>
         <div v-if="summary.undone" class="muted">{{ t('chat.undone') }}</div>
         <div

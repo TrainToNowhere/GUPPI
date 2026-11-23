@@ -763,3 +763,76 @@ def test_deleting_the_last_open_step_completes_the_plan():
     Pipeline(client).process("...")
 
     assert items_service.get(plan.id).done is True
+
+
+# --- found by using the app (2026-11-23): "Verschieb den Zahnarzt auf 10 Uhr" --
+# A move to a new time names no day. SET_DUE without a date was dropped as
+# invalid, and the chat still read "Zahnarzttermin auf 10:00 verschoben."
+
+
+def test_a_time_alone_moves_the_entry_on_its_own_day():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+    client = FakeLlmClient(
+        {
+            "router": [route(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], due_time="10:00",
+                                      reason="Zahnarzttermin auf 10:00 verschoben.")
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Verschieb den Zahnarzt auf 10 Uhr")
+
+    assert summary["unresolved"] == []
+    assert items_service.get(target.id).due_at == tomorrow.replace(hour=10, minute=0)
+
+
+def test_a_time_alone_on_an_undated_entry_stays_unresolved():
+    items_service.create(ItemType.TASK, "Zahnarzt anrufen")
+    client = FakeLlmClient(
+        {
+            "router": [route(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], due_time="10:00", reason="x")
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Zahnarzt auf 10 Uhr")
+
+    assert summary["unresolved"]
+
+
+def test_a_time_the_model_dropped_is_read_from_the_sentence():
+    """Replayed with qwen3.5:4b: SET_DUE came back with neither date nor time,
+    while its own reason said "auf 10:00 verschoben"."""
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+    client = FakeLlmClient(
+        {
+            "router": [route(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"],
+                                      reason="Zahnarzttermin auf 10:00 verschoben.")
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Verschieb den Zahnarzt auf 10 Uhr")
+
+    assert summary["unresolved"] == []
+    assert items_service.get(target.id).due_at == tomorrow.replace(hour=10, minute=0)

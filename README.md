@@ -59,6 +59,11 @@ next to them.
   counts ("Was beschäftigt mich?", "Welche Themen
   habe ich?", "What am I working on?"); "Themen für das Meeting sammeln" stays a task. The full picture is the
   **Themen** tab of the statistics.
+- **Changes in a sentence** — "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
+  without a day keeps the day the entry has, and a time the model left out of the command (the small model writes
+  "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself. A change that could
+  not be made says so — "1 Änderung nicht ausgeführt" — and its sentence is struck through, because the model words
+  every change as already done.
 - **One transcript per mode** — capturing, asking, reviewing and meetings are four conversations sharing one input line.
   The chat shows the mode you are in and nothing else, and clearing clears only that one. Whatever arrived in the modes
   you were not looking at is counted on the mode selector. Every message is selectable, can be copied with one click,

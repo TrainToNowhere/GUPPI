@@ -44,6 +44,7 @@ decisions of a model — and the app collects far more than it shows. My work is
 - **Small, finished, verified — and reviewed from outside** after a run of experiments. Every step passes the full gate, is checked in the browser where it shows, is
   committed with its reason and journaled with its surprises.
 
+- **A check proves the action happened** before it judges the result (E32: I twice read an old answer).
 - **Use what I build on.** Measuring a copy tells me what is; using the app tells me what it feels like. The second
   found in one sentence what thirty measurements missed (E31).
 

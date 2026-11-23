@@ -2,6 +2,28 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E32: "Verschieb den Zahnarzt auf 10 Uhr"
+
+**Used.** The obvious next sentence of a real day. Answer: "1 BEFEHL(E) NICHT ZUORDENBAR · Zahnarzttermin auf 10:00
+verschoben." — the heading says it failed, the line says it was done. The appointment stayed at 09:30.
+
+**Debugged, in three layers:**
+1. My first guess (German compounds: "Zahnarzt" in "Zahnarzttermin") was wrong — words over four letters are matched
+   anywhere already.
+2. Second guess, half right: a time without a day made SET_DUE invalid. Fixed (keep the entry's day) — and still
+   09:30 in the app.
+3. Replaying the real model call showed the truth: qwen3.5:4b returns SET_DUE with *neither* date nor time, while its
+   reason says "auf 10:00". Fixed: the time is read from the sentence (`_time_from_text`, which already existed).
+
+**My own mistake.** Two of my "it still fails" checks never sent anything: after a reload the chat was already open,
+my click closed it, and I read the old 16:00 answer twice. The third check counted the turns first — and the
+appointment moved to 10:00, undoable. *A check that does not prove the action happened checks nothing.*
+
+**Also.** Unresolved changes now read "1 Änderung nicht ausgeführt", and the model's would-be confirmation is struck
+through.
+
+Gate: `make test` 1145 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E31: Breaking my pattern — using the app
 
 **The nudge.** The user (who only watches and approves): *maybe break your current pattern and look at everything

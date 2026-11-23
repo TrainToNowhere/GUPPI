@@ -634,7 +634,7 @@ class Pipeline:
             protected = {entry["id"] for entry in summary["created"]}
             missing_target = False
             for command in parsed_commands.commands:
-                outcome = self._apply_command(command, summary, protected, context)
+                outcome = self._apply_command(command, summary, protected, context, raw_text)
                 missing_target = missing_target or (
                     outcome == NO_TARGET and command.action not in RESCUE_EXEMPT_ACTIONS
                 )
@@ -1382,6 +1382,7 @@ class Pipeline:
         summary: dict,
         protected: set[int] | None = None,
         context: list[Item] | None = None,
+        raw_text: str = "",
     ) -> str:
         """Apply one command. Returns APPLIED, NO_TARGET (nothing matched the
         search terms) or INVALID (matched, but the command itself was unusable)
@@ -1411,7 +1412,19 @@ class Pipeline:
             applied["before"] = {"priority": target.priority.value if target.priority else None}
             items_service.update(target.id, priority=Priority(command.priority))
         elif command.action == "SET_DUE":
-            due_at, plausible = _resolve_due(command.due_date, command.due_time)
+            due_date = command.due_date
+            due_time = command.due_time
+            if not due_date and not due_time:
+                # The small model drops the time it writes into its own reason
+                # ("auf 10:00 verschoben", due_time null — replayed with
+                # qwen3.5:4b). The sentence holds it; read it from there.
+                due_time = _time_from_text(raw_text)
+            if not due_date and due_time and target.due_at is not None:
+                # "Verschieb den Zahnarzt auf 10 Uhr" names a time, not a day:
+                # the entry moves on the day it already has (found by using
+                # the app — the command used to be dropped as invalid).
+                due_date = target.due_at.date().isoformat()
+            due_at, plausible = _resolve_due(due_date, due_time)
             # No date on a SET_DUE means the model failed to resolve one — report
             # it, never let it through as a null that would CLEAR the due date
             # (smaller models drop the date here; see BENCHMARK-quick.md).
