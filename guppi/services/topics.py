@@ -257,15 +257,16 @@ def _flow_categories(win: Window, moments_of: dict) -> dict:
     }
 
 
-def _waiting(win: Window, groups: list[_Group], moments_of: dict, now: datetime) -> list[dict]:
-    """How long intentions wait, per topic: the median days from capture to
-    done of what was closed in the period, and the median age of what is open
-    now. A median of one is an anecdote, so a side needs two entries; a topic
-    with neither side is left out. Longest wait first."""
+def _waiting(win: Window, units: list[tuple[str, str, set]], moments_of: dict, now: datetime) -> list[dict]:
+    """How long intentions wait, per unit (a topic or an area, given as name,
+    search word and entry ids): the median days from capture to done of what
+    was closed in the period, and the median age of what is open now. A median
+    of one is an anecdote, so a side needs two entries; a unit with neither
+    side is left out. Longest wait first."""
     rows = []
-    for group in groups:
+    for name, search, ids in units:
         done, open_ = [], []
-        for item_id in group.topic.ids:
+        for item_id in ids:
             created, closed, is_open, _ = moments_of[item_id]
             if closed is not None and _between(closed, win.start, win.end):
                 done.append((closed - created).total_seconds() / 86400)
@@ -277,8 +278,8 @@ def _waiting(win: Window, groups: list[_Group], moments_of: dict, now: datetime)
             continue
         rows.append(
             {
-                "tag": group.name,
-                "search": group.names[0],
+                "tag": name,
+                "search": search,
                 "done_days": done_days,
                 "done_count": len(done),
                 "open_days": open_days,
@@ -287,6 +288,14 @@ def _waiting(win: Window, groups: list[_Group], moments_of: dict, now: datetime)
         )
     rows.sort(key=lambda r: (-max(r["done_days"] or 0, r["open_days"] or 0), r["tag"]))
     return rows[:WAIT_LIMIT]
+
+
+def _area_units(moments_of: dict) -> list[tuple[str, str, set]]:
+    ids: dict[str, set] = defaultdict(set)
+    for item_id, (_, _, _, category) in moments_of.items():
+        if category:
+            ids[category].add(item_id)
+    return [(name, name, members) for name, members in sorted(ids.items())]
 
 
 def _dormant(groups: list[_Group], now: datetime) -> list[_Group]:
@@ -389,7 +398,10 @@ def topics(win: Window, now: datetime | None = None) -> dict:
         "dormant": [_dormant_row(group, found, of, now) for group in dormant[:DORMANT_LIMIT]],
         "flow": _flow(win, active, moments_of),
         "flow_categories": _flow_categories(win, moments_of),
-        "waiting": _waiting(win, groups, moments_of, now),
+        "waiting": _waiting(win, [(g.name, g.names[0], g.topic.ids) for g in groups], moments_of, now),
+        # The same by area: on a real database the tags gave rows of two or
+        # three entries, the categories rows of up to sixty.
+        "waiting_categories": _waiting(win, _area_units(moments_of), moments_of, now),
         # Spellings of one tag, offered for merging (services/tag_variants.py).
         "variants": tag_variants.groups(),
         # The spellings folded since a merge, each of which can be forgotten.

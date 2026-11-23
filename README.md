@@ -362,7 +362,9 @@ minute is bookkeeping, not activity, and does not count, the open count in red; 
 counts as an edit — `updated_at` stays, so an undone topic is exactly as asleep as before) and **Entwicklung** (the topics
 that moved most, previous period against this one). **Wartezeit** shows how long intentions wait per topic: the
 median days from capture to done of what was closed in the period (accent) and the median age of what is open now
-(grey), on one shared scale, longest first; a side needs two entries, because a median of one is an anecdote. A click on any topic opens the search with its tag. Spellings fold
+(grey), on one shared scale, longest first; a side needs two entries, because a median of one is an anecdote. It follows the flow's lens: by area ("Wartezeit
+je Bereich", the default — on a real database the tags gave rows of two or three entries, the areas rows of up to
+sixty) or by topic. A click on any topic opens the search with its tag. Spellings fold
 like the taxonomy writes tags, the placeholder tag is no topic, plans, archived entries and the mirrors of a subscribed calendar (imported in bulk — their arrival is a sync, not attention) stay out, and tags that are
 only ever used together ("website" and "relaunch" on the same entries) are one topic under both names.
 **Schreibweisen eines Tags** (shown only when there are some) lists tags that are spellings of one word

@@ -76,7 +76,8 @@ const landscape = computed(() => {
 
 // How long intentions wait per topic: median days to done, median age of
 // what is open — on one shared scale so the topics compare.
-const waiting = computed(() => props.topics.waiting || [])
+// It follows the flow's lens: by area (default) or by topic.
+const waiting = computed(() => (lens.value === 'categories' ? props.topics.waiting_categories : props.topics.waiting) || [])
 const peakWait = computed(() => Math.max(1, ...waiting.value.flatMap((r) => [r.done_days || 0, r.open_days || 0])))
 
 function waitLine(row) {
@@ -242,7 +243,8 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
 
   <h2 class="stat-section">{{ t('stats.topics.section.waits') }}</h2>
   <div class="stat-grid">
-    <StatCard :empty="waiting.length ? '' : t('stats.empty.wait')" :title="t('stats.topics.wait')" icon="clock" wide>
+    <StatCard :empty="waiting.length ? '' : t('stats.empty.wait')"
+              :title="t(lens === 'categories' ? 'stats.topics.wait.areas' : 'stats.topics.wait')" icon="clock" wide>
       <template #head>
         <span class="stat-legend"><i class="stat-swatch stat-swatch--accent"/>{{ t('stats.topics.wait.legend.done') }}</span>
         <span class="stat-legend"><i class="stat-swatch topic-bar-before"/>{{ t('stats.topics.wait.legend.open') }}</span>

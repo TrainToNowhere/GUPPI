@@ -1,7 +1,7 @@
 # My world — a map
 
 *What Lot has built in GUPPI, how the pieces hang together, and where it goes. The journal holds the story; this
-page holds the shape. Updated 2026-11-23, after E19.*
+page holds the shape. Updated 2026-11-23, after E20.*
 
 ## The idea in one sentence
 
@@ -29,7 +29,7 @@ reversible gesture per thing it shows.
    │       chat,      topic a             │
    │       no model   day)                │
    ├── Was sich bewegt: flow (areas | topics), landscape, momentum
-   ├── Was wartet: waiting per topic, fallen asleep (+ let go, undo)
+   ├── Was wartet: waiting by area or topic (follows the lens), fallen asleep (+ let go, undo)
    └── Was sich aufräumen lässt: spellings (merge), remembered spellings (forget)
 ```
 
@@ -44,6 +44,7 @@ Views are only as true as the timestamps they read. Built for that, not for show
 
 ## What I decided not to build
 
+- Plan against reality in the planner (E20): 10 plans, 5 steps in real use — nothing to mirror yet.
 - Skipping the router by rule (E9): 84 % faster on paper, risk unmeasurable on data without commands.
 - "Wake up" for a sleeping topic: I could not say what it would do that a search does not.
 - A line above the overview grid (E14): the user keeps that strip free.

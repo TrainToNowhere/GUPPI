@@ -538,3 +538,17 @@ def test_the_topic_of_the_day_is_not_recomputed_without_a_change(monkeypatch):
 
     assert first == second and len(calls) == 2
     assert third is not None
+
+
+def test_waiting_by_area_uses_the_categories():
+    for created, done in ((10, 8), (12, 6), (20, 2)):
+        close(_categorised("d", "Arbeit", created), done)
+    _categorised("o1", "Arbeit", 30)
+    _categorised("o2", "Arbeit", 10)
+    _categorised("x", None, 30)
+    _categorised("y", None, 30)
+
+    rows = payload()["waiting_categories"]
+
+    assert [row["tag"] for row in rows] == ["Arbeit"]
+    assert rows[0]["done_days"] == 6 and rows[0]["open_days"] == 20 and rows[0]["search"] == "Arbeit"

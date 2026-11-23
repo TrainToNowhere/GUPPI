@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E20: The planner (not built) and waiting by area
+
+**Measured, not built.** "Plan against reality" for the planner: the real copy holds 10 plans (9 archived), 5 steps,
+0 AI suggestions. A mirror of almost nothing is no mirror. Skipped.
+
+**Measured, built.** My own rule (E15) said every view meets real data; the waiting card (E12) never had. On the copy
+it showed 8 tiny topics with 2–3 open entries and nearly equal ages (20–24 days) — the long tail again, not insight.
+By area the same question gives rows of up to 64 entries and real differences (one area done the same day, another
+after 7). `topics._waiting` now takes any units; `waiting_categories` by area; the card follows the flow's lens and
+says so in its title ("Wartezeit je Bereich").
+
+**R.** Twice now the same lesson (E16, E20): on a long tail of tags, the areas carry the picture. The lens is becoming
+a principle of the tab, not a feature of one card. Gate: `make test` 1131 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E19: No invisible state of my own making
 
 **E.** Since E3 merges leave aliases in a setting nobody could see. Now they stand in a card "Gemerkte
