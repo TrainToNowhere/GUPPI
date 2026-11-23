@@ -1,6 +1,6 @@
 <script setup>
 import {computed, ref} from 'vue'
-import {t} from '../../store'
+import {store, t} from '../../store'
 import {locale} from '../../format'
 import {asDate} from '../../dates'
 import {num} from '../../statsFormat'
@@ -11,7 +11,11 @@ import {num} from '../../statsFormat'
 // in the legend. Pointing at a stream lets the others step back; a click searches.
 const props = defineProps({
   flow: {type: Object, required: true},
+  // 'topics' (tags, coloured by rank) or 'categories' (coloured by their
+  // place in the category list, so an area keeps its colour in every period).
+  lens: {type: String, default: 'topics'},
 })
+const PALETTE = 11
 const emit = defineEmits(['search'])
 
 const WIDTH = 1000
@@ -23,8 +27,14 @@ const focused = ref(null)
 // The quieter topics are not drawn: on a real tag set (72 % of the tags used
 // once) their band was four times as wide as all streams together and buried
 // them. The legend names how much activity they hold instead.
+function colour(row, index) {
+  const place = props.lens === 'categories' ? store.categories.indexOf(row.tag) : -1
+  return `var(--data-${(place >= 0 ? place : index) % PALETTE + 1})`
+}
+
 const streams = computed(() => props.flow.series
-    .map((row, index) => ({...row, key: row.tag, colour: `var(--data-${index + 1})`})))
+    .map((row, index) => ({...row, key: row.tag, colour: colour(row, index)})))
+const uncategorised = computed(() => (props.flow.uncategorised || []).reduce((a, b) => a + b, 0))
 const otherTotal = computed(() => props.flow.other.reduce((a, b) => a + b, 0))
 
 const count = computed(() => props.flow.buckets.length)
@@ -109,7 +119,10 @@ function pick(row) {
         <span class="stat-muted">{{ num(row.total) }}</span>
       </button>
       <span v-if="otherTotal" class="topic-flow-rest stat-muted">{{
-          t('stats.topics.flow.rest', {n: num(otherTotal), topics: num(props.flow.other_topics)})
+          t(`stats.topics.flow.rest.${lens}`, {n: num(otherTotal), topics: num(props.flow.other_topics)})
+        }}</span>
+      <span v-if="uncategorised" class="topic-flow-rest stat-muted">{{
+          t('stats.topics.flow.uncategorised', {n: num(uncategorised)})
         }}</span>
     </div>
   </div>

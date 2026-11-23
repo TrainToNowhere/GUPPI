@@ -2,6 +2,24 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E16: Two lenses — areas first, topics on demand
+
+**H.** On a long tail of tags, the categories should carry the coarse picture.
+
+**Measured first** (real copy, counts only): six busiest tags = 15 % of the movement, six busiest categories = 41 %,
+no category = 37 %.
+
+**E.** `topics._flow_categories` (same buckets, by category; uncategorised counted apart), a segmented lens in the
+flow card ("Bereiche | Themen", remembered), areas coloured by their place in the category list so "Arbeit" keeps its
+colour in every period. After the real-copy check (areas drew 41 %, tags 18 %) "Bereiche" became the default.
+
+**R.**
+- The demo river by area reads in one glance: work swells in November, finances in October.
+- Categories are loaded lazily elsewhere; the tab now loads them itself, or the colours would shift.
+- New open question: **36 % of the movement has no category at all.** Which types are that, and is it the app's
+  fault (calendar, imports) or the user's choice?
+- Gate: `make test` 1114 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E15: The mirror meets a real life
 
 **E.** Ran E10–E14 on a *copy* of the user's database in the scratchpad (counts only, copy deleted afterwards).

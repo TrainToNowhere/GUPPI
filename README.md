@@ -347,7 +347,9 @@ is something to do, *Was sich aufräumen lässt* (spellings). Entries that belon
 so the tags are the map of what you are busy with; this tab draws it. Three key figures (active topics, new ones, ones
 that fell asleep), the **Themenlandschaft** — one chip per topic something happened to in the period, its size the
 number of entries captured and closed, • new, ↑ rising, ↓ falling against the previous period; pointing at a chip
-lights up the topics it is used together with and dims the rest —, the **Themenfluss** (a streamgraph over the
+lights up the topics it is used together with and dims the rest —, the **Themenfluss** (two lenses, remembered: **Bereiche**, the default, runs the streams by category — on a real
+database the six busiest areas drew 41 % of the movement and the six busiest tags 18 %, because most tags are used
+once —, entries without a category are named in the legend; **Themen** runs them by tag; a streamgraph over the
 buckets of the period: the six busiest topics as streams of their own colour — the smaller ones are not drawn, the legend says how much activity they hold —, each stream
 as wide as the entries captured or closed under it in that bucket; the whole river is centred, so it swells and thins
 with your activity; pointing at a stream or its legend entry dims the others, a click searches; an entry with two

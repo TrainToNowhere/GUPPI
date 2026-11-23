@@ -1,11 +1,13 @@
 <script setup>
-import {computed, ref} from 'vue'
-import {openSearchFor, refreshData, t} from '../../store'
+import {computed, onMounted, ref} from 'vue'
+import {openSearchFor, refreshData, store, t} from '../../store'
+import {loadCategories} from '../../categories'
 import {api} from '../../api'
 import {notify} from '../../notify'
 import {num} from '../../statsFormat'
 import {useConfirm} from '../../composables/useConfirm'
 import {letGoTopic} from '../../topicActions'
+import {readStored, writeStored} from '../../storage'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import StatCard from './StatCard.vue'
@@ -22,6 +24,23 @@ const props = defineProps({
 })
 
 const MOVER_LIMIT = 8
+
+// The flow's lens: the tags (fine) or the categories (coarse), remembered.
+const LENSES = ['categories', 'topics']
+const LENS_KEY = 'guppi.stats.flowLens'
+// Areas first: on a real database they drew 41 % of the movement, the tags 18 %.
+const lens = ref(LENSES.includes(readStored(LENS_KEY)) ? readStored(LENS_KEY) : 'categories')
+
+// The areas are coloured by their place in the category list, which is
+// loaded on demand elsewhere — make sure it is there.
+onMounted(() => {
+  if (!store.categories.length) loadCategories().catch(() => {})
+})
+
+function pickLens(value) {
+  lens.value = value
+  writeStored(LENS_KEY, value)
+}
 
 const kpis = computed(() => props.topics.kpis)
 const active = computed(() => props.topics.active)
@@ -150,8 +169,15 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
     <StatCard :title="t('stats.topics.flow')" icon="stats" wide>
       <template #head>
         <span class="stat-legend stat-muted">{{ t('stats.topics.flow.hint') }}</span>
+        <div :aria-label="t('stats.topics.flow.lens')" class="segmented segmented--text" role="group">
+          <button v-for="option in LENSES" :key="option" :aria-pressed="lens === option"
+                  :class="{'is-active': lens === option}" class="segment" type="button" @click="pickLens(option)">
+            {{ t(`stats.topics.flow.lens.${option}`) }}
+          </button>
+        </div>
       </template>
-      <TopicFlow :flow="props.topics.flow" @search="search"/>
+      <TopicFlow :flow="lens === 'categories' ? props.topics.flow_categories : props.topics.flow" :lens="lens"
+                 @search="search"/>
     </StatCard>
 
     <StatCard :empty="active.length ? '' : t('stats.empty.topics')" :title="t('stats.topics.map')" icon="tag">

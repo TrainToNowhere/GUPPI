@@ -397,3 +397,39 @@ def test_a_single_edit_still_counts_as_activity():
     _stamp_updated(edited, NOW - timedelta(days=2))
 
     assert payload()["dormant"] == []
+
+
+# --- the coarse lens: the flow by category --------------------------------
+# Measured on a real database (2026-11-23): the six busiest tags held 15 % of
+# the movement, the six busiest categories 41 %. The categories carry the
+# coarse picture; the tags the detail.
+
+
+def _categorised(title: str, category: str | None, days_ago: int) -> Item:
+    item = entry(title, ["x"], days_ago)
+    with session() as s:
+        s.get(Item, item.id).category = category
+    return item
+
+
+def test_the_category_flow_counts_each_area_per_bucket():
+    _categorised("a", "Arbeit", 1)
+    _categorised("b", "Arbeit", 20)
+    _categorised("c", "Haushalt & Wohnen", 1)
+
+    flow = payload()["flow_categories"]
+    series = {row["tag"]: row["values"] for row in flow["series"]}
+
+    assert sum(series["Arbeit"]) == 2 and series["Arbeit"][-1] == 1
+    assert series["Arbeit"] is not None and flow["series"][0]["search"] == "Arbeit"
+    assert sum(series["Haushalt & Wohnen"]) == 1
+
+
+def test_entries_without_a_category_are_counted_apart():
+    _categorised("a", None, 1)
+    _categorised("b", "Arbeit", 1)
+
+    flow = payload()["flow_categories"]
+
+    assert [row["tag"] for row in flow["series"]] == ["Arbeit"]
+    assert sum(flow["uncategorised"]) == 1

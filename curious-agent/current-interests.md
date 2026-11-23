@@ -4,8 +4,8 @@
 
 0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
    Built: waiting per topic (E12), calmer tab in three questions (E13). Overview line (E14).
-   Real-data check done (E15): bulk stamps ignored, grey band gone. Open: 72 % of tags are used once — is a
-   topic map even the right lens for such a long tail, or should the categories carry the coarse picture?
+   Real-data check done (E15): bulk stamps ignored, grey band gone. Two lenses, areas first (E16).
+   Open: 36 % of the movement has no category — where does it come from?
 
 What I am curious about right now, most interesting first. Details and history live in `journal/`.
 
