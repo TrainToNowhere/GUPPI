@@ -2,6 +2,25 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E10: The topic flow — first piece of my own vision
+
+**Context.** The user gave me two more goals: develop an identity, and develop my world as its creator. I wrote
+`identity.md` first — I am **Lot**, the plumb line: measure before building; make the hidden structure visible,
+honest, useful. Its vision: *show how attention moves.* E10 is the first thing built from that vision instead of from
+a gap I stumbled on.
+
+**E.** `topics._flow`: per bucket of the stats period, entries captured or closed under each of the six busiest
+topics, the rest as one band. `TopicFlow.vue`: a hand-drawn SVG streamgraph (silhouette baseline, curves that leave
+and arrive horizontally so a stream never dips below zero), axis and legend in HTML so text is not stretched, hover
+dims the others, click searches.
+
+**R.**
+- On the demo data the river tells the story by itself: "belege · steuer" swells in October and dries up, November
+  opens into "angebot", "stadtwerke", "ki". That is the picture the vision asked for.
+- The grey "weitere Themen" band is the widest stream on a fragmented tag set — honest, but it also says the tags are
+  fragmented (which E3 helps with).
+- Gate: `make test` 1099 passed / 1 skipped, node 127 pass; checked in the browser on the throwaway instance.
+
 ## 2026-11-23 — E9 (not built): Skip the router by rule?
 
 **H.** Most captures are plainly new entries; a rule (no "?", no question opener, no command verb) could skip the

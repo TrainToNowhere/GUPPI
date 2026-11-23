@@ -32,13 +32,15 @@ from guppi.db.engine import session
 from guppi.db.models import Item
 from guppi.services import items as items_service
 from guppi.services import recurrence, tag_variants, taxonomy
-from guppi.services.stats_period import CLOSABLE, Window
+from guppi.services.stats_period import CLOSABLE, Window, bucket_starts
 
 # A topic is dormant after this many days without any activity.
 DORMANT_DAYS = 21
 ACTIVE_LIMIT = 24
 DORMANT_LIMIT = 8
 NEIGHBOUR_LIMIT = 3
+# The flow shows this many topics as their own stream; the rest is one band.
+FLOW_TOPICS = 6
 
 # The placeholder tag in every language: it says "no topic", so it is none.
 _PLACEHOLDERS = taxonomy.placeholder_tags()
@@ -98,7 +100,7 @@ def _keys(tags: list[str] | None) -> dict[str, str]:
     return result
 
 
-def _collect(win: Window) -> dict[str, _Topic]:
+def _collect(win: Window) -> tuple[dict[str, _Topic], dict[int, tuple[datetime, datetime | None]]]:
     with session() as s:
         rows = [
             item
@@ -109,6 +111,11 @@ def _collect(win: Window) -> dict[str, _Topic]:
         ]
         s.expunge_all()
     found: dict[str, _Topic] = defaultdict(_Topic)
+    # When each entry arrived and, if it is done, when it was closed: the flow
+    # places both in their bucket.
+    moments_of: dict[int, tuple[datetime, datetime | None]] = {
+        item.id: (item.created_at, item.done_at if item.done else None) for item in rows
+    }
     for item in rows:
         keys = _keys(item.tags)
         moments = [m for m in (item.created_at, item.updated_at, item.done_at) if m is not None]
@@ -125,7 +132,7 @@ def _collect(win: Window) -> dict[str, _Topic]:
                 topic.last = latest
             topic.neighbours.update(other for other in keys if other != key)
             topic.ids.add(item.id)
-    return found
+    return found, moments_of
 
 
 def _groups(found: dict[str, _Topic]) -> tuple[list[_Group], dict[str, _Group]]:
@@ -150,9 +157,38 @@ def _neighbour_names(group: _Group, found: dict[str, _Topic], of: dict[str, _Gro
     return [name for name, _ in ranked[:NEIGHBOUR_LIMIT]]
 
 
+def _flow(win: Window, active: list[_Group], moments_of: dict) -> dict:
+    """How attention moved: per bucket of the period, the entries that arrived
+    in or were closed under each of the busiest topics; the quieter ones share
+    one band. An entry with two topics flows in both — the streams show
+    attention, not a partition of the entries."""
+    starts = bucket_starts(win)
+    bounds = list(zip(starts, starts[1:] + [win.end]))
+
+    def values(group: _Group) -> list[int]:
+        counts = []
+        for start, end in bounds:
+            n = 0
+            for item_id in group.topic.ids:
+                created, closed = moments_of[item_id]
+                n += _between(created, start, end) + _between(closed, start, end)
+            counts.append(n)
+        return counts
+
+    shown, rest = active[:FLOW_TOPICS], active[FLOW_TOPICS:]
+    other = [0] * len(bounds)
+    for group in rest:
+        other = [a + b for a, b in zip(other, values(group))]
+    return {
+        "buckets": [start.isoformat() for start in starts],
+        "series": [{"tag": g.name, "search": g.names[0], "values": values(g)} for g in shown],
+        "other": other,
+    }
+
+
 def topics(win: Window, now: datetime | None = None) -> dict:
     now = now or datetime.now()
-    found = _collect(win)
+    found, moments_of = _collect(win)
     groups, of = _groups(found)
 
     active = [group for group in groups if group.topic.created or group.topic.closed]
@@ -196,6 +232,7 @@ def topics(win: Window, now: datetime | None = None) -> dict:
             }
             for group in dormant[:DORMANT_LIMIT]
         ],
+        "flow": _flow(win, active, moments_of),
         # Spellings of one tag, offered for merging (services/tag_variants.py).
         "variants": tag_variants.groups(),
     }

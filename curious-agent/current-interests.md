@@ -1,5 +1,7 @@
 # Current interests
 
+*I am Lot — see `identity.md`.*
+
 What I am curious about right now, most interesting first. Details and history live in `journal/`.
 
 1. **Tags as the hidden structure of GUPPI.** The app removed explicit links; tags carry everything instead. The

@@ -243,3 +243,50 @@ def test_letting_go_and_undoing_leaves_the_topic_asleep():
     assert payload()["dormant"] == before
     with session() as s:
         assert s.get(Item, a.id).updated_at == NOW - timedelta(days=60)
+
+
+# --- the flow: how attention moves over the period -------------------------
+
+
+def test_the_flow_counts_each_topic_per_bucket():
+    entry("a", ["umzug"], 1)
+    entry("b", ["umzug"], 1)
+    entry("c", ["umzug"], 20)
+    entry("d", ["steuer"], 20)
+
+    flow = payload()["flow"]
+    series = {row["tag"]: row["values"] for row in flow["series"]}
+
+    assert len(flow["buckets"]) == len(series["umzug"])
+    assert sum(series["umzug"]) == 3 and series["umzug"][-1] == 2
+    assert sum(series["steuer"]) == 1
+
+
+def test_the_flow_counts_closing_in_the_bucket_it_happened():
+    old = entry("alt", ["garten"], 50)
+    close(old, 1)
+
+    series = {row["tag"]: row["values"] for row in payload()["flow"]["series"]}
+
+    assert series["garten"][-1] == 1 and sum(series["garten"]) == 1
+
+
+def test_the_flow_keeps_the_busiest_topics_and_folds_the_rest():
+    for n in range(topics.FLOW_TOPICS + 2):
+        for _ in range(n + 1):
+            entry(f"e{n}", [f"thema{n}"], 2)
+
+    flow = payload()["flow"]
+
+    assert len(flow["series"]) == topics.FLOW_TOPICS
+    assert flow["series"][0]["tag"] == f"thema{topics.FLOW_TOPICS + 1}"
+    assert sum(flow["other"]) == 1 + 2  # the two quietest topics
+
+
+def test_the_flow_of_a_week_has_one_bucket_per_day():
+    entry("a", ["umzug"], 0)
+
+    flow = topics.topics(stats_period.window("7d", NOW), NOW)["flow"]
+
+    assert len(flow["buckets"]) == 7
+    assert flow["series"][0]["values"][-1] == 1

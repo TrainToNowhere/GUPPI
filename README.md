@@ -342,7 +342,11 @@ the entry).
 so the tags are the map of what you are busy with; this tab draws it. Three key figures (active topics, new ones, ones
 that fell asleep), the **Themenlandschaft** — one chip per topic something happened to in the period, its size the
 number of entries captured and closed, • new, ↑ rising, ↓ falling against the previous period; pointing at a chip
-lights up the topics it is used together with and dims the rest —, **Eingeschlafen** (topics that still have open
+lights up the topics it is used together with and dims the rest —, the **Themenfluss** (a streamgraph over the
+buckets of the period: the six busiest topics as streams of their own colour, the others as one grey band, each stream
+as wide as the entries captured or closed under it in that bucket; the whole river is centred, so it swells and thins
+with your activity; pointing at a stream or its legend entry dims the others, a click searches; an entry with two
+topics flows in both), **Eingeschlafen** (topics that still have open
 entries but nothing was added, closed or changed for 21 days, the open count in red; the archive button next to one
 **lets go** of it after one question: its open tasks, ideas, goals and shopping items go to the archive
 (`POST /api/topics/let-go`), the notice bottom left can undo it (`POST /api/items/restore` with the ids). Neither

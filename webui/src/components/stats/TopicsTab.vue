@@ -8,6 +8,7 @@ import {useConfirm} from '../../composables/useConfirm'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import StatCard from './StatCard.vue'
+import TopicFlow from './TopicFlow.vue'
 import StatKpi from './StatKpi.vue'
 
 // Tab "Themen": the tags seen as topics (services/topics.py). A landscape of
@@ -163,6 +164,13 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
                 class="topic-chip-trend" role="img">{{ TREND_SIGNS[row.trend] }}</span>
         </button>
       </div>
+    </StatCard>
+
+    <StatCard :title="t('stats.topics.flow')" icon="stats" wide>
+      <template #head>
+        <span class="stat-legend stat-muted">{{ t('stats.topics.flow.hint') }}</span>
+      </template>
+      <TopicFlow :flow="props.topics.flow" @search="search"/>
     </StatCard>
 
     <StatCard :empty="dormant.length ? '' : t('stats.empty.sleep')" :title="t('stats.topics.sleep')" icon="clock">

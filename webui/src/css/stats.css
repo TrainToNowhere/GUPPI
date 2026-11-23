@@ -788,3 +788,79 @@
 .topic-variant {
     grid-template-columns: minmax(0, 1fr) auto;
 }
+
+/* The topic flow: a streamgraph in an SVG stretched to the card's width, the
+   axis and the legend as HTML so the text is not stretched with it. */
+.topic-flow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+}
+
+.topic-flow-svg {
+    display: block;
+    width: 100%;
+    height: 11rem;
+}
+
+.topic-flow-band {
+    stroke: var(--ui-panel);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    transition: opacity var(--dur-mid) var(--ease);
+}
+
+.topic-flow-band.is-link {
+    cursor: pointer;
+}
+
+.topic-flow-band.is-dim,
+.topic-flow-key.is-dim {
+    opacity: .25;
+}
+
+.topic-flow-axis {
+    position: relative;
+    height: 1rem;
+    font-size: var(--fs-2xs);
+    color: var(--ui-muted);
+}
+
+.topic-flow-axis > span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.topic-flow-axis > span:first-child {
+    transform: none;
+}
+
+.topic-flow-axis > span:last-child {
+    transform: translateX(-100%);
+}
+
+.topic-flow-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-3);
+}
+
+.topic-flow-key {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    padding: var(--sp-0-5) 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    transition: opacity var(--dur-mid) var(--ease);
+}
+
+.topic-flow-key:disabled {
+    cursor: default;
+}
