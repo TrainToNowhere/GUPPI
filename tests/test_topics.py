@@ -329,3 +329,40 @@ def test_waiting_puts_the_longest_wait_first():
         close(entry("b", ["langsam"], 25), 1)
 
     assert [row["tag"] for row in payload()["waiting"]] == ["langsam", "schnell"]
+
+
+# --- the overview's quiet line: one sleeping topic per day ------------------
+
+
+def test_the_topic_of_the_day_is_a_dormant_one():
+    entry("a", ["website"], 60)
+    entry("b", ["sport"], 1)
+
+    topic = topics.dormant_of_the_day(NOW)
+
+    assert topic["tag"] == "website" and topic["open"] == 1 and topic["quiet_days"] == 60
+
+
+def test_without_dormant_topics_there_is_no_topic_of_the_day():
+    entry("b", ["sport"], 1)
+
+    assert topics.dormant_of_the_day(NOW) is None
+
+
+def test_the_topic_of_the_day_turns_daily_and_holds_within_a_day():
+    for tag in ("website", "garten", "steuer"):
+        entry(tag, [tag], 60)
+
+    days = [topics.dormant_of_the_day(NOW + timedelta(days=n))["tag"] for n in range(3)]
+    same_day = topics.dormant_of_the_day(NOW.replace(hour=23))["tag"]
+
+    assert sorted(days) == ["garten", "steuer", "website"]
+    assert same_day == days[0]
+
+
+def test_the_selection_endpoint_carries_the_topic():
+    entry("a", ["website"], 60)
+
+    body = TestClient(create_app()).get("/api/selection").json()
+
+    assert body["topic"]["tag"] == "website"

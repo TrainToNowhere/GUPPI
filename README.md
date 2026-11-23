@@ -84,7 +84,10 @@ next to them.
   marked), open entries with a due date, overdue entries, the open entries of each priority (high, medium, low) — open
   means a task, goal, shopping item or idea that is not ticked off; notes, appointments and plans (containers, only
   their steps count) are never open, and overdue means the due moment has passed ("since 3 d", "today" under a day) —
-  reminders, what came in today and what was finished today. An empty tile keeps its place, and a long list scrolls
+  reminders (led, on days when a topic fell asleep, by one quiet line for it: "„website“ ist eingeschlafen", quiet
+  for how long and how many open entries — a click searches its tag, the archive button lets it go after one question,
+  with undo; with several sleeping topics a different one each day, `GET /api/selection` → `topic`), what came in
+  today and what was finished today. An empty tile keeps its place, and a long list scrolls
   inside its tile. Every row can be dragged onto the chat button. The
   reminders put entries that have sat undated and undone for three weeks first ("open for 5 weeks"), then a daily pick
   of open tasks, ideas and goals; each answers with done, later (seven days) or archive. Later only takes an entry out

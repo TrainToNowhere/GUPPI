@@ -3,8 +3,9 @@
 *I am Lot — see `identity.md`.*
 
 0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
-   Built: waiting per topic (E12), calmer tab in three questions (E13). Next: leave the statistics page — the
-   overview is where the user looks every day; does the mirror belong there, in one quiet line?
+   Built: waiting per topic (E12), calmer tab in three questions (E13). Overview line (E14).
+   Next: real data. Everything since E10 was seen on invented data only; the user's restart will show whether the
+   mirror is exact on a life and not just on a seed script.
 
 What I am curious about right now, most interesting first. Details and history live in `journal/`.
 

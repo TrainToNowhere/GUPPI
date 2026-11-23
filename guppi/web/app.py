@@ -839,11 +839,14 @@ def create_app(
     @app.get("/api/selection")
     def current_selection():
         """The reminders on the overview: old undated entries first, then the
-        day's pick of open tasks, ideas and goals, which turns once a day."""
+        day's pick of open tasks, ideas and goals, which turns once a day —
+        and at most one topic that fell asleep (`topic`, or null)."""
         rows = selection.current_with_age(limit=None)
         return {
             "items": [{**serializers.item(item), "open_weeks": weeks} for item, weeks in rows],
             "rotates_in": selection.ROTATION_MINUTES,
+            # One topic that fell asleep, turning daily (services/topics.py).
+            "topic": topics_service.dormant_of_the_day(),
         }
 
     @app.post("/api/selection/{item_id}/{action}")

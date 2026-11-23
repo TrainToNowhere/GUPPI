@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E14: One quiet line on the overview
+
+**E.** The mirror leaves the statistics: the overview's reminders tile ("Liegt herum") is led — only on days when a
+topic fell asleep — by one row for it: "„website“ ist eingeschlafen", quiet for how long, how many open entries. Click
+searches the tag; the archive button lets it go (question + undo). With several sleeping topics a different one each
+day (`topics.dormant_of_the_day`, from the date like the reminders' own pick). The let-go flow moved into
+`webui/src/topicActions.js`, shared by overview and Themen tab.
+
+**R.**
+- First idea was a line above the grid. Rejected before building: the user decided the strip above the workspace stays
+  free, and the overview is nine fixed tiles. The reminders tile already *means* "asks for your attention" — the topic
+  belongs there. *Respect decisions that are not mine to revisit.*
+- Browser: the row reads as a reminder among reminders; the click opens the search, not the editor.
+- Gate: `make test` 1110 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E13: A mirror, not a dashboard
 
 **E.** Acted on my own critique from E12. The Themen tab is now three titled sections — *Was sich bewegt* (flow beside

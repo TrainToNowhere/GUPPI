@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from statistics import median
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
@@ -223,6 +223,47 @@ def _waiting(win: Window, groups: list[_Group], moments_of: dict, now: datetime)
     return rows[:WAIT_LIMIT]
 
 
+def _dormant(groups: list[_Group], now: datetime) -> list[_Group]:
+    found = [
+        group
+        for group in groups
+        if group.topic.open and group.topic.last is not None
+        and (now - group.topic.last).days >= DORMANT_DAYS
+    ]
+    found.sort(key=lambda g: (-g.topic.open, g.topic.last, g.name))
+    return found
+
+
+def _dormant_row(group: _Group, found: dict, of: dict, now: datetime) -> dict:
+    return {
+        "tag": group.name,
+        "search": group.names[0],
+        "open": group.topic.open,
+        "quiet_days": (now - group.topic.last).days,
+        "last": group.topic.last.isoformat(timespec="minutes"),
+        "neighbours": _neighbour_names(group, found, of),
+    }
+
+
+def dormant_of_the_day(now: datetime | None = None) -> dict | None:
+    """One topic that fell asleep, for the overview's reminders — or None.
+
+    The overview is looked at every day; the whole list of sleeping topics
+    belongs to the statistics, the overview gets one, quietly. It turns once a
+    day, computed from the date like the reminders' own pick, so it is the same
+    in every tab and after a restart, and every sleeping topic gets its day.
+    """
+    now = now or datetime.now()
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    # The window only feeds the activity figures, which this does not use.
+    found, _ = _collect(Window("day", day, day + timedelta(days=1), day))
+    groups, of = _groups(found)
+    sleeping = sorted(_dormant(groups, now), key=lambda g: g.name)
+    if not sleeping:
+        return None
+    return _dormant_row(sleeping[now.date().toordinal() % len(sleeping)], found, of, now)
+
+
 def topics(win: Window, now: datetime | None = None) -> dict:
     now = now or datetime.now()
     found, moments_of = _collect(win)
@@ -231,13 +272,7 @@ def topics(win: Window, now: datetime | None = None) -> dict:
     active = [group for group in groups if group.topic.created or group.topic.closed]
     active.sort(key=lambda g: (-(g.topic.created + g.topic.closed), g.name))
 
-    dormant = [
-        group
-        for group in groups
-        if group.topic.open and group.topic.last is not None
-        and (now - group.topic.last).days >= DORMANT_DAYS
-    ]
-    dormant.sort(key=lambda g: (-g.topic.open, g.topic.last, g.name))
+    dormant = _dormant(groups, now)
 
     return {
         "kpis": {
@@ -258,17 +293,7 @@ def topics(win: Window, now: datetime | None = None) -> dict:
             }
             for group in active[:ACTIVE_LIMIT]
         ],
-        "dormant": [
-            {
-                "tag": group.name,
-                "search": group.names[0],
-                "open": group.topic.open,
-                "quiet_days": (now - group.topic.last).days,
-                "last": group.topic.last.isoformat(timespec="minutes"),
-                "neighbours": _neighbour_names(group, found, of),
-            }
-            for group in dormant[:DORMANT_LIMIT]
-        ],
+        "dormant": [_dormant_row(group, found, of, now) for group in dormant[:DORMANT_LIMIT]],
         "flow": _flow(win, active, moments_of),
         "waiting": _waiting(win, groups, moments_of, now),
         # Spellings of one tag, offered for merging (services/tag_variants.py).

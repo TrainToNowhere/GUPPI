@@ -1,7 +1,8 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {typeIcon} from '../nav'
-import {setDone, store, t, updateCounts} from '../store'
+import {openSearchFor, setDone, store, t, updateCounts} from '../store'
+import {letGoTopic} from '../topicActions'
 import {notify} from '../notify'
 import {openEditor} from '../editor'
 import {api} from '../api'
@@ -17,7 +18,7 @@ import Icon from '../components/ui/Icon.vue'
 // due and overdue, the open entries of each priority (high, medium, low), the
 // reminders, and what came in and was finished today. Nine tiles in a grid; an
 // empty tile keeps its place, so the layout stays put.
-const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: []})
+const data = ref({appointments: [], tasks: [], created_today: [], done_today: [], selection: [], topic: null})
 const priorities = ['HIGH', 'MEDIUM', 'LOW']
 const tileHue = tile => (tile.hue === undefined ? tile.key : tile.hue)
 // "Today" is taken on every load: an overview left open past midnight must
@@ -28,7 +29,7 @@ async function load() {
   try {
     const [today, selection] = await Promise.all([api('/api/today'), api('/api/selection')])
     todayKey.value = toDateKey(new Date())
-    data.value = {...today, selection: selection.items || []}
+    data.value = {...today, selection: selection.items || [], topic: selection.topic || null}
   } catch (error) {
     notify(error.message, 'error')
   }
@@ -98,6 +99,11 @@ function lateText(item) {
 // Rows are described once and drawn by one template. Fields: lead (check,
 // icon, time), meta, right (+ tone), highlight, dim, actions.
 const row = (item, fields = {}) => ({item, ...fields})
+// A topic is no entry: it searches on click and offers one gesture, letting go.
+const topicRow = topic => ({
+  item: {title: t('today.topic.title', {tag: topic.tag})}, topic, lead: 'tag', id: `topic:${topic.tag}`,
+  meta: t(`today.topic.meta.${topic.open === 1 ? 'one' : 'other'}`, {days: topic.quiet_days, n: topic.open}),
+})
 const tiles = computed(() => [
   {
     key: 'appointments', icon: 'calendar', rows: appointments.value.map(item => {
@@ -139,11 +145,16 @@ const tiles = computed(() => [
     hue: 'resurface',
     icon: 'bell',
     title: 'selection.title',
-    rows: data.value.selection.map(item => row(item, {
-      lead: 'icon', meta: meta(item, {
-        prio: false, tags: true, extra: item.open_weeks ? t('selection.open_weeks', {n: item.open_weeks}) : '',
-      }), actions: true,
-    })),
+    rows: [
+      // At most one topic that fell asleep, turning daily: the quiet line of
+      // the mirror on the page that is looked at every day.
+      ...(data.value.topic ? [topicRow(data.value.topic)] : []),
+      ...data.value.selection.map(item => row(item, {
+        lead: 'icon', meta: meta(item, {
+          prio: false, tags: true, extra: item.open_weeks ? t('selection.open_weeks', {n: item.open_weeks}) : '',
+        }), actions: true,
+      })),
+    ],
     empty: 'selection.empty',
   },
   {
@@ -172,11 +183,20 @@ async function toggleDone(item, event) {
 
 // A row opens with Enter or Space while the row itself has the focus (Space on
 // the checkbox or an action button keeps its own meaning).
-function openByKey(item, event) {
+function activateByKey(r, event) {
   if (event.target !== event.currentTarget) return
   if (event.key !== 'Enter' && event.key !== ' ') return
   event.preventDefault()
-  open(item, event)
+  activate(r, event)
+}
+
+// An entry opens in the editor; a topic opens the search with its tag.
+function activate(r, event) {
+  if (r.topic) {
+    if (!hasTextSelection(event)) openSearchFor(r.topic.search)
+    return
+  }
+  open(r.item, event)
 }
 
 // Every entry on the overview opens in the editor dialog over the page.
@@ -212,13 +232,16 @@ watch(() => store.dataTick, load)
       </div>
       <div class="ov-list">
         <div v-for="r in tile.rows" :key="r.id || r.item.id" :class="{'ov-row--hl': r.highlight, 'ov-row--dim': r.dim}"
-             class="ov-row" draggable="true" role="button" tabindex="0" @click="open(r.item, $event)"
-             @dragstart="startEntryDrag(r.item, $event)" @keydown="openByKey(r.item, $event)">
+             class="ov-row" :draggable="!r.topic" role="button" tabindex="0" @click="activate(r, $event)"
+             @dragstart="r.topic || startEntryDrag(r.item, $event)" @keydown="activateByKey(r, $event)">
           <input v-if="r.lead === 'check'" :aria-label="t('item.done')" :checked="r.item.done" class="checkbox ov-check"
                  type="checkbox" @change="toggleDone(r.item, $event)" @click.stop>
           <span v-else-if="r.lead === 'icon'" :aria-label="t(`item.type.${r.item.type}`)"
                 :data-tip="t(`item.type.${r.item.type}`)" class="ov-type tip" role="img">
             <Icon :name="typeIcon(r.item.type)" :size="ICON_SIZE.row"/>
+          </span>
+          <span v-else-if="r.lead === 'tag'" class="ov-type">
+            <Icon :size="ICON_SIZE.row" name="tag"/>
           </span>
           <span v-else-if="r.lead === 'time'" class="ov-time">
             <span class="ov-time-start">{{ r.time.start }}</span>
@@ -233,6 +256,12 @@ watch(() => store.dataTick, load)
             <span v-if="r.meta" class="ov-meta">{{ r.meta }}</span>
           </div>
           <span v-if="r.right" :class="r.tone && `ov-right--${r.tone}`" class="ov-right">{{ r.right }}</span>
+          <div v-if="r.topic" class="ov-actions" @click.stop>
+            <button :aria-label="t('stats.topics.letgo')" :data-tip="t('stats.topics.letgo')"
+                    class="icon-btn icon-btn--row ov-action tip" type="button" @click="letGoTopic(r.topic)">
+              <Icon :size="ICON_SIZE.toolbar" name="archive"/>
+            </button>
+          </div>
           <div v-if="r.actions" class="ov-actions" @click.stop>
             <button v-for="action in ['done', 'later', 'archive']" :key="action" :aria-label="t(`selection.${action}`)"
                     :data-tip="t(`selection.${action}`)" class="icon-btn icon-btn--row ov-action tip" type="button"

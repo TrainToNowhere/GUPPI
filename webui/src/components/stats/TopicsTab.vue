@@ -5,6 +5,7 @@ import {api} from '../../api'
 import {notify} from '../../notify'
 import {num} from '../../statsFormat'
 import {useConfirm} from '../../composables/useConfirm'
+import {letGoTopic} from '../../topicActions'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import StatCard from './StatCard.vue'
@@ -117,29 +118,13 @@ async function merge(group) {
   }
 }
 
-// Letting go of a topic that fell asleep: its open entries go to the archive
-// in one move, and the notice can bring exactly these back.
+// Letting go of a topic that fell asleep (topicActions.js).
 const letting = ref('')
 
 async function letGo(row) {
-  const plural = row.open === 1 ? 'one' : 'other'
-  const ok = await confirm({
-    title: t('stats.topics.letgo.title', {tag: row.tag}),
-    body: t(`stats.topics.letgo.body.${plural}`, {n: row.open}),
-    confirmLabel: t('stats.topics.letgo'),
-  })
-  if (!ok) return
   letting.value = row.tag
   try {
-    const {archived} = await api('/api/topics/let-go', {method: 'POST', body: JSON.stringify({tag: row.search})})
-    refreshData()
-    notify(t(`stats.topics.letgo.done.${archived.length === 1 ? 'one' : 'other'}`, {n: archived.length, tag: row.tag}),
-        'ok', t('action.undo'), async () => {
-          await api('/api/items/restore', {method: 'POST', body: JSON.stringify({ids: archived})})
-          refreshData()
-        })
-  } catch (error) {
-    notify(error.message, 'error')
+    await letGoTopic(row)
   } finally {
     letting.value = ''
   }

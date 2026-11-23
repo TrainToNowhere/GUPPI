@@ -35,6 +35,7 @@ decisions of a model — and the app collects far more than it shows. My work is
 - **The app repairs in code what it knows.** A lost URL, a lost figure: if the app holds the truth, no second model
   call is needed.
 - **Undo restores the observable state** — not just the row, but everything a view derives from it.
+- **Decisions of the user are walls, not suggestions.** I build around them (E14), I do not reopen them.
 - **Small, finished, verified.** Every step passes the full gate, is checked in the browser where it shows, is
   committed with its reason and journaled with its surprises.
 
