@@ -46,6 +46,16 @@ function fateTip(bucket) {
   return t('stats.fate.tip', {done: bucket.done, open: bucket.open, let_go: bucket.let_go})
 }
 
+// Time bound in appointments per bucket (series expanded, all-day left out).
+const time = computed(() => props.entries.appointment_hours || [])
+const peakTime = computed(() => Math.max(1, ...time.value.map((b) => b.hours)))
+const hasTime = computed(() => time.value.some((b) => b.hours > 0))
+const totalTime = computed(() => time.value.reduce((sum, b) => sum + b.hours, 0))
+
+function hours(value) {
+  return t('stats.time.hours', {value: num(value, value % 1 ? 1 : 0)})
+}
+
 const typeRows = computed(() => props.entries.types.filter((row) => row.total > 0))
 const hasHeat = computed(() => props.entries.heatmap.some((day) => day.count > 0))
 
@@ -119,6 +129,19 @@ function repeatsLabel(row) {
         <div v-for="bucket in fate.buckets" :key="bucket.start" :data-tip="fateTip(bucket)" class="stat-fate tip">
           <i v-for="key in FATES" :key="key" :class="`stat-fate--${key}`"
              :style="{'--p': bucket[key] / peakFate}" class="stat-fate-part"/>
+        </div>
+      </StatBarChart>
+    </StatCard>
+
+    <StatCard :empty="hasTime ? '' : t('stats.empty.time')" :title="t('stats.time')" icon="calendar">
+      <template #head>
+        <span v-if="hasTime" class="stat-legend stat-strong">{{ t('stats.time.total', {value: hours(totalTime)}) }}</span>
+      </template>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="time">
+        <div v-for="(bucket, index) in time" :key="bucket.start" class="stat-bar-single">
+          <span class="stat-bar-value">{{ !dense || index === time.length - 1 ? (bucket.hours ? num(bucket.hours, 0) : '') : '' }}</span>
+          <i :data-tip="hours(bucket.hours)" :style="{'--p': bucket.hours / peakTime}"
+             class="stat-bar stat-bar--time tip"/>
         </div>
       </StatBarChart>
     </StatCard>

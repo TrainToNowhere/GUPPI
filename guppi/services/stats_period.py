@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from guppi.db.engine import session
 from guppi.db.models import InferenceLog, Item, ItemEvent, ItemType
-from guppi.services import recurrence
+from guppi.services import agenda, recurrence
 
 PERIODS = ("7d", "30d", "90d", "year")
 DEFAULT_PERIOD = "30d"
@@ -220,6 +220,33 @@ def _entry_fate(rows: list[_Row], win: Window) -> dict:
     return {"buckets": buckets, "kept": kept}
 
 
+# A span longer than this is a block in the calendar, not a meeting (a trip, a
+# holiday entered with times) and would drown the weeks around it.
+MAX_APPOINTMENT_HOURS = 12
+
+
+def _appointment_hours(win: Window) -> list[dict]:
+    """Time bound in appointments, per bucket: the hours of every timed
+    appointment that starts in it, series expanded (agenda.appointment_spans,
+    the calendar's own answer). All-day entries and entries without an end
+    have no length. A subscribed calendar counts here — unlike in "captured",
+    its meetings are real time."""
+    spans = [
+        (begin, (finish - begin).total_seconds() / 3600)
+        for item, begin, finish, _ in agenda.appointment_spans(win.start, win.end)
+        if finish is not None and not item.all_day
+        and 0 < (finish - begin).total_seconds() <= MAX_APPOINTMENT_HOURS * 3600
+    ]
+    return [
+        {
+            "label": _label(win, start),
+            "start": start.isoformat(),
+            "hours": round(sum(hours for begin, hours in spans if _between(begin, start, end)), 2),
+        }
+        for start, end in _bucket_bounds(win)
+    ]
+
+
 def _heatmap(rows: list[_Row], events: list[ItemEvent], win: Window) -> list[dict]:
     """Activity per day: entries captured, entries closed, and changes to an
     entry the log knows of. Not the summaries of automatic runs (item-less
@@ -269,6 +296,7 @@ def entries(win: Window, now: datetime | None = None) -> dict:
         "types": _entry_types(rows, win, now),
         "fate": _entry_fate(rows, win),
         "heatmap": _heatmap(rows, events, win),
+        "appointment_hours": _appointment_hours(win),
         "log": _event_log(events),
     }
 

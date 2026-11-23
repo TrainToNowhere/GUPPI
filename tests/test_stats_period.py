@@ -422,3 +422,27 @@ def test_the_heatmap_counts_what_was_captured_and_closed_not_syncs():
     heat = {cell["date"]: cell["count"] for cell in stats("7d")["entries"]["heatmap"]}
 
     assert heat[day] == 3  # two captured, one closed
+
+
+# --- time bound in appointments --------------------------------------------
+
+
+def test_time_in_appointments_counts_hours_per_bucket_series_included():
+    from datetime import datetime as dt
+
+    today = dt.combine(date.today(), dt.min.time())
+    items_service.create(
+        ItemType.APPOINTMENT, "Workshop", due_at=today + timedelta(hours=9), end_at=today + timedelta(hours=11)
+    )
+    series = items_service.create(
+        ItemType.APPOINTMENT, "Daily", due_at=today - timedelta(days=6, hours=-8),
+        end_at=today - timedelta(days=6, hours=-8, minutes=-30), recurrence="daily:1",
+    )
+    items_service.create(ItemType.APPOINTMENT, "Ganztags", due_at=today)  # no end: no time
+    assert series.id
+
+    time = stats("7d")["entries"]["appointment_hours"]
+
+    assert len(time) == 7
+    assert time[-1]["hours"] == 2.5  # workshop 2 h + daily 0.5 h
+    assert sum(b["hours"] for b in time) == 2 + 7 * 0.5

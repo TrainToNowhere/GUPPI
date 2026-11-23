@@ -2,6 +2,22 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E29: Time bound in appointments
+
+**Measured first** (real copy): 342 appointments, 222 with an end, 6 local series; 5–17 h per week in raw rows.
+
+**E.** A card "Zeit in Terminen" on the Einträge tab: hours of timed appointments per bucket, series expanded,
+all-day and spans > 12 h left out, sum in the head. Expansion is the calendar's own: I moved the loop out of the
+`/api/appointments` handler into `agenda.appointment_spans` and both use it — one answer to "which appointments lie
+here" (E23's lesson, applied before writing, not after).
+
+**R.**
+- Here a subscribed calendar *counts* — unlike "captured" (E23): a sync is not attention, but a meeting is time.
+  Same data, different question, different rule; both written down where they apply.
+- Real copy: 5 → 29 h per week over the last five weeks. The 29 h might include meetings entered twice (captured here
+  *and* mirrored from the subscribed calendar) — not checkable without reading titles. Open question.
+- Gate: `make test` 1140 passed / 1 skipped, node 127 pass; browser check on the demo.
+
 ## 2026-11-23 — E28: One control for one filter
 
 **E.** The area filter is now a field of its own under the search field (the app's `DropdownSelect`): "Alle

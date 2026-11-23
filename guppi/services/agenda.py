@@ -177,6 +177,21 @@ def filter_items(categories: list[str], tags: list[str], limit: int = 100) -> li
     return [item for item in items if matches_filters(item, categories, tags)][:limit]
 
 
+def appointment_spans(start: datetime, end: datetime) -> list[tuple[Item, datetime, datetime | None, bool]]:
+    """Every appointment in [start, end] as (item, start, end, is_occurrence),
+    series expanded — the one answer to "which appointments lie here" for the
+    calendar (`/api/appointments`) and the statistics' time in appointments."""
+    spans: list[tuple[Item, datetime, datetime | None, bool]] = [
+        (item, item.due_at, item.end_at, False)
+        for item in list_between(start, end)
+        if item.type is ItemType.APPOINTMENT and not item.recurrence
+    ]
+    for series in recurring_until(end, [ItemType.APPOINTMENT]):
+        for occurrence in recurrence.occurrences_between(series, start, end):
+            spans.append((occurrence.item, occurrence.due_at, occurrence.end_at, True))
+    return spans
+
+
 def recurring_until(end: datetime, types: list[ItemType] | None = None) -> list[Item]:
     """Unarchived recurring items whose series has started by `end`."""
     with session() as s:

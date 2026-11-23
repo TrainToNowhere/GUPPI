@@ -934,3 +934,15 @@
     font-size: var(--fs-xs);
     align-self: center;
 }
+
+/* Time in appointments: single bars in the appointment colour. */
+.stat-bars--time {
+    --bar-max: 7.5rem;
+    height: calc(var(--bar-max) + var(--row-line));
+}
+
+.stat-bar--time {
+    width: 62%;
+    max-width: 2.5rem;
+    background: var(--type-appointment);
+}

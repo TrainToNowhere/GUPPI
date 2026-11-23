@@ -893,19 +893,15 @@ def create_app(
         start_at, end_at = _moment(start), _moment(end)
         if start_at is None or end_at is None:
             raise HTTPException(400, "start and end are required")
-        rows = [
-            item for item in agenda.list_between(start_at, end_at)
-            if item.type is ItemType.APPOINTMENT and not item.recurrence
-        ]
-        projected: list[dict] = [serializers.item(item) for item in rows]
-        for series in agenda.recurring_until(end_at, [ItemType.APPOINTMENT]):
-            for occurrence in recurrence.occurrences_between(series, start_at, end_at):
-                payload = serializers.item(occurrence.item)
-                payload["due_at"] = serializers._iso(occurrence.due_at)
-                payload["end_at"] = serializers._iso(occurrence.end_at)
-                payload["occurrence_id"] = f"{series.id}:{occurrence.due_at.isoformat()}"
-                payload["occurrence_at"] = serializers._iso(occurrence.due_at)
-                projected.append(payload)
+        projected: list[dict] = []
+        for item, due_at, end, is_occurrence in agenda.appointment_spans(start_at, end_at):
+            payload = serializers.item(item)
+            if is_occurrence:
+                payload["due_at"] = serializers._iso(due_at)
+                payload["end_at"] = serializers._iso(end)
+                payload["occurrence_id"] = f"{item.id}:{due_at.isoformat()}"
+                payload["occurrence_at"] = serializers._iso(due_at)
+            projected.append(payload)
         projected.sort(key=lambda item: item.get("due_at") or "")
         return {"items": projected}
 

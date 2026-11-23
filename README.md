@@ -346,7 +346,9 @@ HTML/CSS bars, there is no chart library.
 
 **Einträge** — four key figures (captured, with a comparison to the previous period or "since 1 January" for the year;
 closed; average lead time; currently overdue), "created vs. closed" (daily for 7 days, otherwise weekly), "overdue over
-time", "types & lead times", **"Was aus Vorhaben wurde"** (per bucket the tasks, ideas, goals and shopping items captured then, stacked by their fate since: done, still open, or archived undone — "let go"; a done entry archived later stays done; the head shows the share done over the period, as a proportion, not a score), the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens
+time", "types & lead times", **"Zeit in Terminen"** (hours of timed appointments per bucket, series expanded by the calendar's own logic —
+`agenda.appointment_spans`, shared with `/api/appointments` —, all-day entries and spans over 12 hours left out; a
+subscribed calendar counts here, its meetings are real time), **"Was aus Vorhaben wurde"** (per bucket the tasks, ideas, goals and shopping items captured then, stacked by their fate since: done, still open, or archived undone — "let go"; a done entry archived later stays done; the head shows the share done over the period, as a proportion, not a score), the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens
 the entry).
 
 **Themen** — the tags seen as topics (services/topics.py, no model involved). The tab reads as three questions, each a titled
@@ -418,7 +420,7 @@ How the numbers come about:
   `NULL` = unknown — not 0, because "nothing" and "not measured" are different things. Every cost figure on the page is
   a sum of `cost_usd`; the catalogue price is never used to estimate.
 - **Period.** `GET /api/stats?period=7d|30d|90d|year` (default `30d`, `year` = since 1 January, anything else → HTTP
-    400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend, `fate` per bucket), `ai` (key
+    400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend, `fate` and `appointment_hours` per bucket), `ai` (key
          figures, requests per model and bucket, features, models, latest requests), `topics` (key figures, active and
          dormant topics with trend and neighbour topics, spelling variants) and `credits`. A cost is `null` when
          no row of the group has a `cost_usd`.
