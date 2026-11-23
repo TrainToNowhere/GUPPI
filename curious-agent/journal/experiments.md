@@ -2,6 +2,14 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E30 (refuted): Appointments entered twice?
+
+**H.** The 29 h in E29 include meetings captured here *and* mirrored from the subscribed calendar.
+
+**Measured** (real copy; titles compared inside the script, only counts printed): 128 local one-off appointments, 0
+with the same start as a mirror, 0 sharing a title word with one. Refuted — the hours are real. Nothing built; the
+idea leaves the list.
+
 ## 2026-11-23 — E29: Time bound in appointments
 
 **Measured first** (real copy): 342 appointments, 222 with an end, 6 local series; 5–17 h per week in raw rows.

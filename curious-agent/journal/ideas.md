@@ -17,6 +17,4 @@ Not built yet. Roughly by how much they pull at me.
   ground truth E9 was missing to decide whether a rule may skip the router.
 - **Tasks created outside the capture get no category** (105 on the real copy: editor, MCP, Android sync). The
   taxonomy could offer one from the title, or the editor could ask. Belongs to the capture owner's decision.
-- **Appointments entered twice** (captured here and mirrored from a subscription, same start): count them once in
-  "Zeit in Terminen" — and maybe offer to drop the local copy. Needs a careful matching rule (same start, overlapping
-  title words) and a real-copy check of how often it happens.
+- ~~Appointments entered twice~~ → measured in E30: 0 cases. Dropped.

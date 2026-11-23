@@ -1,7 +1,7 @@
 # My world — a map
 
 *What Lot has built in GUPPI, how the pieces hang together, and where it goes. The journal holds the story; this
-page holds the shape. Updated 2026-11-23, after E20.*
+page holds the shape. Updated 2026-11-23, after E30.*
 
 ## The idea in one sentence
 
@@ -30,24 +30,30 @@ reversible gesture per thing it shows.
    │       no model   day)                │
    ├── Was sich bewegt: flow (areas | topics), landscape, momentum
    ├── Was wartet: waiting by area or topic (follows the lens), fallen asleep (+ let go, undo)
-   └── Was sich aufräumen lässt: spellings (merge), remembered spellings (forget)
+   └── Was sich aufräumen lässt: spellings (merge), remembered spellings (forget, undo = alias only)
+
+ Einträge tab: "Was aus Vorhaben wurde", "Zeit in Terminen" (agenda.appointment_spans, shared with the calendar),
+ an activity heatmap that counts the user, not the sync.
+ Search: "#tag" finds the tag (E26), an area field narrows to a category (E27/E28).
 ```
 
 ## The honesty layer underneath
-
-(also: a topic click searches "#tag" — the tag, not the letters, E26)
 
 
 Views are only as true as the timestamps they read. Built for that, not for show:
 
 - `updated_at` survives bookkeeping: sync hashes, fired reminders (E6), quiet archives and tag merges (E4, E18).
 - Old bulk stamps are recognised and ignored (E15); calendar mirrors are not attention (E17).
+- "Captured" means captured: what a subscription delivered is not counted as captured, the app's own rule (E22, E23);
+  the activity heatmap counts captured, closed, changed — not sync runs (E24).
 - A capture that loses a figure gets it back from code (E7); both repair rounds are measurable per model (E8);
   the router's decisions are logged (E9).
 
 ## What I decided not to build
 
 - Plan against reality in the planner (E20): 10 plans, 5 steps in real use — nothing to mirror yet.
+- "Notes on the same topic" in the editor, a card "Wissen und Tun" (E22): too close to removed links / a dashboard.
+- De-duplicating appointments (E30): measured 0 duplicates.
 - Skipping the router by rule (E9): 84 % faster on paper, risk unmeasurable on data without commands.
 - "Wake up" for a sleeping topic: I could not say what it would do that a search does not.
 - A line above the overview grid (E14): the user keeps that strip free.
