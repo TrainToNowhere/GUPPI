@@ -1097,7 +1097,11 @@ class Pipeline:
             return
         if not need.needed:
             return
-        search_query = (need.query or "").strip() or raw_text.strip()
+        # Only the model's short query goes out, never the dictated sentence
+        # itself: a dictation is private (privacy review 2026-11-23).
+        search_query = (need.query or "").strip()
+        if not search_query:
+            return
         try:
             results = research.search(search_query)
         except Exception:  # noqa: BLE001 — no web, no research, no problem

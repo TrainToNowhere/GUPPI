@@ -2,6 +2,25 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E36: Role — a skeptical privacy reviewer
+
+**Claim under test:** the README's first paragraph, "Nothing is sent anywhere".
+
+**E.** Listed every module with network code (Ollama local; OpenRouter, mail sync, ICS, Atlassian — all opt-in; a
+one-time OCR model download; and `research.search` → DuckDuckGo) and checked each gate.
+
+**R.**
+- The automatic research is **on by default** (`auto_research: "1"`): a capture that "asks for facts" may trigger a
+  DuckDuckGo search — and if the model returned no query, **the dictated sentence itself** was the search text. The
+  settings hint never mentioned the internet. On the user's real log, `research_need` ran 12 times.
+- Not mine to decide: whether it should be on by default. Fixed what does not need that decision:
+  1. the raw sentence is never sent — no query from the model, no search (test first, red → green);
+  2. the settings hint says it goes to the internet, to DuckDuckGo, as a short query;
+  3. the README's first paragraph names the exception instead of promising "nothing".
+- A cloud model for research does receive the sentence — but only behind the user's own switch and key, as documented.
+
+Gate: `make test` 1168 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E35: Role — someone who only uses the keyboard
 
 **E.** Walked the overview and my own Themen tab with Tab only (a focus logger recording element, name and whether a

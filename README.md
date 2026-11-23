@@ -6,9 +6,12 @@ Everything you have to do arrives as a sentence — in a meeting, on the way to 
 Task managers make you stop and fill in a form instead, so it never gets written down.
 
 GUPPI takes the sentence. You type or dictate "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das
-Angebot kalkulieren" and a local AI turns it into an appointment and a task, with date, category and tags. Nothing is
-sent anywhere: the models run on your own machine via [Ollama](https://ollama.com), the data lives in one SQLite file
-next to them.
+Angebot kalkulieren" and a local AI turns it into an appointment and a task, with date, category and tags. The
+models run on your own machine via [Ollama](https://ollama.com), the data lives in one SQLite file next to them.
+Nothing leaves it unless a setting says so — mail sync, calendar subscription, Jira/Confluence and the cloud model
+are off until you set them up. **One exception is on by default:** the automatic research. When a capture asks for
+facts the app cannot know (a price, a version, a law), a short search query written by the model — never the
+sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automatische Recherche".
 
 ## What it does
 
