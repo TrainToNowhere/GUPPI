@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E43: A fact, without the date it was added
+
+**E.** E42 left "answered, but wordy". Five facts captured live (qwen3.5:4b, fresh instance), then asked for:
+all 5 right, but 4/5 ended with "Die Notiz wurde am 23.11.2026 hinzugefügt" — the model echoes whatever date the
+data shows.
+
+**R.** Measured each lever on its own before keeping it:
+- prompt rule alone: 2/4 still added a date;
+- added date left out of the data alone (subject question, no period, not about adding): 3/8 — the model then took
+  the date from the "Current date" line, once even invented one (2026-10-14);
+- both together: **0/12**. Counter-checks unchanged: "Wann ist der Zahnarzttermin?" gives day and time,
+  "Wann habe ich … notiert?" (`about=created`) still gets and names the added date.
+*Lesson: a small model repeats what it is shown; to keep a detail out of an answer, keep it out of the input — and
+when the input must keep it (today's date), say so in the rule too.*
+Seen on the way, not touched: the answers switch between "Du" and "Sie" from one question to the next.
+Gate: `make test` 1203 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E42: The memory, used for real
 
 **Live with qwen3.5:4b on a fresh instance.**

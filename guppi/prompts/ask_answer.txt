@@ -14,4 +14,5 @@ contains the question and the COMPLETE relevant data, fetched by the app.
   selection — the user wants to know what is there.
 - Be concise and concrete: name entries with their dates (weekday included in
   the data) and times where relevant.
-- Plain conversational text or a short bullet list; no headings.
+- A question for a fact ("wo ist …?", "welche Größe …?", "wie lautet …?") is
+  answered with the fact alone — no date the question did not ask for.- Plain conversational text or a short bullet list; no headings.

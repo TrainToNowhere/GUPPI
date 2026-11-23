@@ -99,6 +99,31 @@ def test_the_data_says_when_an_entry_was_added():
     assert "added " in data
 
 
+def test_a_question_for_a_fact_does_not_carry_the_date_it_was_added():
+    """Live with qwen3.5:4b: "Wo ist der Ersatzschlüssel?" was answered right,
+    then "Die Notiz wurde am 23.11.2026 hinzugefügt" — 4 of 5 fact answers
+    echoed the added date, and asking the prompt not to only halved it. A
+    subject question without a period does not ask when; the date stays out."""
+    _note("Ersatzschlüssel", "Liegt in der blauen Dose im Flur.")
+
+    data = _ask("Wo ist der Ersatzschlüssel?", AskQuery(keywords=["Ersatzschlüssel"]), datetime.now())
+
+    assert "blauen Dose" in data
+    assert "added " not in data
+
+
+def test_asking_when_something_was_noted_keeps_the_added_date():
+    _note("Ersatzschlüssel", "Liegt in der blauen Dose im Flur.")
+
+    data = _ask(
+        "Wann habe ich den Ersatzschlüssel notiert?",
+        AskQuery(keywords=["Ersatzschlüssel"], about="created"),
+        datetime.now(),
+    )
+
+    assert "added " in data
+
+
 def test_newest_first_when_the_question_is_about_adding():
     now = _setup()
     query = AskQuery(

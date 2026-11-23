@@ -997,11 +997,15 @@ class Pipeline:
                 f" to {prompts.format_date(end) if end else '…'}"
                 f" (the date the entries are {'added' if query.about == 'created' else 'due'})\n"
             )
+        # A subject question without a period ("Wo ist der Ersatzschlüssel?")
+        # does not ask when: given the added date, the small model appended
+        # "wurde am … hinzugefügt" to 4 of 5 fact answers (live, E43).
+        fact_lookup = bool(query.keywords) and not period_line and query.about != "created"
         user = (
             f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n"
             f"{_context_block(context)}\n"
             f"{period_line}Data:\n"
-            f"{agenda.format_items(items, include_status=True, include_created=True, include_notes=True)}"
+            f"{agenda.format_items(items, include_status=True, include_created=not fact_lookup, include_notes=True)}"
         )
         answer = self.client.generate(
             "ask_answer",
