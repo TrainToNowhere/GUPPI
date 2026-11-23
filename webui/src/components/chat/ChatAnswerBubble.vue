@@ -133,6 +133,15 @@ function copyText() {
         </template>
         <!-- The entries themselves stand below as bubbles of their own; the
              answer keeps the heading that names them. -->
+        <!-- Entries that waited for a cue this sentence names ("Wenn ich Herrn
+             Kaya sehe, …"): the memory speaking up at the right moment. -->
+        <template v-if="summary.cues?.length">
+          <div class="kicker chat-cues">{{ t('chat.cues') }}</div>
+          <button v-for="cue in summary.cues" :key="cue.id" class="chat-cue-line" type="button"
+                  @click.stop="openEditor({id: cue.id})">
+            • <strong>{{ cue.title }}</strong> <span class="muted">{{ t('chat.cues.when', {cue: cue.cue}) }}</span>
+          </button>
+        </template>
         <div v-if="created.length" class="kicker">{{ t('chat.created') }}</div>
         <template v-if="summary.applied?.length">
           <div class="kicker">{{ t('chat.applied') }}</div>
@@ -158,15 +167,6 @@ function copyText() {
             </template>
           </div>
           <div class="muted">{{ t('chat.research.note', {title: summary.research.title || ''}) }}</div>
-        </template>
-        <!-- Entries that waited for a cue this sentence names ("Wenn ich Herrn
-             Kaya sehe, …"): the memory speaking up at the right moment. -->
-        <template v-if="summary.cues?.length">
-          <div class="kicker chat-cues">{{ t('chat.cues') }}</div>
-          <button v-for="cue in summary.cues" :key="cue.id" class="chat-cue-line" type="button"
-                  @click.stop="openEditor({id: cue.id})">
-            • <strong>{{ cue.title }}</strong> <span class="muted">{{ t('chat.cues.when', {cue: cue.cue}) }}</span>
-          </button>
         </template>
         <template v-if="summary.unresolved?.length">
           <div class="kicker chat-unresolved">{{

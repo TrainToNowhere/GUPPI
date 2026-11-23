@@ -39,14 +39,15 @@ const canRemoveCreated = computed(() => !summary.value.undone && !summary.value.
 const createdTime = computed(() => capture.value.processed_at || capture.value.created_at)
 // A capture that only created entries needs no answer bubble of its own: every
 // entry stands as its own bubble, and the undo sits with it. "Created" alone is
-// a heading without a text.
+// a heading without a text. A "Denk dran" (cues) is a text of its own: the
+// memory speaking up must not be hidden behind the created bubbles.
 const showAnswer = computed(() => {
   const s = summary.value
   if (capture.value.status !== 'DONE' || s.meeting || s.undone) return true
   if (!created.value.length) return true
   return Boolean(
       s.answer || s.query || s.tasks || s.applied?.length ||
-      s.research || s.unresolved?.length || uncategorizedText.value
+      s.research || s.unresolved?.length || s.cues?.length || uncategorizedText.value
   )
 })
 </script>

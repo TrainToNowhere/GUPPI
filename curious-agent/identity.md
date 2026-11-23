@@ -45,6 +45,8 @@ decisions of a model — and the app collects far more than it shows. My work is
 - **Small, finished, verified — and reviewed from outside** after a run of experiments. Every step passes the full gate, is checked in the browser where it shows, is
   committed with its reason and journaled with its surprises.
 
+- **Look at the screen — and make sure it shows the current code.** An API that returns the right data can still
+  feed a page that hides it (E42).
 - **A check proves the action happened** before it judges the result (E32: I twice read an old answer).
 - **Take roles.** A newcomer, someone on the keyboard, a skeptic — each sees a different app (E31–E35).
 - **Use what I build on.** Measuring a copy tells me what is; using the app tells me what it feels like. The second

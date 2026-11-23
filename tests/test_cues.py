@@ -100,3 +100,21 @@ def test_todays_appointment_with_the_cue_surfaces_on_the_overview():
     hits = cues.due_today()
 
     assert [(hit["title"], hit["appointment"]) for hit in hits] == [("Nach dem Schlüssel fragen", "Jour fixe mit Kaya")]
+
+
+def test_the_reminder_is_titled_with_what_to_do():
+    """Live with qwen3.5:4b: "Wenn ich Herrn Kaya sehe, nach dem Beamer fragen"
+    became "Herrn Kaya nachfragen" — the reminder came back without the beamer.
+    The sentence names the action after its condition; that is the title."""
+    _capture("Wenn ich Herrn Kaya sehe, nach dem Beamer fragen",
+             ParsedItem(type="TASK", title="Herrn Kaya nachfragen", notes="Nach dem Beamer"))
+
+    task = items_service.list_active(ItemType.TASK)[0]
+    assert task.title == "Nach dem Beamer fragen"
+
+
+def test_a_long_action_keeps_the_models_title():
+    _capture("Wenn ich Oma besuche, die alten Fotos aus dem Keller und die Briefe von Opa und das Rezeptbuch mitbringen",
+             ParsedItem(type="TASK", title="Sachen für Oma mitbringen"))
+
+    assert items_service.list_active(ItemType.TASK)[0].title == "Sachen für Oma mitbringen"

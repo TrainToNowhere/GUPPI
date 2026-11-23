@@ -694,10 +694,23 @@ def _keep_cue(raw_text: str, summary: dict) -> None:
     if not tokens:
         return
     tag = cues.tag_for(tokens)
-    for entry in summary["created"]:
-        item = items_service.get(entry["id"])
-        if item is not None and item.type.value in ("TASK", "IDEA", "GOAL", "SHOPPING_ITEM") and tag not in item.tags:
-            items_service.update(item.id, tags=[*item.tags, tag])
+    closable = [
+        item for item in (items_service.get(entry["id"]) for entry in summary["created"])
+        if item is not None and item.type.value in ("TASK", "IDEA", "GOAL", "SHOPPING_ITEM")
+    ]
+    # A reminder must come back with what to do: the small model titled "…,
+    # nach dem Beamer fragen" as "Herrn Kaya nachfragen". With one entry, the
+    # sentence's own action is its title (live check E42).
+    action = cues.action_of(raw_text) if len(closable) == 1 else None
+    for item in closable:
+        fields = {"tags": [*item.tags, tag]} if tag not in item.tags else {}
+        if action and item.title != action:
+            fields["title"] = action
+            for entry in summary["created"]:
+                if entry["id"] == item.id:
+                    entry["title"] = action
+        if fields:
+            items_service.update(item.id, **fields)
 
 
 def _time_from_text(text: str) -> str | None:

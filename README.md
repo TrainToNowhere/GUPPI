@@ -65,7 +65,9 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
 - **Reminders that wait for a cue, not a time** — "Wenn ich Herrn Kaya sehe, nach dem Schlüssel fragen": a memory
   brings that back when Kaya turns up, not at nine o'clock. A sentence opening with "wenn/sobald ich … sehe / treffe /
   spreche / anrufe / besuche / bin …" keeps its cue as a visible tag on the entry it created (`wenn-kaya`; searchable,
-  removable like any tag — services/cues.py, no model involved). Later, while the entry is open, the cue brings it
+  removable like any tag — services/cues.py, no model involved); with one entry, its title is the sentence's own
+  action ("Nach dem Beamer fragen" — the small model had made it "Herrn Kaya nachfragen", and the reminder came back
+  without the beamer). Later, while the entry is open, the cue brings it
   back: in the chat, under "Denk dran", when a new sentence or what it created names the cue; on the overview, at the
   top of the reminders, when one of today's appointments names it ("zu ‚Jour fixe mit Kaya' heute"). A cue matches as
   a whole word ("Oma" is not in "Tomaten").

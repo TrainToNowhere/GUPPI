@@ -2,6 +2,24 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-23 — E42: The memory, used for real
+
+**Live with qwen3.5:4b on a fresh instance.**
+- *Facts:* "Der Ersatzschlüssel für den Keller liegt in der blauen Dose im Flur" → later "Wo ist der
+  Ersatzschlüssel?" → answered ("in der blauen Dose"), though buried under date, category and tags. Works; wordy.
+- *Cue:* "Wenn ich Herrn Kaya sehe, nach dem Beamer fragen" → the model titled it "Herrn Kaya nachfragen"; the
+  reminder would have come back without the beamer. Now, with one entry, the sentence's own action is the title.
+  Live: "Denk dran · Nach dem Beamer fragen" when "Jour fixe mit Herrn Kaya" was captured.
+
+**Two things the API check alone would have missed** (found only by looking at the page):
+1. The chat hid the "Denk dran": `ChatTurn` shows no answer bubble for a capture that only created entries, and its
+   list of reasons to show one did not know `cues`. E40 had shipped invisible in the chat.
+2. "Angelegt:" stood above "Denk dran" and read as if the reminder had been created — reordered.
+Plus a trap in my own checking: the browser served a cached `index.html` with the old bundle; a cache-busting reload
+showed the new code. *Look at the screen, and make sure the screen shows the code you think it shows.*
+
+Gate: `make test` 1201 passed / 1 skipped, node 127 pass.
+
 ## 2026-11-23 — E41: Making the logs myself — E8 and E9 answered, commands fixed
 
 **E.** A 40-sentence corpus (20 captures, 10 with figures; 12 commands; 8 questions) through the real pipeline on a

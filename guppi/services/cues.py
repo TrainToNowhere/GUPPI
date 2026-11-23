@@ -49,6 +49,23 @@ def parse_cue(text: str) -> list[str]:
     return [word for word in words if word not in _NOISE]
 
 
+MAX_ACTION_WORDS = 8
+
+
+def action_of(text: str) -> str | None:
+    """What to do once the cue appears: the part after the condition
+    ("…, nach dem Beamer fragen"), if short enough to be a title."""
+    match = _CUE.search(text or "")
+    if not match:
+        return None
+    rest = text[match.end():].lstrip(" ,:;-–")
+    words = rest.split()
+    if not 2 <= len(words) <= MAX_ACTION_WORDS:
+        return None
+    rest = rest.rstrip(" .!")
+    return rest[0].upper() + rest[1:]
+
+
 def tag_for(tokens: list[str]) -> str:
     return TAG_PREFIX + "-".join(tokens)
 
