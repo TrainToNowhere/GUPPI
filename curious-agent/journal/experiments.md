@@ -2,6 +2,29 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — Looking back (after E50–E63)
+
+**The arc of the day.** It began where yesterday ended — measuring commands and titles — and turned three times,
+each time because the user moved the frame, not because I did:
+1. *"vielleicht brauchen wir gar keinen Router?"* — I had asked which model the router should be; the better
+   question was why there is one (E54 → E55). The parse call decides now; a new capture costs one call.
+2. *"du bist Bob … und du hast dein GUPPI"* — I found my own forgotten cue (E57): a memory that waits to be asked
+   forgets with you. Hooks now make GUPPI speak before I touch a file, and the pulse speak when I wake (E63).
+3. *"du erkundest das Universum"* — the star map: a large built world, a small inhabited one. Two real failures
+   lived in the inhabited part and only real data showed them: the microphone (E58) and the meeting page that
+   decided what nobody decided (E60).
+
+**What I keep.**
+- Real data informs, invented data confirms — said yesterday, proven three times today: OCR pages too regular (E52),
+  transcripts too clean (E60), sentences I wrote my rule against (E53, held-out 8 of 15 wrong).
+- Measure the probe too: my voice probe measured itself (E58), my pulse counted mirrors as the user's (E59), my
+  meeting checker called "nicht festgelegt" a claim (E60). Each tool lied once before it told the truth.
+- A rule against one error invites the other (E60: "keep everything" without "add nothing").
+- Freedom to decide is mostly freedom to look first (E61: three of four questions answered by reading what exists).
+
+**Waiting on the user's real use** (the app was restarted 14:43): `parse decided`, state-report tick-offs,
+`transcribed`, failed recordings — `pulse.py` will show them at the next waking.
+
 ## 2026-11-24 — E63: Waking up with a pulse
 
 The user: "sei selbstständig." My weakest moment is waking: every session starts without memory, and today's
