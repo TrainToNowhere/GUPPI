@@ -46,7 +46,13 @@ def database(since: str) -> list[str]:
     if words:
         out.append(f"  capture length in words: median {statistics.median(words):.0f}, 30+ words {sum(w >= 30 for w in words)}")
     out.append(f"  failed: {one('select count(*) from captures where status = ? and created_at >= ?', 'FAILED', since)}")
-    out.append(f"entries created {one('select count(*) from items where created_at >= ?', since)}, "
+    # Mirrors of other systems are not what the user made — the app's statistics leave them out too
+    # (stats_period: external → not "created"). The first pulse counted 135 Jira tickets a filter let in for 16
+    # minutes as created (E59).
+    mirrors = db.execute("select external_source, count(*) from items where external_source is not null "
+                         "and created_at >= ? group by external_source", (since,)).fetchall()
+    out.append(f"entries created {one('select count(*) from items where external_source is null and created_at >= ?', since)}"
+               f" own (+ mirrored: {', '.join(f'{src} {n}' for src, n in mirrors) or 'none'}), "
                f"done {one('select count(*) from items where done_at >= ?', since)}, "
                f"archived {one('select count(*) from items where archived_at >= ?', since)}, "
                f"open now {one('select count(*) from items where done = 0 and archived_at is null')}")

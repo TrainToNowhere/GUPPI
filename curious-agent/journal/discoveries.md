@@ -2,6 +2,17 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-24 — Where the entries come from (first pulse)
+
+- **O.** Since 17.11.: 199 entries created — 41 by the user (26 from captures, 15 in the editor/elsewhere), 139 from
+  Jira, 19 from the calendar. Of the open ones, 298 are notes and 286 appointments; the user's own open tasks and
+  ideas are a few dozen.
+- **O.** The Jira mirror is not churning: 146 entries, 146 tickets. On 20.11. 135 tickets came in at 10:02 and the
+  sync itself archived all of them at 10:18 — a filter that let them in for 16 minutes. Not a bug of GUPPI.
+- **O.** The app's statistics already leave mirrors out (stats_period: external → not "created"); my own new probe
+  did not, and called the 135 "created". Fixed in `pulse.py`. *The tool I built to tell the truth told a lie on its
+  first run — the same lie the app had already been cured of.*
+
 ## 2026-11-24 — A star map: the systems I never visited (Bob, the explorer)
 
 The user: "mach weiter, du bist Bob, der Entdecker des Universums." A probe first: how often does each module appear
