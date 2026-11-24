@@ -1066,6 +1066,50 @@ def test_a_postponement_the_model_wrote_down_as_a_dated_note_still_moves_the_ent
     assert summary["created"] == []
 
 
+def test_a_postponement_with_another_verb_moves_the_entry_its_nouns_name():
+    """Lived in (E64): "Herrn Weber erst morgen anrufen" — "anrufen" is not in
+    "Herrn Weber zurückrufen". In German the nouns and names are capitalised;
+    they name the entry, the verb says what to do with it."""
+    weber = items_service.create(ItemType.TASK, "Herrn Weber zurückrufen")
+
+    summary = _route_new("Herrn Weber erst morgen anrufen",
+                         ParsedItem(type="TASK", title="Herrn Weber anrufen", due_date="2026-11-25"))
+
+    assert items_service.get(weber.id).due_at == datetime(2026, 11, 25, 0, 0)
+    assert summary["created"] == []
+
+
+def test_a_twin_that_is_not_kept_is_not_reported_as_uncategorised():
+    """Lived in (E64): the chat said "Für ‚Herrn Weber anrufen‘ passt keine
+    Kategorie" about the twin the move had just removed."""
+    items_service.create(ItemType.TASK, "Herrn Weber zurückrufen")
+
+    summary = _route_new("Herrn Weber erst morgen anrufen",
+                         ParsedItem(type="TASK", title="Herrn Weber anrufen", due_date="2026-11-25"))
+
+    assert summary["created"] == []
+    assert summary["uncategorised"] == []
+
+
+def test_a_ticked_off_purchase_twin_is_not_reported_as_uncategorised():
+    items_service.create(ItemType.TASK, "Druckerpapier")
+
+    summary = _route_new("Druckerpapier hab ich gekauft", ParsedItem(type="TASK", title="Druckerpapier"))
+
+    assert summary["created"] == []
+    assert summary["uncategorised"] == []
+
+
+def test_a_postponement_typed_in_lower_case_still_names_its_entry():
+    bill = items_service.create(ItemType.TASK, "Rechnung Müller schreiben", due_at=datetime(2026, 11, 23, 0, 0))
+
+    summary = _route_new("rechnung müller erst montag",
+                         ParsedItem(type="TASK", title="Rechnung Müller", due_date="2026-11-30"))
+
+    assert items_service.get(bill.id).due_at == datetime(2026, 11, 30, 0, 0)
+    assert summary["created"] == []
+
+
 def test_a_postponement_whose_words_name_two_entries_moves_neither():
     one = items_service.create(ItemType.TASK, "Rechnung Müller schreiben", due_at=datetime(2026, 11, 23, 0, 0))
     two = items_service.create(ItemType.TASK, "Rechnung Müller prüfen", due_at=datetime(2026, 11, 24, 0, 0))

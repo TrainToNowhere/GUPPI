@@ -666,6 +666,15 @@ _DONE_WORDS = re.compile(
 )
 
 
+def _drop_created(summary: dict, entry: dict) -> None:
+    """A twin this capture created and does not keep: gone from the database and
+    from everything the answer says about it — the created bubbles and the
+    "keine Kategorie" sentence (lived in, E64: the chat named a removed twin)."""
+    items_service.delete_permanently(entry["id"])
+    summary["created"].remove(entry)
+    summary["uncategorised"] = [e for e in summary.get("uncategorised") or [] if e.get("id") != entry["id"]]
+
+
 def _tick_off_twins(raw_text: str, summary: dict) -> None:
     """"Druckerpapier hab ich gekauft": the router took it for a new entry and a
     second "Druckerpapier" was created (corpus run E41). When the sentence says
@@ -686,8 +695,7 @@ def _tick_off_twins(raw_text: str, summary: dict) -> None:
         if len(twins) != 1:
             continue
         twin = twins[0]
-        items_service.delete_permanently(entry["id"])
-        summary["created"].remove(entry)
+        _drop_created(summary, entry)
         summary["applied"].append({
             "item_id": twin.id, "action": "COMPLETE", "reason": t("chat.done_twin", title=twin.title),
             "before": {"done": twin.done, "done_at": twin.done_at.isoformat() if twin.done_at else None},
@@ -820,9 +828,7 @@ def _tick_off_reported(raw_text: str, summary: dict) -> None:
     target = candidates[0]
     for entry in list(summary["created"]):
         if any(_names(w, t) for w in named for t in words(entry["title"])):
-            items_service.delete_permanently(entry["id"])
-            summary["created"].remove(entry)
-            summary["uncategorised"] = [e for e in summary.get("uncategorised") or [] if e.get("id") != entry["id"]]
+            _drop_created(summary, entry)
     summary["applied"].append({
         # Its own words: "es stand schon auf der Liste" belongs to the twin of a
         # purchase; a report of a state just ticks off (lived in, E64).
@@ -854,12 +860,20 @@ _WHEN_WORDS = frozenset({
 
 
 def _postponed_names(raw_text: str) -> list[str]:
-    """The words of a postponement that name the entry, not the new day."""
-    return [
-        word.casefold() for word in re.findall(r"[\wäöüÄÖÜß]{4,}", raw_text or "")
+    """The words of a postponement that name the entry, not the new day.
+
+    In German the nouns and names are capitalised: they name the entry, while
+    the verb says what to do with it and may differ from the title's ("Herrn
+    Weber erst morgen anrufen" for "Herrn Weber zurückrufen", lived in, E64).
+    Typed all in lower case, every word is left to do the naming.
+    """
+    words = [
+        word for word in re.findall(r"[\wäöüÄÖÜß]{4,}", raw_text or "")
         if word.casefold() not in _WHEN_WORDS and not any(ch.isdigit() for ch in word)
         and not word.casefold().startswith("verschieb")
     ]
+    capitalised = [word for word in words if word[0].isupper()]
+    return [word.casefold() for word in (capitalised or words)]
 
 
 def _move_twins(raw_text: str, summary: dict) -> None:
@@ -906,8 +920,7 @@ def _move_twins(raw_text: str, summary: dict) -> None:
             planner.update_item(twin.id, due_at=due_at)
         except planner.PlannerError:
             continue
-        items_service.delete_permanently(entry["id"])
-        summary["created"].remove(entry)
+        _drop_created(summary, entry)
         summary["applied"].append({
             "item_id": twin.id, "action": "SET_DUE", "reason": t("chat.moved_twin", title=twin.title),
             "before": {"due_at": before},

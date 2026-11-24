@@ -33,6 +33,15 @@ models, and the browser — typing, reading bubbles, renaming, searching. Fix wh
 
 Gate: `make test` 1287 passed / 1 skipped, node 130 pass. Tests: state-report text, salutation tags, move by the
 sentence's words (and not when two entries match), dated NOTE as a move, the port in TIME_WAIT.
+- Living on: "Herrn Weber erst morgen anrufen" — the sentence's *verb* ("anrufen") is not in "Herrn Weber
+  zurückrufen", so the new rule failed in turn. German writes nouns and names with a capital: they name the entry,
+  the verb says what to do. The capitalised words do the naming now (all words when typed in lower case). Live: the
+  entry was moved, no twin.
+- The same answer said "Für ‚Herrn Weber anrufen‘ passt keine Kategorie" — about the twin it had just removed. Three
+  places removed twins, each a little differently; one function now (`_drop_created`) removes the twin from the
+  database, the created bubbles and the uncategorised sentence.
+- E48 corpus after both: **14/16** (7/8, 7/8) — E48's own level; both misses dateless; no look-alike moved.
+  Gate 1291 passed / 1 skipped.
 
 *Lesson: an hour of living found five things a day of measuring had not — and each one sat at a joint between two
 features (a text written for one case shown in another, a rule built on clean titles meeting real ones, a check
