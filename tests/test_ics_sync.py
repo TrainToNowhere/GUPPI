@@ -339,3 +339,29 @@ def test_an_event_the_user_archived_stays_hidden_even_after_the_sync_archived_it
     ics_sync.sync(feed(), NOW)
 
     assert "Urlaub" not in [item.title for item in _appointments()]
+
+
+def test_a_failing_calendar_logs_its_host_not_its_private_address(monkeypatch, caplog):
+    """A subscribed calendar's address is a key: whoever has it can read the
+    calendar. It stood in full in the log, token and all (2026-11-24)."""
+    import logging
+
+    import requests
+
+    address = "https://outlook.example.com/owa/calendar/0123abcd@example.com/deadbeefcafe0123456789/calendar.ics"
+
+    def refuse(url, **kwargs):
+        raise requests.ConnectionError(
+            "HTTPSConnectionPool(host='outlook.example.com', port=443): Max retries exceeded with url: "
+            "/owa/calendar/0123abcd@example.com/deadbeefcafe0123456789/calendar.ics"
+        )
+
+    monkeypatch.setattr(ics_sync.requests, "get", refuse)
+    caplog.set_level(logging.WARNING, logger="guppi.services.ics_sync")
+
+    report = ics_sync.sync(address)
+
+    assert "outlook.example.com" in caplog.text
+    assert "deadbeefcafe0123456789" not in caplog.text
+    assert "0123abcd@example.com" not in caplog.text
+    assert "deadbeefcafe0123456789" not in report.error

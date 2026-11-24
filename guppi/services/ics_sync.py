@@ -33,6 +33,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from urllib.parse import urlparse
 
 import requests
 from sqlalchemy import select
@@ -141,15 +142,15 @@ def sync(source: str, now: datetime | None = None) -> Report:
     try:
         raw = _read(source)
     except Exception as error:  # noqa: BLE001 — network, disk, DNS: all the same to the caller
-        log.warning("calendar %s could not be read: %s", source, error)
-        report.error = f"{type(error).__name__}: {error}"
+        report.error = _redacted(f"{type(error).__name__}: {error}", source)
+        log.warning("calendar %s could not be read: %s", _where(source), report.error)
         return report
 
     try:
         events = _events(raw, now - LOOKBACK, now + HORIZON, report)
     except Exception as error:  # noqa: BLE001 — a feed the parser chokes on
-        log.warning("calendar %s could not be parsed: %s", source, error)
-        report.error = f"{type(error).__name__}: {error}"
+        report.error = _redacted(f"{type(error).__name__}: {error}", source)
+        log.warning("calendar %s could not be parsed: %s", _where(source), report.error)
         return report
     report.events = len(events)
     _apply(events, now, report)
@@ -178,6 +179,29 @@ def _headers() -> dict[str, str]:
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) GUPPI/1.0",
         "Accept": "text/calendar, text/plain;q=0.9, */*;q=0.1",
     }
+
+
+def _where(source: str) -> str:
+    """What a log line may say about a calendar: its host, or a file's name.
+
+    A subscribed calendar's address is a key — whoever has it can read the
+    calendar — and it stood in full in the log, token and all (2026-11-24).
+    """
+    url = _normalize_url(source)
+    if url.startswith(("http://", "https://")):
+        return urlparse(url).hostname or "calendar"
+    return Path(source).name
+
+
+def _redacted(text: str, source: str) -> str:
+    """An error text without the calendar's address: requests repeats the path
+    ("Max retries exceeded with url: /owa/calendar/<token>/calendar.ics")."""
+    url = _normalize_url(source)
+    parsed = urlparse(url)
+    secrets = [url, source, parsed.path + (f"?{parsed.query}" if parsed.query else ""), parsed.path]
+    for part in sorted({part for part in secrets if part and part != "/"}, key=len, reverse=True):
+        text = text.replace(part, "/…")
+    return text
 
 
 def _read(source: str) -> bytes:
