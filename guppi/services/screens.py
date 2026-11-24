@@ -462,8 +462,32 @@ def ocr(png: bytes) -> tuple[str, bool]:
     geometry of the boxes (services/ocr_layout.py).
     """
     engine, degraded = _recognizer()
+    return structured_text(_read(engine, png)), degraded
+
+
+# Fewer lines than this is "almost nothing": what an upside-down page gives.
+ALMOST_NOTHING = 3
+
+
+def _read(engine, png: bytes):
+    """The recognizer's lines, from the picture as it is — or turned around.
+
+    The engine runs without its angle classifier (see `_recognizer`), so it
+    reads every line as upright. A screen always is; an upside-down photo or
+    scan of a page then reads as one or two stray words (measured: 1 line,
+    5 characters, for a page of 30 lines). Only then is the picture read once
+    more turned by 180°, and that reading is kept if it finds more lines — the
+    same "only when the first pass found nothing" as the inverted dark screen.
+    """
     result, _ = engine(png)
-    return structured_text(result), degraded
+    if len(result or []) >= ALMOST_NOTHING:
+        return result
+    try:
+        turned, _ = engine(_turned_png(png))
+    except Exception:  # noqa: BLE001 — a picture that cannot be turned keeps the first reading
+        log.debug("could not turn the picture", exc_info=True)
+        return result
+    return turned if len(turned or []) > len(result or []) else result
 
 
 def structured_text(result) -> str:
@@ -490,11 +514,17 @@ def _recognizer():
         raise ScreenUnavailable(t("screen.no_ocr")) from error
 
     model, table = _fetch_model()
+    # No angle classifier: it guesses per line whether the text stands upside
+    # down, and on a screen it never does — the guess can only be wrong. It
+    # was: a plain line of a wide desktop came back as "e e n e een" (score
+    # 0.38) and was dropped; without it the line reads at 0.99, and a 6240 px
+    # desktop is read in 3.0 s instead of 5.7 s (#1361, journal E51).
+    # Upside-down photos are handled by `_read` turning the whole picture.
     if model is not None:
-        _engine = (RapidOCR(rec_model_path=str(model), rec_keys_path=str(table)), False)
+        _engine = (RapidOCR(use_angle_cls=False, rec_model_path=str(model), rec_keys_path=str(table)), False)
     else:
         # The bundled model does not know umlauts. Better than no text at all.
-        _engine = (RapidOCR(), True)
+        _engine = (RapidOCR(use_angle_cls=False), True)
     return _engine
 
 
@@ -570,6 +600,13 @@ def snapshot_of(png: bytes) -> Snapshot:
     log.info("screen snapshot: %d bytes, %d characters in %.1fs", len(png), len(text),
              time.monotonic() - started)
     return Snapshot(at=datetime.now(), text=text, png=png, degraded=degraded)
+
+
+def _turned_png(png: bytes) -> bytes:
+    from PIL import Image
+
+    with Image.open(_buffer(png)) as image:
+        return _encoded(image.convert("RGB").rotate(180))
 
 
 def _inverted_png(png: bytes) -> bytes:

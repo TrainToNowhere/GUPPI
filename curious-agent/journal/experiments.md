@@ -2,6 +2,37 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E51: The OCR that turned a plain line upside down
+
+**Why.** The user filed #1361 "liest strukturierten Text nur teilweise aus" on 22.11. 09:18. The log shows what
+came before: five readings in three minutes (09:13–09:16), the same picture twice each, all whole desktops
+(4.5–5.9 MB, 6240×2160), 456–1255 characters; no capture followed. They looked at the text and gave up.
+
+**Tool.** `curious-agent/tools/ocr_structure.py [--show] [--h3]`: invented pages (heading, paragraph, table, list,
+code) at real screen sizes, fonts and themes, read by the app's own recognizer; counts the known lines found in the
+raw result and in `ocr_layout`'s text apart, plus whether list and code lines keep a line of their own. `--h3`: a
+6240 px desktop with a sidebar, an article and a mail side by side.
+
+**R.**
+- H1 (big pictures are shrunk, small text lost): refuted — 11 px, pale grey, 6240 px: 30/30 lines every time.
+- H2 (the layout step drops lines): refuted — raw and layout find the same lines.
+- H3 (windows side by side are mixed up): confirmed, and with a **real loss**: on the desktop one article line was
+  missing. It was detected — box right — but read as "e e n e een" (score 0.38) and dropped. Cut out alone it read
+  at 0.97. The cause is RapidOCR's angle classifier: it judged the line upside down and turned it. Off, the line
+  reads at 0.99, and a 6240 px page takes 3.0 s instead of 5.7 s.
+- A trap on the way: rapidocr 1.2.3 takes only `box_thresh`, `unclip_ratio` and `text_score` per call;
+  `use_cls=False` was swallowed silently and my first test "proved" the classifier innocent. *A switch that is
+  ignored without an error measures nothing — check that the knob is connected before trusting the reading.*
+- The classifier exists for upside-down text, which a screen never has, but a pasted photo or scan can: without it
+  an upside-down page reads as 1 line / 5 characters. So `screens._read` turns the picture by 180° only when the
+  first pass gives fewer than 3 lines, and keeps the reading with more lines — like the inverted dark screen.
+  Upside-down page: 30/30.
+- Gate: `make test` 1230 passed / 1 skipped, node 130 pass. 4 new tests in `test_screens.py`.
+
+**Still open (next):** the *structure* is lost even when every word is there — windows side by side become one
+false table, a list becomes one paragraph (3 of 7 list/code lines keep their own line), and monospace code lines
+become `##` headings (their letters are ~20 % wider than the body font). That is the other half of "nur teilweise".
+
 ## 2026-11-24 — E50: Naming a note the way the user would — the model cannot, so renaming got cheap
 
 **Why.** Real data (see discoveries, "How the chat is really used"): 10 of 18 notes from dictations of 30+ words

@@ -198,3 +198,95 @@ def test_the_sidecar_is_json_the_next_start_can_read(shot):
 
     assert data[0]["path"].endswith("meeting-20261029-123000-screen-0.png")
     assert data[0]["degraded"] is False
+
+
+# --- reading the text: no angle guess on a screen (#1361) -------------------
+
+
+def _upright_png() -> bytes:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (40, 20), (255, 255, 255))
+    ImageDraw.Draw(image).rectangle((0, 0, 9, 9), fill=(0, 0, 0))  # a mark in the top left corner
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _is_turned(png: bytes) -> bool:
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(png)) as image:
+        return image.convert("L").getpixel((39, 19)) < 128  # the mark moved to the bottom right
+
+
+def test_the_recognizer_is_built_without_the_angle_classifier(monkeypatch):
+    """The classifier turned a plain line of a screen upside down and lost it
+    (measured: "Papier umgestellt. …" read as "e e n e een", score 0.38)."""
+    import sys
+    import types
+
+    from guppi.services import screens
+
+    built = {}
+
+    class FakeRapidOCR:
+        def __init__(self, **kwargs):
+            built.update(kwargs)
+
+    monkeypatch.setitem(sys.modules, "rapidocr_onnxruntime", types.SimpleNamespace(RapidOCR=FakeRapidOCR))
+    monkeypatch.setattr(screens, "_engine", None)
+    monkeypatch.setattr(screens, "_fetch_model", lambda: (None, None))
+
+    screens._recognizer()
+
+    assert built.get("use_angle_cls") is False
+
+
+def test_an_upright_picture_is_read_once():
+    from guppi.services import screens
+
+    calls = []
+
+    def engine(png):
+        calls.append(_is_turned(png))
+        return [[[[0, 0], [30, 0], [30, 10], [0, 10]], "Erster Punkt", "0.9"]] * 3, None
+
+    result = screens._read(engine, _upright_png())
+
+    assert calls == [False]
+    assert len(result) == 3
+
+
+def test_a_picture_that_reads_as_almost_nothing_is_tried_upside_down():
+    """Without the classifier an upside-down photo of a page reads as one
+    stray word (measured: 1 line, 5 characters) — turned, it is the page."""
+    from guppi.services import screens
+
+    line = [[[0, 0], [30, 0], [30, 10], [0, 10]], "Erster Punkt", "0.9"]
+
+    def engine(png):
+        return ([line] * 4 if _is_turned(png) else [line[:1] + ["xo", "0.5"]]), None
+
+    result = screens._read(engine, _upright_png())
+
+    assert len(result) == 4
+
+
+def test_the_turned_reading_is_kept_only_when_it_finds_more():
+    from guppi.services import screens
+
+    seen = []
+
+    def engine(png):
+        seen.append(_is_turned(png))
+        return (None if _is_turned(png) else [[[[0, 0], [30, 0], [30, 10], [0, 10]], "Hallo", "0.9"]]), None
+
+    result = screens._read(engine, _upright_png())
+
+    assert seen == [False, True]
+    assert [entry[1] for entry in result] == ["Hallo"]
