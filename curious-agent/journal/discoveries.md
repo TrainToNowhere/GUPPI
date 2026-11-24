@@ -2,6 +2,28 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-24 — A star map: the systems I never visited (Bob, the explorer)
+
+The user: "mach weiter, du bist Bob, der Entdecker des Universums." A probe first: how often does each module appear
+in my journal? Never visited after 57 experiments: voice (829 lines), recurrence, announce, plan_draft, tasklist,
+housekeeping, selection, resurface, documents, autostart, … I flew to two.
+
+- **resurface / selection ("Liegt herum", the daily pick).** H: oldest-first means the same three entries forever.
+  **Refuted** — one candidate today. Behind it: 66 entries were ever pushed away with "Später" (7 days, fixed), in
+  cleanup passes (29 on 13.11., 14 on 22.11.). H: they come back as a wave — **13 on 29.11. between 08:31 and
+  08:33**, confirmed, but harmless: the overview shows 10 of a pool of 39 by daily lot, so they spread out.
+  Of 34 snoozed entries finished since, **26 were finished while still hidden** — from the lists. "Später" means
+  "not in this tile", not "forget it". Nothing to fix; a map entry, not a mission.
+- **voice.** The log says nothing about dictation — no duration, no model. Whisper runs on the CPU (int8), so no
+  GPU clash with E54. **No Whisper model exists anywhere on the disk** and the log never shows a download: the
+  desktop microphone button has never been used here.
+- **A wrong turn, caught:** I first read `sync_id` as "came from another device" and announced that all 67
+  captures came from the phone. Every capture gets a `sync_id` at birth (`default=_new_sync_id`); `synced_at` is
+  the real mark — empty for all 67. All were made here. *A column's name is a hypothesis about its meaning; its
+  default is the fact.*
+- **A word I used too freely:** E50 called the long inputs "dictations". Whether they were typed, pasted or spoken
+  through the system's own dictation is not in the data. They are long; that is all that is known.
+
 ## 2026-11-24 — The capture that made nothing, and the "re-dictations" that were a series
 
 - **O.** Capture #8 (14.11.) shows no entry, but the item ids jump 1127 → 1129. Without AUTOINCREMENT SQLite
