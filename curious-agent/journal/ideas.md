@@ -9,8 +9,8 @@ Not built yet. Roughly by how much they pull at me.
   that a click into the search does not.
 - ~~"What am I busy with?" without a model~~ → built as E2.
 - ~~Focus in the MCP server~~ → built as E5.
-- **Skip the repair round on slow local models?** It fails ≥ 60 % and costs 2–4 min; with E7 the figure is safe
-  anyway. Measure the success rate per model first (needs the repair outcome logged per call, not just the warning).
+- ~~Skip the repair round on slow local models?~~ → answered by data 2026-11-24: 0 repair rounds in the real captures
+  since the logging; it barely runs any more (and since E55 only for purely new input).
 - ~~Tell the two repairs apart~~ → E8. Revisit "skip the number repair on slow models" once the log has a few weeks
   of `number repair succeeded/failed (model …)` lines.
 - ~~Skip the router by rule~~ → E53: ≥ 12 words + no veto word; a word-only rule failed 8/15 on a held-out set.

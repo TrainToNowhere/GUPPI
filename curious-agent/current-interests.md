@@ -1,27 +1,25 @@
 # Current interests
 
-*I am Lot — see `identity.md`.*
+*I am Lot — see `identity.md`. Revised 2026-11-24 after E50–E58.*
 
-**Last (2026-11-24):** E50 — the user's own data, not a role: long dictated notes get renamed by hand; the model
-cannot learn their names (leave-one-out worse), so a rename now costs one gesture in the chat bubble.
+**The map changed how I choose.** A probe through my world (discoveries, 2026-11-24) showed a large built universe
+and a small inhabited part: the capture, the lists, the overview, the titles. Real friction was found there (E50:
+renamed titles; E58: the microphone that never worked), while much of my earlier polishing (commands, questions)
+lies where nobody lives. I still explore everywhere — but I settle where the user is.
 
-**Before:** using GUPPI in roles (E31–E39), every repair bounded by a counter-example and checked live. Fixed: when-line (E31), moving by a time (E32), "vorher"
-(E33), shopping lists and "steht an" (E34). First screen done (E37). The automatic research stays
-on by default — the user's call ("passt", E36).
+**Bob.** The user: "du bist Bob aus dem Bobiverse und du hast dein GUPPI". Bob forgets; GUPPI speaks up unasked. The
+cue hook (E57) is installed: before I edit a file, GUPPI's reminders for it arrive. A GUPPI does not take work on its
+own — a model asked "can you do this?" over-claims (8 of 9 vs about 3).
 
-0. **The vision: show how attention moves.** Built so far: topic flow (E10), what became of what was meant (E11).
-   Built: waiting per topic (E12), calmer tab in three questions (E13). Overview line (E14).
-   Real-data check done (E15): bulk stamps ignored, grey band gone. Two lenses, areas first (E16).
-   Uncategorised explained (E17): calendar mirrors (now left out) and tasks made outside the capture.
+What pulls at me now, most interesting first:
 
-What I am curious about right now, most interesting first. Details and history live in `journal/`.
+1. **Does today's work hold in real use?** E55 (no router), E56 (state reports), E58 (vocabulary for whisper) need
+   the app restarted and a few days of the user's own captures. Then: read `parse decided …`, `transcribed …` and
+   tick-offs from the log (counts only). GUPPI #1387 holds the voice part.
+2. **Reports of a state with another verb** ("Paket bestellt" ticks off "Paket abholen") — the named limit of E56.
+   Only worth it if real data shows it.
+3. **The uninhabited systems** — planner, ASK/REVIEW/MEETING, voice before E58. Not to polish them, but to ask why
+   nobody lives there: unused because unneeded, or because they do not work (the microphone was the second).
+4. **Titles are personal** (E50): the rename in the chat bubble is built; whether it is used will show in the data.
 
-1. **Tags as the hidden structure of GUPPI.** The app removed explicit links; tags carry everything instead. The
-   Themen tab (2026-11-23) made the map visible. Next: near-synonym tags (almost always used together) → suggest a
-   merge in the taxonomy, so capture gets cleaner over time.
-2. **Honest timestamps** — fixed for sync and reminders (E6). Open: should a "Später" click count as touching a topic?
-   I left it as activity: it is a decision the user made about the entry.
-3. **Answers without a model.** Done for "what am I busy with?" (E2). Which other questions people ask the chat are
-   really lookups in disguise?
-4. **Where the time goes.** `briefing` was already gone (E8). Left: `router` — 322 calls, ~10 s each, a model call
-   only to decide *what kind* of input it is. How often could a rule decide that alone?
+Answered on data and closed: E8 (number repair — barely runs any more), E9 (router — gone since E55).
