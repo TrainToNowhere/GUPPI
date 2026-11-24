@@ -90,7 +90,12 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   open). "Druckerpapier hab ich gekauft", taken for a new entry, ticks off the one open "Druckerpapier" instead of
   adding a second; "Rechnung Müller erst nächste Woche" (a postponing word — erst, lieber, später, verschieb… — and a
   new date) moves the one open entry it names, keeping its time when only a day was said (corpus
-  `curious-agent/tools/elliptic_move.py`: 11 of 16 → 14 of 16, no new entry moved). Measured on a 12-command corpus with qwen3.5:4b, each on fresh entries: 6 of 12 commands were
+  `curious-agent/tools/elliptic_move.py`: 11 of 16 → 14 of 16, no new entry moved). A short report of a state —
+  "Präsentation ist fertig", "Flug gebucht", "Herrn Weber hab ich erreicht" (at most six words, a participle
+  recognised by how German builds it or a state word at the end) — ticks off the one open entry all its other words
+  name ("Bericht" names "Quartalsbericht"); two candidates are left alone, and an order ("Paket abholen") is no
+  report. Through the real pipeline (`curious-agent/tools/state_reports.py`, gemma4:e4b): 5 of 13 → 13 of 13, and 8 of
+  8 on sentences written after the rule; before, three such reports vanished without a word. Measured on a 12-command corpus with qwen3.5:4b, each on fresh entries: 6 of 12 commands were
   carried out before, 11 after. "Verschieb den Zahnarzt auf 10 Uhr" moves the appointment on its own day: a new time
   without a day keeps the day the entry has, and a time the model left out of the command (the small model writes
   "auf 10:00 verschoben" into its reason and drops the field) is read from the sentence itself — when it holds one time, or several of which exactly one follows "auf"/"to"/"nach" ("von 9 Uhr auf 10 Uhr" moves

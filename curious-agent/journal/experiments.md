@@ -2,6 +2,34 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E56: "Präsentation ist fertig" — a report ticks off what it names
+
+**Why.** E55 left it open: 12 of 28 commands failed with the router and without it, nearly all of them reports of a
+state. Through the real pipeline on seeded entries (`curious-agent/tools/state_reports.py`, gemma4:e4b) it was
+worse than a misfiled entry: **0 of 8** reports ticked anything off; five became a new entry ("Flug gebucht" next
+to "Flug nach Hamburg buchen"), **three vanished** — no entry, no tick, no word in the chat ("Paket abgeholt").
+
+**E.** `_tick_off_reported` after the commands: a sentence of at most six words with a participle or a state word at
+the end, whose other words all name exactly one open entry → that entry is ticked off, and what the capture created
+under the same words is not kept. Structural, not a list (E53's lesson): a participle is recognised by its build —
+ge…t/ge…en, with a separable prefix (abgeholt, angerufen), an inseparable prefix ending in -t (erreicht, bezahlt),
+or -iert; lower case only, so "Gedanken" is no participle. A word names a title word by its first five letters or as
+the head of a compound ("Bericht" → "Quartalsbericht").
+
+**R.**
+- Corpus 5/13 → **13/13** (8 reports, 1 with two candidates left alone, 4 look-alike orders kept as new).
+- Held-out (written before the rule ran, run once): **8/8**. On the way I nearly spoiled it: two held-out sentences
+  had slipped into my unit tests while I wrote the rule; replaced by other verbs before the first run.
+- Named limit: a strong verb with an inseparable prefix ("unterschrieben", "verschoben") looks exactly like its
+  infinitive — an order — and is left out; "Vertrag unterschrieben" became a new entry (it had two candidates anyway).
+- Real data: 9 of 66 captures are that short; the rule fires on **none**. It harms nothing there — and it helps
+  nothing there yet: the user has not spoken like this so far. The gap is real for a way of speaking the app
+  invites, not one the user has hit.
+- Gate: `make test` 1261 passed / 1 skipped, node 130 pass. 20 tests in `tests/test_state_reports.py`.
+
+*Lesson: a capture that vanishes is worse than one misfiled — I only saw the three silent losses because the tool
+checked what happened, not what the model said.*
+
 ## 2026-11-24 — E55: No router — the parse call decides
 
 **Why.** The user, after E54: "vielleicht brauchen wir auch gar keinen Router? vielleicht kann ein Modell selbst

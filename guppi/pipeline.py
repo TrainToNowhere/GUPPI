@@ -695,6 +695,109 @@ def _tick_off_twins(raw_text: str, summary: dict) -> None:
         items_service.set_done(twin.id, True)
 
 
+# A report of a state is short and is made of a participle or a state word —
+# "Präsentation ist fertig", "Flug gebucht", "Herrn Weber hab ich erreicht".
+# The participle is recognised by how German builds it, so no list has to know
+# every verb (E53 showed that lists of words fail on the next sentence):
+# ge…t / ge…en (with a separable prefix: abgeholt, angerufen), an inseparable
+# prefix ending in -t (bezahlt, erreicht, verschickt), or -iert. Only words in
+# lower case: nouns ("Gedanken") are capitalised. Named limit: a strong verb
+# with an inseparable prefix ("unterschrieben", "verschoben") looks exactly like
+# its infinitive ("verschieben") — an order — and is left out on purpose.
+_PARTICIPLE = re.compile(
+    r"(?<!\w)(?:"
+    r"(?:ab|an|auf|aus|ein|mit|nach|vor|zu|zurück|weg|fest|um|los|hin|her|hoch|runter|durch|frei)?"
+    r"ge[a-zäöüß]{2,}(?:t|en)"
+    r"|(?:be|er|ver|zer|ent|emp|miss)[a-zäöüß]{3,}t"
+    r"|[a-zäöüß]{3,}iert"
+    r")(?!\w)"
+)
+# Words of that shape that are no participles: prepositions, adverbs and the
+# infinitives of verbs that start with ge- themselves (an order, not a state).
+_NOT_PARTICIPLES = frozenset({
+    "gegen", "genug", "gestern", "gerade", "genau", "gelten", "gewinnen", "genießen", "gehören", "gestalten",
+    "gebrauchen", "gelingen", "gefallen", "gewähren", "gewöhnen", "gestehen", "geschehen", "genehmigen",
+    "gedenken", "geleiten", "gewährleisten",
+})
+_STATE_ENDINGS = frozenset({
+    "fertig", "erledigt", "durch", "raus", "da", "weg", "vorbei", "drin", "geschafft", "geklärt", "bereit", "ok",
+    "okay", "klar",
+})
+# Words of a report that name nothing.
+_REPORT_FILLERS = frozenset({
+    "habe", "haben", "hatte", "schon", "jetzt", "auch", "endlich", "heute", "gestern", "gerade", "noch", "dann",
+    "alles", "wurde", "wurden", "sind", "inzwischen", "mittlerweile",
+})
+REPORT_MAX_WORDS = 6
+
+
+def _report_words(text: str) -> tuple[list[str], bool]:
+    """The words that name something, and whether a state is reported at all."""
+    words = re.findall(r"[\wäöüÄÖÜß-]+", text or "")
+    state = False
+    named = []
+    for index, word in enumerate(words):
+        if _PARTICIPLE.fullmatch(word) and word not in _NOT_PARTICIPLES:
+            state = True
+            continue
+        if word.casefold() in _STATE_ENDINGS and index == len(words) - 1:
+            state = True
+            continue
+        if len(word) >= 4 and word.casefold() not in _REPORT_FILLERS:
+            named.append(word.casefold())
+    return named, state
+
+
+def reports_a_state(text: str) -> bool:
+    """A short sentence that says something is done: a participle or a state word."""
+    if len((text or "").split()) > REPORT_MAX_WORDS:
+        return False
+    named, state = _report_words(text)
+    return state and bool(named)
+
+
+def _names(word: str, title_word: str) -> bool:
+    """Does a word of the sentence name this word of a title? Same first five
+    letters ("Reifen" / "Reifenwechsel"), or the title word is a compound that
+    ends with it — the head of a German compound is its last part."""
+    return word[:5] == title_word[:5] or (len(word) >= 5 and title_word.endswith(word))
+
+
+def _tick_off_reported(raw_text: str, summary: dict) -> None:
+    """"Präsentation ist fertig" ticks off the one open entry it names (E56).
+
+    Measured through the real pipeline: 0 of 8 such reports ticked anything
+    off — five became a new entry, three vanished without a word. When the
+    sentence reports a state and its other words all name exactly one open
+    entry, that one is ticked off, and what this capture created under the
+    same words is not kept. Two candidates are not guessed.
+    """
+    if summary["applied"] or not reports_a_state(raw_text):
+        return
+    named, _ = _report_words(raw_text)
+    created_ids = {entry["id"] for entry in summary["created"]}
+    words = lambda text: [w.casefold() for w in re.findall(r"[\wäöüÄÖÜß]{4,}", text or "")]  # noqa: E731
+    candidates = [
+        item for item in items_service.list_open_closable()
+        if item.id not in created_ids and all(any(_names(w, t) for t in words(item.title)) for w in named)
+    ]
+    if len(candidates) != 1:
+        return
+    target = candidates[0]
+    for entry in list(summary["created"]):
+        if any(_names(w, t) for w in named for t in words(entry["title"])):
+            items_service.delete_permanently(entry["id"])
+            summary["created"].remove(entry)
+            summary["uncategorised"] = [e for e in summary.get("uncategorised") or [] if e.get("id") != entry["id"]]
+    summary["applied"].append({
+        "item_id": target.id, "action": "COMPLETE", "reason": t("chat.done_twin", title=target.title),
+        "before": {"done": target.done, "done_at": target.done_at.isoformat() if target.done_at else None},
+    })
+    items_service.set_done(target.id, True)
+    # A command the parse call tried and could not place was the misreading.
+    summary["unresolved"] = []
+
+
 _POSTPONE_WORDS = re.compile(
     r"\b(?:erst|lieber|später|verschieb\w*|verschoben|postpone\w*|not until|rather)\b", re.IGNORECASE
 )
@@ -923,6 +1026,7 @@ class Pipeline:
                     # It was a new entry after all; the failed command was the
                     # misreading, not something the user needs to see.
                     summary["unresolved"] = []
+        _tick_off_reported(raw_text, summary)
         if route.question:
             # A question inside a capture still deserves an answer; the ASK
             # pipeline fetches its own data, so this is independent of the above.
