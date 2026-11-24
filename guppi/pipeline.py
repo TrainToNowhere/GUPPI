@@ -88,6 +88,14 @@ def _quality_model() -> str:
     return settings.get("model_quality") or _model()
 
 
+# The rescue's second ask: the change it saw has no target, so what remains
+# is what the input says as something new.
+NOTHING_MATCHED = (
+    "\nNo existing entry matches this input, so it changes nothing. Record what it says as new entries"
+    " (changes_existing and asks_question false)."
+)
+
+
 def _router_model() -> str:
     """Stage 1 may run on a smaller model than the extraction it routes to."""
     return settings.get("model_router") or _model()
@@ -898,7 +906,7 @@ class Pipeline:
                 missing_target = missing_target or (
                     outcome == NO_TARGET and command.action not in RESCUE_EXEMPT_ACTIONS
                 )
-            if not extracted and not summary["applied"] and missing_target and context:
+            if not extracted and not summary["applied"] and missing_target:
                 # A command that schedules or renames something which does not
                 # exist is usually a new entry the router misread: "termin:
                 # heute 14:35, GUPPI testen" comes back as SET_DUE
@@ -907,9 +915,10 @@ class Pipeline:
                 # Recording it beats losing it — undo is one click away.
                 # DELETE and COMPLETE are exempt: turning "weg damit" into a
                 # brand-new entry is the one guess that is never right.
-                # Only after the router: without it the parse call itself
-                # already looked for new entries and found none.
-                self._apply_items(self._parse_items(raw_text, now), capture_id, summary)
+                # The second ask says that nothing matched: without a router it
+                # is the parse call that misread, and the same words would get
+                # the same answer (review of E55).
+                self._apply_items(self._parse_items(raw_text, now, hint=NOTHING_MATCHED), capture_id, summary)
                 if summary["created"]:
                     # It was a new entry after all; the failed command was the
                     # misreading, not something the user needs to see.
@@ -1434,15 +1443,24 @@ class Pipeline:
 
     # --- items -----------------------------------------------------------
 
-    def _parse_items(self, raw_text: str, now: datetime) -> ParsedItems:
+    def _parse_items(self, raw_text: str, now: datetime, hint: str = "") -> ParsedItems:
+        """The new entries of an input, and what else it does (E55).
+
+        `hint` is added to the user message — the rescue after a command that
+        found nothing says so, because the same question gets the same answer.
+        """
         system = prompts.load("parse_items")
         # The general categories go in, restricted by the schema; the tags in
         # use do not (see _user_message). The measurement that kept the list
         # out was about project names ("Zahnarzt" → "Stadtwerke"), an open set
         # the model latched onto — not about a closed list of general areas.
-        user = _category_line() + _user_message(raw_text, now)
+        user = _category_line() + _user_message(raw_text, now) + hint
         schema = parsed_items_schema(taxonomy.categories())
         parsed = self.client.structured("parse_items", system, user, schema, _model())
+        # What the input does besides new entries is decided here, once: the
+        # repair rounds below are about dates and figures, and their answers
+        # must not change it (review of E55).
+        decided = (parsed.changes_existing, parsed.asks_question)
 
         implausible = [
             f"{item.title}: {item.due_date} {item.due_time or ''}"
@@ -1510,6 +1528,7 @@ class Pipeline:
         _ensure_recurrence(parsed, raw_text, now)
         _anchor_before(parsed, raw_text)
         _split_shopping(parsed)
+        parsed.changes_existing, parsed.asks_question = decided
         return parsed
 
     @staticmethod

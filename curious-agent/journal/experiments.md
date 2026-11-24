@@ -33,6 +33,13 @@ result and replaced by sentences from nowhere in the corpus.
   rewritten.
 - Gate: `make test` 1239 passed / 1 skipped, node 130 pass. 35 tests migrated from a queued router answer to the
   parse call's flags; 2 new.
+- Outside review (Sonnet), four points, each checked before acting:
+  (1) a new entry the parse call misreads as a change was lost — the rescue ran only after the router. Asking again
+  with the same words would get the same answer (deterministic, E50), so the rescue now adds "no existing entry
+  matches — record it as new". Fixed, test. (2) the repair rounds replaced the first call's flags — now decided
+  once and kept. Fixed, test. (3) date repair on command-only input and (4) a spurious entry next to a command
+  (duplicate): **0 of 78** in the measured run — not built, named here as known limits.
+  Gate after: 1241 passed / 1 skipped.
 
 *Lesson: the user's question went one step further than my measurement. I had asked "which model should the
 router be?"; the better question was "why is there a router?". The data to answer it was the corpus I had just

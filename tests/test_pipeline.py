@@ -241,7 +241,7 @@ def test_a_delete_that_matches_nothing_never_becomes_a_new_entry():
                     commands=[ParsedCommand(action="DELETE", search_terms=["Backup"], reason="Weg damit.")]
                 )
             ],
-            # no "parse_items" queued: reaching extraction would fail the test
+            # one "parse_items" queued: a second extraction would fail the test
         }
     )
     summary = Pipeline(client).process("...")
@@ -249,6 +249,47 @@ def test_a_delete_that_matches_nothing_never_becomes_a_new_entry():
     assert summary["created"] == []
     assert summary["unresolved"] == ["Weg damit."]
     assert items_service.list_active() == []
+
+
+def test_a_new_entry_misread_as_a_change_is_still_recorded():
+    """Review of E55: without a router, the parse call itself can misread
+    "termin: heute 14:35, GUPPI testen" as moving an entry that does not exist.
+    Asking it again with the same words gets the same answer (the local models
+    are deterministic, E50) — so the second ask says that nothing matched."""
+    client = FakeLlmClient(
+        {
+            "parse_items": [
+                decided(commands=True),
+                ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="GUPPI testen",
+                                              due_date=datetime.now().strftime("%Y-%m-%d"), due_time="14:35")]),
+            ],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[ParsedCommand(action="SET_DUE", search_terms=["GUPPI"], due_time="14:35",
+                                            reason="Verschoben.")]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("termin: heute 14:35, GUPPI testen")
+
+    assert [entry["title"] for entry in summary["created"]] == ["GUPPI testen"]
+    assert summary["unresolved"] == []
+    second = [user for feature, user in client.calls if feature == "parse_items"][1]
+    assert "No existing entry matches" in second
+
+
+def test_a_repair_round_keeps_what_the_first_call_decided():
+    """Review of E55: the repair prompts are about dates and figures; the
+    repaired answer must not drop the question the first call saw."""
+    bad = ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen", due_date="1999-01-01")], asks_question=True)
+    good = ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")])
+    client = FakeLlmClient({"parse_items": [bad], "parse_items_repair_dates": [good]})
+
+    parsed = Pipeline(client)._parse_items("Doku lesen, und was habe ich sonst zur Doku?", datetime.now())
+
+    assert parsed.asks_question is True
 
 
 def test_unmatched_command_reported_not_guessed():
