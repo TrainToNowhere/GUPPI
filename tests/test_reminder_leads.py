@@ -169,3 +169,42 @@ def test_fired_notice_is_translated_with_singular_and_plural(lang, count, text):
         assert reminders.fired_notice(count) == text
     finally:
         i18n.set_language(previous)
+
+
+@pytest.mark.parametrize(
+    ("titles", "text"),
+    [
+        (["Mittagessen mit Lisa"], "Erinnerung: Mittagessen mit Lisa"),
+        (["A", "B"], "2 Erinnerungen: A, B"),
+        (["A", "B", "C", "D"], "4 Erinnerungen: A, B, C …"),
+    ],
+)
+def test_the_notice_says_what_it_reminded_of(titles, text):
+    """Lived in (E64): "1 Erinnerung" — of what? The banner is easy to miss (the
+    code says so itself), and the notice vanished on a click without telling."""
+    from guppi import i18n
+
+    previous = i18n.get_language()
+    i18n.set_language("de")
+    try:
+        assert reminders.fired_notice(titles) == text
+    finally:
+        i18n.set_language(previous)
+
+
+def test_fire_due_names_what_went_out(monkeypatch):
+    import asyncio
+
+    sent = []
+
+    async def fake_notify(title, body):
+        sent.append(title)
+        return True
+
+    monkeypatch.setattr(reminders, "notify", fake_notify)
+    now = datetime(2026, 11, 24, 11, 50)
+    items_service.create(ItemType.APPOINTMENT, "Mittagessen mit Lisa", due_at=datetime(2026, 11, 24, 12, 0))
+
+    fired = asyncio.run(reminders.fire_due(now))
+
+    assert "Mittagessen mit Lisa" in fired

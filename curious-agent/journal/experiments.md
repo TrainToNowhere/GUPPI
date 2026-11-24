@@ -50,6 +50,12 @@ sentence's words (and not when two entries match), dated NOTE as a move, the por
   first ("Überfällig seit 23.11.2026" in the danger colour, "Morgen", "Do., 26. November"), done entries without it;
   the capture stamp stays — that is the list's own design. Checked in the browser.
 - Groups start folded after a reload (open groups live in memory) — deliberate with 25 categories; left.
+- **The calendar** (inhabited: 286 open appointments for the user): month view clear — past days muted, today marked,
+  the series ⟳; dated tasks stay out of it by design. Bottom left: **"1 Erinnerung" — of what?** One click and it was
+  gone, unread. The reminder had gone out as a desktop banner and spoken (the code itself says the banner is easy to
+  miss); the app's own notice only counted. Now it names it: "Erinnerung: Mittagessen mit Lisa", "4 Erinnerungen:
+  A, B, C …" (`fire_due` returns the titles). Not tried live on purpose: a real reminder would show a desktop banner
+  and speak aloud in the user's room. Gate 1295 passed / 1 skipped.
 - E48 corpus after both: **14/16** (7/8, 7/8) — E48's own level; both misses dateless; no look-alike moved.
   Gate 1291 passed / 1 skipped.
 

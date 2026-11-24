@@ -197,13 +197,27 @@ async def notify(title: str, body: str) -> bool:
         return False
 
 
-def fired_notice(count: int) -> str:
-    """The short in-app notice after `count` reminders went out, in the UI language."""
-    return t("reminder.fired.one") if count == 1 else t("reminder.fired.other", n=count)
+# How many titles the in-app notice names before it trails off.
+NOTICE_TITLES = 3
 
 
-async def fire_due(now: datetime | None = None) -> int:
-    """Send all due reminders and mark them. Returns how many fired."""
+def fired_notice(fired: int | list[str]) -> str:
+    """The short in-app notice after reminders went out, in the UI language.
+
+    Given the titles, it says what it reminded of: the desktop banner is easy to
+    miss, and "1 Erinnerung" alone left the user asking "of what?" (lived in,
+    E64). A bare count still gives the old short form.
+    """
+    if isinstance(fired, int):
+        return t("reminder.fired.one") if fired == 1 else t("reminder.fired.other", n=fired)
+    if len(fired) == 1:
+        return t("reminder.fired.named.one", title=fired[0])
+    names = ", ".join(fired[:NOTICE_TITLES]) + (" …" if len(fired) > NOTICE_TITLES else "")
+    return t("reminder.fired.named.other", n=len(fired), titles=names)
+
+
+async def fire_due(now: datetime | None = None) -> list[str]:
+    """Send all due reminders and mark them. Returns the titles of what fired."""
     now = now or datetime.now()
     due = due_with_leads(now)
     for item, lead in due:
@@ -220,4 +234,4 @@ async def fire_due(now: datetime | None = None) -> int:
         await notify(title, body)
     if starting:
         mark_reminded([item.id for item in starting], now)
-    return len(due) + len(starting)
+    return [item.title for item, _lead in due] + [item.title for item in starting]
