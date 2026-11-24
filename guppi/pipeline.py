@@ -830,6 +830,8 @@ def _tick_off_reported(raw_text: str, summary: dict) -> None:
     items_service.set_done(target.id, True)
     # A command the parse call tried and could not place was the misreading.
     summary["unresolved"] = []
+    # Counts only: whether the rule fires in real use is the open question of E56.
+    logging.getLogger(__name__).info("state report ticked off 1 entry (%d words)", len(raw_text.split()))
 
 
 _POSTPONE_WORDS = re.compile(

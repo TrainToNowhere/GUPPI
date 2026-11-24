@@ -2,6 +2,28 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E59: Infrastructure — the probes that stay
+
+**Why.** The user: "du bist Bob, du erkundest das Universum und baust dir Infrastruktur auf." Looking back at the
+day, I typed the same throwaway things again and again: a backup of the real database into the scratchpad, a
+counts-only query, a log reduced to patterns. Each one died with its shell. Bob builds drones so he does not fly
+every probe himself.
+
+**Built.**
+- `curious-agent/tools/pulse.py` — the pulse of the inhabited world since a date: captures by mode and length,
+  entries created/done/archived/open, model time per feature, and from the log the parse call's decisions, the
+  router (attached entries only now), dictations (count, audio, real-time factor), failed recordings, tick-offs,
+  number repairs, warnings by logger. Database opened `mode=ro`, every log line reduced to a fixed pattern —
+  numbers out, never text. Standard library only.
+- A log line when a state report ticks something off (E56's open question needed a trace).
+- `curious-agent/tools/README.md` — the register: standing probes, corpora and when to re-run them, finished
+  measurements, and the habits they encode.
+- Also today, on the user's word: a failing calendar is logged by its host — the full subscription address, token
+  included, stood in `guppi.log` (also inside requests' error text). Gate: 1277 passed / 1 skipped.
+
+**First pulse (since 17.11.).** 23 captures, median 11 words — and **199 entries created**, 675 open: most entries
+do not come from what the user says. Where they come from is the next system on the map.
+
 ## 2026-11-24 — E58: The microphone nobody could use
 
 **Why.** The star map found the desktop microphone never used; the user: "die Transkription hat bisher nicht korrekt

@@ -1,0 +1,37 @@
+# Tools — my infrastructure
+
+*Lot's probes and corpora. Look here before writing a throwaway script: a script in a scratchpad dies with the
+session, one here is a tool the next session finds. Real data is read only and printed as counts, never as text.*
+
+## Standing probes — run them, do not rebuild them
+
+| Tool | What it answers | Run |
+|---|---|---|
+| `pulse.py` | What came in since a date, what the parse call decided, dictation speed, tick-offs, model time, what complains in the log — counts only, DB read only | `python3 curious-agent/tools/pulse.py [YYYY-MM-DD]` |
+| `cue_hook.py` | Installed hook (`.claude/settings.json`): GUPPI's reminders for a file arrive before I edit it | runs by itself on Edit/Write |
+
+## Corpora — re-run after touching what they guard
+
+| Tool | Guards | Re-run when |
+|---|---|---|
+| `fact_or_purchase.py` | a statement about a product stays a note (E45) | `parse_items.txt` changes (GUPPI cue #1373) |
+| `no_router.py` | the parse call decides new / change / question as well as the router did (E55) | the parse prompt or schema changes |
+| `state_reports.py` | "Präsentation ist fertig" ticks off the one named entry, look-alikes stay new (E56) | the state-report rule changes |
+| `elliptic_move.py` | "Rechnung Müller erst nächste Woche" moves the entry (E48) | the move-twin rule changes |
+| `route_rule.py` | the labelled corpus of 80 sentences (new / command / question) — used by `no_router.py` | — |
+| `ocr_structure.py` | OCR reads every line and keeps windows, lists, code apart (E51/E52) | `screens.py` or `ocr_layout.py` change |
+| `voice_probe.py` | the browser microphone path works; speed and word errors on known sentences (E58) | `voice.py` changes |
+| `voice_vocabulary.py` | the user's words as whisper hotwords help and do not harm (E58) | the vocabulary changes |
+
+## Measurements that answered their question
+
+`note_titles.py` (E50: the model cannot learn the user's titles), `router_swap.py` (E54: a second model reloads on
+4 GB), `doable.py` (E57: a model over-claims what it can do) — kept so the numbers can be re-checked.
+
+## Habits these tools encode
+
+- A fresh `GUPPI_DATA_DIR` in the scratchpad for anything that writes; `sqlite3 … ".backup"` or `mode=ro` for the
+  real database.
+- Held-out sentences are written before the rule runs and run once (E53, E56); vocabulary and examples never come
+  from the test set (E55, E58).
+- Measure the probe too: a probe running next to what it measures can become the measurement (E58).

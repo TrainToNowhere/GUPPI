@@ -106,3 +106,14 @@ def test_a_word_names_a_title_word_only_as_itself_its_inflection_or_its_compound
 
     summary, done = _run("Pakete geliefert", [], "Paket liefern")
     assert all(done.values())
+
+
+def test_a_tick_off_leaves_a_line_in_the_log(caplog):
+    """Counts only — whether the rule fires in real use is E56's open question."""
+    import logging
+
+    caplog.set_level(logging.INFO, logger="guppi.pipeline")
+    _run("Paket abgeholt", [], "Paket bei der Post abholen")
+
+    assert "state report ticked off 1 entry (2 words)" in caplog.text
+    assert "Paket" not in caplog.text
