@@ -312,10 +312,12 @@ ollama pull qwen3:14b            # quality: review
 ```
 
 The app checks both at startup and says so in a banner if something is missing; manual entry works without Ollama. Both
-models can be changed in the settings — the router (stage one, a three-way classification) can run on something much
-smaller. A long dictation that is plainly new (12 words or more, no question, no word of a change such as "erledigt",
-"verschieb", "erst") skips the router altogether (`services/route_rule.py`): on real data the router was 30 % of a
-capture's wait and said "new" every time. Everything shorter, and everything with an entry attached, still asks it.
+models can be changed in the settings. **A capture needs no router:** the parse call that every new entry needs
+anyway also says whether the input changes existing entries or asks a question (`changes_existing`, `asks_question`),
+and only then does a second call carry out the command or answer the question. Measured on 78 labelled sentences
+with gemma4:e4b (journal E55): as accurate as the separate router call (65/78 vs 64/78), and one model call fewer for
+every new entry — on the author's real data that was every capture. The router (stage one, a three-way
+classification) still runs when entries are attached to the message, because only its prompt is shown them.
 
 Without the extras the app also runs, it just gets quieter: reminders fall back to a log line, voice input and spoken
 notifications stay off.
@@ -372,9 +374,10 @@ Gemessen auf einer RTX 500 Ada (4 GB VRAM), Kontext 8192:
 
 Was hilft, in dieser Reihenfolge:
 
-1. **Ein Modell für Router und Standard, solange zwei nicht nebeneinander passen.** Jede Erfassung fragt erst den
-   Router, dann das Standardmodell. Sind das zwei verschiedene Modelle und reicht der Grafikspeicher nicht für beide,
-   lädt Ollama bei jeder Erfassung zweimal um — und das kostet beide Schritte. Gemessen auf der RTX 500 Ada (4 GB),
+1. **Ein Modell für Router und Standard, solange zwei nicht nebeneinander passen.** Der Router läuft seit E55 nur
+   noch, wenn Einträge an die Nachricht angehängt sind. Dann fragt eine Erfassung erst ihn, dann das
+   Standardmodell. Sind das zwei verschiedene Modelle und reicht der Grafikspeicher nicht für beide, lädt Ollama
+   zweimal um — und das kostet beide Schritte. Gemessen auf der RTX 500 Ada (4 GB),
    Kontext 32768, gemma4:e4b als Standard, abwechselnd im selben Prozess (journal E54): `phi4-mini` als Router
    **30,9 s** pro Erfassung (Median, n=12; Router 8,8 s, obwohl er warm 1,0 s braucht), Router leer = Standardmodell
    **13,7 s**. Ein eigenes, kleineres Router-Modell lohnt erst, wenn beide zugleich geladen bleiben (`ollama ps` nach

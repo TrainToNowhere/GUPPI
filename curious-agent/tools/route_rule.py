@@ -1,4 +1,4 @@
-"""E53: may a rule skip the router? (E9, E41 — answered "not worth it" for "a few seconds".)
+"""E53 (superseded by E55): may a rule skip the router? Kept as the labelled corpus. (E9, E41 — answered "not worth it" for "a few seconds".)
 
 Real data (2026-11-24, aggregates): a capture waits 22.6 s (median); the router is 6.7 s of it — 30 % — and in 66 of
 66 real captures it decided "new entries". The rule only ever says "plainly new"; anything else goes to the router as
@@ -109,37 +109,12 @@ HELD_OUT = [
 
 
 def main() -> None:
-    from guppi.services.route_rule import plainly_new
-
-    wrong = [(text, kind) for text, kind in CORPUS if kind != "new" and plainly_new(text)]
-    new = [text for text, kind in CORPUS if kind == "new"]
-    skipped = sum(plainly_new(text) for text in new)
-    print(f"new entries skipped past the router: {skipped}/{len(new)}")
-    print(f"commands/questions/mixed taken for new (must be 0): {len(wrong)}/{len(CORPUS) - len(new)}")
-    for text, kind in wrong:
-        print(f"    WRONG {kind}: {text}")
-    for text in new:
-        if not plainly_new(text):
-            print(f"    to router (new): {text}")
-    held_new = [text for text, kind in HELD_OUT if kind == "new"]
-    held_wrong = [(text, kind) for text, kind in HELD_OUT if kind != "new" and plainly_new(text)]
-    print(f"HELD OUT  new skipped {sum(plainly_new(t) for t in held_new)}/{len(held_new)}  "
-          f"taken for new (must be 0): {len(held_wrong)}/{len(HELD_OUT) - len(held_new)}")
-    for text, kind in held_wrong:
-        print(f"    WRONG {kind}: {text}")
-    if len(sys.argv) > 1:
-        db = sqlite3.connect(sys.argv[1])
-        rows = db.execute(
-            "select c.raw_text, c.context_items, m.summary_json from captures c join chat_messages m "
-            "on m.capture_id = c.id where c.mode = 'CAPTURE' and c.status = 'DONE'"
-        ).fetchall()
-        import json
-
-        hit = sum(1 for raw, context, _ in rows if not json.loads(context or "[]") and plainly_new(raw))
-        changed = [json.loads(s or "{}") for raw, context, s in rows if plainly_new(raw)]
-        risky = sum(1 for s in changed if s.get("applied") or s.get("answer") or s.get("query"))
-        print(f"real captures that would skip the router: {hit}/{len(rows)}; of those, ones that changed or answered "
-              f"something (would have been a misfire): {risky}")
+    # The rule itself (guppi/services/route_rule.py) is gone since E55: the parse call decides, no router is asked.
+    # This file stays as the labelled corpus for curious-agent/tools/no_router.py.
+    kinds = {}
+    for _, kind in CORPUS + HELD_OUT:
+        kinds[kind] = kinds.get(kind, 0) + 1
+    print(f"corpus: {kinds}")
 
 
 if __name__ == "__main__":

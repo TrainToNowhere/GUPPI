@@ -2,6 +2,42 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E55: No router — the parse call decides
+
+**Why.** The user, after E54: "vielleicht brauchen wir auch gar keinen Router? vielleicht kann ein Modell selbst
+entscheiden, welchen Prompt es nutzen muss und ob es eine Aufgabe bearbeiten kann."
+
+**E.** Cheapest form of the idea: the parse call that every new entry needs anyway gets two more fields
+(`changes_existing`, `asks_question`) and four lines of prompt; only when one is set does a second call run
+(commands, answer). Measured first with a tool (`curious-agent/tools/no_router.py`), on the 78 labelled sentences of
+E53, gemma4:e4b for both. My first run had four corpus sentences as examples in the new prompt — stopped before any
+result and replaced by sentences from nowhere in the corpus.
+
+**R.**
+- Router 64/78 (new 35/35, commands 15/28, questions 14/15, 3.3 s per call **plus** the parse); unified 65/78
+  (35/35, 15/28, 15/15, 9.3 s for both). Same failures on both sides: reports of a state ("ist fertig", "gebucht",
+  "ist da", "durch") are taken for new things by the router as much as by the parse call.
+- Built: without attached entries no router is asked; the parse call decides and the decision is logged
+  ("parse decided items=… changes_existing=… asks_question=…"). With attached entries the router stays — only its
+  prompt is shown them. The rescue re-parse after a failed command runs only after the router (the parse already
+  looked for new entries otherwise).
+- The tests found a real cost: "Verschieb den Zahnarzt auf 10 Uhr" now passes through the parse call, creates no
+  entry — and its 10 counted as a *lost figure*, triggering the number repair (minutes on slow models). The repair
+  now runs only for purely new input. Named price: a mixed input gets no number repair.
+- E53's rule is gone again — the same day. It saved the router for 35 % of captures; this saves it for all of them.
+  Removed rather than left as dead code; its corpus stays as the labelled set.
+- The app's own call (`no_router.py --app`, prompt rule placed before "Respond with JSON only"): 65/78 again, new
+  35/35, median **11.3 s per new capture** — against 13.7 s with a same-model router and 30.9 s with the user's
+  phi4-mini router (E54).
+- README, settings hints and both FAQ answers said the router classifies first and should be a smaller model —
+  rewritten.
+- Gate: `make test` 1239 passed / 1 skipped, node 130 pass. 35 tests migrated from a queued router answer to the
+  parse call's flags; 2 new.
+
+*Lesson: the user's question went one step further than my measurement. I had asked "which model should the
+router be?"; the better question was "why is there a router?". The data to answer it was the corpus I had just
+built for another question.*
+
 ## 2026-11-24 — E54: A decision model of its own — on 4 GB it is the expensive part
 
 **Why.** The user suggested: "vielleicht können Aufgaben an ein Decision-Modell ausgelagert werden?" GUPPI's biggest

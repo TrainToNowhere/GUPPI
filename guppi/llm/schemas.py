@@ -37,6 +37,11 @@ class ParsedItem(BaseModel):
 
 class ParsedItems(BaseModel):
     items: list[ParsedItem]
+    # The parse call also says what else the input does, so a capture needs
+    # no router call first (journal E55: as accurate as the router on 78
+    # labelled sentences, one call fewer for every new entry).
+    changes_existing: bool = Field(default=False, description="The input changes an entry that already exists")
+    asks_question: bool = Field(default=False, description="The input asks about existing entries or the schedule")
 
 
 def _category_field(categories: list[str]):

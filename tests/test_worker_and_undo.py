@@ -4,7 +4,7 @@ from guppi import worker
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureStatus, ChatMessage, ItemType
 from guppi.llm.client import SchemaValidationFailed
-from guppi.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems, RouterResult
+from guppi.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems
 from guppi.services import capture as capture_service
 from guppi.services import items as items_service
 
@@ -13,7 +13,6 @@ def test_worker_processes_capture_end_to_end():
     capture = capture_service.enqueue("Aufgabe: Doku lesen")
     client = FakeLlmClient(
         {
-            "router": [RouterResult(new_items=True, commands=False, question=False)],
             "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")])],
         }
     )
@@ -33,11 +32,10 @@ def test_failed_capture_does_not_block_queue_and_can_be_retried():
     good = capture_service.enqueue("Notiz: X")
     client = FakeLlmClient(
         {
-            "router": [
+            "parse_items": [
                 SchemaValidationFailed("invalid"),
-                RouterResult(new_items=True, commands=False, question=False),
+                ParsedItems(items=[ParsedItem(type="NOTE", title="X")]),
             ],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="NOTE", title="X")])],
         }
     )
     assert worker.process_one(client) is True
@@ -68,8 +66,7 @@ def test_undo_deletes_created_items_and_reverts_commands():
     capture = capture_service.enqueue("...")
     client = FakeLlmClient(
         {
-            "router": [RouterResult(new_items=True, commands=True, question=False)],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="IDEA", title="Neue Idee")])],
+            "parse_items": [ParsedItems(items=[ParsedItem(type="IDEA", title="Neue Idee")], changes_existing=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -97,7 +94,6 @@ def test_undo_entry_removes_one_created_item_and_keeps_the_rest():
     capture = capture_service.enqueue("zwei ideen")
     client = FakeLlmClient(
         {
-            "router": [RouterResult(new_items=True, commands=False, question=False)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -131,7 +127,6 @@ def test_history_pairs_captures_with_messages():
     first = capture_service.enqueue("a")
     client = FakeLlmClient(
         {
-            "router": [RouterResult(new_items=True, commands=False, question=False)],
             "parse_items": [ParsedItems(items=[])],
         }
     )

@@ -19,13 +19,9 @@ import pytest
 from conftest import FakeLlmClient
 
 from guppi.db.models import ItemType
-from guppi.llm.schemas import ParsedItem, ParsedItems, RouterResult
+from guppi.llm.schemas import ParsedCommands, ParsedItem, ParsedItems
 from guppi.pipeline import Pipeline, lost_numbers
 from guppi.services import items as items_service
-
-
-def _route():
-    return RouterResult(new_items=True, commands=False, question=False)
 
 
 def _items(*items: ParsedItem) -> ParsedItems:
@@ -65,7 +61,6 @@ def test_text_without_numbers_has_nothing_to_lose():
 def test_a_lost_number_goes_back_to_the_model_once():
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
             "parse_items_repair_numbers": [
                 _items(ParsedItem(type="TASK", title="Rechnung 4488 prüfen", notes="Frau Zander"))
@@ -76,7 +71,7 @@ def test_a_lost_number_goes_back_to_the_model_once():
     Pipeline(client).process("Rechnung 4488 mit Frau Zander prüfen")
 
     features = [feature for feature, _ in client.calls]
-    assert features == ["router", "parse_items", "parse_items_repair_numbers"]
+    assert features == ["parse_items", "parse_items_repair_numbers"]
     repair_message = next(user for feature, user in client.calls if feature == "parse_items_repair_numbers")
     assert "4488" in repair_message
     assert "every figure of the input has to stand in them" in repair_message
@@ -86,7 +81,6 @@ def test_the_repair_keeps_the_language_clean_instead_of_asking_for_a_copy():
     """The retry must not turn the notes back into the transcript."""
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
             "parse_items_repair_numbers": [
                 _items(ParsedItem(type="TASK", title="Rechnung 4488 prüfen"))
@@ -103,7 +97,6 @@ def test_the_repair_keeps_the_language_clean_instead_of_asking_for_a_copy():
 def test_no_repair_when_nothing_is_missing():
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [
                 _items(ParsedItem(type="TASK", title="Rechnung 4488 prüfen", notes="bis 17. April"))
             ],
@@ -112,7 +105,7 @@ def test_no_repair_when_nothing_is_missing():
 
     Pipeline(client).process("Rechnung 4488 bis 17. April prüfen")
 
-    assert [feature for feature, _ in client.calls] == ["router", "parse_items"]
+    assert [feature for feature, _ in client.calls] == ["parse_items"]
 
 
 def test_a_date_that_became_a_due_date_counts_as_kept():
@@ -120,7 +113,6 @@ def test_a_date_that_became_a_due_date_counts_as_kept():
     there, so the retry would be wasted."""
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [
                 _items(
                     ParsedItem(type="TASK", title="Rechnung prüfen", due_date="2026-04-17")
@@ -131,7 +123,7 @@ def test_a_date_that_became_a_due_date_counts_as_kept():
 
     Pipeline(client).process("Rechnung bis 17. April prüfen")
 
-    assert [feature for feature, _ in client.calls] == ["router", "parse_items"]
+    assert [feature for feature, _ in client.calls] == ["parse_items"]
 
 
 def test_a_second_failure_is_not_retried_forever():
@@ -139,7 +131,6 @@ def test_a_second_failure_is_not_retried_forever():
     that is wrong beats a capture that never arrives."""
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
             "parse_items_repair_numbers": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
         }
@@ -148,7 +139,6 @@ def test_a_second_failure_is_not_retried_forever():
     Pipeline(client).process("Rechnung 4488 prüfen")
 
     assert [feature for feature, _ in client.calls] == [
-        "router",
         "parse_items",
         "parse_items_repair_numbers",
     ]
@@ -165,7 +155,7 @@ def test_a_second_failure_is_not_retried_forever():
 
 def _twice_dropped(*items: ParsedItem) -> FakeLlmClient:
     return FakeLlmClient(
-        {"router": [_route()], "parse_items": [_items(*items)], "parse_items_repair_numbers": [_items(*items)]}
+        {"parse_items": [_items(*items)], "parse_items_repair_numbers": [_items(*items)]}
     )
 
 
@@ -214,7 +204,6 @@ def test_a_decimal_point_does_not_cut_the_sentence():
 def test_a_repaired_figure_needs_nothing_put_back():
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
             "parse_items_repair_numbers": [_items(ParsedItem(type="TASK", title="Rechnung prüfen", notes="Betrag 4488 €"))],
         }
@@ -250,7 +239,6 @@ def test_the_log_says_per_model_whether_the_number_repair_worked(caplog):
     caplog.clear()
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Angebot"))],
             "parse_items_repair_numbers": [_items(ParsedItem(type="TASK", title="Angebot", notes="Rabatt 8 %"))],
         }
@@ -260,15 +248,17 @@ def test_the_log_says_per_model_whether_the_number_repair_worked(caplog):
     assert "number repair succeeded (model " in caplog.text
 
 
-def test_the_router_decision_is_logged(caplog):
+def test_the_decision_is_logged(caplog):
+    """One line per capture says what was decided and by which call — the
+    ground truth for checking the decision later (journals E9, E55)."""
     import logging
 
     caplog.set_level(logging.INFO, logger="guppi.pipeline")
-    client = FakeLlmClient({"router": [_route()], "parse_items": [_items(ParsedItem(type="TASK", title="X"))]})
+    client = FakeLlmClient({"parse_items": [_items(ParsedItem(type="TASK", title="X"))]})
 
     Pipeline(client).process("X erledigen")
 
-    assert "router decided new_items=True commands=False question=False (model " in caplog.text
+    assert "parse decided items=1 changes_existing=False asks_question=False (model " in caplog.text
 
 
 def test_the_log_admits_figures_it_could_not_put_back(caplog):
@@ -279,7 +269,6 @@ def test_the_log_admits_figures_it_could_not_put_back(caplog):
     caplog.set_level(logging.INFO, logger="guppi.pipeline")
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="TASK", title="Rechnung prüfen"))],
             "parse_items_repair_numbers": [_items()],
         }
@@ -298,7 +287,6 @@ def test_the_log_admits_figures_it_could_not_put_back(caplog):
 def test_the_summary_records_when_an_entry_is_due():
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(
                 ParsedItem(type="APPOINTMENT", title="Kickoff", due_date="2026-11-26", due_time="15:00"),
                 ParsedItem(type="TASK", title="Angebot kalkulieren"),
@@ -334,7 +322,7 @@ def test_the_when_stays_on_the_desktop():
 
 
 def _before_client(*items: ParsedItem) -> FakeLlmClient:
-    return FakeLlmClient({"router": [_route()], "parse_items": [_items(*items)]})
+    return FakeLlmClient({"parse_items": [_items(*items)]})
 
 
 NOW = datetime(2026, 11, 23, 15, 54)
@@ -404,7 +392,7 @@ def test_a_task_with_its_own_date_keeps_it():
 
 def _shop(title: str, **fields) -> list[str]:
     client = FakeLlmClient(
-        {"router": [_route()], "parse_items": [_items(ParsedItem(type="SHOPPING_ITEM", title=title, **fields))]}
+        {"parse_items": [_items(ParsedItem(type="SHOPPING_ITEM", title=title, **fields))]}
     )
     Pipeline(client).process(title, now=NOW)
     return sorted(item.title for item in items_service.list_active(ItemType.SHOPPING_ITEM))
@@ -438,7 +426,7 @@ def test_split_items_keep_the_list_but_not_the_whole_lists_tags():
     coffee tagged as fruit. Which tag belongs to which part is unknown, so the
     parts get their tags from their own title, like any entry without tags."""
     client = FakeLlmClient(
-        {"router": [_route()], "parse_items": [_items(
+        {"parse_items": [_items(
             ParsedItem(type="SHOPPING_ITEM", title="Kaffee und Äpfel kaufen", tags=["getränke", "obst"])
         )]}
     )
@@ -481,7 +469,7 @@ def test_a_decimal_comma_or_a_brand_is_no_list(title):
 
 
 def test_only_the_first_part_keeps_the_notes():
-    client = FakeLlmClient({"router": [_route()], "parse_items": [_items(
+    client = FakeLlmClient({"parse_items": [_items(
         ParsedItem(type="SHOPPING_ITEM", title="Milch und Eier kaufen", notes="beim Bio-Laden")
     )]})
 
@@ -489,3 +477,14 @@ def test_only_the_first_part_keeps_the_notes():
 
     notes = {item.title: item.notes for item in items_service.list_active(ItemType.SHOPPING_ITEM)}
     assert notes == {"Milch": "beim Bio-Laden", "Eier": None}
+
+
+def test_the_figures_of_a_command_are_no_lost_figures():
+    """Without a router the parse call sees commands too: "auf 10 Uhr" creates no
+    entry, and its 10 belongs to the command — no repair round (journal E55)."""
+    client = FakeLlmClient({"parse_items": [ParsedItems(items=[], changes_existing=True)], "parse_commands": [
+        ParsedCommands(commands=[])]})
+
+    Pipeline(client).process("Verschieb den Zahnarzt auf 10 Uhr")
+
+    assert [feature for feature, _ in client.calls] == ["parse_items", "parse_commands"]

@@ -11,13 +11,9 @@ from __future__ import annotations
 from conftest import FakeLlmClient
 
 from guppi.db.models import ItemType
-from guppi.llm.schemas import ParsedItem, ParsedItems, RouterResult
+from guppi.llm.schemas import ParsedItem, ParsedItems
 from guppi.pipeline import Pipeline, lost_urls
 from guppi.services import items as items_service
-
-
-def _route():
-    return RouterResult(new_items=True, commands=False, question=False)
 
 
 def _items(*items: ParsedItem) -> ParsedItems:
@@ -57,14 +53,13 @@ def test_the_same_url_twice_is_reported_once():
 def test_a_lost_url_is_appended_to_the_notes_without_another_model_call():
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="NOTE", title="Neues Logo", notes="Entwurf vom Kunden"))],
         }
     )
 
     Pipeline(client).process("Neues Logo vom Kunden: https://example.com/logo.png")
 
-    assert [feature for feature, _ in client.calls] == ["router", "parse_items"]
+    assert [feature for feature, _ in client.calls] == ["parse_items"]
     [note] = items_service.list_active(ItemType.NOTE)
     assert note.notes == "Entwurf vom Kunden\n\nhttps://example.com/logo.png"
 
@@ -74,14 +69,13 @@ def test_digits_inside_a_url_do_not_trigger_the_number_repair():
     address is present and no repair round is spent on it."""
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [_items(ParsedItem(type="NOTE", title="Foto"))],
         }
     )
 
     Pipeline(client).process("Foto https://example.com/2048/foto.jpg")
 
-    assert [feature for feature, _ in client.calls] == ["router", "parse_items"]
+    assert [feature for feature, _ in client.calls] == ["parse_items"]
     [note] = items_service.list_active(ItemType.NOTE)
     assert note.notes == "https://example.com/2048/foto.jpg"
 
@@ -89,7 +83,6 @@ def test_digits_inside_a_url_do_not_trigger_the_number_repair():
 def test_with_several_entries_the_url_goes_to_the_first():
     client = FakeLlmClient(
         {
-            "router": [_route()],
             "parse_items": [
                 _items(
                     ParsedItem(type="TASK", title="Logo prüfen"),

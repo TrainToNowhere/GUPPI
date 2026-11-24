@@ -40,7 +40,6 @@ from guppi.services import items as items_service
 from guppi.services import planner
 from guppi.services import query as entry_query
 from guppi.services import research
-from guppi.services import route_rule
 from guppi.services import taxonomy
 from guppi.services import settings
 
@@ -840,35 +839,44 @@ class Pipeline:
         """
         now = now or datetime.now()
         context = context or []
-        if not context and route_rule.plainly_new(raw_text):
-            # A long dictation that is plainly new needs no model to say so:
-            # the router was 30 % of the wait and said "new" every time on
-            # real data (journal E53). Attached entries always go to the
-            # router — an instruction about them is a command.
-            route = RouterResult(new_items=True, commands=False, question=False)
-            logging.getLogger(__name__).info(
-                "router skipped by rule: plainly new (%d words)", len(raw_text.split())
-            )
-        else:
+        summary: dict = {
+            "created": [], "links_created": 0, "applied": [], "unresolved": [], "uncategorised": [],
+        }
+        log = logging.getLogger(__name__)
+        parsed: ParsedItems | None = None
+        if context:
+            # Attached entries: "auf Freitag verschieben" is about them, and
+            # only the router's prompt is shown them.
             route = self.client.structured(
                 "router", prompts.load("router", with_language_rule=False),
                 _user_message(raw_text, now) + _context_block(context), RouterResult, _router_model(),
             )
-            # The decision, one line per capture: the ground truth for whether a
-            # rule could ever take the router's place (journal E9).
-            logging.getLogger(__name__).info(
+            log.info(
                 "router decided new_items=%s commands=%s question=%s (model %s)",
                 route.new_items, route.commands, route.question, _router_model(),
             )
-        summary: dict = {
-            "created": [], "links_created": 0, "applied": [], "unresolved": [], "uncategorised": [],
-        }
+        else:
+            # No router: the parse call that every new entry needs anyway also
+            # says whether the input changes existing entries or asks a
+            # question (journal E55 — as accurate as the router on 78 labelled
+            # sentences, and one model call fewer for every new entry).
+            parsed = self._parse_items(raw_text, now)
+            route = RouterResult(
+                new_items=bool(parsed.items),
+                commands=parsed.changes_existing,
+                question=parsed.asks_question,
+            )
+            log.info(
+                "parse decided items=%d changes_existing=%s asks_question=%s (model %s)",
+                len(parsed.items), parsed.changes_existing, parsed.asks_question, _model(),
+            )
 
         extracted = route.new_items or not (route.commands or route.question)
         if extracted:
-            # Default to item extraction when the router matched nothing —
-            # capturing too much beats silently dropping input.
-            parsed = self._parse_items(raw_text, now)
+            # Default to item extraction when nothing else matched — capturing
+            # too much beats silently dropping input.
+            if parsed is None:
+                parsed = self._parse_items(raw_text, now)
             self._apply_items(parsed, capture_id, summary)
             _tick_off_twins(raw_text, summary)
             _move_twins(raw_text, summary)
@@ -890,7 +898,7 @@ class Pipeline:
                 missing_target = missing_target or (
                     outcome == NO_TARGET and command.action not in RESCUE_EXEMPT_ACTIONS
                 )
-            if not extracted and not summary["applied"] and missing_target:
+            if not extracted and not summary["applied"] and missing_target and context:
                 # A command that schedules or renames something which does not
                 # exist is usually a new entry the router misread: "termin:
                 # heute 14:35, GUPPI testen" comes back as SET_DUE
@@ -899,6 +907,8 @@ class Pipeline:
                 # Recording it beats losing it — undo is one click away.
                 # DELETE and COMPLETE are exempt: turning "weg damit" into a
                 # brand-new entry is the one guess that is never right.
+                # Only after the router: without it the parse call itself
+                # already looked for new entries and found none.
                 self._apply_items(self._parse_items(raw_text, now), capture_id, summary)
                 if summary["created"]:
                     # It was a new entry after all; the failed command was the
@@ -1450,7 +1460,12 @@ class Pipeline:
         # Before the numbers are counted: the digits of a restored URL are then
         # present and do not cost a repair round.
         _keep_urls(raw_text, parsed)
-        missing = lost_numbers(raw_text, _fields_of(parsed))
+        # Only a purely new input can lose a figure: without a router the parse
+        # call also sees commands and questions, and the 10 of "Zahnarzt auf
+        # 10 Uhr" belongs to the command, not to an entry (journal E55). The
+        # price, named: a mixed input gets no number repair.
+        purely_new = parsed.items and not (parsed.changes_existing or parsed.asks_question)
+        missing = lost_numbers(raw_text, _fields_of(parsed)) if purely_new else []
         if missing:
             # The other repair retry, for the other thing smoothing eats: the
             # numbers. One round only — a model that drops them twice will drop

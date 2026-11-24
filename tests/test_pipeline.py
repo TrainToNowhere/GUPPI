@@ -29,12 +29,16 @@ def route(new_items=False, commands=False, question=False):
     return RouterResult(new_items=new_items, commands=commands, question=question)
 
 
+def decided(commands=False, question=False, items=()):
+    """What the parse call says when there is no router (journal E55)."""
+    return ParsedItems(items=list(items), changes_existing=commands, asks_question=question)
+
+
 def test_capture_creates_items_with_category_and_tags():
     # Must stay in the future: list_active hides appointments 24 h after due_at.
     meeting_at = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -66,7 +70,7 @@ def test_implausible_date_triggers_repair_retry():
     good = ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="X",
                                          due_date=repaired_at.strftime("%Y-%m-%d"))])
     client = FakeLlmClient(
-        {"router": [route(new_items=True)], "parse_items": [bad], "parse_items_repair_dates": [good]}
+        {"parse_items": [bad], "parse_items_repair_dates": [good]}
     )
     summary = Pipeline(client).process("Morgen X")
     assert any(feature == "parse_items_repair_dates" for feature, _ in client.calls)
@@ -86,7 +90,6 @@ def test_a_date_the_input_never_mentioned_is_not_stored():
     )
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -118,7 +121,6 @@ def test_an_explicit_date_is_still_applied():
     )
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -143,7 +145,7 @@ def test_command_unique_hit_applies_without_selection_call():
     items_service.create(ItemType.TASK, "Deployment-Doku lesen")
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -164,7 +166,7 @@ def test_ambiguous_command_uses_selection_call():
     second = items_service.create(ItemType.APPOINTMENT, "Meeting mit Weber")
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -194,7 +196,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
     due = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=35, second=0, microsecond=0)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -233,7 +235,7 @@ def test_a_delete_that_matches_nothing_never_becomes_a_new_entry():
     """The one guess that is never right: "weg damit" must not create an entry."""
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[ParsedCommand(action="DELETE", search_terms=["Backup"], reason="Weg damit.")]
@@ -254,7 +256,7 @@ def test_unmatched_command_reported_not_guessed():
     items_service.create(ItemType.TASK, "A B")
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[ParsedCommand(action="DELETE", search_terms=["A"], reason="Weg damit.")]
@@ -272,7 +274,7 @@ def test_unmatched_command_reported_not_guessed():
 def test_router_nothing_matched_defaults_to_items():
     client = FakeLlmClient(
         {
-            "router": [route()],
+            "parse_items": [decided()],
             "parse_items": [ParsedItems(items=[ParsedItem(type="NOTE", title="N")])],
         }
     )
@@ -284,7 +286,7 @@ def test_delete_archives_and_priority_change_keeps_before_value():
     target = items_service.create(ItemType.TASK, "Alte Aufgabe", priority=Priority.LOW)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -308,7 +310,7 @@ def test_question_is_answered_from_fetched_data():
     items_service.create(ItemType.APPOINTMENT, "Review mit Weber", due_at=datetime(2026, 8, 12, 10, 0))
     client = FakeLlmClient(
         {
-            "router": [route(question=True)],
+            "parse_items": [decided(question=True)],
             "ask_query": [AskQuery(period_start="2026-08-01", period_end="2026-08-31")],
             "ask_answer": ["Am 12.08. steht das Review mit Weber an."],
         }
@@ -390,8 +392,7 @@ def test_research_without_results_reports_it_and_skips_the_answer_call(monkeypat
 def test_question_alongside_new_items_does_both():
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True, question=True)],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")])],
+            "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")], asks_question=True)],
             "ask_query": [AskQuery(keywords=["Doku"])],
             "ask_answer": ["Sonst nichts zur Doku."],
         }
@@ -427,7 +428,7 @@ def test_interactive_answers_do_not_think_but_reviews_do():
     quality generations may pay it."""
     client = FakeLlmClient(
         {
-            "router": [route(question=True)],
+            "parse_items": [decided(question=True)],
             "ask_query": [AskQuery(keywords=["x"])],
             "ask_answer": ["Antwort."],
         }
@@ -448,7 +449,6 @@ def test_series_split_into_occurrences_is_collapsed_to_one_entry():
     second = first + timedelta(days=14)  # the next occurrence of weekly:2
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -473,7 +473,6 @@ def test_series_split_into_occurrences_is_collapsed_to_one_entry():
 def test_same_title_without_recurrence_is_not_deduped():
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen"),
                                    ParsedItem(type="TASK", title="Doku lesen")])
@@ -490,8 +489,9 @@ def test_command_cannot_target_an_entry_created_by_the_same_capture():
     existing = items_service.create(ItemType.TASK, "Standup-Notizen vom Montag")
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True, commands=True)],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="NOTE", title="Standup-Notizen")])],
+            "parse_items": [
+                ParsedItems(items=[ParsedItem(type="NOTE", title="Standup-Notizen")], changes_existing=True)
+            ],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -510,9 +510,21 @@ def test_command_cannot_target_an_entry_created_by_the_same_capture():
     assert summary["applied"][0]["item_id"] == existing.id
 
 
+def test_without_attached_entries_no_router_is_asked():
+    """The parse call decides (journal E55): one call for a new entry, not two."""
+    client = FakeLlmClient({"parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Paket abholen")])]})
+
+    Pipeline(client).process("Paket bei der Post abholen")
+
+    assert [feature for feature, _ in client.calls] == ["parse_items"]
+
+
 def test_router_uses_its_own_model_only_when_configured():
-    """Stage 1 may run on a small model; empty setting must not change behaviour."""
+    """The router runs only with attached entries now (journal E55), and may run
+    on a small model there; an empty setting must not change behaviour."""
     from guppi.services import settings
+
+    attached = items_service.create(ItemType.TASK, "Angehängt")
 
     class ModelRecordingClient(FakeLlmClient):
         def __init__(self, responses):
@@ -530,7 +542,7 @@ def test_router_uses_its_own_model_only_when_configured():
                 "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="T")])],
             }
         )
-        Pipeline(client).process("...")
+        Pipeline(client).process("...", context=[attached])
         return client.models
 
     settings.set("model_standard", "qwen3:8b")
@@ -548,7 +560,7 @@ def test_set_due_without_a_date_is_reported_not_a_silent_clear():
     target = items_service.create(ItemType.TASK, "Quartalsbericht", due_at=datetime(2026, 8, 1, 9, 0))
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -626,7 +638,6 @@ def test_an_every_second_weekday_keeps_its_step():
 def _capture(parsed_item):
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [ParsedItems(items=[parsed_item])],
         }
     )
@@ -671,7 +682,7 @@ def test_the_schema_restricts_the_category_to_the_list():
 def _capture_through_schema(item: dict):
     """The parsed result as the real, restricted schema validates it."""
     parsed = schemas.parsed_items_schema(taxonomy.categories()).model_validate({"items": [item]})
-    client = FakeLlmClient({"router": [route(new_items=True)], "parse_items": [parsed]})
+    client = FakeLlmClient({"parse_items": [parsed]})
     return Pipeline(client).process("x", now=datetime(2026, 11, 10, 9, 0))
 
 
@@ -699,7 +710,7 @@ def test_an_appointment_does_not_take_a_general_category():
 def _set_due_summary(term: str, due: str):
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -751,7 +762,7 @@ def test_deleting_the_last_open_step_completes_the_plan():
     items_service.set_done(first.id, True)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[ParsedCommand(action="DELETE", search_terms=["Zweiter Schritt"], reason="Weg.")]
@@ -775,7 +786,7 @@ def test_a_time_alone_moves_the_entry_on_its_own_day():
     target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -797,7 +808,7 @@ def test_a_time_alone_on_an_undated_entry_stays_unresolved():
     items_service.create(ItemType.TASK, "Zahnarzt anrufen")
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -820,7 +831,7 @@ def test_a_time_the_model_dropped_is_read_from_the_sentence():
     target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -842,7 +853,7 @@ def test_a_time_the_model_dropped_is_read_from_the_sentence():
 
 
 def _move(sentence: str, *commands: ParsedCommand) -> dict:
-    client = FakeLlmClient({"router": [route(commands=True)], "parse_commands": [ParsedCommands(commands=list(commands))]})
+    client = FakeLlmClient({"parse_items": [decided(commands=True)], "parse_commands": [ParsedCommands(commands=list(commands))]})
     return Pipeline(client).process(sentence)
 
 
@@ -938,7 +949,7 @@ def test_a_compound_with_two_real_parts_matching_different_entries_stays_open():
 
 
 def _route_new(sentence: str, *items: ParsedItem) -> dict:
-    client = FakeLlmClient({"router": [route(new_items=True)], "parse_items": [ParsedItems(items=list(items))]})
+    client = FakeLlmClient({"parse_items": [ParsedItems(items=list(items))]})
     return Pipeline(client).process(sentence)
 
 
