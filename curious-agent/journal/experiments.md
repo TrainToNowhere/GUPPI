@@ -33,6 +33,11 @@ paragraphs, headings) with the yardsticks of the whole page. Plus three rules fo
   layout rule can split one box. And I could not test on the user's real screens; the corpus is invented, the
   user's pictures are not stored (rightly).
 - Gate: `make test` 1236 passed / 1 skipped, node 130 pass. 6 new tests in `test_ocr_layout.py`.
+- Outside review (Sonnet, 3000 fuzzed layouts): no line lost or duplicated, no crash; `use_angle_cls=False` is
+  honoured by rapidocr 1.2.3. Two hints: (1) a sparse upright screen re-read turned could win with garbage —
+  measured on 1- and 2-line screens at 14/28 px: the turned pass gives 0 lines, never wins; (2) a recognised line
+  starting with "#" blocked joining like a heading — fixed with a flag for headings this module made (test added).
+  Gate after the fix: 1237 passed / 1 skipped.
 
 *Lesson: "reads only partly" had two halves that look the same to a user — a word lost and a structure lost — and
 only counting them apart showed there were two. And a measurement page that is too regular (windows in step) can

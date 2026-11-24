@@ -272,3 +272,15 @@ def test_a_wide_table_stays_a_table():
     text = ocr_layout.from_result(page)
 
     assert "| WEB-101 | Checkout prüfen | Jonas |" in text
+
+
+def test_a_recognised_line_starting_with_a_hash_is_no_heading():
+    """"# TODO" read off a screen is text: the next line still joins its block."""
+    page = [
+        _line("# TODO: Rabatt ab 10 Stück", 40, 100, 227, 120),
+        _line("return total", 40, 122, 130, 142),
+    ]
+
+    text = ocr_layout.from_result(page)
+
+    assert text == "# TODO: Rabatt ab 10 Stück\nreturn total"

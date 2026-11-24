@@ -400,6 +400,9 @@ def _render(blocks, levels: list[int], unit: float, size_unit: float) -> list[st
     previous_bottom: float | None = None
     previous_kind = ""
     previous_line: Line | None = None
+    # Whether the last part is a heading this module made — not whether its
+    # text starts with "#": a recognised "# TODO" is text.
+    previous_heading = False
     for (kind, payload, _top, bottom), heading in zip(blocks, levels):
         if kind == "table":
             # A table often has whitespace above it — that is not a picture.
@@ -407,6 +410,7 @@ def _render(blocks, levels: list[int], unit: float, size_unit: float) -> list[st
             previous_bottom = bottom
             previous_kind = kind
             previous_line = None
+            previous_heading = False
             continue
         line: Line = payload
         if previous_bottom is not None:
@@ -417,11 +421,12 @@ def _render(blocks, levels: list[int], unit: float, size_unit: float) -> list[st
                 # picture, so the marker is only set when the block after the
                 # gap is text.
                 out.append(FIGURE_MARK)
+                previous_heading = False
             elif (
                 gap <= PARAGRAPH_GAP * unit
                 and out
                 and out[-1]
-                and not out[-1].startswith("#")
+                and not previous_heading
                 and heading == 0
                 and previous_kind == "text"
                 and previous_line is not None
@@ -440,6 +445,7 @@ def _render(blocks, levels: list[int], unit: float, size_unit: float) -> list[st
             out.append(f"## {line.text}")
         else:
             out.append(line.text)
+        previous_heading = heading > 0
         previous_bottom = line.box.bottom
         previous_kind = kind
         previous_line = line
