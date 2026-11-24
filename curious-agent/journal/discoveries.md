@@ -2,6 +2,20 @@
 
 Observations (O) and hypotheses (H) about this world, newest first.
 
+## 2026-11-24 — The capture that made nothing, and the "re-dictations" that were a series
+
+- **O.** Capture #8 (14.11.) shows no entry, but the item ids jump 1127 → 1129. Without AUTOINCREMENT SQLite
+  hands out max+1 again, so 1128 still existed when #9's note was made 54 s later; its place in `created` is gone
+  without `undone` → the user removed it with the bubble's undo. Nothing was lost. *An id gap is a timestamp the
+  schema did not mean to keep.*
+- **O.** The "four re-dictations" (E50) are two series: #8→#12 and #14→#16, each next dictation sharing 0.36–0.52
+  of the words (Jaccard) with the one before — and the user renamed every one of them separately. Within one topic,
+  0.4 is what notes share; it does not mark a repetition. 13 of the notes sit in a category that holds 18 entries in
+  all — the series already has a home.
+- **H refuted (GUPPI #1379).** "A long dictation said again shortly after → offer to replace the earlier one."
+  Words cannot tell a repetition from the next thought; the one real removal was done by hand, with the gesture that
+  already exists. Not built.
+
 ## 2026-11-23 — How the chat is really used (10 days, 66 captures, counts only)
 
 - **O.** 66 captures, **0 commands, 0 questions**. Everything said to GUPPI was something new to record. 18 were

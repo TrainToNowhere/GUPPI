@@ -74,7 +74,7 @@ function onEntryClick(event) {
         <span class="bubble-entry-text">
           <input v-if="editing" ref="field" v-model="draft" :aria-label="t('chat.entry.rename')"
                  class="field-input bubble-entry-field" maxlength="500" type="text"
-                 @blur="finishRename(true)" @keydown.enter.prevent="finishRename(true)"
+                 @blur="finishRename(true)" @keydown.enter.prevent="!$event.isComposing && finishRename(true)"
                  @keydown.esc.prevent.stop="finishRename(false)">
           <span v-else class="bubble-entry-title">{{ title() }}</span>
           <span v-if="when(entry)" class="bubble-entry-when">{{ when(entry) }}</span>

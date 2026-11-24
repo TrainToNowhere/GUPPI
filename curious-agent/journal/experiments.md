@@ -34,6 +34,9 @@ the entry has now (word F1 on 5-letter prefixes). Prints scores only, never text
 - Browser, fresh instance (8799): rename → bubble and "Neu heute" follow, toast, no jump; Escape keeps the name; a
   PATCH from outside arrives with the next poll; scroll stayed at 70 of 380.
 - Gate: `make test` 1226 passed / 1 skipped, node 130 pass, `make build-webui` OK. 1 new test in `test_web_api.py`.
+- Outside review (Sonnet): no bug; the stored summary and the mail-sync wire stay clean. Fixed: Enter during IME
+  composition no longer saves. Left as known: a failed PATCH closes the field (toast only); a poll fetched before the
+  PATCH can show the old name for one poll.
 
 *Lesson: when the data says a choice is personal, the job is not to predict it but to make it cost one gesture — and
 to look at* how *the person makes it (upwards, in one pass) before choosing where the gesture sits.*
