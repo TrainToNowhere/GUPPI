@@ -272,9 +272,11 @@ async function convert() {
       </div>
       <CategoryField v-model="form.category" v-model:new-name="newCategory" :categorized="formIsCategorised"
                      :current="item?.category || ''"/>
+      <!-- An appointment begins and ends; a task is due (lived in, E64: "Fällig" next to "Ende"). -->
       <div class="field">
-        <span class="field-label">{{ t('item.due') }}</span>
-        <DateSelect v-model="form.due_date" :aria-label="t('item.due')" placeholder="—"/>
+        <span class="field-label">{{ t(formIsAppointment ? 'item.start' : 'item.due') }}</span>
+        <DateSelect v-model="form.due_date" :aria-label="t(formIsAppointment ? 'item.start' : 'item.due')"
+                    placeholder="—"/>
       </div>
       <div class="field">
         <span class="field-label">{{ t('item.time') }}</span>

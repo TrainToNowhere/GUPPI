@@ -56,6 +56,8 @@ sentence's words (and not when two entries match), dated NOTE as a move, the por
   miss); the app's own notice only counted. Now it names it: "Erinnerung: Mittagessen mit Lisa", "4 Erinnerungen:
   A, B, C …" (`fire_due` returns the titles). Not tried live on purpose: a real reminder would show a desktop banner
   and speak aloud in the user's room. Gate 1295 passed / 1 skipped.
+- Opened an appointment in the editor: its start was labelled **"Fällig"** next to "Ende". An appointment begins;
+  a task is due. "Beginn" for appointments, "Fällig" stays for everything else. Checked in the browser.
 - E48 corpus after both: **14/16** (7/8, 7/8) — E48's own level; both misses dateless; no look-alike moved.
   Gate 1291 passed / 1 skipped.
 
