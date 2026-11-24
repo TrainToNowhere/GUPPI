@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E61: "Es ist deine Welt, entscheide selbst"
+
+Four open questions, handed back to me. Decided, each by measuring first:
+- **The cue hook sees Bash too** (`Edit|Write|Bash`): the script reads the file-like words of a command (≤ 8).
+  Proof: `wc -l guppi/prompts/parse_items.txt` brought #1373 and #1390 into my context, the command ran untouched.
+- **Jira log lines stay as they are.** Measured before building: the query is a constant (`assignee =
+  currentUser() …`), the credentials travel in the Basic-auth header, not the URL. The calendar address was a key;
+  this is a company host and a fixed query. Nothing to hide, nothing to fix.
+- **The user's meeting page stays untouched.** It is theirs, the editor had opened it, they may have changed it.
+  Regenerating it would overwrite their work to fix mine.
+- **Meeting audio is already handled:** `housekeeping.sweep` deletes every capture's media after 24 hours, hourly,
+  `.webm` included (only its docstring still says `.wav`). The user's "nach der Verarbeitung löschen" plus one day
+  to listen back — a decision that already exists. Not reopened.
+
+*Lesson: three of four "open questions" were answered by reading what exists. Freedom to decide is mostly freedom
+to look first.*
+
 ## 2026-11-24 — E60: A meeting page that said more than the meeting
 
 **Why.** The user's first real meeting recording (they asked me to check it). The transcript was mostly right; the
