@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -1107,9 +1108,13 @@ def create_app(
         try:
             text, seconds = await asyncio.to_thread(voice.transcribe_file, str(target))
         except Exception as error:  # noqa: BLE001 — the UI gets the reason
+            # And the log keeps it: the UI's message vanishes, and "teilweise
+            # Fehlermeldungen" left nothing to follow (E58).
+            logging.getLogger(__name__).warning("browser recording failed (%s)", type(error).__name__, exc_info=True)
             capture_service.fail_recording(capture.id, f"{type(error).__name__}: {error}")
             raise HTTPException(503, f"{type(error).__name__}: {error}") from error
         if not text.strip():
+            logging.getLogger(__name__).info("browser recording had no speech (%d bytes %s)", len(body), suffix)
             capture_service.discard_recording(capture.id)
             raise HTTPException(422, t("voice.no_speech"))
         if screen_text:

@@ -332,8 +332,15 @@ notifications stay off.
 Voice input and meeting transcripts use a [faster-whisper](https://github.com/SYSTRAN/faster-whisper) model, downloaded
 once into the Hugging Face cache and then used offline. `make setup` fetches the default one;
 `make whisper WHISPER_MODEL=medium` fetches another, and `make doctor` says which is on disk. Which one the app uses is
-picked under Settings → AI models — `large-v3-turbo` is the default because it is a distilled `large-v3` and still fits
-4 GB of VRAM, with `small` and `medium` as the cheaper options and `large-v3` as the most accurate one.
+picked under Settings → AI models — `large-v3-turbo` is the default because it is a distilled `large-v3`, with
+`small` and `medium` as the cheaper options and `large-v3` as the most accurate one. It runs on the CPU (int8), so it
+never competes with the language model for the graphics card. Measured (journal E58, `curious-agent/tools/voice_probe.py`:
+the app's own German voice speaks known sentences, encoded as the browser sends them): about **6 s per dictation
+whatever its length** — whisper's encoder always works on a 30-second window —, and 279 s for the very first one if
+the model still has to be downloaded. **The user's own words help:** the words of open entries and their tags go to
+whisper as hotwords, which took names and loanwords ("Flyer", "Müller", "Teammeeting", "Roll-up") from 33 % to 8 %
+word errors without harming other sentences (`curious-agent/tools/voice_vocabulary.py`). Every transcription leaves
+one log line (seconds, words — never the text), and a failed browser recording is logged with its error.
 
 ### A voice that does not sound like a machine
 

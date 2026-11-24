@@ -2,6 +2,40 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E58: The microphone nobody could use
+
+**Why.** The star map found the desktop microphone never used; the user: "die Transkription hat bisher nicht korrekt
+funktioniert" — "Mikrofon im Chat, teilweise Fehlermeldungen, teilweise falscher Text"; recordings are deleted after
+processing on purpose.
+
+**O.** No Whisper weights anywhere on the disk, no Hugging Face cache at all; `make setup` should have fetched one.
+The log said nothing about dictation — not a duration, not a failure (a browser error went to the UI as a 503 and
+vanished). Downloaded with the user's permission through the app's own loader: **279 s** for the first load —
+which the very first dictation pays inside its request.
+
+**E.** `curious-agent/tools/voice_probe.py`: the app's Piper voice speaks 8 known sentences, ffmpeg encodes them as
+the browser does (WebM/Opus), `voice.transcribe_file` writes them down.
+- Mistakes were names and loanwords: "Flyer" → "Flühe", "Müller" → "Miller"/"will er", "Teammeeting" →
+  "Tiermetting". Figures came as digits (fine).
+- **Speed, and a probe that measured itself:** first RTF 2.1 — then I saw the times alternate 14 s / 6 s. Piper,
+  loaded before every sentence, left its ONNX threads competing with whisper. Two phases (speak all, then
+  transcribe all): **~6 s per dictation whatever its length**, because whisper's encoder always takes a 30 s
+  window. Threads (4…16) are no lever once the model is warm; word times cost ~13 %.
+- `voice_vocabulary.py`, fair by construction — the vocabulary from invented *existing entries*, never from the
+  test sentences, half of which are about other things: WER **33 % → 8 %** on known things, 17 % → 17 % on others.
+
+**Built.** `voice.vocabulary()`: words (≥ 4 letters, each once) of open entries, newest first, then their tags,
+capped at 400 chars, as `hotwords` for every transcription; `transcribe_file` drops word times (it joins the text
+anyway); one log line per dictation (counts only) and a warning with the error when a browser recording fails.
+Through the app's path with a seeded vocabulary: WER 16 % → 10–13 % (runs vary; "Flyer" is in the hint and still
+not always heard — a hint, not a guarantee).
+
+**Not reproduced:** the user's error messages. The first-download wait is one candidate; the new log lines make the
+next one traceable. Gate: `make test` 1275 passed / 1 skipped, node 130 pass. 6 tests in `test_voice_vocabulary.py`.
+
+*Lesson: a probe that runs next to the thing it measures can become what it measures. The pattern (every other run
+slow) gave it away, not the numbers.*
+
 ## 2026-11-24 — E57: I am Bob, and this is my GUPPI
 
 **The nudge.** "Denkanstoß bzw. Perspektivwechsel: du bist Bob aus dem Bobiverse und du hast dein GUPPI." Bob does

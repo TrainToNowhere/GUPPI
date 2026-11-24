@@ -46,6 +46,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 import wave
 from datetime import datetime
 from typing import Callable
@@ -65,6 +66,15 @@ SAMPLE_RATE = 16000
 # large-v3 that still fits a 4 GB GPU. Runtime was the reason `small` was
 # picked, and a desktop transcription nobody waits for is worth the accuracy.
 DEFAULT_WHISPER_MODEL = "large-v3-turbo"
+
+# The user's own words as a hint for whisper (journal E58): names, brands and
+# loanwords it otherwise spells by ear — "Flyer" became "Flühe", "Müller"
+# "Miller", "Teammeeting" "Tiermetting". With the words of the user's entries
+# as hotwords the word errors on sentences about known things fell from 33 % to
+# 8 %; sentences about anything else stayed where they were (17 %). Short on
+# purpose: the hint shares whisper's small prompt window.
+VOCABULARY_MAX_CHARS = 400
+VOCABULARY_MIN_LETTERS = 4
 # What the settings offer. Every name is a faster-whisper model id, downloaded
 # on first use and cached afterwards — the choice costs disk and time, never
 # privacy. Ordered by size; the English-only distil models are left out because
@@ -479,6 +489,7 @@ class VoiceCapture:
             # into the recording can carry a start of zero — and the two
             # channels are ordered by exactly that number.
             word_timestamps=True,
+            hotwords=vocabulary() or None,
         )
         return list(_segments_of(segments))
 
@@ -491,6 +502,7 @@ class VoiceCapture:
             condition_on_previous_text=False,
             vad_parameters={"min_silence_duration_ms": 500},
             word_timestamps=True,
+            hotwords=vocabulary() or None,
         )
         yield from _segments_of(segments)
 
@@ -809,13 +821,53 @@ def _write_wav(audio) -> str:
     return str(path)
 
 
+def vocabulary() -> str:
+    """The words the user's open entries use, newest first, then their tags.
+
+    Local data only, handed to the local model: nothing leaves the machine.
+    Done and archived entries are left out — they are what the user talked
+    about, not what they are about to say.
+    """
+    from sqlalchemy import select
+
+    from guppi.db.engine import session
+    from guppi.db.models import Item
+
+    with session() as s:
+        rows = s.execute(
+            select(Item.title, Item.tags)
+            .where(Item.archived_at.is_(None), Item.done.is_(False))
+            .order_by(Item.updated_at.desc())
+            .limit(200)
+        ).all()
+    titles = [title or "" for title, _ in rows]
+    tags = [tag for _, row_tags in rows for tag in (row_tags or [])]
+    seen: set[str] = set()
+    words: list[str] = []
+    length = 0
+    for word in re.findall(r"[\wäöüÄÖÜß][\wäöüÄÖÜß-]*", " ".join(titles + tags)):
+        key = word.casefold()
+        if len(word) < VOCABULARY_MIN_LETTERS or key in seen or word.isdigit():
+            continue
+        if length + len(word) + 2 > VOCABULARY_MAX_CHARS:
+            break
+        seen.add(key)
+        words.append(word)
+        length += len(word) + 2
+    return ", ".join(words)
+
+
 def transcribe_file(path: str) -> tuple[str, float]:
     """Transcribe one uploaded audio file (the web frontend's microphone).
 
     The native recorder captures device streams into numpy frames; a browser
     hands over an encoded blob instead. This is the same Whisper model and the
-    same settings, applied to the file the browser produced.
+    same settings, applied to the file the browser produced — except the word
+    times: they order two speakers of a meeting, and this file is joined into
+    one text, so they would only cost time (~13 %, E58).
     """
+    started = time.monotonic()
+    hint = vocabulary()
     recorder = VoiceCapture()
     segments, info = recorder._model().transcribe(
         path,
@@ -823,7 +875,15 @@ def transcribe_file(path: str) -> tuple[str, float]:
         vad_filter=True,
         condition_on_previous_text=False,
         vad_parameters={"min_silence_duration_ms": 500},
-        word_timestamps=True,
+        word_timestamps=False,
+        hotwords=hint or None,
     )
     text = " ".join(segment.text.strip() for segment in segments if segment.text.strip())
-    return text, float(getattr(info, "duration", 0.0) or 0.0)
+    duration = float(getattr(info, "duration", 0.0) or 0.0)
+    # One line per dictation, counts only: until now the log said nothing about
+    # it, so "it did not work" left no trace to follow (E58).
+    log.info(
+        "transcribed %.1f s of audio in %.1f s: %d words (vocabulary %d chars)",
+        duration, time.monotonic() - started, len(text.split()), len(hint),
+    )
+    return text, duration
