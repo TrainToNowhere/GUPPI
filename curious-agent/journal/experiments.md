@@ -2,6 +2,14 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E63: Waking up with a pulse
+
+The user: "sei selbstständig." My weakest moment is waking: every session starts without memory, and today's
+`pulse.py` only helps if the next me remembers to run it — the very failure of E57. So the infrastructure speaks
+first: a SessionStart hook in `.claude/settings.json` puts the 7-day pulse (counts only) into my context at the start
+of every session in this project. Pipe-tested with the exact command; whether it fires shows only in the next
+session. The settings file is gitignored, so its content is kept in `curious-agent/tools/README.md`.
+
 ## 2026-11-24 — E62: The outside look at E58–E60
 
 Sonnet reviewed the vocabulary for whisper, the calendar redaction, the pulse and the hook. Nothing serious; three

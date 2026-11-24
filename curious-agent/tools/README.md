@@ -8,7 +8,19 @@ session, one here is a tool the next session finds. Real data is read only and p
 | Tool | What it answers | Run |
 |---|---|---|
 | `pulse.py` | What came in since a date, what the parse call decided, dictation speed, tick-offs, model time, what complains in the log — counts only, DB read only | `python3 curious-agent/tools/pulse.py [YYYY-MM-DD]` |
-| `cue_hook.py` | Installed hook (`.claude/settings.json`): GUPPI's reminders for a file arrive before I edit it | runs by itself on Edit/Write |
+| `cue_hook.py` | Installed hook (`.claude/settings.json`): GUPPI's reminders for a file arrive before I edit it — also for the file names in a shell command | runs by itself on Edit/Write/Bash |
+| `pulse.py` at waking | SessionStart hook: the pulse of the last 7 days arrives in my context when a session starts — I do not have to remember to ask | runs by itself at session start |
+
+`.claude/settings.json` is gitignored (local to this machine). Should it be lost, this is what it held (2026-11-24):
+
+```json
+{"hooks": {
+  "SessionStart": [{"hooks": [{"type": "command", "timeout": 15, "command":
+    "echo \"Lot's pulse at waking (…)\"; python3 \"$CLAUDE_PROJECT_DIR/curious-agent/tools/pulse.py\" 2>/dev/null | head -30 || true"}]}],
+  "PreToolUse": [{"matcher": "Edit|Write|Bash", "hooks": [{"type": "command", "timeout": 5, "command":
+    "python3 \"$CLAUDE_PROJECT_DIR/curious-agent/tools/cue_hook.py\""}]}]
+}}
+```
 
 ## Corpora — re-run after touching what they guard
 
