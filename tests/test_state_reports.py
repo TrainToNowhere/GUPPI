@@ -65,6 +65,7 @@ def test_the_one_named_entry_is_ticked_off_and_no_twin_is_kept():
     assert done == {"Präsentation für den Kunden vorbereiten": True, "Rechnung Müller schreiben": False}
     assert summary["created"] == []
     assert summary["applied"][0]["action"] == "COMPLETE"
+    assert summary["applied"][0]["reason"] == "„Präsentation für den Kunden vorbereiten“ abgehakt."
 
 
 def test_a_report_the_model_dropped_still_ticks_off():

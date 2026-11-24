@@ -2,6 +2,42 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E64: An hour living in it
+
+**Why.** The user: "was muss ich dir sagen, dass du einfach mal eine Stunde in der Software lebst, ohne
+Unterbrechungen? Hat Bob ständig andere um Hilfe gebeten?" — after a day of ending every turn with a question. So:
+a throwaway instance with an invented working day (a print shop: Hofmann, Stadtwerke, Müller, Weber), the user's
+models, and the browser — typing, reading bubbles, renaming, searching. Fix what rubs, check, go on.
+
+**What I lived, and what rubbed.**
+- "Flyer für Hofmann sind freigegeben" ticked off "Druckfreigabe Flyer A5 für Bäckerei Hofmann" (E56 works live,
+  parse 37 s cold, no router). The text said "… abgehakt — **es stand schon auf der Liste**", a sentence written for
+  the twin of a purchase; for a report it reads like a reproach. Own text now: "„…“ abgehakt."
+- A call note became a task (Do.) and an appointment (Fr. 10:00); the title lacked the customer, the notes kept
+  Hofmann, 500, Weihnachten. Renamed in the bubble (E50), then "Angebot Hofmann ist raus" ticked the renamed entry
+  off and left "Angebot Stadtwerke" alone — three features of today working into each other.
+- The appointment was tagged **"frau"**: the title fallback had no salutations among its stopwords. Herr, Herrn,
+  Frau, Dr, Prof, Mr, Mrs, Ms added.
+- **"Rechnung Müller erst nächste Woche Montag" made a second entry**, "Rechnung Müller bezahlen", next to the overdue
+  "… schreiben": the move-twin rule (E48) needed the old title's words inside the new one, and the model changed the
+  verb. E48's corpus had titles without verbs — too clean, again. Now the sentence names the entry, as E56 does:
+  its words without the when-words must stand in exactly one open title. The E48 corpus then showed two *other*
+  misses: after E55 the model writes some postponements as a dated NOTE — allowed now. Corpus 13/16 (set 1 6/8, set 2
+  7/8) vs 14/16 in E48; all three misses are the model giving no date at all, the limit E48 named; which sentence
+  misses varies between runs.
+- **Restarting the app said "Port 8799 is taken by another program" for about a minute** although nothing listened:
+  the probe bound without SO_REUSEADDR, uvicorn binds with it, and the old connections sat in TIME_WAIT. Reproduced
+  in a test (server closes first → TIME_WAIT), fixed; the next restart came up at once.
+- The search for "Hofmann" shows the open appointment and keeps the two done entries behind its "done" filter —
+  as built, and fine to live with.
+
+Gate: `make test` 1287 passed / 1 skipped, node 130 pass. Tests: state-report text, salutation tags, move by the
+sentence's words (and not when two entries match), dated NOTE as a move, the port in TIME_WAIT.
+
+*Lesson: an hour of living found five things a day of measuring had not — and each one sat at a joint between two
+features (a text written for one case shown in another, a rule built on clean titles meeting real ones, a check
+stricter than the thing it guards).*
+
 ## 2026-11-24 — Looking back (after E50–E63)
 
 **The arc of the day.** It began where yesterday ended — measuring commands and titles — and turned three times,

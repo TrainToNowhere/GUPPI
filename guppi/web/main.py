@@ -29,7 +29,15 @@ DEFAULT_PORT = 8765
 
 
 def _port_free(port: int) -> bool:
+    """Whether the server could listen on `port` now.
+
+    With SO_REUSEADDR, as uvicorn binds: a port whose old connections still sit
+    in TIME_WAIT after a restart is free for a new server, a port someone
+    listens on is not. Without it, a restart said "taken by another program"
+    for about a minute (lived in, E64).
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind(("127.0.0.1", port))
         except OSError:

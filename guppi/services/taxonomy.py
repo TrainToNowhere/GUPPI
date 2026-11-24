@@ -57,8 +57,11 @@ STOPWORDS = frozenset(
     the a an and or but not no with without for from to at on in of by about
     is are was were be been has have had can could must should will would
     today tomorrow yesterday note task tasks topic issue
+    herr herrn frau dr prof mr mrs ms
     """.split()
 )
+# The last line: salutations and titles name a person's form of address, never a
+# topic — "Abstimmung mit Frau Hofmann" was tagged "frau" (lived in, E64).
 
 _CLEAN = re.compile(r"[^\w\s+-]")
 

@@ -824,7 +824,9 @@ def _tick_off_reported(raw_text: str, summary: dict) -> None:
             summary["created"].remove(entry)
             summary["uncategorised"] = [e for e in summary.get("uncategorised") or [] if e.get("id") != entry["id"]]
     summary["applied"].append({
-        "item_id": target.id, "action": "COMPLETE", "reason": t("chat.done_twin", title=target.title),
+        # Its own words: "es stand schon auf der Liste" belongs to the twin of a
+        # purchase; a report of a state just ticks off (lived in, E64).
+        "item_id": target.id, "action": "COMPLETE", "reason": t("chat.done_reported", title=target.title),
         "before": {"done": target.done, "done_at": target.done_at.isoformat() if target.done_at else None},
     })
     items_service.set_done(target.id, True)
@@ -837,6 +839,27 @@ def _tick_off_reported(raw_text: str, summary: dict) -> None:
 _POSTPONE_WORDS = re.compile(
     r"\b(?:erst|lieber|später|verschieb\w*|verschoben|postpone\w*|not until|rather)\b", re.IGNORECASE
 )
+
+
+# A postponement is short: "Rechnung Müller erst nächste Woche Montag".
+POSTPONE_MAX_WORDS = 8
+# Words of a postponement that say when, not what.
+_WHEN_WORDS = frozenset({
+    "erst", "lieber", "später", "nächste", "nächsten", "kommende", "kommenden", "diese", "dieser", "diesen",
+    "woche", "wochen", "wochenende", "monat", "monats", "ende", "anfang", "mitte", "morgen", "übermorgen", "heute",
+    "abend", "mittag", "vormittag", "nachmittag", "früh", "montag", "dienstag", "mittwoch", "donnerstag", "freitag",
+    "samstag", "sonntag", "januar", "februar", "märz", "april", "juni", "juli", "august", "september", "oktober",
+    "november", "dezember", "verschieben", "verschoben", "schieben", "machen", "dann", "noch",
+})
+
+
+def _postponed_names(raw_text: str) -> list[str]:
+    """The words of a postponement that name the entry, not the new day."""
+    return [
+        word.casefold() for word in re.findall(r"[\wäöüÄÖÜß]{4,}", raw_text or "")
+        if word.casefold() not in _WHEN_WORDS and not any(ch.isdigit() for ch in word)
+        and not word.casefold().startswith("verschieb")
+    ]
 
 
 def _move_twins(raw_text: str, summary: dict) -> None:
@@ -854,12 +877,24 @@ def _move_twins(raw_text: str, summary: dict) -> None:
     for entry in list(summary["created"]):
         made = items_service.get(entry["id"])
         mine = words(entry["title"])
-        if made is None or made.due_at is None or not mine or entry["type"] not in ("TASK", "IDEA", "GOAL"):
+        # A NOTE too: after E55 the model sometimes writes a postponement down as
+        # a dated note ("Bericht an Jonas kommt erst Donnerstag", corpus E48).
+        if made is None or made.due_at is None or not mine or entry["type"] not in ("TASK", "IDEA", "GOAL", "NOTE"):
             continue
         twins = [
             item for item in open_rows
             if words(item.title) and words(item.title) <= mine and len(mine - words(item.title)) <= 1
         ]
+        if len(twins) != 1:
+            # The model may change the verb — "Rechnung Müller schreiben" came
+            # back as "… bezahlen" (lived in, E64). Then the sentence itself
+            # names the entry: its words without the time and the postponing
+            # ones must all stand in exactly one open title.
+            named = _postponed_names(raw_text)
+            twins = [
+                item for item in open_rows
+                if named and all(any(_names(w, t) for t in words(item.title)) for w in named)
+            ] if len(raw_text.split()) <= POSTPONE_MAX_WORDS else []
         if len(twins) != 1 or twins[0].due_at == made.due_at:
             continue
         twin = twins[0]

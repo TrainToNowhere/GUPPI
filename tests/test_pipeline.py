@@ -1038,6 +1038,46 @@ def test_postponing_an_open_entry_by_its_name_moves_it_instead_of_adding_it():
     assert [item.id for item in items_service.search_filtered("Rechnung", "all")] == [bill.id]
 
 
+def test_a_postponement_moves_the_entry_its_words_name_even_when_the_model_changes_the_verb():
+    """Lived in (E64): the open entry was "Rechnung Müller schreiben", the model
+    made "Rechnung Müller bezahlen" — the old title's words were no longer all in
+    the new one, and a twin stood next to the overdue entry. The sentence itself
+    names the entry: "Rechnung Müller" is in exactly one open title."""
+    bill = items_service.create(ItemType.TASK, "Rechnung Müller schreiben", due_at=datetime(2026, 11, 23, 0, 0))
+    items_service.create(ItemType.TASK, "Rechnung Weber prüfen", due_at=datetime(2026, 11, 25, 0, 0))
+
+    summary = _route_new("Rechnung Müller erst nächste Woche Montag",
+                         ParsedItem(type="TASK", title="Rechnung Müller bezahlen", due_date="2026-11-30"))
+
+    assert items_service.get(bill.id).due_at == datetime(2026, 11, 30, 0, 0)
+    assert summary["created"] == []
+    assert summary["applied"][0]["action"] == "SET_DUE"
+
+
+def test_a_postponement_the_model_wrote_down_as_a_dated_note_still_moves_the_entry():
+    """E48 corpus after E55: "Bericht an Jonas kommt erst Donnerstag" came back as
+    a NOTE with the new date — still a postponement of the one open entry."""
+    report = items_service.create(ItemType.TASK, "Bericht an Jonas", due_at=datetime(2026, 11, 25, 10, 0))
+
+    summary = _route_new("Bericht an Jonas kommt erst Donnerstag",
+                         ParsedItem(type="NOTE", title="Bericht an Jonas", due_date="2026-11-26"))
+
+    assert items_service.get(report.id).due_at == datetime(2026, 11, 26, 10, 0)
+    assert summary["created"] == []
+
+
+def test_a_postponement_whose_words_name_two_entries_moves_neither():
+    one = items_service.create(ItemType.TASK, "Rechnung Müller schreiben", due_at=datetime(2026, 11, 23, 0, 0))
+    two = items_service.create(ItemType.TASK, "Rechnung Müller prüfen", due_at=datetime(2026, 11, 24, 0, 0))
+
+    summary = _route_new("Rechnung Müller erst nächste Woche",
+                         ParsedItem(type="TASK", title="Rechnung Müller bezahlen", due_date="2026-11-30"))
+
+    assert len(summary["created"]) == 1
+    assert items_service.get(one.id).due_at == datetime(2026, 11, 23, 0, 0)
+    assert items_service.get(two.id).due_at == datetime(2026, 11, 24, 0, 0)
+
+
 def test_a_postponement_with_its_own_time_takes_that_time():
     tyres = items_service.create(ItemType.TASK, "Reifen wechseln", due_at=datetime(2026, 11, 24, 10, 0))
 
