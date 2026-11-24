@@ -2,6 +2,42 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E52: Every word there, the structure gone — windows, lists, code
+
+**Why.** The second half of #1361. After E51 every word of the test pages was read, yet the text was not what was on
+the screen: three windows became one table, a list one paragraph, code a cascade of `##` headings.
+
+**E.** `ocr_layout.structure` rebuilt around a recursive XY cut: the widest empty lane from top to bottom (≥ 5 body
+heights) separates two windows, each side is cut again; without a lane, the page is cut at its wide horizontal gaps —
+a bar across the top — but only when a band then shows windows. Each region goes through the old rules (tables,
+paragraphs, headings) with the yardsticks of the whole page. Plus three rules for where a line ends:
+- a line continues into the next only where the text *wrapped*: ≥ 30 characters, same left edge, and the next line's
+  first word would not have fitted into what was left of it; a line starting with a list mark never continues;
+- a deliberate break stays a line (`\n`) inside its block — the text goes on as plain text, into the chat input and
+  to the model, where `\n` counts (the markdown renderer has `breaks: false`, so I did not rely on rendering);
+- three or more heading-sized lines in a row are a block in another font, not headings.
+
+**R.**
+- Corpus (9 page variants): words 30/30 everywhere as before; list/code lines on their own line **3/7 → 6/7** (the
+  7th is OCR: "T0D0"). Desktop: sidebar, article and mail each together and in order (before: one false table).
+- **I attacked my own rule** before committing: a ticket list with columns 360–500 px apart would have been read
+  column by column — in a Jira-heavy daily routine that is no corner case. Guard: a lane separates no windows when the
+  lines on both sides stand in step (≥ 80 % have a partner at the same height) — that is what a table is. Named false
+  positive: a sidebar exactly in step with the text beside it. My first desktop page *was* exactly in step — all three
+  windows at one pitch, which no real desktop is; I gave the sidebar and the mail their own pitch and said so in
+  the tool. Wide table: 4/4 rows kept.
+- `HEADING_FACTOR` 1.15 → 1.20, measured: headings 1.66–2.04, monospace code 1.11–1.15, single menu words up to 1.18
+  ("## Kalender" in a sidebar). The module's wall — a heading is told by its letters, not by its box — is unchanged;
+  the margin to the existing test's heading (1.22) is small, which is why runs of code are caught by a second rule.
+- Not solved: the recognizer itself merges bold table header cells that stand close ("VerantwortlichFällig") — no
+  layout rule can split one box. And I could not test on the user's real screens; the corpus is invented, the
+  user's pictures are not stored (rightly).
+- Gate: `make test` 1236 passed / 1 skipped, node 130 pass. 6 new tests in `test_ocr_layout.py`.
+
+*Lesson: "reads only partly" had two halves that look the same to a user — a word lost and a structure lost — and
+only counting them apart showed there were two. And a measurement page that is too regular (windows in step) can
+make a wrong rule look right.*
+
 ## 2026-11-24 — E51: The OCR that turned a plain line upside down
 
 **Why.** The user filed #1361 "liest strukturierten Text nur teilweise aus" on 22.11. 09:18. The log shows what

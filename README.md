@@ -554,6 +554,14 @@ How it works, and what it costs:
   the model bundled with the package cannot read umlauts ("bestatigt", "fur"), the Latin one reads German business text
   verbatim — on a slide-like test image 12 of 12 lines, umlauts, ß, € and the table pipes included, in **2 s**. Without
   the download (offline) the bundled model still works, it just guesses.
+- **No angle guess on a screen.** RapidOCR's angle classifier runs off: it judged a plain line of a wide desktop upside
+  down and lost it; without it the line is read and a 6240 px desktop takes 3.0 s instead of 5.7 s. A picture that
+  reads as almost nothing (an upside-down photo or scan) is read once more turned by 180°.
+- **The structure comes from the geometry** (`services/ocr_layout.py`, no model): a wide empty lane separates windows,
+  screens and a sidebar from the page, and each is read on its own — unless the lines on both sides stand in step,
+  which makes them the columns of one table. Text that wrapped becomes one paragraph; a line that was broken (a list
+  item, an address, code) keeps its own line; three or more heading-sized lines in a row are code, not headings.
+  `curious-agent/tools/ocr_structure.py` measures all of it on rendered test pages.
 - Deliberately not a video stream and not a vision model: `gemma4:e4b` needs **40-63 s per frame** here and only 381 MB
   of it fits in VRAM — anything per-frame is out, and a stream would record the screen for an hour. One picture per
   deliberate press is also the only variant whose privacy story is clear: nothing is captured that was not asked for.

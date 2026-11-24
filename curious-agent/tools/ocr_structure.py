@@ -196,11 +196,14 @@ def desktop(scale: float = 1.0) -> tuple[bytes, list[list[str]]]:
     font = ImageFont.truetype(FONT, size)
     line = round(size * 1.6)
     blocks = []
-    for x, texts in ((40, SIDEBAR), (300, ARTICLE), (2600, MAIL)):
-        y = 200
+    # A sidebar's entries stand at their own pitch, the mail a little lower than the article — real windows
+    # are not in step (a first version had all three in step, which no desktop is).
+    for x, texts, top, pitch in ((40, SIDEBAR, 200, round(line * 1.7)), (300, ARTICLE, 204, line),
+                                 (2600, MAIL, 230, round(line * 1.1))):
+        y = top
         for text in texts:
             draw.text((x, y), text, font=font, fill=(20, 20, 20))
-            y += line
+            y += pitch
         blocks.append(texts)
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
@@ -212,6 +215,21 @@ def contiguous(block: list[str], text: str) -> bool:
     flat = norm(text)
     joined = norm(" ".join(block))
     return joined in flat
+
+
+def wide_table() -> tuple[bytes, list[str]]:
+    """A ticket list: three columns far apart, rows in step — must stay one table."""
+    image = Image.new("RGB", (1920, 1080), (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(FONT, 14)
+    rows = [("Schlüssel", "Zusammenfassung", "Bearbeiter"), ("WEB-101", "Checkout prüfen", "Jonas"),
+            ("WEB-102", "Preisliste anpassen", "Lisa"), ("WEB-103", "Versandkosten", "Mehmet")]
+    for r, row in enumerate(rows):
+        for x, cell in zip((40, 400, 900), row):
+            draw.text((x, 100 + r * 30), cell, font=font, fill=(20, 20, 20))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue(), [" | ".join(row) for row in rows]
 
 
 def h3() -> None:
@@ -226,6 +244,9 @@ def h3() -> None:
               f"together {contiguous(block, text)}")
     if "--show" in sys.argv:
         print("\n".join("    | " + line for line in text.splitlines()))
+    png, rows = wide_table()
+    text = ocr_layout.from_result(screens._read(engine, png)) or ""
+    print(f"wide table rows kept {sum(1 for row in rows if f'| {row} |' in text)}/{len(rows)}")
 
 
 if __name__ == "__main__" and "--h3" in sys.argv:
