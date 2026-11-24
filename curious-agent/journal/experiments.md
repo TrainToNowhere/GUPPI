@@ -28,7 +28,11 @@ each edit that asks GUPPI's `/api/cues` — a change to standing configuration, 
 only, 1.5 s timeout, exit 0 in every case, output only when a cue fires (`additionalContext`, no
 `permissionDecision`, so it neither blocks nor asks). Against the user's running app, read-only: `parse_items.txt`
 → "#1373 fact_or_purchase.py erneut laufen lassen"; README.md → nothing; no app → nothing; bad input → nothing.
-Installing it into `.claude/settings.json` is the user's call.
+Installing it into `.claude/settings.json` is the user's call. **Installed** with the user's yes (2026-11-24) in
+`.claude/settings.json` (new file; `.claude` is gitignored, so it stays local; `settings.local.json` left unread
+— it may hold secrets). Proof: a Write of a throwaway `parse_items.txt` in the scratchpad brought
+"GUPPI: parse_items.txt is a cue for 1 open reminder(s) — #1373 …" into my context, the write neither blocked nor
+asked. It arrives with the tool's result, not before it — late by one step, early enough to act.
 
 *Lesson: I am Bob, and Bob forgets — the books are full of it. That is why he has a GUPPI. A GUPPI that waits to be
 asked forgets with him.*
