@@ -58,6 +58,13 @@ sentence's words (and not when two entries match), dated NOTE as a move, the por
   and speak aloud in the user's room. Gate 1295 passed / 1 skipped.
 - Opened an appointment in the editor: its start was labelled **"Fällig"** next to "Ende". An appointment begins;
   a task is due. "Beginn" for appointments, "Fällig" stays for everything else. Checked in the browser.
+- **The three answers of "Liegt herum" — done, later, archive — said nothing and could not be taken back.** The
+  buttons stand close together; a slipped click on "Archiv" made an entry vanish without a word. "Später" is the
+  user's most frequent gesture (66 times). Now each answer returns the state it changed, a notice says what
+  happened ("„Newsletter …“ archiviert.") and offers "Rückgängig", and the undo writes back exactly that state —
+  `updated_at` included, E4's rule (a topic asleep must not wake from a mistake). The undo endpoint accepts only
+  those fields (others → 422) and is declared before the generic action route (which first read "undo" as an
+  action — 400). Live: archive → notice → Rückgängig → back, count 6 again. Gate 1299 passed / 1 skipped.
 - E48 corpus after both: **14/16** (7/8, 7/8) — E48's own level; both misses dateless; no look-alike moved.
   Gate 1291 passed / 1 skipped.
 

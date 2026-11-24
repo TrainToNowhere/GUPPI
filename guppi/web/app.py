@@ -92,6 +92,18 @@ class IdsIn(BaseModel):
     ids: list[int]
 
 
+class AnswerStateIn(BaseModel):
+    """What one of the reminders' answers changed — its undo writes this back."""
+
+    model_config = {"extra": "forbid"}
+
+    done: bool
+    done_at: datetime | None = None
+    archived_at: datetime | None = None
+    snoozed_until: datetime | None = None
+    updated_at: datetime
+
+
 class AliasIn(BaseModel):
     variant: str
     target: str
@@ -890,6 +902,16 @@ def create_app(
             "topic": topics_service.dormant_of_the_day(),
         }
 
+    @app.post("/api/selection/{item_id}/undo")
+    def selection_undo(item_id: int, payload: AnswerStateIn):
+        """Take one of the three answers back — to the exact state before it.
+
+        Declared before the route below: "undo" would otherwise be read as an action.
+        """
+        if not items_service.restore_answer_state(item_id, payload.model_dump()):
+            raise HTTPException(404, "item not found")
+        return {"ok": True}
+
     @app.post("/api/selection/{item_id}/{action}")
     def selection_action(item_id: int, action: str):
         """The three answers of the selection: done, later, archived."""
@@ -901,10 +923,18 @@ def create_app(
         handler = handlers.get(action)
         if handler is None:
             raise HTTPException(400, "unknown action")
-        if items_service.get(item_id) is None:
+        item = items_service.get(item_id)
+        if item is None:
             raise HTTPException(404, "item not found")
+        # What the answer changes, so the notice can offer to take it back: the
+        # three buttons stand close together (lived in, E64).
+        before = {
+            key: (value.isoformat() if isinstance(value, datetime) else value)
+            for key, value in items_service.answer_state(item).items()
+        }
         handler(item_id)
-        return {"ok": True}
+        return {"ok": True, "before": before, "title": item.title}
+
 
     # --- appointments -----------------------------------------------------
 

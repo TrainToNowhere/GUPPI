@@ -226,16 +226,29 @@ async function open(item, event) {
   await openEditor(item)
 }
 
-// The three answers of a reminder: done, later, archived.
+// The three answers of a reminder: done, later, archived. Each says what it
+// did and can be taken back — the buttons stand close together, and a slipped
+// click on "Archiv" used to make an entry vanish without a word (lived in, E64).
 async function remind(item, action) {
+  let answer
   try {
-    await api(`/api/selection/${item.id}/${action}`, {method: 'POST'})
+    answer = await api(`/api/selection/${item.id}/${action}`, {method: 'POST'})
   } catch (error) {
     notify(error.message, 'error')
     return
   }
   await updateCounts()
   await load()
+  notify(t(`selection.${action}.notice`, {title: item.title}), 'ok', t('action.undo'), async () => {
+    try {
+      await api(`/api/selection/${item.id}/undo`, {method: 'POST', body: JSON.stringify(answer.before)})
+    } catch (error) {
+      notify(error.message, 'error')
+      return
+    }
+    await updateCounts()
+    await load()
+  })
 }
 
 onMounted(load)

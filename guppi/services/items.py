@@ -309,6 +309,30 @@ def archive(item_id: int) -> Item | None:
     return archived
 
 
+# What the three answers of the overview's reminders change — and so what their
+# undo writes back.
+ANSWER_STATE = ("done", "done_at", "archived_at", "snoozed_until", "updated_at")
+
+
+def answer_state(item: Item) -> dict:
+    """The state an answer (done, later, archive) is about to change."""
+    return {field: getattr(item, field) for field in ANSWER_STATE}
+
+
+def restore_answer_state(item_id: int, state: dict) -> bool:
+    """Write back exactly what an answer changed, `updated_at` included.
+
+    An undo is the inverse of its action, not a second edit (E4): a topic that
+    was asleep must not wake up because a button was hit by mistake. Only the
+    fields of `ANSWER_STATE` — nothing else of the entry can be set this way.
+    """
+    values = {field: state[field] for field in ANSWER_STATE if field in state}
+    if set(values) != set(ANSWER_STATE):
+        return False
+    with session() as s:
+        return s.execute(sql_update(Item).where(Item.id == item_id).values(**values)).rowcount == 1
+
+
 def set_archived_quietly(item_id: int, archived: bool) -> bool:
     """Archive or restore an entry without counting it as an edit.
 

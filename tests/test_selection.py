@@ -225,3 +225,38 @@ def test_the_reminders_say_which_entries_are_old():
     ages = {item.id: weeks for item, weeks in selection.current_with_age()}
 
     assert ages == {old.id: 5, fresh.id: None}
+
+
+# --- undo of the three answers (lived in, E64) -------------------------------
+
+
+import pytest
+
+
+@pytest.mark.parametrize("action", ["done", "later", "archive"])
+def test_each_answer_can_be_undone_to_the_exact_state_before(action):
+    """The three buttons stand close together, and none said anything or could
+    be taken back: a slipped click on "Archiv" made an entry vanish without a
+    word. The undo restores what was — `updated_at` included, so a topic that
+    was asleep does not wake up from a mistake (E4's rule)."""
+    item = _make("Preisliste 2027 aktualisieren")
+    before = items_service.get(item.id)
+
+    with TestClient(create_app()) as client:
+        answer = client.post(f"/api/selection/{item.id}/{action}").json()
+        undone = client.post(f"/api/selection/{item.id}/undo", json=answer["before"])
+
+    assert undone.status_code == 200
+    after = items_service.get(item.id)
+    assert (after.done, after.done_at, after.archived_at, after.snoozed_until, after.updated_at) == (
+        before.done, before.done_at, before.archived_at, before.snoozed_until, before.updated_at)
+
+
+def test_an_undo_restores_only_the_fields_of_the_answer():
+    item = _make("Angebot kalkulieren")
+
+    with TestClient(create_app()) as client:
+        response = client.post(f"/api/selection/{item.id}/undo", json={"title": "anders"})
+
+    assert response.status_code == 422
+    assert items_service.get(item.id).title == "Angebot kalkulieren"
