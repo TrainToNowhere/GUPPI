@@ -35,6 +35,14 @@ def test_these_report_a_state(text):
         "Gedanken zum Angebot",  # a noun starting with ge-, capitalised
         "gegen Mittag Lisa anrufen",  # a preposition starting with ge-
         "Neue Präsentation für die Messe vorbereiten und die Folien zu Umsatz und Ausblick",  # too long
+        # Found by an outside attack on the rule (E56):
+        "Flug nie gebucht",  # negation
+        "Paket noch nicht abgeholt",
+        "Paket wird abgeholt",  # not yet
+        "Paket abgeholt?",  # a question
+        "Hab ich den Kaffee gekauft",
+        "Jonas bestellt Papier",  # present tense between nouns
+        "Lisa repariert Drucker",
     ],
 )
 def test_these_do_not(text):
@@ -89,3 +97,12 @@ def test_a_word_the_entry_does_not_have_is_no_match():
     summary, done = _run("Flug Berlin gebucht", [], "Flug nach Hamburg buchen")
 
     assert not any(done.values())
+
+
+def test_a_word_names_a_title_word_only_as_itself_its_inflection_or_its_compound():
+    """Outside attack (E56): five equal letters were too loose — "Rechner" named "Rechnungen"."""
+    summary, done = _run("Rechner gekauft", [], "Rechnungen prüfen")
+    assert not any(done.values())
+
+    summary, done = _run("Pakete geliefert", [], "Paket liefern")
+    assert all(done.values())

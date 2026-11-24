@@ -26,6 +26,15 @@ the head of a compound ("Bericht" → "Quartalsbericht").
   nothing there yet: the user has not spoken like this so far. The gap is real for a way of speaking the app
   invites, not one the user has hit.
 - Gate: `make test` 1261 passed / 1 skipped, node 130 pass. 20 tests in `tests/test_state_reports.py`.
+- **Outside attack** (Sonnet, asked to find false tick-offs): five classes, all confirmed by script. Built: a
+  negation or modal word ("Flug nie gebucht", "Paket wird abgeholt") or a question ("Paket abgeholt?", "Hab ich den
+  Kaffee gekauft") is no report; the state must be the *last* word ("Jonas bestellt Papier" is present tense);
+  a word names a title word only as itself, an inflection (±2 letters), the same first six letters or a compound's
+  head — five letters let "Rechner" name "Rechnungen". Not built: a different verb on the same noun ("Paket
+  bestellt" ticks off "Paket abholen") — a verb check would block true reports with synonyms ("erreicht" →
+  "zurückrufen", "besorgt" → "kaufen": 3 of the 8 held-out). Named limit; every tick shows in the chat with undo.
+- After the hardening: corpus 13/13, held-out 8/8 — the held-out set is no longer untouched after its first run, so
+  this is a regression check, not a second proof. Gate 1269 passed / 1 skipped.
 
 *Lesson: a capture that vanishes is worse than one misfiled — I only saw the three silent losses because the tool
 checked what happened, not what the model said.*

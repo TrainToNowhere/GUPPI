@@ -729,38 +729,72 @@ _REPORT_FILLERS = frozenset({
     "alles", "wurde", "wurden", "sind", "inzwischen", "mittlerweile",
 })
 REPORT_MAX_WORDS = 6
+# A report says that something IS done. These words say it is not, not yet,
+# or should be — found by an outside attack on the rule ("Flug nie gebucht",
+# "Paket wird abgeholt"); the filler filter alone let short ones through.
+_NOT_A_REPORT = frozenset({
+    "nie", "nicht", "kein", "keine", "keinen", "nix", "nichts", "noch", "wird", "werden", "muss", "müssen",
+    "soll", "sollte", "sollen", "bitte", "lassen", "vergessen", "nochmal", "falls", "wenn", "ob",
+})
+# How a question opens when the "?" is left out.
+_QUESTION_OPENERS = frozenset({
+    "ob", "hab", "habe", "hast", "hat", "haben", "ist", "sind", "wurde", "wurden", "schon", "wann", "wo", "was",
+    "wer", "wie", "welche", "welcher", "welches",
+})
 
 
 def _report_words(text: str) -> tuple[list[str], bool]:
-    """The words that name something, and whether a state is reported at all."""
+    """The words that name something, and whether a state is reported at all.
+
+    The state must be the sentence's last word: "Flug gebucht", "… hab ich
+    erreicht", "… ist fertig". A form between nouns is a verb in the present
+    ("Jonas bestellt Papier"), not a report.
+    """
     words = re.findall(r"[\wäöüÄÖÜß-]+", text or "")
-    state = False
-    named = []
-    for index, word in enumerate(words):
-        if _PARTICIPLE.fullmatch(word) and word not in _NOT_PARTICIPLES:
-            state = True
-            continue
-        if word.casefold() in _STATE_ENDINGS and index == len(words) - 1:
-            state = True
-            continue
-        if len(word) >= 4 and word.casefold() not in _REPORT_FILLERS:
-            named.append(word.casefold())
+    if not words:
+        return [], False
+    last = words[-1]
+    state = (_PARTICIPLE.fullmatch(last) is not None and last not in _NOT_PARTICIPLES) or (
+        last.casefold() in _STATE_ENDINGS
+    )
+    named = [
+        word.casefold() for word in words[:-1]
+        if len(word) >= 4 and word.casefold() not in _REPORT_FILLERS
+        and not (_PARTICIPLE.fullmatch(word) and word not in _NOT_PARTICIPLES)
+    ]
     return named, state
 
 
 def reports_a_state(text: str) -> bool:
     """A short sentence that says something is done: a participle or a state word."""
-    if len((text or "").split()) > REPORT_MAX_WORDS:
+    said = (text or "").strip()
+    if len(said.split()) > REPORT_MAX_WORDS or "?" in said:
         return False
-    named, state = _report_words(text)
+    lowered = [word.casefold() for word in re.findall(r"[\wäöüÄÖÜß-]+", said)]
+    if not lowered or lowered[0] in _QUESTION_OPENERS or _NOT_A_REPORT.intersection(lowered):
+        return False
+    named, state = _report_words(said)
     return state and bool(named)
 
 
 def _names(word: str, title_word: str) -> bool:
-    """Does a word of the sentence name this word of a title? Same first five
-    letters ("Reifen" / "Reifenwechsel"), or the title word is a compound that
-    ends with it — the head of a German compound is its last part."""
-    return word[:5] == title_word[:5] or (len(word) >= 5 and title_word.endswith(word))
+    """Does a word of the sentence name this word of a title?
+
+    The same word, or an inflection of it ("Pakete" / "Paket": one starts with
+    the other, at most two letters apart), or the same first six letters
+    ("Reifen" / "Reifenwechsel"), or the title word is a compound that ends
+    with it ("Bericht" / "Quartalsbericht" — the head of a German compound is
+    its last part). Five equal letters were too loose: "Rechner" named
+    "Rechnungen" (outside attack, E56).
+    """
+    if word == title_word:
+        return True
+    short, long_ = sorted((word, title_word), key=len)
+    if long_.startswith(short) and len(long_) - len(short) <= 2:
+        return True
+    if len(word) >= 6 and len(title_word) >= 6 and word[:6] == title_word[:6]:
+        return True
+    return len(word) >= 5 and title_word.endswith(word)
 
 
 def _tick_off_reported(raw_text: str, summary: dict) -> None:
