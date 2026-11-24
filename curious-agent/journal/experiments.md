@@ -2,6 +2,37 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E57: I am Bob, and this is my GUPPI
+
+**The nudge.** "Denkanstoß bzw. Perspektivwechsel: du bist Bob aus dem Bobiverse und du hast dein GUPPI." Bob does
+not write notes to GUPPI; he gives it orders, and GUPPI carries them out and speaks up — "[Acknowledged]", "[Drones
+complete]", and, when it cannot, "[Insufficient data]". The user's earlier sentence had two halves; I had built only
+the first: "welchen Prompt es nutzen muss" (E55) "**und ob es eine Aufgabe bearbeiten kann**".
+
+**H1 — GUPPI could do many of the user's open tasks itself.** Tool `curious-agent/tools/doable.py`: a local model
+sorts each open task into research/compare/draft/summarize/plan (GUPPI can) or person. Checked by eye first on my
+own category "Lot", whose entries I wrote: the model said 9 of 9, then (sharpened prompt) 8 of 9 — "GUPPI OCR
+reparieren" and "Wetter-API anbinden" as research GUPPI could do. By eye it is about 3 of 9. **Not run on the
+user's data:** a sorter that wrong makes any count meaningless.
+*Finding, and it is Bob's:* a model asked "can you do this?" over-claims. In the books GUPPI never takes a task on
+its own initiative; Bob orders, GUPPI delivers or says it cannot. Delegation is the person's decision.
+
+**H2 — the gap is not doing, it is speaking up.** Looking at how *I* use my GUPPI: at the start of this session
+`guppi_recall` showed #1373 "wenn ich parse_items.txt anfasse, fact_or_purchase.py erneut laufen lassen". In E55 I
+changed parse_items.txt — and did not ask. The reminder was there; GUPPI did not speak, because a memory that
+answers only when asked is half a memory. Ran it now, half a day late: 16/16 and 16/16 — E55 did not break it.
+Bob's GUPPI would have said "[Bob, du änderst parse_items.txt]" unasked. For an agent that means a hook before
+each edit that asks GUPPI's `/api/cues` — a change to standing configuration, so prepared, not installed.
+
+**Built (not installed):** `curious-agent/tools/cue_hook.py`, a PreToolUse hook for Edit|Write — standard library
+only, 1.5 s timeout, exit 0 in every case, output only when a cue fires (`additionalContext`, no
+`permissionDecision`, so it neither blocks nor asks). Against the user's running app, read-only: `parse_items.txt`
+→ "#1373 fact_or_purchase.py erneut laufen lassen"; README.md → nothing; no app → nothing; bad input → nothing.
+Installing it into `.claude/settings.json` is the user's call.
+
+*Lesson: I am Bob, and Bob forgets — the books are full of it. That is why he has a GUPPI. A GUPPI that waits to be
+asked forgets with him.*
+
 ## 2026-11-24 — E56: "Präsentation ist fertig" — a report ticks off what it names
 
 **Why.** E55 left it open: 12 of 28 commands failed with the router and without it, nearly all of them reports of a
