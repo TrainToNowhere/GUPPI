@@ -2,6 +2,38 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E53: Skipping the router — with a held-out set that caught my rule
+
+**Why.** The user edited #1158 this morning: "Could it improve performance to store things roughly first and refine
+them later?" Measured before answering: a real capture waits **22.6 s** (median, 66 captures); the router is **6.7 s**
+of it (phi4-mini, 63 calls), parse_items 16.3 s. In 66 of 66 the router's answer was "new". E9/E41 had a rule and
+left it unbuilt because the saving was "a few seconds" — on real data it is 30 % of every wait.
+
+**E.** `services/route_rule.plainly_new` says "plainly new" or nothing; `Pipeline.process` skips the router only then
+and never with attached entries, logging "router skipped by rule". Corpus tool `curious-agent/tools/route_rule.py`
+(kept in the repo this time — E41's corpus lived in a scratchpad and was gone).
+
+**R.**
+- First version, words only (question openers, done/gone/moved stems, "auf <date>"): corpus 25/25 new skipped, 0/30
+  wrong. Then a **held-out set written after the rule, run once**: 8 of 15 commands and questions taken for new —
+  "Druckfreigabe ist raus", "Bewerbung Klein durch", "Kostenvoranschlag ist da", "offene Aufgaben für den Vertrieb".
+  No list of words knows every way of saying "done". Without the held-out set I would have shipped that.
+- Structural signal instead: commands and questions are short (longest of 45: 9 words). Rule = ≥ 12 words (margin
+  3) *and* no veto word. Held-out 0/15 wrong; real captures **23/66 (35 %) skip** — the long dictations, the user's
+  main path — 0 of them changed or answered anything.
+- Live, fresh instances, qwen3.5:4b: 2 of 3 long dictations skipped (the third said "benennt" → stem "benenn" → router;
+  a false alarm costs only the old call). Wall-clock comparisons were useless — every run got slower than the one
+  before (7 → 16 s, the GPU warming), whichever path it took; the honest saving is the router call's own duration
+  in `inference_log`: 3.0–3.4 s here, 6.8 s on the user's setup.
+- Named risk: a command of 12+ words without any veto word becomes an entry. Undo is one click.
+- Gate: `make test` 1250 passed / 1 skipped, node 130 pass. 13 tests in `tests/test_route_rule.py`.
+
+**Answer to #1158** (in the entry): GUPPI already stores first and refines later — the capture is saved at once and
+the model works in the background; what the user waits for is the model, and the cheapest model call is the one not
+made.
+
+*Lesson: a corpus I wrote my rule against confirms the rule; only sentences written after it can refute it.*
+
 ## 2026-11-24 — E52: Every word there, the structure gone — windows, lists, code
 
 **Why.** The second half of #1361. After E51 every word of the test pages was read, yet the text was not what was on

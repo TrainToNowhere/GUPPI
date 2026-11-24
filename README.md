@@ -313,7 +313,9 @@ ollama pull qwen3:14b            # quality: review
 
 The app checks both at startup and says so in a banner if something is missing; manual entry works without Ollama. Both
 models can be changed in the settings — the router (stage one, a three-way classification) can run on something much
-smaller.
+smaller. A long dictation that is plainly new (12 words or more, no question, no word of a change such as "erledigt",
+"verschieb", "erst") skips the router altogether (`services/route_rule.py`): on real data the router was 30 % of a
+capture's wait and said "new" every time. Everything shorter, and everything with an entry attached, still asks it.
 
 Without the extras the app also runs, it just gets quieter: reminders fall back to a log line, voice input and spoken
 notifications stay off.

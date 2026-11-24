@@ -40,6 +40,7 @@ from guppi.services import items as items_service
 from guppi.services import planner
 from guppi.services import query as entry_query
 from guppi.services import research
+from guppi.services import route_rule
 from guppi.services import taxonomy
 from guppi.services import settings
 
@@ -839,16 +840,26 @@ class Pipeline:
         """
         now = now or datetime.now()
         context = context or []
-        route = self.client.structured(
-            "router", prompts.load("router", with_language_rule=False),
-            _user_message(raw_text, now) + _context_block(context), RouterResult, _router_model(),
-        )
-        # The decision, one line per capture: the ground truth for whether a
-        # rule could ever take the router's place (journal E9).
-        logging.getLogger(__name__).info(
-            "router decided new_items=%s commands=%s question=%s (model %s)",
-            route.new_items, route.commands, route.question, _router_model(),
-        )
+        if not context and route_rule.plainly_new(raw_text):
+            # A long dictation that is plainly new needs no model to say so:
+            # the router was 30 % of the wait and said "new" every time on
+            # real data (journal E53). Attached entries always go to the
+            # router — an instruction about them is a command.
+            route = RouterResult(new_items=True, commands=False, question=False)
+            logging.getLogger(__name__).info(
+                "router skipped by rule: plainly new (%d words)", len(raw_text.split())
+            )
+        else:
+            route = self.client.structured(
+                "router", prompts.load("router", with_language_rule=False),
+                _user_message(raw_text, now) + _context_block(context), RouterResult, _router_model(),
+            )
+            # The decision, one line per capture: the ground truth for whether a
+            # rule could ever take the router's place (journal E9).
+            logging.getLogger(__name__).info(
+                "router decided new_items=%s commands=%s question=%s (model %s)",
+                route.new_items, route.commands, route.question, _router_model(),
+            )
         summary: dict = {
             "created": [], "links_created": 0, "applied": [], "unresolved": [], "uncategorised": [],
         }
