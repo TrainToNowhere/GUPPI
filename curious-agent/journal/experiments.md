@@ -40,6 +40,16 @@ sentence's words (and not when two entries match), dated NOTE as a move, the por
 - The same answer said "Für ‚Herrn Weber anrufen‘ passt keine Kategorie" — about the twin it had just removed. Three
   places removed twins, each a little differently; one function now (`_drop_created`) removes the twin from the
   database, the created bubbles and the uncategorised sentence.
+- A long note became an IDEA **with a due date** (15.12. — the end of the discount, not a deadline for the idea);
+  it would turn "überfällig". Measured first: 0 of the user's 51 ideas and 0 of 464 notes ever got a date. One case
+  on my instance, not a pattern — not built.
+- "Was steht morgen an?" through E55's path answered right (the meeting and the moved Weber task) — with an ISO date
+  in prose ("2026-11-25"). The question mode is uninhabited (star map): noted, not polished.
+- **The entries list did not say when anything is due** — only when it was captured. The search (`itemMeta`) and the
+  chat bubbles (`dueLabel`) did: three views of one entry, two answers to "when?". The row now shows the due label
+  first ("Überfällig seit 23.11.2026" in the danger colour, "Morgen", "Do., 26. November"), done entries without it;
+  the capture stamp stays — that is the list's own design. Checked in the browser.
+- Groups start folded after a reload (open groups live in memory) — deliberate with 25 categories; left.
 - E48 corpus after both: **14/16** (7/8, 7/8) — E48's own level; both misses dateless; no look-alike moved.
   Gate 1291 passed / 1 skipped.
 

@@ -484,6 +484,17 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* When it is due — before the capture time, as in the search and the chat. */
+.entry-row-due {
+    margin-right: var(--sp-1-5);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-accent-text);
+}
+
+.entry-row-due.is-overdue {
+    color: var(--ui-danger);
+}
+
 .entry-row-tags {
     margin-left: var(--sp-1-5);
     color: var(--ui-accent-text);
