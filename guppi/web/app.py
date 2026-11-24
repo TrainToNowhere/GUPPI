@@ -364,6 +364,34 @@ def _chat_turn(capture, message) -> dict:
     return {"capture": serializers.capture(capture), "message": serializers.message(message)}
 
 
+def _with_current_titles(turns: list[dict]) -> None:
+    """Give each created-entry bubble the name its entry has now.
+
+    The stored answer keeps the title the model gave (`title`) — it is what was
+    understood, and the user's renames are measured against it. A bubble stands
+    for the entry itself, so it shows `title_now` when the user renamed it since.
+    """
+    def created(turn: dict) -> list:
+        summary = (turn.get("message") or {}).get("summary") or {}
+        return [entry for entry in summary.get("created") or [] if isinstance(entry, dict)]
+
+    now = items_service.titles({entry["id"] for turn in turns for entry in created(turn) if "id" in entry})
+    for turn in turns:
+        entries = created(turn)
+        if not any(now.get(entry.get("id"), entry.get("title")) != entry.get("title") for entry in entries):
+            continue
+        # Copies: the summary is the stored row's JSON, and a display field must never end up in it.
+        message = turn["message"]
+        message["summary"] = {
+            **message["summary"],
+            "created": [
+                {**entry, "title_now": now[entry["id"]]}
+                if now.get(entry.get("id"), entry.get("title")) != entry.get("title") else entry
+                for entry in entries
+            ],
+        }
+
+
 def create_app(
     client: LlmClient | None = None,
     start_runtime: bool = False,
@@ -926,6 +954,7 @@ def create_app(
             _chat_turn(capture, message)
             for capture, message in capture_service.history(mode=parsed)
         ]
+        _with_current_titles(rows)
         # Only the first chat response after a meeting was saved carries the
         # target. The flag is persisted by claim_editor_jump(), so a refresh or
         # a later visit cannot jump a second time.

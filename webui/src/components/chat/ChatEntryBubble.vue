@@ -1,4 +1,5 @@
 <script setup>
+import {nextTick, ref} from 'vue'
 import {t} from '../../store'
 import {typeClass, typeIcon} from '../../nav'
 import {dateTime, dueLabel, timeOnly} from '../../format'
@@ -16,7 +17,33 @@ const props = defineProps({
   time: {type: String, default: ''},
   removable: {type: Boolean, default: false},
 })
-const emit = defineEmits(['open', 'copy', 'remove-entry'])
+const emit = defineEmits(['open', 'copy', 'remove-entry', 'rename'])
+
+// The name the entry has now: the answer recorded the model's title, and a
+// rename since (here or in the editor) is what the entry is called.
+const title = () => props.entry.title_now || props.entry.title
+
+// Renaming in place: of the long dictated notes, more than half were renamed
+// by hand (E50) — the name is the user's, so changing it should not need the
+// editor. Enter or leaving the field saves, Escape keeps the old name.
+const editing = ref(false)
+const draft = ref('')
+const field = ref(null)
+
+async function startRename() {
+  draft.value = title()
+  editing.value = true
+  await nextTick()
+  field.value?.focus()
+  field.value?.select()
+}
+
+function finishRename(save) {
+  if (!editing.value) return
+  editing.value = false
+  const text = draft.value.trim()
+  if (save && text && text !== title()) emit('rename', {itemId: props.entry.id, title: text})
+}
 
 // When the entry was understood to be due — the point of looking at the
 // bubble after a capture. Recorded with the answer (pipeline summary), so it
@@ -45,7 +72,11 @@ function onEntryClick(event) {
           <Icon :name="typeIcon(entry.type)" :size="ICON_SIZE.control"/>
         </span>
         <span class="bubble-entry-text">
-          <span class="bubble-entry-title">{{ entry.title }}</span>
+          <input v-if="editing" ref="field" v-model="draft" :aria-label="t('chat.entry.rename')"
+                 class="field-input bubble-entry-field" maxlength="500" type="text"
+                 @blur="finishRename(true)" @keydown.enter.prevent="finishRename(true)"
+                 @keydown.esc.prevent.stop="finishRename(false)">
+          <span v-else class="bubble-entry-title">{{ title() }}</span>
           <span v-if="when(entry)" class="bubble-entry-when">{{ when(entry) }}</span>
         </span>
       </div>
@@ -55,8 +86,12 @@ function onEntryClick(event) {
                   @click.stop="emit('open', entry.id)">
             <Icon :size="ICON_SIZE.toolbar" name="eye"/>
           </button>
+          <button :aria-label="t('chat.entry.rename')" :data-tip="t('chat.entry.rename')" class="icon-btn tip"
+                  @click.stop="startRename">
+            <Icon :size="ICON_SIZE.toolbar" name="edit"/>
+          </button>
           <button :aria-label="t('chat.copy')" :data-tip="t('chat.copy')" class="icon-btn tip"
-                  @click.stop="emit('copy', entry.title)">
+                  @click.stop="emit('copy', title())">
             <Icon :size="ICON_SIZE.toolbar" name="copy"/>
           </button>
           <button v-if="removable" :aria-label="t('action.undo')" :data-tip="t('action.undo')"

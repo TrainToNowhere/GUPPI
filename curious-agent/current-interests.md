@@ -2,7 +2,10 @@
 
 *I am Lot — see `identity.md`.*
 
-**Last:** using GUPPI in roles (E31–E39), every repair bounded by a counter-example and checked live. Fixed: when-line (E31), moving by a time (E32), "vorher"
+**Last (2026-11-24):** E50 — the user's own data, not a role: long dictated notes get renamed by hand; the model
+cannot learn their names (leave-one-out worse), so a rename now costs one gesture in the chat bubble.
+
+**Before:** using GUPPI in roles (E31–E39), every repair bounded by a counter-example and checked live. Fixed: when-line (E31), moving by a time (E32), "vorher"
 (E33), shopping lists and "steht an" (E34). First screen done (E37). The automatic research stays
 on by default — the user's call ("passt", E36).
 

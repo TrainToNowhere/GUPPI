@@ -2,31 +2,43 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
-## 2026-11-23 — E50 (in progress): Naming a note the way the user would
+## 2026-11-24 — E50: Naming a note the way the user would — the model cannot, so renaming got cheap
 
 **Why.** Real data (see discoveries, "How the chat is really used"): 10 of 18 notes from dictations of 30+ words
 were retitled by hand — the plainest path has the most friction, not the commands I worked on.
 
-**Tool.** `curious-agent/tools/note_titles.py REAL_COPY EMPTY_DIR [--prompt FILE] [--learn]`: replays the user's
-real long dictations through `_parse_items` (local model only) and scores the new note title against the title the
-entry has now (word F1 on 5-letter prefixes). Prints scores only, never text. REAL_COPY = a copy of
-`~/.local/share/GUPPI/guppi.db` in the scratchpad (never the live file). One run ≈ 10 min (qwen3.5:4b).
+**Tool.** `curious-agent/tools/note_titles.py REAL_COPY EMPTY_DIR [--prompt FILE] [--learn [--loo]]`: replays the
+user's real long dictations through `_parse_items` (local model only) and scores the new note title against the title
+the entry has now (word F1 on 5-letter prefixes). Prints scores only, never text. One run ≈ 10 min (qwen3.5:4b).
 
-**So far.**
-- Baseline (today's prompt): retitled 0.59, kept 0.65 (kept = at capture time 1.00 — the prompt changed since).
-  Repeated run identical → the model is deterministic; differences are real.
-- v1, a generic rule "a note's title names its subject in the input's own key words, not its form": 0.59 / 0.63 —
-  no gain, and one long dictation came back with **no item at all**. Not kept.
-- Shape of the user's renames (counts only): mostly shorter (avg 5.6 → 4.6 words), from the sentence's own words;
-  three times a single word, once a word not in the sentence (a label of their own).
+**R.**
+- Baseline (today's prompt): retitled 0.59, kept 0.65. Deterministic: a repeated run is identical.
+- v1, a generic rule "name the subject in the input's own key words": 0.59 / 0.63, and one dictation made no item.
+- **The cut I had planned would have lied.** "Renames made before this capture" by capture time gave 13 of 18 cases
+  examples; by `items.updated_at` (an upper bound for the rename time — there is no rename history, `item_events`
+  has 5 "changed" rows) only the last 5, all of them kept. The user dictated 12 notes in 30 min (14.11.) and renamed
+  them afterwards in one 36-minute pass, **newest first** — upwards through the chat. So the honest replay has no
+  example for any renamed note.
+- Leave-one-out instead (`--loo`: the five other renames, never the note's own — the steady state once renames were
+  stored): retitled **0.51** (worse than 0.59), kept 4 of 5 lower than before, and one case ran away into a 9 kB JSON
+  the plain prompt never produced. The user's names do not transfer as style; they are personal labels. H refuted;
+  nothing stored, no setting built.
+- **The other lever, built:** rename in the chat bubble. A pencil next to eye/copy/undo turns the title into a field
+  (Enter or leaving saves via the normal `PATCH /api/items/{id}`, Escape keeps the name). `GET /api/chat` adds
+  `title_now` to a created entry whose entry is called differently now — one query for all bubbles
+  (`items.titles`) — so a rename in the editor reaches the bubble too. The stored answer keeps the model's `title`:
+  it is what was understood, and it is the ground truth any later measurement of titles needs.
+- Found while building: every chat reload and every poll that saw a change **scrolled to the end**. Renaming upwards,
+  as the user does, would have thrown them to the bottom after each name. The names have their own signature now:
+  they refresh the bubbles without scrolling; the rename itself updates the bubble in place.
+- Browser, fresh instance (8799): rename → bubble and "Neu heute" follow, toast, no jump; Escape keeps the name; a
+  PATCH from outside arrives with the next poll; scroll stayed at 70 of 380.
+- Gate: `make test` 1226 passed / 1 skipped, node 130 pass, `make build-webui` OK. 1 new test in `test_web_api.py`.
 
-**Next.** Run `--learn` (the last ≤5 earlier renames "model title -> user title" as examples in the prompt) —
-interrupted before a result. Known optimism in it: a rename made *after* the current capture can count as earlier
-(the cut is the capture time, not the rename time); fix by using `items.updated_at` before trusting a gain. If it
-helps: store renames of capture-made notes (a setting, like `tag_aliases`) and feed them in. If not: the title is
-personal and the lever is making a rename cheap (in the chat bubble), not the model.
-Side track: capture #8 (14.11, gemma4, 565 chars) made nothing although parse_items returned 267 tokens — replay
-it on today's code with gemma4:e4b (counts only), and the 4 re-dictations → GUPPI #1379.
+*Lesson: when the data says a choice is personal, the job is not to predict it but to make it cost one gesture — and
+to look at* how *the person makes it (upwards, in one pass) before choosing where the gesture sits.*
+
+Side track still open: capture #8 (14.11, gemma4, 565 chars) made nothing; the 4 re-dictations → GUPPI #1379.
 
 ## 2026-11-23 — E49: The statistics count by the same day
 

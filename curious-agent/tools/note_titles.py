@@ -5,10 +5,12 @@ retitled by hand. This replays those sentences through the local model and score
 the entry has *now* (the user's, or the model's when the user kept it). It prints scores only, never a text — the
 sentences and titles are the user's, and a prompt tuned on what I cannot see cannot be tuned to its wording.
 
-    .venv/bin/python curious-agent/tools/note_titles.py COPY_OF_guppi.db EMPTY_DIR [--prompt FILE] [--learn]
+    .venv/bin/python curious-agent/tools/note_titles.py COPY_OF_guppi.db EMPTY_DIR [--prompt FILE] [--learn [--loo]]
 
---learn: before each note, the user's earlier renames (model title -> user title, only those made from captures
-before this one) go into the prompt as examples of how the user names notes.
+--learn: before each note, the user's earlier renames (model title -> user title, only those whose entry was last
+changed before this capture) go into the prompt as examples of how the user names notes.
+--loo: with --learn, the examples are the user's *other* renames (leave-one-out) — the steady state once renames
+are stored, without ever showing a note its own answer.
 
 Score: word overlap (F1) on 5-letter prefixes, so "Projektupdate"/"Projektupdates" match.
 """
@@ -32,7 +34,7 @@ def f1(a: str, b: str) -> float:
     return 0.0 if not common else 2 * common / (len(x) + len(y))
 
 
-def cases(db_path: str) -> list[tuple[str, datetime, str, str]]:
+def cases(db_path: str) -> list[tuple[str, datetime, str, str, datetime]]:
     db = sqlite3.connect(db_path)
     out = []
     for cid, js in db.execute("select capture_id, summary_json from chat_messages where capture_id is not null"):
@@ -40,9 +42,9 @@ def cases(db_path: str) -> list[tuple[str, datetime, str, str]]:
         if len(raw.split()) < 30:
             continue
         for entry in json.loads(js).get("created", []):
-            row = db.execute("select title from items where id=?", (entry["id"],)).fetchone()
+            row = db.execute("select title, updated_at from items where id=?", (entry["id"],)).fetchone()
             if entry["type"] == "NOTE" and row:
-                out.append((raw, datetime.fromisoformat(at), entry["title"], row[0]))
+                out.append((raw, datetime.fromisoformat(at), entry["title"], row[0], datetime.fromisoformat(row[1])))
     return out
 
 
@@ -74,21 +76,32 @@ def main() -> None:
 
     pipeline = Pipeline(default_client())
     totals = {"retitled": [0.0, 0.0, 0], "kept": [0.0, 0.0, 0]}
-    for raw, at, first, final in real:
-        earlier = [(a, b) for _, when, a, b in real if when < at and a != b][-5:]
+    loo = "--loo" in sys.argv
+    for index, (raw, at, first, final, _) in enumerate(real):
+        if loo:
+            # Steady state: the user's other renames, never this note's own — style may transfer, the answer may not.
+            earlier = [(a, b) for i, (_, _, a, b, _) in enumerate(real) if i != index and a != b][-5:]
+        else:
+            # A rename counts as known only if it was made before this capture. updated_at is the latest change, so a
+            # rename may be older than it — this errs on the side of fewer examples, never on seeing the future.
+            earlier = [(a, b) for _, _, a, b, renamed in real if renamed < at and a != b][-5:]
         learned["block"] = (
             "\n\nThe user renamed earlier note titles (yours -> theirs). Title new notes the way they do:\n"
             + "\n".join(f'- "{a}" -> "{b}"' for a, b in earlier)
         ) if earlier else ""
-        parsed = pipeline._parse_items(raw, at)
-        notes = [i for i in parsed.items if i.type == "NOTE"] or parsed.items
+        try:
+            items = pipeline._parse_items(raw, at).items
+        except Exception as error:  # a runaway answer is a result too: no title, score 0
+            print(f"failed    {type(error).__name__}")
+            items = []
+        notes = [i for i in items if i.type == "NOTE"] or items
         new = notes[0].title if notes else ""
         group = "kept" if first == final else "retitled"
         then, now = f1(first, final), f1(new, final)
         totals[group][0] += then
         totals[group][1] += now
         totals[group][2] += 1
-        print(f"{group:<9} then {then:.2f}  now {now:.2f}  items {len(parsed.items)}  examples {len(earlier)}")
+        print(f"{group:<9} then {then:.2f}  now {now:.2f}  items {len(items)}  examples {len(earlier)}")
     for group, (then, now, n) in totals.items():
         if n:
             print(f"{group}: n={n}  mean then {then / n:.2f}  now {now / n:.2f}")

@@ -305,6 +305,38 @@ def test_remove_one_created_entry_over_http(client):
     assert items_service.get(kept.id) is not None
 
 
+def test_a_created_entry_bubble_carries_the_name_the_entry_has_now(client):
+    renamed = items_service.create(ItemType.NOTE, "Gedanken zum Projektupdate am Montag")
+    kept = items_service.create(ItemType.NOTE, "Messeplanung")
+    with session() as s:
+        capture = Capture(raw_text="x", mode=CaptureMode.CAPTURE, status=CaptureStatus.DONE)
+        s.add(capture)
+        s.flush()
+        message = ChatMessage(
+            capture_id=capture.id,
+            summary_json={
+                "created": [
+                    {"id": renamed.id, "type": "NOTE", "title": "Gedanken zum Projektupdate am Montag"},
+                    {"id": kept.id, "type": "NOTE", "title": "Messeplanung"},
+                ]
+            },
+        )
+        s.add(message)
+        s.flush()
+        message_id = message.id
+    assert client.patch(f"/api/items/{renamed.id}", json={"title": "Projektupdate"}).status_code == 200
+
+    turn = client.get("/api/chat?mode=CAPTURE").json()["turns"][0]
+    created = {entry["id"]: entry for entry in turn["message"]["summary"]["created"]}
+    assert created[renamed.id]["title_now"] == "Projektupdate"
+    assert created[renamed.id]["title"] == "Gedanken zum Projektupdate am Montag"
+    assert "title_now" not in created[kept.id]
+    # The stored answer keeps what the model said: the user's rename is measured against it.
+    with session() as s:
+        stored = s.get(ChatMessage, message_id).summary_json["created"]
+        assert [entry["title"] for entry in stored] == ["Gedanken zum Projektupdate am Montag", "Messeplanung"]
+
+
 def test_mail_status_shows_the_last_sync_time(client):
     for key, value in {
         "mail_sync_enabled": "1",

@@ -201,6 +201,12 @@
     font-size: var(--fs-base);
 }
 
+/* Renaming in place: the field takes the title's room, not more. */
+.bubble-entry-field {
+    min-width: 16rem;
+    font-size: var(--fs-base);
+}
+
 /* When the entry was understood to be due — what one checks after a capture. */
 .bubble-entry-when {
     font-size: var(--fs-xs);

@@ -105,7 +105,9 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   stays. Each entry an answer created stands below it as a bubble of its own — the entry, *when it was understood to be
   due* ("Morgen · 09:30", "Fr., 27. November" — recorded with the answer, desktop only, stripped from the mail-sync
   wire), its buttons and the capture time — and
-  is opened, copied or undone one at a time; an answer that only created entries has no bubble of its own.
+  is opened, renamed in place (pencil; Enter saves, Escape keeps the name), copied or undone one at a time; an answer
+  that only created entries has no bubble of its own. A bubble shows the name its entry has *now* (`title_now` in
+  `GET /api/chat`, also after a rename in the editor); the stored answer keeps the model's title.
 - **Encrypted chat sync between devices** — the four transcripts can travel: the finished entries and the entries that
   changed are collected and travel together in one encrypted mail to a configured mailbox (AES-256-GCM under a shared
   secret), and the mailbox is scanned every fifteen minutes for entries from other instances. Nothing leaves the machine

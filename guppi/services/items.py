@@ -243,6 +243,14 @@ def get(item_id: int) -> Item | None:
         return s.get(Item, item_id)
 
 
+def titles(item_ids: set[int]) -> dict[int, str]:
+    """The current title of each entry that still exists, in one query."""
+    if not item_ids:
+        return {}
+    with session() as s:
+        return dict(s.execute(select(Item.id, Item.title).where(Item.id.in_(item_ids))).all())
+
+
 def create(
     type: ItemType,
     title: str,

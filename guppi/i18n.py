@@ -571,6 +571,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.deleted": "Message removed — the entries it created stay.",
         "chat.delete.busy": "This message is still being processed.",
         "chat.entry.removed": "Entry removed.",
+        "chat.entry.rename": "Rename",
+        "chat.entry.renamed": "Renamed.",
         # Open tasks, asked for in the chat and handed to a model as a prompt.
         "tasks.count.all": "{n} open tasks",
         "tasks.count.filtered": "{shown} of {total} open tasks",
@@ -1514,6 +1516,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.deleted": "Nachricht entfernt — die daraus entstandenen Einträge bleiben.",
         "chat.delete.busy": "Diese Nachricht wird noch verarbeitet.",
         "chat.entry.removed": "Eintrag entfernt.",
+        "chat.entry.rename": "Umbenennen",
+        "chat.entry.renamed": "Umbenannt.",
         # Offene Aufgaben: im Chat abgefragt, als Prompt an ein Modell gegeben.
         "tasks.count.all": "{n} offene Aufgaben",
         "tasks.count.filtered": "{shown} von {total} offenen Aufgaben",
