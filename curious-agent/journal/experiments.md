@@ -2,6 +2,37 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E54: A decision model of its own — on 4 GB it is the expensive part
+
+**Why.** The user suggested: "vielleicht können Aufgaben an ein Decision-Modell ausgelagert werden?" GUPPI's biggest
+decision call is the router (227 calls, 40 min in the log). And it already *is* a decision model of its own: the user
+set phi4-mini, as README advice no. 1 recommended ("a smaller model for the role that runs often").
+
+**O.** phi4-mini took 6.8 s for a 22-token answer on real data — far too slow for a small model.
+
+**H.** The time is not compute but swapping: phi4-mini and gemma4 (32k context) do not fit into 4 GB together, so
+every capture reloads twice.
+
+**R.**
+- Router alone, back to back: phi4-mini **1.0 s**. Alternating with gemma's parse: router 7–15 s, parse 33–35 s.
+- Full pipeline, alternating configurations per capture in one process (`curious-agent/tools/router_swap.py`,
+  n=12 each): phi4-mini as router **30.9 s** median per capture; router empty (= gemma4) **13.7 s**. The log says
+  why: phi4-mini 8.8 s per router call, gemma4 2.7 s — it is already loaded.
+- So on this hardware the user's suggestion turns around: a separate decision model is only a gain when it fits
+  next to the main model. The README advice was measured per model in isolation and missed the swap. Rewritten, with
+  the measurement and the check (`ollama ps` after a capture shows both models, or it swaps). The setting's hint was
+  also wrong ("decides which model handles a request") — it decides whether an input is new, a change or a question;
+  it now says to leave it empty on a small card, with the numbers. Checked on the settings page.
+- **Not changed: the user's own setting.** That is their instance and their call; the recommendation is in the report.
+- E53 gains more than I counted: a skipped router call also leaves gemma loaded, so the parse after it is not slowed
+  by a reload either.
+- Gate: `make test` 1250 passed / 1 skipped, node 130 pass.
+- A slip of mine on the way: `pkill -f "guppi.web --port 8799"` in a compound command matched its own shell and
+  killed the rest of it (file copy, journal, `git add`) — the commit came out empty. Kill by PID, alone.
+
+*Lesson: a component measured alone is not the component in the system. The 1.0 s router became 8.8 s only next to
+the model it shares the card with — and so did the parse.*
+
 ## 2026-11-24 — E53: Skipping the router — with a held-out set that caught my rule
 
 **Why.** The user edited #1158 this morning: "Could it improve performance to store things roughly first and refine

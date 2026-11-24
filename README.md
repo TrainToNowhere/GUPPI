@@ -372,8 +372,13 @@ Gemessen auf einer RTX 500 Ada (4 GB VRAM), Kontext 8192:
 
 Was hilft, in dieser Reihenfolge:
 
-1. **Ein kleineres Modell für die Rolle, die oft läuft.** Router und Standard-Modell machen die meiste Arbeit; ein
-   1–2-GB-Modell ist dort vollständig auf der GPU und antwortet entsprechend schneller.
+1. **Ein Modell für Router und Standard, solange zwei nicht nebeneinander passen.** Jede Erfassung fragt erst den
+   Router, dann das Standardmodell. Sind das zwei verschiedene Modelle und reicht der Grafikspeicher nicht für beide,
+   lädt Ollama bei jeder Erfassung zweimal um — und das kostet beide Schritte. Gemessen auf der RTX 500 Ada (4 GB),
+   Kontext 32768, gemma4:e4b als Standard, abwechselnd im selben Prozess (journal E54): `phi4-mini` als Router
+   **30,9 s** pro Erfassung (Median, n=12; Router 8,8 s, obwohl er warm 1,0 s braucht), Router leer = Standardmodell
+   **13,7 s**. Ein eigenes, kleineres Router-Modell lohnt erst, wenn beide zugleich geladen bleiben (`ollama ps` nach
+   einer Erfassung zeigt dann beide).
 2. **Kleineres Kontextfenster** — Einstellungen → KI-Modelle → *Kontextfenster* (2048, 4096, 8192 …). Das Fenster liegt
    als KV-Cache ebenfalls im VRAM, deshalb ist das der einzige Hebel, den die App selbst hat: bei `phi4-mini`
    sind es 73 % GPU mit 8192 und 94 % mit 2048. Der Preis ist real — eine lange Eingabe wird früher abgeschnitten —,
