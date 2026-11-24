@@ -2,6 +2,22 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E62: The outside look at E58–E60
+
+Sonnet reviewed the vocabulary for whisper, the calendar redaction, the pulse and the hook. Nothing serious; three
+small bugs confirmed, all fixed test-first:
+- `_redacted`: requests re-encodes the address ("a b" → "a%20b"), so the stored query no longer matched and stayed
+  in the text — now whatever follows "url:" goes too. And a very short source ("x") was replaced everywhere in the
+  message — parts under four characters are left alone.
+- `vocabulary()`: a locked database would have failed the whole dictation for an optional hint — now it logs and
+  gives no hint.
+- Taken from the observations: words with a digit (Jira keys "WEB-101", "A5", years) are no hint — 139 mirrored
+  tickets could have crowded out the user's own words.
+- Checked clean: the pulse prints only numbers and fixed labels; hotwords apply in every 30 s window (no `prefix`
+  set) and are cut silently past 224 tokens — 400 characters stay under that. Unconfirmed, named: hotwords could be
+  spoken back on near-silent audio; VAD should prevent it.
+Gate: 1281 passed / 1 skipped.
+
 ## 2026-11-24 — E61: "Es ist deine Welt, entscheide selbst"
 
 Four open questions, handed back to me. Decided, each by measuring first:

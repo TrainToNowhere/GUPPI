@@ -365,3 +365,19 @@ def test_a_failing_calendar_logs_its_host_not_its_private_address(monkeypatch, c
     assert "deadbeefcafe0123456789" not in caplog.text
     assert "0123abcd@example.com" not in caplog.text
     assert "deadbeefcafe0123456789" not in report.error
+
+
+def test_a_reencoded_address_is_taken_out_too():
+    """Review of 2026-11-24: requests re-encodes the URL, so the stored query no
+    longer matched ("x=a b" came back as "x=a%20b")."""
+    text = ics_sync._redacted(
+        "ConnectionError: Max retries exceeded with url: /p/tok%40en/c.ics?x=a%20b (Caused by X)",
+        "https://h.example/p/tok@en/c.ics?x=a b",
+    )
+
+    assert "tok" not in text and "a%20b" not in text
+    assert "Caused by X" in text
+
+
+def test_a_short_source_does_not_shred_the_message():
+    assert ics_sync._redacted("Exception x happened", "x") == "Exception x happened"

@@ -30,6 +30,7 @@ as silence.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -199,9 +200,12 @@ def _redacted(text: str, source: str) -> str:
     url = _normalize_url(source)
     parsed = urlparse(url)
     secrets = [url, source, parsed.path + (f"?{parsed.query}" if parsed.query else ""), parsed.path]
-    for part in sorted({part for part in secrets if part and part != "/"}, key=len, reverse=True):
+    # Short parts would shred the message ("x" everywhere); an address is never that short.
+    for part in sorted({part for part in secrets if len(part) >= 4}, key=len, reverse=True):
         text = text.replace(part, "/…")
-    return text
+    # requests re-encodes what it sends ("a b" → "a%20b", "@" → "%40"), so the
+    # stored form no longer matches: whatever follows "url:" goes too.
+    return re.sub(r"(url:\s*)\S+", r"\1/…", text)
 
 
 def _read(source: str) -> bytes:

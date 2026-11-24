@@ -833,13 +833,17 @@ def vocabulary() -> str:
     from guppi.db.engine import session
     from guppi.db.models import Item
 
-    with session() as s:
-        rows = s.execute(
-            select(Item.title, Item.tags)
-            .where(Item.archived_at.is_(None), Item.done.is_(False))
-            .order_by(Item.updated_at.desc())
-            .limit(200)
-        ).all()
+    try:
+        with session() as s:
+            rows = s.execute(
+                select(Item.title, Item.tags)
+                .where(Item.archived_at.is_(None), Item.done.is_(False))
+                .order_by(Item.updated_at.desc())
+                .limit(200)
+            ).all()
+    except Exception:  # noqa: BLE001 — the hint is optional; a locked database must not cost the transcript
+        log.warning("no vocabulary for whisper: the entries could not be read", exc_info=True)
+        return ""
     titles = [title or "" for title, _ in rows]
     tags = [tag for _, row_tags in rows for tag in (row_tags or [])]
     seen: set[str] = set()
@@ -847,7 +851,9 @@ def vocabulary() -> str:
     length = 0
     for word in re.findall(r"[\wäöüÄÖÜß][\wäöüÄÖÜß-]*", " ".join(titles + tags)):
         key = word.casefold()
-        if len(word) < VOCABULARY_MIN_LETTERS or key in seen or word.isdigit():
+        # A word with a digit (a ticket key "WEB-101", "A5", a year) helps whisper
+        # nothing and would crowd out the words it mishears.
+        if len(word) < VOCABULARY_MIN_LETTERS or key in seen or any(ch.isdigit() for ch in word):
             continue
         if length + len(word) + 2 > VOCABULARY_MAX_CHARS:
             break

@@ -87,3 +87,27 @@ def test_a_transcription_leaves_a_line_in_the_log(monkeypatch, caplog):
 
     assert "transcribed 1.0 s of audio" in caplog.text
     assert "Flyer" not in caplog.text
+
+
+def test_a_database_error_gives_no_hint_rather_than_no_transcript(monkeypatch):
+    """Review of 2026-11-24: the hint is optional — a locked database must not
+    make the dictation fail."""
+    import guppi.db.engine as engine
+
+    def broken():
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(engine, "session", broken)
+
+    assert voice.vocabulary() == ""
+
+
+def test_words_with_digits_are_no_hint():
+    """Ticket keys ("WEB-101"), sizes ("A5") and years help whisper nothing and
+    would crowd out the words it mishears."""
+    items_service.create(ItemType.TASK, "WEB-101 Checkout Flyer A5 2025")
+
+    words = voice.vocabulary().split(", ")
+
+    assert "Checkout" in words and "Flyer" in words
+    assert not any(any(ch.isdigit() for ch in word) for word in words)
