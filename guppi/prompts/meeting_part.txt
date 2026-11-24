@@ -12,6 +12,12 @@ Rules, in order of importance:
   dates, names, tasks and their owners, open questions, disagreements, arguments
   and any figure mentioned. Losing content is the one unacceptable failure —
   when in doubt, keep it.
+- Add NOTHING this part did not say. Keep how sure the speakers were: a
+  question stays a question, "wird geprüft" stays "wird geprüft", interest is
+  not a goal, one remark is not a settled matter. A decision is only what
+  someone explicitly decided; words that settle something — beschlossen,
+  entschieden, vereinbart, geklärt, festgelegt, wahrscheinlich — only where
+  someone said so. Adding a conclusion is as wrong as losing a fact.
 - Do NOT reproduce the transcript. Write the content, not the wording: no
   verbatim sentences, no dialogue.
 - Name who said or owns something only where it matters (the owner of a task,

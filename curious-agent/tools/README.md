@@ -21,6 +21,7 @@ session, one here is a tool the next session finds. Real data is read only and p
 | `route_rule.py` | the labelled corpus of 80 sentences (new / command / question) — used by `no_router.py` | — |
 | `ocr_structure.py` | OCR reads every line and keeps windows, lists, code apart (E51/E52) | `screens.py` or `ocr_layout.py` change |
 | `voice_probe.py` | the browser microphone path works; speed and word errors on known sentences (E58) | `voice.py` changes |
+| `meeting_fidelity.py` | a meeting page adds nothing (no invented decisions, no "geklärt"/"wahrscheinlich" nobody said) and loses no decision or task (E60); `--real ID` checks one of the user's meetings, printing findings only | the meeting prompts change |
 | `voice_vocabulary.py` | the user's words as whisper hotwords help and do not harm (E58) | the vocabulary changes |
 
 ## Measurements that answered their question

@@ -198,7 +198,10 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   while it is still being transcribed) and the transcript grows in the bubble as whisper decodes it, with a bar for how
   much of the recording has been heard. The recording stays as a playable voice note with its verbatim transcript folded
   away, and the AI condenses it into a wiki page: nothing of substance dropped, only smalltalk, sorted into sections
-  instead of reproduced sentence by sentence. The page arrives as a draft you edit in the chat and file into the wiki
+  instead of reproduced sentence by sentence — and nothing added: a discussion is not a decision, "wird geprüft" stays
+  "wird geprüft". On the author's first real meeting the page had invented three decisions and words like
+  "festgeschrieben" and "entkräftet"; with the rule against adding, 7 such claims in two runs fell to 1, while real
+  decisions and tasks survive (`curious-agent/tools/meeting_fidelity.py`, journal E60). The page arrives as a draft you edit in the chat and file into the wiki
   with one button — nothing is written before you accept it. Pick a monitor/loopback input under Settings → Interface
   and the recording is the microphone *plus* what the machine plays, so a video call is in the transcript with
   headphones on; without one it stays microphone-only. The two inputs are transcribed separately, so the transcript says

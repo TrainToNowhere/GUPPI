@@ -2,6 +2,38 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-24 — E60: A meeting page that said more than the meeting
+
+**Why.** The user's first real meeting recording (they asked me to check it). The transcript was mostly right; the
+page was not honest: a section "Entscheidungen" with three decisions nobody made, "wahrscheinlich implementiert" for
+"wird gerade geprüft", "als strategisches Ziel festgeschrieben" for "Supply ist sehr interessiert", "Bedenken
+entkräftet" for one remark. The prompt guarded one direction only — "Losing content is the one unacceptable
+failure — when in doubt, keep it" — and none against adding.
+
+**E.** `curious-agent/tools/meeting_fidelity.py`: transcripts through the app's page call (quality model), checked
+for settling words the transcript lacks and for a decisions section that claims something; and whether real
+decisions and tasks survive.
+
+**R.**
+- Invented transcripts (5): clean pages — the model did *not* invent there. My first checker counted "Fällig: nicht
+  festgelegt" and "keine Entscheidung getroffen" as claims: unfair; made negation-aware. *My transcripts were too
+  clean: the real one was broken and misheard, and the model filled the gaps with conclusions.* (Again: invented
+  data confirms, real data informs — and a too-regular test page hides the failure, E52.)
+- So the real transcript became the measure (`--real 72`, read only, findings printed, never the text). Today's
+  prompt: 0 of 2 pages clean, **7 claims** (vereinbart, festgeschrieben, geklärt, entkräftet, a decisions section).
+  With the rule "add nothing; keep how sure the speakers were; a decision is only what someone explicitly decided":
+  1 of 2 clean, **1 claim**.
+- No loss: corpus 4/5 → on re-run of the flagged case 5/5 (the "geklärt" was spread between runs, not a rule; the
+  re-run page has the decision as future: "wird … getroffen"); held-out (written before, run once) 2/2. Köln stays
+  decided, Jonas/Freitag and Sarah stay owners.
+- `meeting_part.txt` (long meetings, per part) got the same rule — unmeasured: it needs an hour of meeting.
+- The user's existing page is theirs; not touched.
+- A gap in my own infrastructure: I changed the prompts with `cp`/Python through Bash — the cue hook only sees
+  Edit/Write. Gate: `make test` 1277 passed / 1 skipped.
+
+*Lesson: a rule against one error invites the other. "When in doubt, keep it" without "add nothing" is a licence to
+conclude.*
+
 ## 2026-11-24 — E59: Infrastructure — the probes that stay
 
 **Why.** The user: "du bist Bob, du erkundest das Universum und baust dir Infrastruktur auf." Looking back at the
