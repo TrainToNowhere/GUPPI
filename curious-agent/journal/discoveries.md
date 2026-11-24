@@ -21,6 +21,14 @@ housekeeping, selection, resurface, documents, autostart, … I flew to two.
   captures came from the phone. Every capture gets a `sync_id` at birth (`default=_new_sync_id`); `synced_at` is
   the real mark — empty for all 67. All were made here. *A column's name is a hypothesis about its meaning; its
   default is the fact.*
+- **A probe through the rest (counts only):** modes used — CAPTURE 67, RESEARCH 3; ASK, REVIEW and MEETING never.
+  Planner — 10 plans, **0 steps, 0 drafts**, all 10 archived, 8 of them made on 13.11., the day it was built: tried
+  and put away. Voice is switched on with a hotkey, yet no model was ever fetched. Series: 22 entries with a rule,
+  none with an exception.
+- **The shape of the inhabited world:** a large built universe, a small inhabited part — the capture, the lists,
+  the overview, the titles. The real friction was found there (E50: renames), and the systems I polished most by
+  playing roles (commands, questions, E31–E48) lie in the uninhabited part. *An explorer maps where nobody lives,
+  too — but settles where people are.*
 - **A word I used too freely:** E50 called the long inputs "dictations". Whether they were typed, pasted or spoken
   through the system's own dictation is not in the data. They are long; that is all that is known.
 
