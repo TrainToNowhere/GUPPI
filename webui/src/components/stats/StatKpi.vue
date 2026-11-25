@@ -3,7 +3,7 @@ import StatSparkline from './StatSparkline.vue'
 
 // One key figure: label, big value, a line of context; an optional action
 // (an icon button) in the top right corner, and an optional trend line across
-// the period's buckets.
+// the period's buckets in a column of its own on the right.
 defineProps({
   label: {type: String, required: true},
   value: {type: [String, Number], required: true},
@@ -15,7 +15,7 @@ defineProps({
 </script>
 
 <template>
-  <div class="stat-kpi">
+  <div :class="{'stat-kpi--trend': trend}" class="stat-kpi">
     <div class="stat-kpi-head">
       <span class="stat-kpi-label">{{ label }}</span>
       <slot name="action"/>

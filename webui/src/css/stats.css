@@ -98,12 +98,36 @@
     margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) 0;
 }
 
+/* A key figure with a trend: the head across the tile, value and context on
+   the left, the line in its own column on the right, as high as both. */
+.stat-kpi--trend {
+    display: grid;
+    grid-template-areas: "head head" "value spark" "sub spark";
+    grid-template-columns: minmax(0, 1fr) minmax(4rem, 42%);
+    column-gap: var(--sp-3);
+    row-gap: var(--sp-1);
+}
+
+.stat-kpi--trend .stat-kpi-head {
+    grid-area: head;
+}
+
+.stat-kpi--trend .stat-kpi-value {
+    grid-area: value;
+}
+
+.stat-kpi--trend .stat-kpi-sub {
+    grid-area: sub;
+}
+
 /* The trend of a key figure: a thin line in the de-emphasis ink across the
    buckets, the current bucket a dot in the accent; each bucket a hover column. */
 .stat-spark {
+    grid-area: spark;
     position: relative;
-    height: 1.75rem;
-    margin-top: var(--sp-1);
+    min-height: 2.25rem;
+    align-self: stretch;
+    margin: var(--sp-1) 0;
 }
 
 .stat-spark-svg {

@@ -478,7 +478,7 @@ remembered spellings stand in their own card, **Gemerkte Schreibweisen** ("kunde
 the notice's undo puts the alias back (`POST /api/tags/aliases`) without touching any entry.
 
 **KI-Nutzung** — cost, requests, tokens and average duration per request, each tile with a line of the same figure per
-bucket (the current bucket a dot in the accent, a tooltip per bucket; a bucket without requests has no mean time and
+bucket in a column on its right (the current bucket a dot in the accent, a tooltip per bucket; a bucket without requests has no mean time and
 leaves a gap); with an OpenRouter key stored the cost figure
 shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),
 "feature" (by `feature`, each with tokens in and out, mean time, tokens per second, pp/s and tg/s), "cost per request" (one bar per request with a known cost, oldest first, coloured by model;
