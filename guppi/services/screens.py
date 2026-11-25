@@ -525,6 +525,18 @@ def _recognizer():
     else:
         # The bundled model does not know umlauts. Better than no text at all.
         _engine = (RapidOCR(use_angle_cls=False), True)
+    # The same models on the NPU when there is one: ~5× faster and almost no
+    # CPU (E74); each shape compiles once in the background, the CPU reads
+    # until then.
+    from guppi.services import ocr_npu
+
+    if ocr_npu.npu_present():
+        import rapidocr_onnxruntime
+
+        bundled = Path(rapidocr_onnxruntime.__file__).parent / "models"
+        rec_path = model if model is not None else bundled / "ch_PP-OCRv3_rec_infer.onnx"
+        if ocr_npu.install(_engine[0], str(bundled / "ch_PP-OCRv3_det_infer.onnx"), str(rec_path)):
+            log.info("ocr: the NPU reads screens (the CPU until a shape is compiled)")
     return _engine
 
 

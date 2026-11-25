@@ -130,11 +130,16 @@ def found(truth: str, lines: list[str]) -> bool:
 
 
 def main() -> None:
-    from guppi.services import ocr_layout, screens
+    import time
+
+    from guppi.services import ocr_layout, ocr_npu, screens
 
     show = "--show" in sys.argv
+    if "--cpu" in sys.argv:  # E74: the same pages without the NPU, for the comparison
+        ocr_npu.npu_present = lambda: False
     engine, degraded = screens._recognizer()
-    print(f"latin model: {not degraded}")
+    on_npu = isinstance(getattr(engine.text_recognizer, "session", None), ocr_npu.StaticSession)
+    print(f"latin model: {not degraded}   reader: {'NPU' if on_npu else 'CPU'}")
     cases = [
         ("1920x1080 14px light", 1920, 1080, 1.0, "light"),
         ("1920x1080 14px dark", 1920, 1080, 1.0, "dark"),
@@ -148,9 +153,22 @@ def main() -> None:
     ]
     if "--quick" in sys.argv:
         cases = cases[:1]
+    if on_npu:
+        # Every new shape compiles in the background and the CPU reads meanwhile: read each page once, wait for the
+        # compiles, then measure what the NPU reads.
+        for _, w, h, scale, theme in cases:
+            screens._read(engine, page(w, h, scale, theme)[0])
+        for session in (engine.text_detector.infer, engine.text_recognizer.session):
+            session.wait(600)
+        for _, w, h, scale, theme in cases:  # shapes the first pass only started (a page's later lines)
+            screens._read(engine, page(w, h, scale, theme)[0])
+        for session in (engine.text_detector.infer, engine.text_recognizer.session):
+            session.wait(600)
     for name, w, h, scale, theme in cases:
         png, truth = page(w, h, scale, theme)
+        started = time.monotonic()
         result = screens._read(engine, png)
+        seconds = time.monotonic() - started
         raw = [str(entry[1]) for entry in (result or [])]
         text = ocr_layout.from_result(result) or ""
         laid = text.splitlines()
@@ -158,7 +176,7 @@ def main() -> None:
         missed_layout = [t for t in truth if not found(t, laid)]
         print(f"{name:<22} lines {len(truth)}  raw found {len(truth) - len(missed_raw):>2}  "
               f"layout found {len(truth) - len(missed_layout):>2}  "
-              f"own line {own_lines(laid, text)}/{len(BULLETS) + len(CODE)}")
+              f"own line {own_lines(laid, text)}/{len(BULLETS) + len(CODE)}  {seconds:5.2f} s")
         if show:
             print("\n".join("    | " + line for line in laid))
             for t in missed_raw:

@@ -635,6 +635,11 @@ How it works, and what it costs:
   the model bundled with the package cannot read umlauts ("bestatigt", "fur"), the Latin one reads German business text
   verbatim — on a slide-like test image 12 of 12 lines, umlauts, ß, € and the table pipes included, in **2 s**. Without
   the download (offline) the bundled model still works, it just guesses.
+- **With an NPU** (`guppi/services/ocr_npu.py`, journal E74): the line recognizer runs on the NPU (each batch padded
+  to a fixed shape, which compiles once in the background — onnxruntime reads until then), the text detector on
+  OpenVINO's CPU plugin at full precision (on the NPU's FP16 it merged two table cells). On nine invented screens of
+  30 lines: all 270 lines like before, 2.6–3.1 s instead of 6.3–9.4 s for full HD, 6.8 s instead of 24 s for 4K, and a
+  sixth of the CPU time. Without an NPU nothing changes. Same driver and OpenVINO as whisper on the NPU.
 - **No angle guess on a screen.** RapidOCR's angle classifier runs off: it judged a plain line of a wide desktop upside
   down and lost it; without it the line is read and a 6240 px desktop takes 3.0 s instead of 5.7 s. A picture that
   reads as almost nothing (an upside-down photo or scan) is read once more turned by 180°.

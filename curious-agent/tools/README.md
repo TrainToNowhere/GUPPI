@@ -35,7 +35,7 @@ up when an edit writes that file, and `self_check.py` says no when one is missin
 | `state_reports.py` | "Präsentation ist fertig" ticks off the one named entry, look-alikes stay new (E56) | the state-report rule in `pipeline.py` changes (cue #1391) |
 | `elliptic_move.py` | "Rechnung Müller erst nächste Woche" moves the entry (E48) | the move-twin rule in `pipeline.py` changes (cue #1391) |
 | `route_rule.py` | the labelled corpus of 80 sentences (new / command / question) — used by `no_router.py` | — |
-| `ocr_structure.py` | OCR reads every line and keeps windows, lists, code apart (E51/E52) | `screens.py` or `ocr_layout.py` change (cues #1394, #1393) |
+| `ocr_structure.py` | OCR reads every line and keeps windows, lists, code apart (E51/E52); seconds per page; with an NPU it warms the compiled shapes first, `--cpu` measures without it (E74) | `screens.py` or `ocr_layout.py` change (cues #1394, #1393) |
 | `voice_probe.py` | the browser microphone path works; speed and word errors on known sentences (E58) | `voice.py` changes (cue #1395) |
 | `meeting_fidelity.py` | a meeting page adds nothing (no invented decisions, no "geklärt"/"wahrscheinlich" nobody said) and loses no decision or task (E60); `--real ID` checks one of the user's meetings, printing findings only | `meeting_notes.txt` or `meeting_part.txt` change (cues #1389, #1392) |
 | `parse_bench.py` | every corpus that guards the capture prompt in one run — flags (80), fact (32), dates (29, new in E72, held out), moves (16), states — with one model and a prompt file; hits, prompt/output tokens, writing time, repair rounds, invented title words (E72) | `parse_items.txt` or the schema changes (cues #1373, #1390) — `--prompt FILE` to compare a variant |
