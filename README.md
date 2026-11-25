@@ -354,9 +354,15 @@ user in the group `render`). Settings → *Spracherkennung läuft auf*: **Automa
 there is one, the CPU otherwise) or **CPU**; the hint below says what is the case right now. Measured on eight known
 sentences while colibri was reading a long prompt on the CPU: the same word error rate (0.27 vs 0.26), a real-time
 factor of 0.38–0.8 on the NPU against 2.14 on the CPU, and almost no CPU time (0.5 s for 13.5 s of work). What the
-NPU cannot do, because its shapes are fixed: hotwords and word times. So **the vocabulary hints above only work on the
-CPU**, and a meeting orders its speakers by the segment start, which the voice-activity filter puts where the speech
-starts. Until the first compile is done, and wherever the NPU is missing or fails, the CPU answers — no dictation waits
+NPU cannot do, because its shapes are fixed: hotwords and word times. So on the NPU the vocabulary is applied
+**afterwards** (`guppi/services/vocab_fix.py`, journal E75): a transcript word of six letters or more that is not a
+real German word becomes the one capitalised title word of the vocabulary that sounds the same (Kölner Phonetik),
+is about as long and half alike — "Miller" → "Müller", "Relunge" → "Relaunch". Known words 35 % → 29 % word errors
+(held out: 7 % → 0 %), other sentences unchanged; on the user's real entries 4 of 211 250 words changed. Real words are
+never touched ("Fehler" sounds like "Flyer" — without that guard 85 of them became "Flyer"); they come from the
+system's word list `/usr/share/dict/ngerman` (Debian/Ubuntu package `wngerman`), and without it there is no
+correction at all. Hotwords on the CPU still do more (33 % → 8 %). A meeting orders its speakers by the segment
+start, which the voice-activity filter puts where the speech starts. Until the first compile is done, and wherever the NPU is missing or fails, the CPU answers — no dictation waits
 for the NPU.
 
 ### A voice that does not sound like a machine

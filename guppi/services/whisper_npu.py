@@ -106,12 +106,19 @@ class NpuWhisper:
         self._lock = threading.Lock()  # one NPU, one inference at a time
 
     def transcribe(self, audio, language: str = "de", vad_filter: bool = True, vad_parameters: dict | None = None,
-                   **_ignored):
-        """(segments, info) like faster-whisper; hotwords, word times and the like are not for the NPU."""
+                   hotwords: str | None = None, **_ignored):
+        """(segments, info) like faster-whisper. Word times and hints are not for the NPU; the hotwords are applied
+        afterwards instead, as a correction towards the user's own words (vocab_fix, E75)."""
+        from guppi.services import vocab_fix
+
         samples = _decode(audio) if isinstance(audio, str) else audio
         duration = len(samples) / SAMPLE_RATE
         spans = _speech_spans(samples, vad_parameters or {}) if vad_filter else [(0, len(samples))]
-        return self._segments(samples, spans, language), Info(duration=duration)
+        vocabulary = vocab_fix.vocabulary_of(hotwords)
+        segments = self._segments(samples, spans, language)
+        if vocabulary:
+            segments = (Segment(s.start, s.end, vocab_fix.fix(s.text, vocabulary), s.words) for s in segments)
+        return segments, Info(duration=duration)
 
     def _segments(self, samples, spans, language: str):
         for start, end in spans:

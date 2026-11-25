@@ -158,6 +158,7 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- on the gpu  : $$($(PY) -c "from guppi.services import ollama_check as o; m=o.loaded('http://localhost:11434'); print(', '.join(f'{x.name} {x.gpu_share*100:.0f}% GPU' for x in m) or 'no model loaded')" 2>/dev/null || echo 'unknown')"
 	@echo "-- whisper     : $$($(PY) -c "from pathlib import Path; from faster_whisper.utils import _MODELS; print('$(WHISPER_MODEL)' if Path.home().joinpath('.cache/huggingface/hub/models--' + _MODELS['$(WHISPER_MODEL)'].replace('/', '--')).is_dir() else 'not downloaded — run make whisper')" 2>/dev/null || echo 'faster-whisper not installed')"
 	@echo "-- npu whisper : $$($(PY) -c "from guppi.services import whisper_npu as w; s=w.status('$(WHISPER_MODEL)'); print({'idle': 'ready (compiled on first use)', 'no_model': 'NPU found, model missing — run make npu', 'no_npu': 'no NPU (or driver/OpenVINO missing) — whisper on the CPU'}.get(s, s))" 2>/dev/null || echo 'unknown')"
+	@echo "-- word list   : $$([ -f /usr/share/dict/ngerman ] && echo 'ngerman — the NPU corrects misheard names towards your words' || echo 'none — install wngerman for the NPU vocabulary correction')"
 	@echo "-- voice       : $$([ -f '$(DATA_DIR)/piper/$(VOICE).onnx' ] && echo '$(VOICE)' || echo 'none — system voice will be used')"
 	@for c in spd-say espeak-ng espeak say; do \
 		command -v $$c >/dev/null 2>&1 && { echo "-- system voice: $$c"; exit 0; }; \
