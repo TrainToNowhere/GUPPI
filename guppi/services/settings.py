@@ -37,6 +37,10 @@ DEFAULTS: dict[str, str] = {
     # voice.DEFAULT_WHISPER_MODEL, so an untouched install and the default the
     # settings show are the same model.
     "whisper_model": "large-v3-turbo",
+    # Where whisper runs (services/whisper_npu.py): "auto" = the NPU when this
+    # machine has one and `make npu` fetched the model, else the CPU; "cpu" =
+    # always the CPU, the only place the vocabulary hints of E58 work.
+    "whisper_device": "auto",
     # Recording devices, by name (see services/voice.py). Empty microphone =
     # the system default; empty system sound = a meeting records the microphone
     # only, which is what a machine without a loopback source can do.

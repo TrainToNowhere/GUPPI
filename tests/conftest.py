@@ -68,6 +68,16 @@ def no_colibri_server(fresh_db):
 
 
 @pytest.fixture(autouse=True)
+def no_npu(monkeypatch):
+    """No test compiles a model on this machine's NPU (five minutes the first
+    time). A test that is about the NPU fakes one itself (test_whisper_npu.py)."""
+    from guppi.services import whisper_npu
+
+    monkeypatch.setattr(whisper_npu, "_npu_present", lambda: False)
+    whisper_npu.forget()
+
+
+@pytest.fixture(autouse=True)
 def clean_stream_buffers():
     """The live answer buffers are process-wide; a leftover from a test that
     stops mid-answer would show up as a running answer in the next one."""

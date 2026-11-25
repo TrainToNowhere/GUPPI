@@ -345,6 +345,20 @@ whisper as hotwords, which took names and loanwords ("Flyer", "Müller", "Teamme
 word errors without harming other sentences (`curious-agent/tools/voice_vocabulary.py`). Every transcription leaves
 one log line (seconds, words — never the text), and a failed browser recording is logged with its error.
 
+**On the Intel NPU** (`guppi/services/whisper_npu.py`, journal E73). A machine with an NPU (Intel Core Ultra) runs the
+same model through OpenVINO there: `make npu` fetches `OpenVINO/whisper-<model>-int8-ov` into
+`<data dir>/openvino/` and compiles it once (about five minutes; cached in `<data dir>/openvino/cache`, ~2 GB, later
+loads ~6 s); `make setup` does it too and only says so when there is no NPU. The NPU needs Intel's user-space driver
+(https://github.com/intel/linux-npu-driver/releases — on Ubuntu the release's `.deb` packages plus `libze1`, and the
+user in the group `render`). Settings → *Spracherkennung läuft auf*: **Automatisch** (the default — the NPU when
+there is one, the CPU otherwise) or **CPU**; the hint below says what is the case right now. Measured on eight known
+sentences while colibri was reading a long prompt on the CPU: the same word error rate (0.27 vs 0.26), a real-time
+factor of 0.38–0.8 on the NPU against 2.14 on the CPU, and almost no CPU time (0.5 s for 13.5 s of work). What the
+NPU cannot do, because its shapes are fixed: hotwords and word times. So **the vocabulary hints above only work on the
+CPU**, and a meeting orders its speakers by the segment start, which the voice-activity filter puts where the speech
+starts. Until the first compile is done, and wherever the NPU is missing or fails, the CPU answers — no dictation waits
+for the NPU.
+
 ### A voice that does not sound like a machine
 
 Spoken notifications use a [Piper](https://github.com/OHF-Voice/piper1-gpl) voice if one is installed:

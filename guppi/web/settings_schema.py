@@ -21,6 +21,7 @@ from guppi.services import screens
 from guppi.services import settings as settings_service
 from guppi.services import transfer
 from guppi.services import voice
+from guppi.services import whisper_npu
 
 
 SECRET_KEYS = frozenset({"openrouter_api_key", "atlassian_token", "mail_sync_password", "mail_sync_secret"})
@@ -254,6 +255,17 @@ def build() -> dict:
             t("settings.whisper_model.hint"),
             section=t("settings.section.speech"),
             options=[_option(name, name) for name in voice.WHISPER_MODELS],
+        ),
+        _field(
+            "whisper_device",
+            "select",
+            t("settings.whisper_device"),
+            values.get("whisper_device") or "auto",
+            t(f"settings.whisper_device.{whisper_npu.status(values.get('whisper_model') or voice.DEFAULT_WHISPER_MODEL)}"),
+            options=[
+                _option("auto", t("settings.whisper_device.auto")),
+                _option("cpu", t("settings.whisper_device.cpu")),
+            ],
         ),
     ]
 

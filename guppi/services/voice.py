@@ -461,6 +461,15 @@ class VoiceCapture:
 
     def _model(self):
         name = settings.get("whisper_model") or DEFAULT_WHISPER_MODEL
+        # The NPU when there is one (E73: as accurate, far faster under load,
+        # and the CPU stays free) — unless the settings say CPU. While the NPU
+        # compiles the first time (minutes), the CPU answers.
+        if (settings.get("whisper_device") or "auto") != "cpu":
+            from guppi.services import whisper_npu
+
+            npu = whisper_npu.ready_model(name)
+            if npu is not None:
+                return npu
         with _model_lock:
             if name not in _model_cache:
                 # A switch in the settings drops what is in RAM: the models are

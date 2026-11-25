@@ -41,7 +41,7 @@ STAMP := $(VENV)/.install-stamp
 all: setup run   ## Set everything up and start the app
 
 .PHONY: setup
-setup: $(STAMP) ollama models voice whisper  ## Fully prepare the app (venv, dependencies, Ollama, models, voice)
+setup: $(STAMP) ollama models voice whisper npu  ## Fully prepare the app (venv, dependencies, Ollama, models, voice, NPU)
 
 .PHONY: venv
 venv: $(VENV)/pyvenv.cfg   ## Create the virtual environment
@@ -77,6 +77,25 @@ models: ollama   ## Download the required Ollama models
 whisper: $(STAMP)   ## Download the speech-recognition model (voice input)
 	$(PY) -c "from faster_whisper import WhisperModel; WhisperModel('$(WHISPER_MODEL)', device='cpu', compute_type='int8')" \
 		&& echo ">> speech recognition ready: $(WHISPER_MODEL)"
+
+# Whisper on the Intel NPU (services/whisper_npu.py, journal E73): the same
+# model exported for OpenVINO, compiled once (about five minutes, cached in
+# <data dir>/openvino/cache). Without an NPU this only says so; the app then
+# keeps whisper on the CPU. The NPU needs Intel's user-space driver:
+# https://github.com/intel/linux-npu-driver/releases — on Ubuntu the .deb
+# packages of the release plus libze1, then the user in the group "render".
+.PHONY: npu
+npu: $(STAMP)   ## Speech recognition on the NPU: fetch the OpenVINO model and compile it once
+	@if ! $(PY) -c "import openvino as ov, sys; sys.exit(0 if 'NPU' in ov.Core().available_devices else 1)" 2>/dev/null; then \
+		echo ">> no NPU visible to OpenVINO — skipped, whisper stays on the CPU"; \
+		echo "   driver: https://github.com/intel/linux-npu-driver/releases (.deb packages + libze1, group 'render')"; \
+	else \
+		echo ">> fetching OpenVINO/whisper-$(WHISPER_MODEL)-int8-ov ..." && \
+		$(PY) -c "from huggingface_hub import snapshot_download; from guppi.services import whisper_npu as w; snapshot_download('OpenVINO/whisper-$(WHISPER_MODEL)-int8-ov', local_dir=w.model_dir('$(WHISPER_MODEL)'))" && \
+		echo ">> compiling whisper for the NPU (the first time takes about five minutes) ..." && \
+		$(PY) -c "from guppi.services import whisper_npu as w; w.NpuWhisper('$(WHISPER_MODEL)')" && \
+		echo ">> speech recognition ready on the NPU: $(WHISPER_MODEL)"; \
+	fi
 
 .PHONY: voice
 voice: $(STAMP)   ## Download the Piper voice for spoken notifications
@@ -138,6 +157,7 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- gpu         : $$($(PY) -c "from guppi.services import ollama_check as o; c=o.gpu(); print(f'{c[0]} ({c[1]/1024**3:.0f} GB VRAM)' if c else 'no NVIDIA GPU found')" 2>/dev/null || echo 'unknown')"
 	@echo "-- on the gpu  : $$($(PY) -c "from guppi.services import ollama_check as o; m=o.loaded('http://localhost:11434'); print(', '.join(f'{x.name} {x.gpu_share*100:.0f}% GPU' for x in m) or 'no model loaded')" 2>/dev/null || echo 'unknown')"
 	@echo "-- whisper     : $$($(PY) -c "from pathlib import Path; from faster_whisper.utils import _MODELS; print('$(WHISPER_MODEL)' if Path.home().joinpath('.cache/huggingface/hub/models--' + _MODELS['$(WHISPER_MODEL)'].replace('/', '--')).is_dir() else 'not downloaded — run make whisper')" 2>/dev/null || echo 'faster-whisper not installed')"
+	@echo "-- npu whisper : $$($(PY) -c "from guppi.services import whisper_npu as w; s=w.status('$(WHISPER_MODEL)'); print({'idle': 'ready (compiled on first use)', 'no_model': 'NPU found, model missing — run make npu', 'no_npu': 'no NPU (or driver/OpenVINO missing) — whisper on the CPU'}.get(s, s))" 2>/dev/null || echo 'unknown')"
 	@echo "-- voice       : $$([ -f '$(DATA_DIR)/piper/$(VOICE).onnx' ] && echo '$(VOICE)' || echo 'none — system voice will be used')"
 	@for c in spd-say espeak-ng espeak say; do \
 		command -v $$c >/dev/null 2>&1 && { echo "-- system voice: $$c"; exit 0; }; \
