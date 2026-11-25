@@ -23,11 +23,12 @@ empty address switches colibri off; then nothing is ever asked.
 
 from __future__ import annotations
 
+import json
 import logging
 
 import requests
 
-from guppi.llm.openrouter import OpenRouterClient
+from guppi.llm.openrouter import OpenRouterClient, OpenRouterError
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +42,26 @@ LIST_TIMEOUT = 2.0
 # colibri enforces a key only when the server was started with COLI_API_KEY; the
 # OpenAI clients it is tested with send one anyway.
 API_KEY = "local"
+
+# Models whose engine refused `response_format` ("grammars are not supported by
+# the qwen36 engine yet", colibri 2026-11). Asked once per model and run of the
+# app: an engine that learns grammars is asked again after a restart.
+_NO_GRAMMAR: set[str] = set()
+
+SCHEMA_RULE = (
+    "\n\nAnswer with one JSON object only — no other text, no code fence — that matches this JSON schema:\n"
+)
+
+
+def forget_grammar_support() -> None:
+    _NO_GRAMMAR.clear()
+
+
+def _grammar_refused(error: Exception) -> bool:
+    """The engine's own refusal of `response_format` — and only that: any other
+    bad request (a prompt too long for the context) stays an error."""
+    text = str(error)
+    return "HTTP 400" in text and "unsupported_parameter" in text and "response_format" in text
 
 
 def is_colibri(model: str) -> bool:
@@ -87,7 +108,34 @@ class ColibriClient(OpenRouterClient):
         return OpenRouterClient.generate(target, feature, system, user, model, think=think, on_token=on_token)
 
     def structured(self, feature, system, user, schema, model):
-        return OpenRouterClient.structured(self.for_model(model), feature, system, user, schema, model)
+        """With the schema as a grammar where the engine enforces one; where it
+        refuses, with the schema in the prompt and the same validation and
+        single repair round as every other answer."""
+        target = self.for_model(model)
+        if target._model not in _NO_GRAMMAR:
+            try:
+                return OpenRouterClient.structured(target, feature, system, user, schema, model)
+            except OpenRouterError as error:
+                if not _grammar_refused(error):
+                    raise
+                _NO_GRAMMAR.add(target._model)
+                log.info("colibri: %s enforces no response_format — the schema goes into the prompt", target._model)
+        target.send_schema = False
+        rule = SCHEMA_RULE + json.dumps(schema.model_json_schema(), ensure_ascii=False)
+        return OpenRouterClient.structured(target, feature, system + rule, user, schema, model)
+
+    def _json_of(self, content: str) -> str:
+        """Without a grammar a model may wrap its JSON in a code fence or a
+        sentence; the object itself is what gets validated."""
+        text = (content or "").strip()
+        if text.startswith("```"):
+            text = text.split("\n", 1)[1] if "\n" in text else ""
+            text = text.rsplit("```", 1)[0].strip()
+        if not text.startswith(("{", "[")):
+            start, end = text.find("{"), text.rfind("}")
+            if 0 <= start < end:
+                text = text[start:end + 1]
+        return text
 
 
 def client() -> ColibriClient:

@@ -422,7 +422,9 @@ switches colibri off) says whether a server answers and which model it serves. I
 lists for router, standard and quality as `colibri/<id>` — the name decides the engine, so the jobs can be mixed: a
 small model on the graphics card for the quick calls, the big one through colibri for reviews and meeting pages. A
 `colibri/…` model is never reported missing by the Ollama banner, thinking is sent as `enable_thinking: false` unless a
-call asks for it, and the inference log names the model with its prefix (no cost: unknown, not zero). A server that is
+call asks for it, a structured answer goes out with its schema as `response_format` — and where the engine refuses
+grammars (the qwen36 engine: `unsupported_parameter`), GUPPI remembers that for the model, asks again with the schema
+in the system prompt and validates and repairs the answer as always (a code fence around the JSON is tolerated), and the inference log names the model with its prefix (no cost: unknown, not zero). A server that is
 not running fails the call the way a stopped Ollama does — no other model answers in its place.
 
 ### Statistics: what the app did and what it cost

@@ -72,6 +72,7 @@ def posted(monkeypatch):
 def colibri_on(no_colibri_server):
     """Switched on at its default address (the shared fixtures switch it off)."""
     settings.set("colibri_base_url", colibri.DEFAULT_BASE_URL)
+    colibri.forget_grammar_support()
 
 
 def _last_log() -> InferenceLog:
@@ -274,3 +275,64 @@ def test_a_colibri_model_is_never_reported_missing_by_ollama(monkeypatch):
 
     assert asked and all("colibri/qwen36-35b" not in models for models in asked)
     assert any("qwen3.5:4b" in models for models in asked)
+
+
+# --- an engine without grammars (qwen36, colibri 2026-11) -------------------
+
+UNSUPPORTED = FakeResponse(
+    {"error": {"message": "`response_format` grammars are not supported by the qwen36 engine yet.",
+               "type": "invalid_request_error", "param": "response_format", "code": "unsupported_parameter"}},
+    status=400,
+)
+
+
+@pytest.fixture
+def answers(monkeypatch):
+    """A queue of responses, one per request."""
+    calls: list[dict] = []
+    queue: list[FakeResponse] = []
+
+    def fake_post(url, headers=None, json=None, timeout=None, stream=False):  # noqa: A002
+        calls.append(json)
+        return queue.pop(0)
+
+    monkeypatch.setattr(openrouter.requests, "post", fake_post)
+    colibri.forget_grammar_support()
+    return SimpleNamespace(calls=calls, queue=queue)
+
+
+def test_an_engine_without_grammars_is_asked_again_with_the_schema_in_the_prompt(answers):
+    answers.queue += [UNSUPPORTED, completion('{"title": "Zahnarzt"}')]
+
+    answer = colibri.client().structured("parse_items", "Du sortierst.", "u", Answer, "colibri/qwen3.6-colibri")
+
+    assert answer.title == "Zahnarzt"
+    first, second = answers.calls
+    assert "response_format" in first and "response_format" not in second
+    system = second["messages"][0]["content"]
+    assert system.startswith("Du sortierst.") and '"title"' in system  # the schema, as text
+    assert _last_log().model == "colibri/qwen3.6-colibri"
+
+
+def test_the_refusal_is_remembered_per_model(answers):
+    answers.queue += [UNSUPPORTED, completion('{"title": "a"}'), completion('{"title": "b"}')]
+
+    colibri.client().structured("x", "s", "u", Answer, "colibri/qwen3.6-colibri")
+    colibri.client().structured("x", "s", "u", Answer, "colibri/qwen3.6-colibri")
+
+    assert ["response_format" in call for call in answers.calls] == [True, False, False]
+
+
+def test_another_bad_request_is_not_mistaken_for_a_missing_grammar(answers):
+    answers.queue += [FakeResponse({"error": {"message": "context_length_exceeded", "param": "messages"}}, status=400)]
+
+    with pytest.raises(openrouter.OpenRouterError, match="400"):
+        colibri.client().structured("x", "s", "u", Answer, "colibri/qwen3.6-colibri")
+    assert len(answers.calls) == 1
+
+
+def test_an_answer_in_a_code_fence_is_read_as_its_json(answers):
+    answers.queue += [UNSUPPORTED, completion('```json\n{"title": "Zahnarzt"}\n```')]
+
+    assert colibri.client().structured("x", "s", "u", Answer, "colibri/qwen3.6-colibri").title == "Zahnarzt"
+    assert len(answers.calls) == 2  # no repair round for a fence

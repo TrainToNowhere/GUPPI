@@ -2,6 +2,25 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E68: colibri's qwen36 engine knows no grammar
+
+**Why.** The user's first real capture through colibri failed: "HTTP 400: `response_format` grammars are not
+supported by the qwen36 engine yet" (`unsupported_parameter`). colibri decides it per engine
+(`family.capabilities.grammar_payload`); `/v1/models` and `/health` do not say it beforehand.
+
+**Built.** A structured call still sends the schema as a grammar first; on exactly that refusal (HTTP 400 +
+`unsupported_parameter` + `response_format` — a prompt too long for the context stays an error) the model is remembered
+for the run of the app and asked again with the schema in the system prompt; validation and the one repair round are
+unchanged, and a code fence around the JSON is read as its JSON. 4 tests.
+
+**Live, against the user's running server (qwen3.6-colibri).** A capture-shaped call: refused, re-asked, valid
+(appointment + shopping item), 45.8 s for 577 tokens in and 185 out — 4.0 t/s on the whole time, prefill on the CPU and
+the refused first request included. A streamed chat answer: first token after 2.5 s, no think block, usage logged,
+about 8 t/s while decoding, 5.6 t/s on the whole time. The gap between the two numbers is what the t/s tooltip
+(E67) warns about.
+
+**Also.** The remote now points to `TrainToNowhere/GUPPIDesktop` (the user's wish; GitHub had announced the move).
+
 ## 2026-11-25 — E67: The user's wishes — speed in the monitoring, and colibri
 
 **Why.** The user: monitoring in more detail (t/s for models, latest requests and purposes; tokens in/out and time for

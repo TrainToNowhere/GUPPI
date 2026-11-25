@@ -74,6 +74,9 @@ class OpenRouterClient(LlmClient):
     # server (llm/colibri.py) sets its own.
     url = BASE_URL
     timeout = TIMEOUT
+    # Whether the schema goes out as `response_format`. An engine that cannot
+    # enforce one refuses the whole request (llm/colibri.py).
+    send_schema = True
 
     def __init__(self, api_key: str, model: str):
         if not api_key:
@@ -105,7 +108,7 @@ class OpenRouterClient(LlmClient):
             # says what the answer must look like (same rule as the local client).
             "temperature": TEMPERATURE,
         }
-        if schema is not None:
+        if schema is not None and self.send_schema:
             # A hint, not a guarantee: providers that support it enforce the
             # shape, the others at least see it. Validation happens here either
             # way, so a provider that ignores it cannot break a capture.
@@ -117,6 +120,10 @@ class OpenRouterClient(LlmClient):
             payload["stream"] = True
         payload.update(self._extra(stream=stream, think=think))
         return payload
+
+    def _json_of(self, content: str) -> str:
+        """The JSON in an answer. OpenRouter's answer is the JSON itself."""
+        return content
 
     def _extra(self, stream: bool, think: bool) -> dict:
         """Fields only one server understands. OpenRouter needs none: it sends
@@ -274,7 +281,7 @@ class OpenRouterClient(LlmClient):
             self._payload(messages, schema=schema.model_json_schema())
         )
         try:
-            result = schema.model_validate_json(content)
+            result = schema.model_validate_json(self._json_of(content))
         except ValidationError as first_error:
             retries = 1
             messages += [
@@ -302,7 +309,7 @@ class OpenRouterClient(LlmClient):
             if not exact:
                 stats["cost_usd"] = None  # a partial sum would pass for the exact cost
             try:
-                result = schema.model_validate_json(content)
+                result = schema.model_validate_json(self._json_of(content))
             except ValidationError as second_error:
                 log_inference(
                     feature, self.label(), int((time.monotonic() - started) * 1000),
