@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E70 (not built): colibri's slow prompts are not an evicted cache
+
+**Why.** The first real captures through colibri, with E69's phases logged: the same parse prompt (~2 750 tokens)
+took 161 s, 23 s, 6.6 s and 14.1 s to read. colibri keeps a prompt cache per KV slot (`kv_slots: 1` in `/health`;
+`coli serve --kv-slots N` + `cache_slot` per request would give each job its own), so the plan was: a question in
+between evicts the capture's cached prefix — pin a slot per job.
+
+**The line touched nothing.** Ordered by what ran on colibri just before: after a capture (same prefix) the next
+capture read at 120 pp/s; after a question (other prefix) at 418 and 195 pp/s. An evicted cache predicts the
+opposite. What fits instead is colibri's own design: a mixture-of-experts model reads its experts from the disk, and
+the more of them sit in RAM the faster it reads — 17 → 120 → 418 pp/s after the cold start, then 195 again (RAM was
+tight: 5.8 GB free in `/health` earlier). Not built: pinned slots would cost RAM for a cache that is not the problem.
+
+**The decisive experiment, when colibri runs again.** The same parse prompt three times in a row, then once after a
+long unrelated prompt; with `vmstat`/page-cache figures alongside. If the speed follows the free RAM and not the
+order, it is the experts. Waiting in my GUPPI category.
+
 ## 2026-11-25 — E69: pp/s and tg/s, measured apart
 
 **Why.** The user asked what tg/s and pp/s mean, then: "miss beide getrennt und zeig sie im monitoring".

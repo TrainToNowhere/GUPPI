@@ -13,9 +13,10 @@ own — a model asked "can you do this?" over-claims (8 of 9 vs about 3).
 
 What pulls at me now, most interesting first:
 
-1. **Does today's work hold in real use?** E55 (no router), E56 (state reports), E58 (vocabulary for whisper) need
-   the app restarted and a few days of the user's own captures. Then: read `parse decided …`, `transcribed …` and
-   tick-offs from the log (counts only). GUPPI #1387 holds the voice part.
+1. **Does today's work hold in real use?** Partly answered 2026-11-25: E55 holds — the parse call decided 4
+   captures, 2 of them questions, no router needed. Still waiting: E56 (no state report yet) and E58 (one dictation
+   since). colibri (E67–E70) is new real use: its structured answers without a grammar needed a repair in 1 of 3
+   queries, 0 of 4 captures; its prompt speed swings 17–418 pp/s (E70, GUPPI #1399). GUPPI #1387 holds the voice part.
 2. **Reports of a state with another verb** ("Paket bestellt" ticks off "Paket abholen") — the named limit of E56.
    Only worth it if real data shows it.
 3. **The uninhabited systems** — planner, ASK/REVIEW/MEETING, voice before E58. Not to polish them, but to ask why
