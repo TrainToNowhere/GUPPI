@@ -83,6 +83,10 @@ sentence itself — goes to DuckDuckGo; switch it off under Settings → "Automa
   appointment, the undated tasks, ideas, goals and purchases named in that clause get the appointment's moment as
   their due date ("…, vorher Angebot kalkulieren. Außerdem Steuererklärung machen" leaves the tax return undated). With two
   appointments it stays open which one is meant, and an entry with its own date keeps it (`pipeline._anchor_before`).
+- **Counted dates are counted by the app** — "In drei Tagen Bericht fertig machen", "in zwei Wochen", "in einem
+  Monat" (digits or words): with one entry and one such phrase the app computes the date, not the model; with several
+  entries the model decides which one it belongs to. "Täglich um 8" (an hour without "Uhr", read only next to a
+  series) starts the series today if the hour is still ahead, else tomorrow (`pipeline._count_date`, journal E77).
 - **Changes in a sentence** — the small model reliably names the *kind* of change and often drops its content; the
   sentence holds it, so the app reads it from there, one value only: "hohe Priorität" → high (two priorities → left
   open), "Benenn die Präsentation um in Kickoff-Folien" → the new title, "Zahnarzt ist auf Donnerstag verlegt" →

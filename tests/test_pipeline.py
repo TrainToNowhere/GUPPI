@@ -673,6 +673,58 @@ def test_an_every_second_weekday_keeps_its_step():
     assert item.due_time == "15:30"
 
 
+def test_a_daily_series_at_a_bare_hour_starts_at_its_next_occurrence():
+    """Measured (E77): "Täglich um 8 Tabletten nehmen" came back as daily:1 without time or date — "um 8" without
+    "Uhr" was no time, and a daily series without a date has no first day."""
+    plain = ParsedItems(items=[ParsedItem(type="TASK", title="Tabletten nehmen", recurrence="daily:1")])
+    client = FakeLlmClient({"parse_items": [plain], "parse_items_repair_numbers": [plain]})
+
+    item = Pipeline(client)._parse_items("Täglich um 8 Tabletten nehmen", MONDAY_AFTERNOON).items[0]
+
+    assert (item.recurrence, item.due_date, item.due_time) == ("daily:1", "2026-11-03", "08:00")
+
+
+def test_a_daily_series_starts_today_when_its_hour_is_still_ahead():
+    plain = ParsedItems(items=[ParsedItem(type="TASK", title="Blumen gießen", recurrence="daily:1")])
+    client = FakeLlmClient({"parse_items": [plain], "parse_items_repair_numbers": [plain]})
+
+    item = Pipeline(client)._parse_items("Jeden Tag um 18 Blumen gießen", MONDAY_AFTERNOON).items[0]
+
+    assert (item.due_date, item.due_time) == ("2026-11-02", "18:00")
+
+
+# --- a date counted from today ----------------------------------------------
+
+
+@pytest.mark.parametrize("text, due", [
+    ("In drei Tagen Bericht fertig machen", "2026-11-05"),
+    ("In 3 Tagen Bericht fertig machen", "2026-11-05"),
+    ("in einer Woche Zahnreinigung", "2026-11-09"),
+    ("In zwei Wochen Zahnreinigung", "2026-11-16"),
+    ("in einem Monat Vertrag kündigen", "2026-12-02"),
+])
+def test_a_date_counted_from_today_is_counted_by_the_app(text, due):
+    """Measured (E77): "In drei Tagen …" lost its date — the guard against invented dates knew "in 3 Tagen" but not
+    the number as a word, and dropped whatever the model resolved. The app counts it itself."""
+    client = FakeLlmClient({"parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="x")])],
+                            "parse_items_repair_numbers": [ParsedItems(items=[ParsedItem(type="TASK", title="x")])]})
+
+    item = Pipeline(client)._parse_items(text, MONDAY_AFTERNOON).items[0]
+
+    assert item.due_date == due
+
+
+def test_a_counted_date_is_left_to_the_model_when_several_entries_share_the_sentence():
+    """Which of two entries "in drei Tagen" belongs to is the model's call, not a rule's."""
+    both = ParsedItems(items=[ParsedItem(type="TASK", title="Bericht", due_date="2026-11-05"),
+                              ParsedItem(type="SHOPPING_ITEM", title="Milch")])
+    client = FakeLlmClient({"parse_items": [both]})
+
+    items = Pipeline(client)._parse_items("In drei Tagen Bericht fertig, Milch kaufen", MONDAY_AFTERNOON).items
+
+    assert [item.due_date for item in items] == ["2026-11-05", None]
+
+
 # --- the fixed category list ------------------------------------------------
 
 

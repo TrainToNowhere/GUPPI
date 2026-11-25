@@ -314,6 +314,19 @@ _TEMPORAL_WORDS = (
     r"kommende[rmn]?\s+woche|this\s+week|next\s+week|"
     r"wochenende|weekend|monatsende|monatsanfang"
 )
+# "in drei Tagen", "in einer Woche", "in 2 months": a date counted from today. The number comes as digits or as a
+# word; the app counts it itself (E77) — the guard below once knew only the digits and dropped the model's date.
+_COUNTS = {
+    "ein": 1, "einem": 1, "einer": 1, "einen": 1, "a": 1, "one": 1,
+    "zwei": 2, "two": 2, "drei": 3, "three": 3, "vier": 4, "four": 4, "fünf": 5, "fuenf": 5, "five": 5,
+    "sechs": 6, "six": 6, "sieben": 7, "seven": 7, "acht": 8, "eight": 8, "neun": 9, "nine": 9,
+    "zehn": 10, "ten": 10, "elf": 11, "zwölf": 12, "zwoelf": 12,
+}
+_RELATIVE = re.compile(
+    r"\bin\s+(\d{1,3}|" + "|".join(_COUNTS) + r")\s+"
+    r"(tag(?:en)?|woche(?:n)?|monat(?:en)?|day(?:s)?|week(?:s)?|month(?:s)?)\b",
+    re.IGNORECASE,
+)
 _TEMPORAL = re.compile(
     rf"\b(?:{_TEMPORAL_WORDS})\b"
     r"|\b\d{4}-\d{2}-\d{2}\b"
@@ -322,7 +335,7 @@ _TEMPORAL = re.compile(
     r"|\b\d{1,2}:\d{2}\b"
     r"|\b\d{1,2}\s*(?:uhr|h)\b"
     r"|\bum\s+\d{1,2}\b"
-    r"|\bin\s+\d+\s+(?:tag(?:en)?|woche(?:n)?|monat(?:en)?|day(?:s)?|week(?:s)?|month(?:s)?)\b",
+    r"|" + _RELATIVE.pattern,
     re.IGNORECASE,
 )
 
@@ -330,6 +343,34 @@ _TEMPORAL = re.compile(
 def _has_temporal_reference(text: str) -> bool:
     """Did the user actually mention a date or a time?"""
     return bool(_TEMPORAL.search(text or ""))
+
+
+def _counted_date(text: str, now: datetime) -> str | None:
+    """The date of the one "in N Tagen/Wochen/Monaten" of the text; none, or two, give None."""
+    found = _RELATIVE.findall(text or "")
+    if len(found) != 1:
+        return None
+    number, unit = found[0]
+    count = int(number) if number.isdigit() else _COUNTS[number.casefold()]
+    unit = unit.casefold()
+    if unit.startswith(("tag", "day")):
+        return (now.date() + timedelta(days=count)).isoformat()
+    if unit.startswith(("woche", "week")):
+        return (now.date() + timedelta(weeks=count)).isoformat()
+    month = now.month - 1 + count
+    year, month = now.year + month // 12, month % 12 + 1
+    last = (datetime(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)).day
+    return now.date().replace(year=year, month=month, day=min(now.day, last)).isoformat()
+
+
+def _count_date(parsed: ParsedItems, raw_text: str, now: datetime) -> None:
+    """One entry and one "in drei Tagen": the app counts the date, not the model (E77). With several entries it is
+    the model's call which one the date belongs to; a series keeps its own schedule."""
+    if len(parsed.items) != 1 or parsed.items[0].recurrence:
+        return
+    due = _counted_date(raw_text, now)
+    if due is not None:
+        parsed.items[0].due_date = due
 
 
 def _resolve_due(due_date: str | None, due_time: str | None) -> tuple[datetime | None, bool]:
@@ -972,6 +1013,20 @@ def _time_from_text(text: str) -> str | None:
     return f"{hour:02d}:{minute:02d}"
 
 
+# "Täglich um 8": an hour without "Uhr". Only read next to a series the user plainly wrote — elsewhere "um 8" can be
+# "um 8 Prozent" or "um 8 Stück".
+_BARE_HOUR = re.compile(r"\bum\s+(\d{1,2})(?::(\d{2}))?\b(?!\s*(?:%|prozent|percent|euro|€|stück|mal|minuten|cent))",
+                        re.IGNORECASE)
+
+
+def _bare_hour(text: str) -> str | None:
+    match = _BARE_HOUR.search(text or "")
+    if not match:
+        return None
+    hour, minute = int(match.group(1)), int(match.group(2) or 0)
+    return f"{hour:02d}:{minute:02d}" if hour <= 23 and minute <= 59 else None
+
+
 def _next_weekday(now: datetime, weekday: int, due_time: str | None) -> datetime:
     hour, minute = 0, 0
     if due_time:
@@ -1003,7 +1058,12 @@ def _ensure_recurrence(parsed: ParsedItems, raw_text: str, now: datetime) -> Non
     if raw_text.lstrip().casefold().startswith("termin"):
         item.type = "APPOINTMENT"
     if item.due_time is None:
-        item.due_time = _time_from_text(raw_text)
+        item.due_time = _time_from_text(raw_text) or _bare_hour(raw_text)
+    if rule.startswith("daily:") and item.due_date is None and item.due_time is not None:
+        # A daily series without a first day is on no day at all (E77): today if its hour is still ahead.
+        hour, minute = (int(part) for part in item.due_time.split(":", 1))
+        first = datetime.combine(now.date(), time(hour, minute))
+        item.due_date = (first if first > now else first + timedelta(days=1)).date().isoformat()
     if weekday is not None and rule.startswith("weekly:"):
         due = _next_weekday(now, weekday, item.due_time)
         item.due_date = due.date().isoformat()
@@ -1714,6 +1774,7 @@ class Pipeline:
                 item.due_date = None
                 item.due_time = None
         _ensure_recurrence(parsed, raw_text, now)
+        _count_date(parsed, raw_text, now)
         _anchor_before(parsed, raw_text)
         _split_shopping(parsed)
         parsed.changes_existing, parsed.asks_question = decided
