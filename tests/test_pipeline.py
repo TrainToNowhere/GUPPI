@@ -960,8 +960,10 @@ def test_a_new_title_dropped_by_the_model_is_read_from_the_sentence():
 
 
 def test_a_weekday_dropped_by_the_model_moves_the_entry_and_keeps_its_time():
-    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
-    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+    start = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
+    if start.weekday() == 3:  # already on the Thursday it is moved to: nothing would change (failed on a Wednesday)
+        start += timedelta(days=1)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=start)
     summary = _move("Zahnarzt ist auf Donnerstag verlegt",
                     ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="x"))
     moved = items_service.get(target.id).due_at
