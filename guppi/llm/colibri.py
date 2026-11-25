@@ -84,6 +84,7 @@ class ColibriClient(OpenRouterClient):
     """The OpenAI-compatible client, aimed at `coli serve`. The model comes per call."""
 
     timeout = TIMEOUT
+    measures_phases = True
 
     def __init__(self, url: str, model: str = ""):
         super().__init__(API_KEY, model or "unset")
@@ -92,6 +93,12 @@ class ColibriClient(OpenRouterClient):
 
     def for_model(self, model: str) -> "ColibriClient":
         return ColibriClient(self._base, model_id(model))
+
+    def _completions(self, payload: dict) -> tuple[str, dict]:
+        """Every call is streamed, also where nobody watches: colibri reports
+        token counts only, so the two phases are timed from the stream
+        (statistics pp/s and tg/s)."""
+        return self._read_stream({**payload, "stream": True, "stream_options": {"include_usage": True}}, None)
 
     def _extra(self, stream: bool, think: bool) -> dict:
         extra: dict = {"enable_thinking": think}

@@ -47,10 +47,16 @@ class FakeResponse:
 
 
 def completion(text: str) -> FakeResponse:
-    return FakeResponse({
-        "choices": [{"message": {"content": text}}],
-        "usage": {"prompt_tokens": 40, "completion_tokens": 160},
-    })
+    """One answer, readable whole and as a stream — colibri's client streams every call (pp/s, tg/s)."""
+    usage = {"prompt_tokens": 40, "completion_tokens": 160}
+    return FakeResponse(
+        {"choices": [{"message": {"content": text}}], "usage": usage},
+        lines=[
+            "data: " + json.dumps({"choices": [{"delta": {"content": text}}]}),
+            "data: " + json.dumps({"choices": [], "usage": usage}),
+            "data: [DONE]",
+        ],
+    )
 
 
 @pytest.fixture

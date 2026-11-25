@@ -322,6 +322,8 @@ class _Call:
     output: int
     retries: int
     cost: float | None
+    prompt_ms: int | None = None
+    generation_ms: int | None = None
 
 
 def _calls(win: Window) -> list[_Call]:
@@ -330,6 +332,7 @@ def _calls(win: Window) -> list[_Call]:
             _Call(
                 r.created_at, r.feature, r.model, int(r.duration_ms or 0), int(r.prompt_tokens or 0),
                 int(r.output_tokens or 0), int(r.validation_retries or 0), r.cost_usd,
+                r.prompt_ms, r.generation_ms,
             )
             for r in s.scalars(select(InferenceLog).where(InferenceLog.created_at >= win.start)).all()
         ]
@@ -351,6 +354,23 @@ def _tokens_per_s(calls: list[_Call]) -> float | None:
     if not timed:
         return None
     return round(sum(c.output for c in timed) / (sum(c.duration_ms for c in timed) / 1000), 1)
+
+
+def _phase_rate(calls: list[_Call], tokens, ms) -> float | None:
+    """Tokens per second of one phase, over the calls where it was measured
+    (Ollama, colibri) — a ratio of sums, like the whole speed above."""
+    timed = [c for c in calls if (ms(c) or 0) > 0 and tokens(c) > 0]
+    if not timed:
+        return None
+    return round(sum(tokens(c) for c in timed) / (sum(ms(c) for c in timed) / 1000), 1)
+
+
+def _phases(calls: list[_Call]) -> dict:
+    """pp/s (reading the prompt) and tg/s (writing the answer)."""
+    return {
+        "prompt_per_s": _phase_rate(calls, lambda c: c.prompt, lambda c: c.prompt_ms),
+        "generation_per_s": _phase_rate(calls, lambda c: c.output, lambda c: c.generation_ms),
+    }
 
 
 def _group(calls: list[_Call], key) -> dict[str, list[_Call]]:
@@ -404,6 +424,7 @@ def _ai_models(calls: list[_Call]) -> list[dict]:
             "output_tokens": sum(c.output for c in group),
             "avg_ms": _avg_ms(group),
             "tokens_per_s": _tokens_per_s(group),
+            **_phases(group),
             "cost": _cost(c.cost for c in group),
             "share": len(group) / len(calls),
         }
@@ -420,6 +441,7 @@ def _ai_features(calls: list[_Call]) -> list[dict]:
             "output_tokens": sum(c.output for c in group),
             "avg_ms": _avg_ms(group),
             "tokens_per_s": _tokens_per_s(group),
+            **_phases(group),
             "cost": _cost(c.cost for c in group),
         }
         for feature, group in _group(calls, lambda c: c.feature).items()
@@ -437,6 +459,7 @@ def _ai_recent(calls: list[_Call]) -> list[dict]:
             "output_tokens": c.output,
             "duration_ms": c.duration_ms,
             "tokens_per_s": _tokens_per_s([c]),
+            **_phases([c]),
             "cost": c.cost,
         }
         for c in sorted(calls, key=lambda c: c.at, reverse=True)[:RECENT_LIMIT]

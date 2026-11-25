@@ -322,6 +322,11 @@ class InferenceLog(Base):
     # What the provider charged, in USD. None = unknown (local model, or a row
     # from before costs were recorded) - never an estimate.
     cost_usd: Mapped[float | None] = mapped_column(Float)
+    # The two phases of an answer (llm/client.py): reading the prompt and
+    # writing the answer, in milliseconds. None = not measured (OpenRouter, rows
+    # from before 0018) — never derived from duration_ms.
+    prompt_ms: Mapped[int | None] = mapped_column(Integer)
+    generation_ms: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 

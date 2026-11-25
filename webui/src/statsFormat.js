@@ -29,6 +29,13 @@ export function perSecond(value) {
     return t('stats.value.tps', {value: num(value, 1)})
 }
 
+// A phase speed (pp/s, tg/s): reading runs in the hundreds, writing in the
+// tens — whole numbers from 100 on, one decimal below.
+export function rate(value) {
+    if (value === null || value === undefined) return DASH
+    return num(value, value >= 100 ? 0 : 1)
+}
+
 // A US dollar amount the way the language writes it: "1,50 $" or "$1.50".
 function money(text) {
     return store.language === 'de' ? `${text} $` : `$${text}`

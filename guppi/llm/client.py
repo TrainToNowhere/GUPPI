@@ -88,6 +88,8 @@ def log_inference(
     output_tokens: int | None,
     validation_retries: int = 0,
     cost_usd: float | None = None,
+    prompt_ms: int | None = None,
+    generation_ms: int | None = None,
 ) -> None:
     with session() as s:
         s.add(
@@ -99,8 +101,27 @@ def log_inference(
                 output_tokens=output_tokens,
                 validation_retries=validation_retries,
                 cost_usd=cost_usd,
+                prompt_ms=prompt_ms,
+                generation_ms=generation_ms,
             )
         )
+
+
+def _ms(nanoseconds) -> int | None:
+    """Ollama's durations are nanoseconds; missing stays unknown."""
+    return None if nanoseconds is None else int(nanoseconds) // 1_000_000
+
+
+def _ollama_stats(answer) -> dict:
+    """Tokens and the two phases of one Ollama answer: reading the prompt
+    (`prompt_eval_*`) and writing the answer (`eval_*`). Loading the model is
+    neither — it stays in the whole time only."""
+    return {
+        "prompt_tokens": answer.get("prompt_eval_count"),
+        "output_tokens": answer.get("eval_count"),
+        "prompt_ms": _ms(answer.get("prompt_eval_duration")),
+        "generation_ms": _ms(answer.get("eval_duration")),
+    }
 
 
 class OllamaClient(LlmClient):
@@ -150,11 +171,7 @@ class OllamaClient(LlmClient):
             ),
             **extra,
         )
-        stats = {
-            "prompt_tokens": response.get("prompt_eval_count"),
-            "output_tokens": response.get("eval_count"),
-        }
-        return response["message"]["content"], stats
+        return response["message"]["content"], _ollama_stats(response)
 
     def _stream_chat(
         self,
@@ -174,7 +191,7 @@ class OllamaClient(LlmClient):
         partial JSON cannot be validated or shown.
         """
         parts: list[str] = []
-        stats = {"prompt_tokens": None, "output_tokens": None}
+        stats = {"prompt_tokens": None, "output_tokens": None, "prompt_ms": None, "generation_ms": None}
         for chunk in self._client.chat(
             model=model,
             messages=messages,
@@ -187,10 +204,7 @@ class OllamaClient(LlmClient):
                 parts.append(piece)
                 on_token(piece)
             if chunk.get("done"):
-                stats = {
-                    "prompt_tokens": chunk.get("prompt_eval_count"),
-                    "output_tokens": chunk.get("eval_count"),
-                }
+                stats = _ollama_stats(chunk)
         return "".join(parts), stats
 
     def generate(
@@ -218,7 +232,7 @@ class OllamaClient(LlmClient):
                 messages, model, think=False, on_token=on_token, num_ctx=num_ctx
             )
             if on_token is None:  # a stream was already shown; do not double the totals
-                for key in ("prompt_tokens", "output_tokens"):
+                for key in ("prompt_tokens", "output_tokens", "prompt_ms", "generation_ms"):
                     if stats.get(key) is None:
                         stats[key] = second.get(key)
         log_inference(feature, model, int((time.monotonic() - started) * 1000), **stats)
@@ -251,11 +265,13 @@ class OllamaClient(LlmClient):
                 log_inference(
                     feature, model, int((time.monotonic() - started) * 1000),
                     stats["prompt_tokens"], stats["output_tokens"], retries,
+                    prompt_ms=stats["prompt_ms"], generation_ms=stats["generation_ms"],
                 )
                 raise SchemaValidationFailed(str(second_error)) from second_error
         log_inference(
             feature, model, int((time.monotonic() - started) * 1000),
             stats["prompt_tokens"], stats["output_tokens"], retries,
+            prompt_ms=stats["prompt_ms"], generation_ms=stats["generation_ms"],
         )
         return result
 

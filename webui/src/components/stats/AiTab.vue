@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import {t} from '../../store'
 import {dateTimeShort} from '../../format'
-import {cost, costPrecise, num, perSecond, seconds} from '../../statsFormat'
+import {cost, costPrecise, num, perSecond, rate, seconds} from '../../statsFormat'
 import {ICON_SIZE} from '../../icons'
 import {useBucketChart} from '../../composables/useBucketChart'
 import Icon from '../ui/Icon.vue'
@@ -91,6 +91,13 @@ const callBars = computed(() => {
 })
 const callGrid = computed(() => ({'--buckets': Math.max(1, callBars.value.length)}))
 
+// " · pp 512 · tg 15,6" where the phases were measured (Ollama, colibri);
+// nothing where they were not, rather than two dashes on every cloud row.
+function phases(row) {
+  if (row.prompt_per_s == null && row.generation_per_s == null) return ''
+  return ` · ${t('stats.ai.phases', {pp: rate(row.prompt_per_s), tg: rate(row.generation_per_s)})}`
+}
+
 function featureLabel(feature) {
   const key = `stats.feature.${feature}`
   const text = t(key)
@@ -175,7 +182,7 @@ function creditsText() {
                 in: num(row.prompt_tokens), out: num(row.output_tokens), time: seconds(row.avg_ms),
                 tps: perSecond(row.tokens_per_s)
               })
-            }}</span>
+            }}{{ phases(row) }}</span>
         </div>
       </div>
     </StatCard>
@@ -214,6 +221,8 @@ function creditsText() {
           <span class="stat-th stat-num">{{ t('stats.ai.models.out') }}</span>
           <span class="stat-th stat-num">{{ t('stats.ai.models.time') }}</span>
           <span :data-tip="t('stats.ai.tps.tip')" class="stat-th stat-num tip">{{ t('stats.ai.models.tps') }}</span>
+          <span :data-tip="t('stats.ai.pp.tip')" class="stat-th stat-num tip">{{ t('stats.ai.models.pp') }}</span>
+          <span :data-tip="t('stats.ai.tg.tip')" class="stat-th stat-num tip">{{ t('stats.ai.models.tg') }}</span>
           <span class="stat-th stat-num">{{ t('stats.ai.models.cost') }}</span>
           <span class="stat-th">{{ t('stats.ai.models.share') }}</span>
           <template v-for="row in props.ai.models" :key="row.model">
@@ -224,6 +233,8 @@ function creditsText() {
             <span class="stat-td stat-num stat-muted">{{ num(row.output_tokens) }}</span>
             <span class="stat-td stat-num stat-muted">{{ seconds(row.avg_ms) }}</span>
             <span class="stat-td stat-num stat-muted">{{ num(row.tokens_per_s, 1) }}</span>
+            <span class="stat-td stat-num stat-muted">{{ rate(row.prompt_per_s) }}</span>
+            <span class="stat-td stat-num stat-muted">{{ rate(row.generation_per_s) }}</span>
             <span class="stat-td stat-num stat-strong">{{ cost(row.cost) }}</span>
             <span class="stat-td stat-share">
               <span class="stat-share-track"><i
@@ -249,7 +260,7 @@ function creditsText() {
                   in: num(row.prompt_tokens), out: num(row.output_tokens), time: seconds(row.duration_ms),
                   tps: perSecond(row.tokens_per_s)
                 })
-              }}
+              }}{{ phases(row) }}
             </span>
           </span>
           <span class="stat-strong">{{ cost(row.cost) }}</span>

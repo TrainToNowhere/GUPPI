@@ -62,6 +62,10 @@ def _cost(usage: dict) -> float | None:
     return float(cost)
 
 
+def _phases(stats: dict) -> dict:
+    return {"prompt_ms": stats.get("prompt_ms"), "generation_ms": stats.get("generation_ms")}
+
+
 class OpenRouterClient(LlmClient):
     """Talks to OpenRouter's chat-completions endpoint.
 
@@ -77,6 +81,10 @@ class OpenRouterClient(LlmClient):
     # Whether the schema goes out as `response_format`. An engine that cannot
     # enforce one refuses the whole request (llm/colibri.py).
     send_schema = True
+    # Whether a stream's timing is an engine's prompt and writing phase. Not
+    # here: the first byte from OpenRouter also carries the network and the
+    # provider's queue. colibri, on this machine, says yes.
+    measures_phases = False
 
     def __init__(self, api_key: str, model: str):
         if not api_key:
@@ -161,6 +169,8 @@ class OpenRouterClient(LlmClient):
             "prompt_tokens": usage.get("prompt_tokens"),
             "output_tokens": usage.get("completion_tokens"),
             "cost_usd": _cost(usage),
+            "prompt_ms": None,
+            "generation_ms": None,
         }
 
     # --- the two calls the interface asks for -----------------------------
@@ -192,6 +202,7 @@ class OpenRouterClient(LlmClient):
                         partial["prompt_tokens"],
                         partial["output_tokens"],
                         cost_usd=partial["cost_usd"],
+                        **_phases(partial),
                     )
                 raise
         else:
@@ -203,6 +214,7 @@ class OpenRouterClient(LlmClient):
             stats["prompt_tokens"],
             stats["output_tokens"],
             cost_usd=stats["cost_usd"],
+            **_phases(stats),
         )
         return text
 
@@ -220,7 +232,18 @@ class OpenRouterClient(LlmClient):
         Only `content` is passed on: reasoning arrives in its own field and
         never belongs in a chat bubble. The last event carries the usage.
         """
-        payload = self._payload(messages, stream=True, think=think)
+        return self._read_stream(self._payload(messages, stream=True, think=think), on_token)
+
+    def _read_stream(
+        self, payload: dict, on_token: Callable[[str], None] | None
+    ) -> tuple[str, dict]:
+        """Post a streamed request and read it to the end.
+
+        Where the class measures phases, the time to the first delta (answer or
+        reasoning) is the prompt phase, and the time from there to the last
+        delta is the writing phase.
+        """
+        posted = time.monotonic()
         try:
             response = requests.post(
                 self.url,
@@ -234,7 +257,9 @@ class OpenRouterClient(LlmClient):
         if response.status_code != 200:
             raise OpenRouterError(f"HTTP {response.status_code}: {response.text[:300]}")
         parts: list[str] = []
-        stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None}
+        stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None, "prompt_ms": None,
+                 "generation_ms": None}
+        first = last = None
         try:
             with response:
                 for raw in response.iter_lines():
@@ -254,9 +279,13 @@ class OpenRouterClient(LlmClient):
                     choices = event.get("choices") or [dict()]
                     delta = (choices[0] or dict()).get("delta") or dict()
                     piece = delta.get("content") or ""
+                    if piece or delta.get("reasoning_content") or delta.get("reasoning"):
+                        last = time.monotonic()
+                        first = last if first is None else first
                     if piece:
                         parts.append(piece)
-                        on_token(piece)
+                        if on_token is not None:
+                            on_token(piece)
                     usage = event.get("usage")
                     if usage:
                         stats["prompt_tokens"] = usage.get("prompt_tokens")
@@ -265,6 +294,9 @@ class OpenRouterClient(LlmClient):
         except Exception as error:
             error.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
             raise
+        if self.measures_phases and first is not None:
+            stats["prompt_ms"] = int((first - posted) * 1000)
+            stats["generation_ms"] = int((last - first) * 1000)
         return "".join(parts), stats
 
     def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
@@ -300,6 +332,7 @@ class OpenRouterClient(LlmClient):
                 log_inference(
                     feature, self.label(), int((time.monotonic() - started) * 1000),
                     stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
+                    **_phases(stats),
                 )
                 raise
             exact = stats["cost_usd"] is not None and again["cost_usd"] is not None
@@ -314,11 +347,13 @@ class OpenRouterClient(LlmClient):
                 log_inference(
                     feature, self.label(), int((time.monotonic() - started) * 1000),
                     stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
+                    **_phases(stats),
                 )
                 raise SchemaValidationFailed(str(second_error)) from second_error
         log_inference(
             feature, self.label(), int((time.monotonic() - started) * 1000),
             stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
+            **_phases(stats),
         )
         return result
 

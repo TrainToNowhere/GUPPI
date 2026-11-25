@@ -2,6 +2,24 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E69: pp/s and tg/s, measured apart
+
+**Why.** The user asked what tg/s and pp/s mean, then: "miss beide getrennt und zeig sie im monitoring".
+
+**Built.** `inference_log.prompt_ms` / `generation_ms` (migration 0018 — the app migrates at start; tried first on a
+read-only copy of the real database: 1025 rows, all without phases, as they should be). Ollama: its own
+`prompt_eval_duration` / `eval_duration`, summed over a repair round. colibri: every call streamed, also the structured
+ones nobody watches, and timed — first delta (answer or reasoning) ends the prompt phase, the last delta ends the
+writing. OpenRouter: not measured, on purpose (network and provider queue in the first byte). Statistics: pp/s and
+tg/s per model, purpose and request, ratios of sums over the measured calls; the frontend shows two columns and
+"pp … · tg …" in the detail lines, nothing where nothing was measured. 8 tests; gate 1337 passed / 1 skipped.
+
+**Live.** colibri qwen3.6: capture 569 in / 186 out, 48.4 s = 33.9 s prompt + 14.6 s writing → pp 17/s, tg 12.8/s;
+chat pp 18/s, tg 12.5/s. `/health` said `active: 1` when I started — someone else's request was running, so the
+prompt phase likely holds queue time; the tooltip says so. gemma4:e4b through Ollama: capture 42.8 s of which only
+1.0 s prompt and 13.9 s writing — about 28 s were loading the model, a phase neither number holds. That gap is the
+first thing the whole t/s (E67) could not show and the two phases now do.
+
 ## 2026-11-25 — E68: colibri's qwen36 engine knows no grammar
 
 **Why.** The user's first real capture through colibri failed: "HTTP 400: `response_format` grammars are not

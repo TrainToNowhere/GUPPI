@@ -481,9 +481,10 @@ the notice's undo puts the alias back (`POST /api/tags/aliases`) without touchin
 bucket (the current bucket a dot in the accent, a tooltip per bucket; a bucket without requests has no mean time and
 leaves a gap); with an OpenRouter key stored the cost figure
 shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),
-"feature" (by `feature`, each with tokens in and out, mean time and tokens per second), "cost per request" (one bar per request with a known cost, oldest first, coloured by model;
+"feature" (by `feature`, each with tokens in and out, mean time, tokens per second, pp/s and tg/s), "cost per request" (one bar per request with a known cost, oldest first, coloured by model;
 the tooltip names time, feature, model and the cost to four decimals), "cost over time" (cost per bucket, stacked by
-model, the same buckets as the requests), the models table (with a t/s column) and the latest requests (tokens in and out, time, t/s each). Unknown costs show as "—", never as
+model, the same buckets as the requests), the models table (with t/s, pp/s and tg/s columns) and the latest requests (tokens in and out, time, t/s, pp/s and
+tg/s each). Unknown costs show as "—", never as
 an estimate. "Cost per request" shows at most the latest 200 priced requests (`ai.costs`; `ai.costs_truncated` is true
 when older ones were left out and a hint says so); the totals still count every request. A card without data in the
 period shows
@@ -516,6 +517,13 @@ How the numbers come about:
   short call does not weigh like a long one). The log records only the whole time — loading the model and reading the
   prompt are in it — so this is the speed a caller waits for, not an engine's pure generation speed, and lower than
   what `ollama run --verbose` or colibri report as eval rate. A request without output tokens or time has none ("—").
+- **pp/s and tg/s.** The two phases apart (migration 0018, `inference_log.prompt_ms` / `generation_ms`): *prompt
+  processing* = prompt tokens read per second, *token generation* = answer tokens written per second — a ratio of sums
+  over the requests where the phase was measured. Ollama reports both durations with every answer
+  (`prompt_eval_duration`, `eval_duration`; loading the model is in neither). colibri reports token counts only, so
+  GUPPI streams every colibri call and times it: up to the first token is the prompt phase (a request waiting in
+  colibri's queue included), from there to the last token the writing. OpenRouter is not measured — its first byte
+  also carries the network and the provider's queue. Rows from before 0018 have neither.
 - **Period.** `GET /api/stats?period=7d|30d|90d|year` (default `30d`, `year` = since 1 January, anything else → HTTP
     400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend, `fate` and `appointment_hours` per bucket), `ai` (key
          figures, requests per model and bucket, features, models, latest requests), `topics` (key figures, active and

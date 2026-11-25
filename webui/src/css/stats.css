@@ -470,8 +470,8 @@
 }
 
 .stat-table--models {
-    grid-template-columns: minmax(12rem, 1fr) 4.5rem 5.5rem 5.5rem 5rem 4.5rem 5.5rem minmax(6rem, .6fr);
-    min-width: 49rem;
+    grid-template-columns: minmax(12rem, 1fr) 4.5rem 5.5rem 5.5rem 5rem 4.5rem 4.5rem 4.5rem 5.5rem minmax(6rem, .6fr);
+    min-width: 58rem;
     column-gap: var(--sp-3-5);
 }
 
