@@ -526,8 +526,11 @@ How the numbers come about:
   processing* = prompt tokens read per second, *token generation* = answer tokens written per second — a ratio of sums
   over the requests where the phase was measured. Ollama reports both durations with every answer
   (`prompt_eval_duration`, `eval_duration`; loading the model is in neither). colibri reports token counts only, so
-  GUPPI streams every colibri call and times it: up to the first token is the prompt phase (a request waiting in
-  colibri's queue included), from there to the last token the writing. OpenRouter is not measured — its first byte
+  GUPPI streams every colibri call and times it: up to the first token is the prompt phase, from there to the last
+  token the writing. colibri serves one request at a time and other programs use it too; it does not report a
+  request's queue time, so GUPPI asks `/health` first and keeps the prompt phase only when colibri served nobody else
+  (busy or unknown: not measured — waiting is not reading). Its prompt cache is strong: the same capture prompt read
+  again took 0.1 s instead of 52 s, and 1.5 s after a 5 000-token prompt of another kind (journal E71). OpenRouter is not measured — its first byte
   also carries the network and the provider's queue. Rows from before 0018 have neither.
 - **Period.** `GET /api/stats?period=7d|30d|90d|year` (default `30d`, `year` = since 1 January, anything else → HTTP
     400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend, `fate` and `appointment_hours` per bucket), `ai` (key

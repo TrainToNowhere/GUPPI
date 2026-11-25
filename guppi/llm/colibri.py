@@ -39,6 +39,7 @@ DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1"
 # that is not running refuses at once, so the connect timeout stays short.
 TIMEOUT = (5, 1800)
 LIST_TIMEOUT = 2.0
+HEALTH_TIMEOUT = 1.0
 # colibri enforces a key only when the server was started with COLI_API_KEY; the
 # OpenAI clients it is tested with send one anyway.
 API_KEY = "local"
@@ -51,6 +52,24 @@ _NO_GRAMMAR: set[str] = set()
 SCHEMA_RULE = (
     "\n\nAnswer with one JSON object only — no other text, no code fence — that matches this JSON schema:\n"
 )
+
+
+def _idle(base: str) -> bool:
+    """Whether colibri serves nobody else right now (`/health`, its scheduler).
+
+    The time to the first token is the prompt phase only when the request is
+    admitted at once; colibri serves one request at a time, and another client
+    can hold it for minutes (E71: a 19 899-token prompt from another program).
+    It does not report a request's queue time, so a busy or unknown state
+    leaves the prompt phase unmeasured rather than passing waiting off as
+    reading."""
+    root = base[: -len("/v1")] if base.endswith("/v1") else base
+    try:
+        response = requests.get(f"{root}/health", timeout=HEALTH_TIMEOUT)
+        scheduler = response.json()["scheduler"]
+        return response.status_code == 200 and scheduler["active"] + scheduler["queued"] == 0
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+        return False
 
 
 def forget_grammar_support() -> None:
@@ -93,6 +112,13 @@ class ColibriClient(OpenRouterClient):
 
     def for_model(self, model: str) -> "ColibriClient":
         return ColibriClient(self._base, model_id(model))
+
+    def _read_stream(self, payload: dict, on_token) -> tuple[str, dict]:
+        idle = _idle(self._base)
+        text, stats = super()._read_stream(payload, on_token)
+        if not idle:
+            stats["prompt_ms"] = None  # waiting behind someone else is not reading (E71)
+        return text, stats
 
     def _completions(self, payload: dict) -> tuple[str, dict]:
         """Every call is streamed, also where nobody watches: colibri reports

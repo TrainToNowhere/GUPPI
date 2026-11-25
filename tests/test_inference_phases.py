@@ -23,6 +23,7 @@ from guppi.services import settings
 from guppi.web.app import create_app
 
 MS = 1_000_000  # nanoseconds per millisecond
+REAL_IDLE = colibri._idle
 
 
 class Answer(BaseModel):
@@ -140,6 +141,8 @@ def colibri_server(monkeypatch):
         return queue.pop(0)
 
     monkeypatch.setattr(openrouter.requests, "post", fake_post)
+    # an idle server unless a test says otherwise — never the real one on this machine
+    monkeypatch.setattr(colibri, "_idle", lambda base: True)
     return SimpleNamespace(sent=sent, queue=queue)
 
 
@@ -209,3 +212,50 @@ def test_pp_and_tg_per_second_are_ratios_of_sums_over_timed_calls():
         (pytest.approx(500.0), pytest.approx(16.7)), (pytest.approx(500.0), pytest.approx(25.0)),
     ]
     assert [r["prompt_per_s"] for r in ai["recent"]].count(None) == 1
+
+
+# --- a colibri that is busy with someone else (E71) --------------------------------
+
+
+def _health(monkeypatch, active: int, queued: int = 0, fail: bool = False) -> list[str]:
+    asked: list[str] = []
+    monkeypatch.setattr(colibri, "_idle", REAL_IDLE)
+
+    def fake_get(url, timeout=None):
+        asked.append(url)
+        if fail:
+            raise openrouter.requests.ConnectionError("no health")
+        return SimpleNamespace(status_code=200, json=lambda: {"scheduler": {"active": active, "queued": queued}})
+
+    monkeypatch.setattr(colibri.requests, "get", fake_get)
+    return asked
+
+
+def test_a_busy_colibri_leaves_the_prompt_phase_unmeasured(colibri_server, monkeypatch):
+    """Time to the first token then includes waiting behind another client's request
+    (measured: a 19 899-token prompt from another program held colibri for minutes)."""
+    asked = _health(monkeypatch, active=1)
+    colibri_server.queue.append(sse("Hal", "lo", usage={"prompt_tokens": 5, "completion_tokens": 2}))
+
+    colibri.client().generate("chat", "s", "u", "colibri/q")
+
+    assert asked == ["http://127.0.0.1:8000/health"]
+    assert _last().prompt_ms is None
+    assert _last().generation_ms is not None  # one request at a time: nobody waits once it writes
+
+
+def test_an_idle_colibri_measures_both_phases(colibri_server, monkeypatch):
+    _health(monkeypatch, active=0)
+    colibri_server.queue.append(sse("Hal", "lo", usage={"prompt_tokens": 5, "completion_tokens": 2}))
+
+    colibri.client().generate("chat", "s", "u", "colibri/q")
+
+    assert _last().prompt_ms is not None and _last().generation_ms is not None
+
+
+def test_a_colibri_whose_state_is_unknown_leaves_the_prompt_phase_unmeasured(colibri_server, monkeypatch):
+    _health(monkeypatch, active=0, fail=True)
+    colibri_server.queue.append(sse("Hal", "lo", usage={"prompt_tokens": 5, "completion_tokens": 2}))
+
+    assert colibri.client().generate("chat", "s", "u", "colibri/q") == "Hallo"
+    assert _last().prompt_ms is None

@@ -2,6 +2,36 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E71: The experiment E70 left — neither cache nor experts, but someone else
+
+**Why.** The user started colibri and said I may use it: E70's open question (the capture prompt read at 17–418 pp/s).
+
+**Waited first.** colibri was busy: a 19 899-token prompt, 660 s into reading, from *another program* — GUPPI had no
+capture since 10:00. I waited until it was free rather than mixing its queue into my numbers.
+
+**The run** (GUPPI's real parse prompt, invented capture, scratch data dir; free RAM and page cache before each):
+
+| # | call | prompt phase | | writing |
+|---|---|---|---|---|
+| 1 | capture, cold | 51.9 s | 48 pp/s | 15.8 tg/s |
+| 2 | same capture | 0.1 s | cache | 8.6 tg/s |
+| 3 | same capture | 0.1 s | cache | 9.8 tg/s |
+| 4 | 5 000-token prompt of another kind | 94.6 s | 53 pp/s | 8.3 tg/s |
+| 5 | capture again | 1.5 s | mostly cache | 8.9 tg/s |
+
+Free RAM stayed at 5.3–5.7 GB: E70's expert hypothesis does not hold either. The prompt cache is strong and even
+survives a foreign prompt in between. And GUPPI's capture prompt is built for it (static system prompt first, the
+changing date and input last). So the slow real captures (6–23 s) were most likely **waiting**: colibri serves one
+request at a time, other programs use it, and the time to the first token measured the queue too.
+
+**Built.** Before each colibri call GUPPI asks `/health` (1–30 ms); when colibri serves someone else, or its state is
+unknown, the prompt phase stays unmeasured — the writing phase is kept (once a request writes, nobody waits). Three
+tests; the other colibri tests now fake an idle server instead of asking the real one on this machine. Live: the
+check said "busy" once, in a moment another client used colibri, then five times "idle".
+
+**Also seen.** The writing speed halved after the first call (15.8 → 8–10 tg/s) in every later call. Not explained
+yet — the model's experts, the CPU shared with the other program? Not chased today.
+
 ## 2026-11-25 — E70 (not built): colibri's slow prompts are not an evicted cache
 
 **Why.** The first real captures through colibri, with E69's phases logged: the same parse prompt (~2 750 tokens)

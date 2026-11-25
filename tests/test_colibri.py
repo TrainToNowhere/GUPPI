@@ -75,9 +75,11 @@ def posted(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def colibri_on(no_colibri_server):
-    """Switched on at its default address (the shared fixtures switch it off)."""
+def colibri_on(no_colibri_server, monkeypatch):
+    """Switched on at its default address (the shared fixtures switch it off),
+    idle — never the real server that may run on this machine."""
     settings.set("colibri_base_url", colibri.DEFAULT_BASE_URL)
+    monkeypatch.setattr(colibri, "_idle", lambda base: True)
     colibri.forget_grammar_support()
 
 
