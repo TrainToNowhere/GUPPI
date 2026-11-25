@@ -38,6 +38,8 @@ up when an edit writes that file, and `self_check.py` says no when one is missin
 | `ocr_structure.py` | OCR reads every line and keeps windows, lists, code apart (E51/E52) | `screens.py` or `ocr_layout.py` change (cues #1394, #1393) |
 | `voice_probe.py` | the browser microphone path works; speed and word errors on known sentences (E58) | `voice.py` changes (cue #1395) |
 | `meeting_fidelity.py` | a meeting page adds nothing (no invented decisions, no "geklärt"/"wahrscheinlich" nobody said) and loses no decision or task (E60); `--real ID` checks one of the user's meetings, printing findings only | `meeting_notes.txt` or `meeting_part.txt` change (cues #1389, #1392) |
+| `parse_bench.py` | every corpus that guards the capture prompt in one run — flags (80), fact (32), dates (29, new in E72, held out), moves (16), states — with one model and a prompt file; hits, prompt/output tokens, writing time, repair rounds, invented title words (E72) | `parse_items.txt` or the schema changes (cues #1373, #1390) — `--prompt FILE` to compare a variant |
+| `whisper_npu.py` | whisper on the NPU vs the CPU (E73): word error rate, real-time factor and the CPU seconds spent, for faster-whisper and OpenVINO on CPU and NPU, on E58's spoken sentences | `whisper_npu.py` in guppi/services, OpenVINO or the NPU driver change — `--backends faster-cpu,ov-cpu,ov-npu` |
 | `voice_vocabulary.py` | the user's words as whisper hotwords help and do not harm (E58) | the vocabulary in `voice.py` changes (cue #1395) |
 
 ## Measurements that answered their question
