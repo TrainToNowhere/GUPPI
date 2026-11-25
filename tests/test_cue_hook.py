@@ -71,3 +71,31 @@ def test_an_edit_names_its_file():
     assert cue_hook.files_of({"tool_name": "Edit", "tool_input": {"file_path": "/x/guppi/pipeline.py"}}) == [
         "/x/guppi/pipeline.py"
     ]
+
+
+# --- review 2026-11-25: heredoc forms and directories the first version missed ----------
+
+
+def test_a_redirect_after_the_heredoc_marker_is_a_write():
+    assert names("cat <<'EOF' > guppi/prompts/parse_items.txt\nneuer Text\nEOF") == ["parse_items.txt"]
+
+
+def test_a_shell_command_after_the_heredoc_terminator_is_read_as_shell():
+    command = "python3 - <<'EOF'\nprint(1)\nEOF\ncp x.txt guppi/prompts/parse_items.txt"
+    assert names(command) == ["parse_items.txt"]
+
+
+def test_a_copy_into_a_directory_writes_the_source_s_name_there():
+    assert names("cp new/parse_items.txt guppi/prompts/") == ["parse_items.txt"]
+
+
+def test_shift_operators_and_here_strings_are_no_heredoc():
+    assert names("echo $((1 << 3)) > /dev/null") == []
+    assert names("grep -c x <<< 'parse_items.txt'") == []
+
+
+def test_the_body_of_a_heredoc_into_a_file_is_text_not_code():
+    """`cat >> test.py <<'E'` writes the test file only, even when the text it
+    appends contains Python that opens guppi/pipeline.py for writing."""
+    command = "cat >> tests/test_x.py <<'E'\np='guppi/pipeline.py'\nopen(p,'w').write(s)\nE"
+    assert names(command) == ["test_x.py"]

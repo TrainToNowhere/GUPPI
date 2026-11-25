@@ -10,8 +10,13 @@ import time
 from guppi.bootstrap import init_app
 init_app()
 from guppi.services import settings, route_rule
-settings.set("model_standard", "gemma4:e4b"); settings.set("num_ctx", "32768")
-from guppi.llm.client import default_client
+settings.set("model_standard", "gemma4:e4b")
+from guppi.llm import client as llm_client  # noqa: E402
+from guppi.llm.client import default_client  # noqa: E402
+
+# E54 measured at the user's window of then, 32768. The window is no setting any
+# more (2026-11-25, fixed 8192); a re-run sets it here so it measures the same.
+llm_client.DEFAULT_NUM_CTX = 32768
 from guppi.pipeline import Pipeline
 p = Pipeline(default_client())
 short = ["Paket bei der Post abholen", "Rechnung an Müller schicken", "Morgen um 10 Lisa anrufen",

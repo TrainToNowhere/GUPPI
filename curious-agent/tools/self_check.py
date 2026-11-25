@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -39,9 +40,17 @@ def read_only(root: Path) -> tuple[bool, list[str]]:
     calls, offenders = 0, []
     for tool in sorted((root / "tools").glob("*.py")):
         source = tool.read_text()
-        for node in ast.walk(ast.parse(source)):
-            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "connect"
-                    and isinstance(node.func.value, ast.Name) and node.func.value.id == "sqlite3"):
+        tree = ast.parse(source)
+        # `from sqlite3 import connect [as open_db]` names the same call (review 2026-11-25).
+        imported = {alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+                    and node.module == "sqlite3" for alias in node.names if alias.name == "connect"}
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            by_module = (isinstance(node.func, ast.Attribute) and node.func.attr == "connect"
+                         and isinstance(node.func.value, ast.Name) and node.func.value.id == "sqlite3")
+            by_name = isinstance(node.func, ast.Name) and node.func.id in imported
+            if not (by_module or by_name):
                 continue
             calls += 1
             if "mode=ro" not in ast.get_source_segment(source, node):
@@ -138,6 +147,11 @@ def cued(root: Path) -> tuple[bool | None, list[str]]:
             with urllib.request.urlopen(url, timeout=1.5) as response:
                 if not json.load(response).get("cues"):
                     missing.append(name)
+    except urllib.error.HTTPError as error:
+        # The app answered, wrongly: that is a no, not a skip (review 2026-11-25).
+        return False, [f"GUPPI answered HTTP {error.code} at {base}/api/cues"]
+    except (ValueError, AttributeError):
+        return False, [f"unreadable answer from {base}/api/cues"]
     except OSError:
         return SKIPPED, [f"GUPPI not reachable at {base}"]
     return not missing, [f"no open cue for {name}" for name in missing] or [f"{len(files)} guarded files, each cued"]

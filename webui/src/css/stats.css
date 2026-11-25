@@ -145,6 +145,18 @@
     stroke-linecap: round;
 }
 
+/* A point without a known neighbour (a lone bucket with a value): the path
+   alone would not show it. */
+.stat-spark-dot {
+    position: absolute;
+    width: .375rem;
+    height: .375rem;
+    background: var(--ui-muted);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
 .stat-spark-now {
     position: absolute;
     width: .5rem;

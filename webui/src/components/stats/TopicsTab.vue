@@ -35,7 +35,8 @@ onMounted(() => {
 
 const kpis = computed(() => props.topics.kpis)
 // The line in each tile, per bucket; "dormant" counts today's sleepers that
-// already slept at the bucket's end (services/topics.py says why).
+// already slept at the bucket's end (services/topics.py says why) — so that
+// line can only rise; it is not a history of how many slept on each day.
 const trends = computed(() => ({
   active: trend(props.topics.buckets, 'active', (value) => num(value)),
   new: trend(props.topics.buckets, 'new', (value) => num(value)),
