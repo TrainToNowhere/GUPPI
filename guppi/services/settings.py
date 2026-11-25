@@ -23,6 +23,9 @@ DEFAULTS: dict[str, str] = {
     # click it.
     "autostart": "1",
     "ollama_base_url": "http://localhost:11434",
+    # colibri's `coli serve` (llm/colibri.py): a second local engine for large
+    # models, chosen per model with the prefix "colibri/". Empty switches it off.
+    "colibri_base_url": "http://127.0.0.1:8000/v1",
     # Stage 1 of the parse pipeline is a 3-bool classification (§5) — a small
     # model is enough and, unlike the 8B, fits on a 4 GB GPU. Empty means
     # "use the standard model", so an unpulled model can never break capture.

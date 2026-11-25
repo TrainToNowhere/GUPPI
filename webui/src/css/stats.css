@@ -98,6 +98,57 @@
     margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) 0;
 }
 
+/* The trend of a key figure: a thin line in the de-emphasis ink across the
+   buckets, the current bucket a dot in the accent; each bucket a hover column. */
+.stat-spark {
+    position: relative;
+    height: 1.75rem;
+    margin-top: var(--sp-1);
+}
+
+.stat-spark-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.stat-spark-line {
+    fill: none;
+    stroke: var(--ui-muted);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.stat-spark-now {
+    position: absolute;
+    width: .5rem;
+    height: .5rem;
+    background: var(--ui-accent);
+    border: 2px solid var(--ui-panel);
+    border-radius: 50%;
+    box-sizing: content-box;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.stat-spark-hit {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+
+/* Hover marks the bucket with a thin crosshair, never a block over the line. */
+.stat-spark-hit:hover::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--at, 50%);
+    border-left: var(--border) solid var(--ui-line2);
+}
+
 /* Cost per request: one bar per request, at least a thin column each; many
    requests scroll sideways. */
 .stat-chart--scroll {
@@ -419,8 +470,8 @@
 }
 
 .stat-table--models {
-    grid-template-columns: minmax(12rem, 1fr) 4.5rem 5.5rem 5.5rem 5rem 5.5rem minmax(6rem, .6fr);
-    min-width: 44rem;
+    grid-template-columns: minmax(12rem, 1fr) 4.5rem 5.5rem 5.5rem 5rem 4.5rem 5.5rem minmax(6rem, .6fr);
+    min-width: 49rem;
     column-gap: var(--sp-3-5);
 }
 
@@ -520,6 +571,15 @@
 
 .stat-feature-cost {
     width: 4.5rem;
+}
+
+/* The second line of a purpose: tokens in and out, mean time, speed. */
+.stat-feature-detail {
+    grid-column: 1 / -1;
+    margin-top: calc(-1 * var(--sp-1));
+    padding-left: calc(.5625rem + var(--sp-2));
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
 }
 
 /* --- Lists: activity log and recent requests ------------------------------------------ */

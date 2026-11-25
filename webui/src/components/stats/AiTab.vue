@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import {t} from '../../store'
 import {dateTimeShort} from '../../format'
-import {cost, costPrecise, num, seconds} from '../../statsFormat'
+import {cost, costPrecise, num, perSecond, seconds} from '../../statsFormat'
 import {ICON_SIZE} from '../../icons'
 import {useBucketChart} from '../../composables/useBucketChart'
 import Icon from '../ui/Icon.vue'
@@ -27,6 +27,21 @@ const tokens = computed(() => kpis.value.prompt_tokens + kpis.value.output_token
 const perCall = computed(() => (kpis.value.calls ? tokens.value / kpis.value.calls : null))
 const hasCalls = computed(() => kpis.value.calls > 0)
 const {buckets, labels, grid, dense} = useBucketChart(props, 'ai')
+
+// The line in each tile: the same figure per bucket. The tooltip names the
+// bucket by its full label, also where the axis below the charts leaves it out.
+function trend(key, format) {
+  return buckets.value.map((bucket) => ({
+    value: bucket[key] ?? null,
+    tip: t('stats.ai.trend.tip', {label: bucket.label, value: format(bucket[key] ?? null)}),
+  }))
+}
+const trends = computed(() => ({
+  cost: trend('cost', cost),
+  calls: trend('calls', (value) => num(value)),
+  tokens: trend('tokens', (value) => num(value)),
+  time: trend('avg_ms', seconds),
+}))
 
 // A model keeps its color across the legend, the bars and the table.
 const colors = computed(() => Object.fromEntries(
@@ -103,7 +118,7 @@ function creditsText() {
 
 <template>
   <div class="stat-kpis">
-    <StatKpi :label="t('stats.ai.cost')" :sub="creditsText()" :value="cost(kpis.cost)">
+    <StatKpi :label="t('stats.ai.cost')" :sub="creditsText()" :trend="trends.cost" :value="cost(kpis.cost)">
       <template v-if="credits" #action>
         <button :aria-label="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
                 :data-tip="creditsBusy ? t('stats.credits.refreshing') : t('stats.credits.refresh')"
@@ -115,12 +130,12 @@ function creditsText() {
     </StatKpi>
     <StatKpi :label="t('stats.ai.calls')"
              :sub="`${t('stats.ai.calls.sub', {count: num(props.ai.models.length)})} · ${t('stats.ai.calls.retries', {count: num(kpis.retries)})}`"
-             :value="num(kpis.calls)"/>
+             :trend="trends.calls" :value="num(kpis.calls)"/>
     <StatKpi :label="t('stats.ai.tokens')"
              :sub="t('stats.ai.tokens.sub', {in: num(kpis.prompt_tokens), out: num(kpis.output_tokens)})"
-             :value="num(tokens)"/>
+             :trend="trends.tokens" :value="num(tokens)"/>
     <StatKpi :label="t('stats.ai.avg')" :sub="t('stats.ai.avg.sub', {tokens: num(perCall, 0)})"
-             :value="seconds(kpis.avg_ms)"/>
+             :trend="trends.time" :value="seconds(kpis.avg_ms)"/>
   </div>
 
   <div class="stat-grid">
@@ -155,6 +170,12 @@ function creditsText() {
                                      class="stat-dot"/>{{ featureLabel(row.feature) }}</span>
           <span class="stat-muted stat-num">{{ num(row.calls) }}</span>
           <span class="stat-strong stat-num stat-feature-cost">{{ cost(row.cost) }}</span>
+          <span :data-tip="t('stats.ai.tps.tip')" class="stat-muted stat-feature-detail tip">{{
+              t('stats.ai.features.detail', {
+                in: num(row.prompt_tokens), out: num(row.output_tokens), time: seconds(row.avg_ms),
+                tps: perSecond(row.tokens_per_s)
+              })
+            }}</span>
         </div>
       </div>
     </StatCard>
@@ -192,6 +213,7 @@ function creditsText() {
           <span class="stat-th stat-num">{{ t('stats.ai.models.in') }}</span>
           <span class="stat-th stat-num">{{ t('stats.ai.models.out') }}</span>
           <span class="stat-th stat-num">{{ t('stats.ai.models.time') }}</span>
+          <span :data-tip="t('stats.ai.tps.tip')" class="stat-th stat-num tip">{{ t('stats.ai.models.tps') }}</span>
           <span class="stat-th stat-num">{{ t('stats.ai.models.cost') }}</span>
           <span class="stat-th">{{ t('stats.ai.models.share') }}</span>
           <template v-for="row in props.ai.models" :key="row.model">
@@ -201,6 +223,7 @@ function creditsText() {
             <span class="stat-td stat-num stat-muted">{{ num(row.prompt_tokens) }}</span>
             <span class="stat-td stat-num stat-muted">{{ num(row.output_tokens) }}</span>
             <span class="stat-td stat-num stat-muted">{{ seconds(row.avg_ms) }}</span>
+            <span class="stat-td stat-num stat-muted">{{ num(row.tokens_per_s, 1) }}</span>
             <span class="stat-td stat-num stat-strong">{{ cost(row.cost) }}</span>
             <span class="stat-td stat-share">
               <span class="stat-share-track"><i
@@ -221,7 +244,12 @@ function creditsText() {
             <span class="stat-muted stat-ellipsis truncate">
               <i :style="{background: colors[row.model]}" class="stat-dot"/>{{
                 row.model
-              }} · {{ t('stats.ai.recent.tokens', {count: num(row.tokens)}) }}
+              }} · {{
+                t('stats.ai.recent.detail', {
+                  in: num(row.prompt_tokens), out: num(row.output_tokens), time: seconds(row.duration_ms),
+                  tps: perSecond(row.tokens_per_s)
+                })
+              }}
             </span>
           </span>
           <span class="stat-strong">{{ cost(row.cost) }}</span>

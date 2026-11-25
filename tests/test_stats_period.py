@@ -467,3 +467,61 @@ def test_a_bucket_does_not_count_an_entry_without_a_time_on_its_own_day():
 
     # Due three days ago: overdue at the end of the two days after it and today.
     assert [b["overdue"] for b in buckets] == [0, 0, 0, 0, 1, 1, 1]
+
+
+# --- tokens per second, per purpose and over time (user wish 2026-11-25) ------
+
+
+def test_tokens_per_second_are_output_tokens_over_the_whole_time():
+    """Two calls of one model: 160 tokens in 10 s and 40 in 10 s are 200 in 20 s — 10 t/s, the ratio of the
+    sums, not the mean of the ratios (a short call must not weigh like a long one)."""
+    log_inference(feature="meeting_notes", model="colibri/qwen36", duration_ms=10_000, prompt_tokens=900, output_tokens=160)
+    log_inference(feature="meeting_notes", model="colibri/qwen36", duration_ms=10_000, prompt_tokens=100, output_tokens=40)
+
+    ai = stats("7d")["ai"]
+
+    assert ai["models"][0]["tokens_per_s"] == pytest.approx(10.0)
+    assert sorted(row["tokens_per_s"] for row in ai["recent"]) == [pytest.approx(4.0), pytest.approx(16.0)]
+
+
+def test_a_call_without_output_tokens_or_time_has_no_speed():
+    log_inference(feature="chat", model="gemma", duration_ms=0, prompt_tokens=10, output_tokens=5)
+    log_inference(feature="chat", model="phi", duration_ms=500, prompt_tokens=10, output_tokens=None)
+
+    ai = stats("7d")["ai"]
+
+    assert {row["model"]: row["tokens_per_s"] for row in ai["models"]} == {"gemma": None, "phi": None}
+    assert all(row["tokens_per_s"] is None for row in ai["recent"])
+
+
+def test_a_purpose_carries_its_tokens_time_and_speed():
+    log_inference(feature="parse_items", model="gemma", duration_ms=2_000, prompt_tokens=300, output_tokens=20)
+    log_inference(feature="parse_items", model="gemma", duration_ms=4_000, prompt_tokens=500, output_tokens=40)
+
+    (row,) = stats("7d")["ai"]["features"]
+
+    assert (row["prompt_tokens"], row["output_tokens"]) == (800, 60)
+    assert row["avg_ms"] == 3_000
+    assert row["tokens_per_s"] == pytest.approx(10.0)
+
+
+def test_a_recent_call_carries_its_tokens_in_and_out_and_its_time():
+    log_inference(feature="chat", model="gemma", duration_ms=1_500, prompt_tokens=120, output_tokens=30)
+
+    (row,) = stats("7d")["ai"]["recent"]
+
+    assert (row["prompt_tokens"], row["output_tokens"], row["duration_ms"]) == (120, 30, 1_500)
+    assert row["tokens"] == 150
+
+
+def test_every_bucket_carries_the_figures_the_tiles_draw():
+    log_inference(feature="chat", model="gemma", duration_ms=1_000, prompt_tokens=10, output_tokens=5)
+    log_inference(feature="research", model="openrouter/x", duration_ms=3_000, prompt_tokens=20, output_tokens=5, cost_usd=0.02)
+
+    buckets = stats("7d")["ai"]["buckets"]
+
+    last = buckets[-1]
+    assert (last["calls"], last["tokens"], last["avg_ms"]) == (2, 40, 2_000)
+    assert last["cost"] == pytest.approx(0.02)
+    empty = buckets[0]
+    assert (empty["calls"], empty["tokens"], empty["avg_ms"], empty["cost"]) == (0, 0, None, None)

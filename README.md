@@ -407,6 +407,24 @@ Was hilft, in dieser Reihenfolge:
 4. **Teilweise Auslagerung ist kein Fehler.** 58 % GPU ist immer noch schneller als 0 %; ein Modell, das überhaupt nicht
    passt, ist langsamer als ein kleineres, das ganz passt.
 
+### A second local engine: colibri
+
+[colibri](https://github.com/JustVugg/colibri) runs large mixture-of-experts models on CPU and RAM — on this machine
+Qwen3.6 35B answers at about 16 tokens per second there. Its `coli serve` speaks the OpenAI protocol, and GUPPI talks
+to it like to OpenRouter, only at a local address (`guppi/llm/colibri.py`):
+
+```bash
+coli serve --model /path/to/qwen36      # API on http://127.0.0.1:8000/v1 — installation: colibri's README
+```
+
+Settings → **Lokale Modelle (Ollama, colibri)**: the field *colibri-URL* (default `http://127.0.0.1:8000/v1`, empty
+switches colibri off) says whether a server answers and which model it serves. Its models then appear in the model
+lists for router, standard and quality as `colibri/<id>` — the name decides the engine, so the jobs can be mixed: a
+small model on the graphics card for the quick calls, the big one through colibri for reviews and meeting pages. A
+`colibri/…` model is never reported missing by the Ollama banner, thinking is sent as `enable_thinking: false` unless a
+call asks for it, and the inference log names the model with its prefix (no cost: unknown, not zero). A server that is
+not running fails the call the way a stopped Ollama does — no other model answers in its place.
+
 ### Statistics: what the app did and what it cost
 
 The statistics page (left rail → **Statistik**) has no page header. On the window background the three tabs
@@ -457,11 +475,13 @@ remembered spellings stand in their own card, **Gemerkte Schreibweisen** ("kunde
 (`DELETE /api/tags/aliases/{variant}`) — new entries keep that spelling again, existing entries stay as they are, and
 the notice's undo puts the alias back (`POST /api/tags/aliases`) without touching any entry.
 
-**KI-Nutzung** — cost, requests, tokens and average duration per request; with an OpenRouter key stored the cost figure
+**KI-Nutzung** — cost, requests, tokens and average duration per request, each tile with a line of the same figure per
+bucket (the current bucket a dot in the accent, a tooltip per bucket; a bucket without requests has no mean time and
+leaves a gap); with an OpenRouter key stored the cost figure
 shows the remaining credit below it and a refresh icon in its top right corner; "requests by model" (stacked bars),
-"feature" (by `feature`), "cost per request" (one bar per request with a known cost, oldest first, coloured by model;
+"feature" (by `feature`, each with tokens in and out, mean time and tokens per second), "cost per request" (one bar per request with a known cost, oldest first, coloured by model;
 the tooltip names time, feature, model and the cost to four decimals), "cost over time" (cost per bucket, stacked by
-model, the same buckets as the requests), the models table and the latest requests. Unknown costs show as "—", never as
+model, the same buckets as the requests), the models table (with a t/s column) and the latest requests (tokens in and out, time, t/s each). Unknown costs show as "—", never as
 an estimate. "Cost per request" shows at most the latest 200 priced requests (`ai.costs`; `ai.costs_truncated` is true
 when older ones were left out and a hint says so); the totals still count every request. A card without data in the
 period shows
@@ -490,6 +510,10 @@ How the numbers come about:
   stores `usage.cost` from the response as `cost_usd` (migration 0016). Local models and rows from before 0016 have
   `NULL` = unknown — not 0, because "nothing" and "not measured" are different things. Every cost figure on the page is
   a sum of `cost_usd`; the catalogue price is never used to estimate.
+- **Tokens per second.** Output tokens over the whole response time, summed per group (the ratio of the sums, so a
+  short call does not weigh like a long one). The log records only the whole time — loading the model and reading the
+  prompt are in it — so this is the speed a caller waits for, not an engine's pure generation speed, and lower than
+  what `ollama run --verbose` or colibri report as eval rate. A request without output tokens or time has none ("—").
 - **Period.** `GET /api/stats?period=7d|30d|90d|year` (default `30d`, `year` = since 1 January, anything else → HTTP
     400) returns `period`, `entries` (key figures, weekly/daily buckets, types, heatmap, overdue trend, `fate` and `appointment_hours` per bucket), `ai` (key
          figures, requests per model and bucket, features, models, latest requests), `topics` (key figures, active and

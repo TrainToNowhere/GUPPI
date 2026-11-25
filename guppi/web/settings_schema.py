@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from guppi import paths
 from guppi.i18n import t
+from guppi.llm import colibri
 from guppi.llm import openrouter
 from guppi.llm.client import CONTEXT_CHOICES
 from guppi.services import announce
@@ -53,10 +54,12 @@ def _switch(key: str, label: str, on: bool, hint: str = "", **extra) -> dict:
     return _field(key, "switch", label, "1" if on else "0", hint, **extra)
 
 
-def _models(values: dict) -> list[str]:
+def _models(values: dict, colibri_names: list[str]) -> list[str]:
+    """Ollama's installed models, then the running colibri server's ("colibri/…"),
+    then whatever is configured but neither offers right now."""
     base_url = values.get("ollama_base_url") or "http://localhost:11434"
     installed = ollama_check.list_models(base_url)
-    names = list(installed)
+    names = list(installed) + [name for name in colibri_names if name not in installed]
     for key in ("model_router", "model_standard", "model_quality"):
         current = (values.get(key) or "").strip()
         if current and current not in names:
@@ -105,7 +108,8 @@ def cloud_model_options(current: str = "", empty_label: str | None = None) -> li
 def build() -> dict:
     """Everything the settings page needs: groups, controls, values, statuses."""
     values = settings_service.all_with_defaults()
-    model_names = _models(values)
+    colibri_names = colibri.list_models()
+    model_names = _models(values, colibri_names)
     input_devices = voice.list_input_devices()
     monitor_names = [monitor.name for monitor in screens.monitors()]
 
@@ -206,6 +210,15 @@ def build() -> dict:
             values.get("ollama_base_url") or "",
             t("settings.models.hint") if model_names else t("settings.models.unreachable"),
             section=t("settings.section.local_models"),
+        ),
+        _field(
+            "colibri_base_url",
+            "text",
+            t("settings.colibri_base_url"),
+            values.get("colibri_base_url") or "",
+            t("settings.colibri.hint", models=", ".join(colibri_names))
+            if colibri_names
+            else t("settings.colibri.unreachable"),
         ),
         _field(
             "model_router",

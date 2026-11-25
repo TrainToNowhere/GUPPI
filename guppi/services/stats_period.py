@@ -339,6 +339,20 @@ def _avg_ms(calls: list[_Call]) -> float | None:
     return round(sum(c.duration_ms for c in calls) / len(calls), 1) if calls else None
 
 
+def _tokens_per_s(calls: list[_Call]) -> float | None:
+    """Output tokens over the whole time of the calls that produced any: the
+    ratio of the sums, so a short call does not weigh like a long one.
+
+    The whole time is all the log knows — loading the model and reading the
+    prompt are in it — so this is the speed a caller waits for, not the
+    engine's pure generation speed. None when there is nothing to divide.
+    """
+    timed = [c for c in calls if c.output > 0 and c.duration_ms > 0]
+    if not timed:
+        return None
+    return round(sum(c.output for c in timed) / (sum(c.duration_ms for c in timed) / 1000), 1)
+
+
 def _group(calls: list[_Call], key) -> dict[str, list[_Call]]:
     groups: dict[str, list[_Call]] = defaultdict(list)
     for call in calls:
@@ -370,6 +384,11 @@ def _ai_buckets(calls: list[_Call], win: Window) -> list[dict]:
         result.append({
             "label": _label(win, start),
             "start": start.isoformat(),
+            # What the four tiles above the charts draw as a line.
+            "calls": len(inside),
+            "tokens": sum(c.prompt + c.output for c in inside),
+            "avg_ms": _avg_ms(inside),
+            "cost": _cost(c.cost for c in inside),
             "by_model": dict(counts),
             "cost_by_model": {model: round(value, 6) for model, value in spent.items()},
         })
@@ -384,6 +403,7 @@ def _ai_models(calls: list[_Call]) -> list[dict]:
             "prompt_tokens": sum(c.prompt for c in group),
             "output_tokens": sum(c.output for c in group),
             "avg_ms": _avg_ms(group),
+            "tokens_per_s": _tokens_per_s(group),
             "cost": _cost(c.cost for c in group),
             "share": len(group) / len(calls),
         }
@@ -393,7 +413,15 @@ def _ai_models(calls: list[_Call]) -> list[dict]:
 
 def _ai_features(calls: list[_Call]) -> list[dict]:
     return [
-        {"feature": feature, "calls": len(group), "cost": _cost(c.cost for c in group)}
+        {
+            "feature": feature,
+            "calls": len(group),
+            "prompt_tokens": sum(c.prompt for c in group),
+            "output_tokens": sum(c.output for c in group),
+            "avg_ms": _avg_ms(group),
+            "tokens_per_s": _tokens_per_s(group),
+            "cost": _cost(c.cost for c in group),
+        }
         for feature, group in _group(calls, lambda c: c.feature).items()
     ]
 
@@ -405,6 +433,10 @@ def _ai_recent(calls: list[_Call]) -> list[dict]:
             "feature": c.feature,
             "model": c.model,
             "tokens": c.prompt + c.output,
+            "prompt_tokens": c.prompt,
+            "output_tokens": c.output,
+            "duration_ms": c.duration_ms,
+            "tokens_per_s": _tokens_per_s([c]),
             "cost": c.cost,
         }
         for c in sorted(calls, key=lambda c: c.at, reverse=True)[:RECENT_LIMIT]

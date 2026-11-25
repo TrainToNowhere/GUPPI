@@ -70,6 +70,11 @@ class OpenRouterClient(LlmClient):
     is the setting `openrouter_model`, so the two namespaces cannot be mixed up.
     """
 
+    # Where the calls go. A subclass that speaks the same protocol to another
+    # server (llm/colibri.py) sets its own.
+    url = BASE_URL
+    timeout = TIMEOUT
+
     def __init__(self, api_key: str, model: str):
         if not api_key:
             raise OpenRouterError("no API key")
@@ -91,6 +96,7 @@ class OpenRouterClient(LlmClient):
         messages: list[dict],
         schema: dict | None = None,
         stream: bool = False,
+        think: bool = False,
     ) -> dict:
         payload: dict = {
             "model": self._model,
@@ -109,12 +115,19 @@ class OpenRouterClient(LlmClient):
             }
         if stream:
             payload["stream"] = True
+        payload.update(self._extra(stream=stream, think=think))
         return payload
+
+    def _extra(self, stream: bool, think: bool) -> dict:
+        """Fields only one server understands. OpenRouter needs none: it sends
+        the usage of a stream unasked, and `think` is not passed on (reasoning
+        tokens are billed and buy nothing here)."""
+        return {}
 
     def _post(self, payload: dict) -> dict:
         try:
             response = requests.post(
-                BASE_URL, headers=self._headers(), json=payload, timeout=TIMEOUT
+                self.url, headers=self._headers(), json=payload, timeout=self.timeout
             )
         except requests.RequestException as error:
             raise OpenRouterError(f"{type(error).__name__}: {error}") from error
@@ -159,7 +172,7 @@ class OpenRouterClient(LlmClient):
         started = time.monotonic()
         if on_token is not None:
             try:
-                text, stats = self._streamed(messages, on_token)
+                text, stats = self._streamed(messages, on_token, think)
             except Exception as error:
                 # A stream that broke after it started was still paid for: log
                 # what is known (no cost when the usage event never came).
@@ -175,7 +188,7 @@ class OpenRouterClient(LlmClient):
                     )
                 raise
         else:
-            text, stats = self._completions(self._payload(messages))
+            text, stats = self._completions(self._payload(messages, think=think))
         log_inference(
             feature,
             self.label(),
@@ -193,20 +206,20 @@ class OpenRouterClient(LlmClient):
 
 
     def _streamed(
-        self, messages: list[dict], on_token: Callable[[str], None]
+        self, messages: list[dict], on_token: Callable[[str], None], think: bool = False
     ) -> tuple[str, dict]:
         """Server-sent events, one JSON object per line.
 
         Only `content` is passed on: reasoning arrives in its own field and
         never belongs in a chat bubble. The last event carries the usage.
         """
-        payload = self._payload(messages, stream=True)
+        payload = self._payload(messages, stream=True, think=think)
         try:
             response = requests.post(
-                BASE_URL,
+                self.url,
                 headers=self._headers(),
                 json=payload,
-                timeout=TIMEOUT,
+                timeout=self.timeout,
                 stream=True,
             )
         except requests.RequestException as error:

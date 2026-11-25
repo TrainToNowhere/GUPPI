@@ -1,0 +1,276 @@
+"""A second local engine: colibri's `coli serve`, chosen per model with the prefix "colibri/".
+
+Nothing here talks to a server: `requests` is replaced by a fake that answers like colibri's OpenAI-compatible
+gateway does (docs/api.md of colibri: /v1/chat/completions, /v1/models, `enable_thinking`, usage counts, and
+usage in a stream only with `stream_options.include_usage`).
+"""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from pydantic import BaseModel
+
+from guppi.db.engine import session
+from guppi.db.models import InferenceLog
+from guppi.llm import client as client_module
+from guppi.llm import colibri
+from guppi.llm import openrouter
+from guppi.services import settings
+
+
+class Answer(BaseModel):
+    title: str
+
+
+class FakeResponse:
+    def __init__(self, body: dict | None = None, status: int = 200, lines: list[str] | None = None):
+        self._body = body or {}
+        self.status_code = status
+        self.text = json.dumps(self._body)
+        self._lines = lines or []
+
+    def json(self):
+        return self._body
+
+    def iter_lines(self):
+        for line in self._lines:
+            yield line.encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_) -> None:
+        pass
+
+
+def completion(text: str) -> FakeResponse:
+    return FakeResponse({
+        "choices": [{"message": {"content": text}}],
+        "usage": {"prompt_tokens": 40, "completion_tokens": 160},
+    })
+
+
+@pytest.fixture
+def posted(monkeypatch):
+    calls: list[dict] = []
+    state = {"response": completion("Hallo"), "raise": None}
+
+    def fake_post(url, headers=None, json=None, timeout=None, stream=False):  # noqa: A002
+        calls.append(dict(url=url, headers=headers, payload=json, stream=stream))
+        if state["raise"] is not None:
+            raise state["raise"]
+        return state["response"]
+
+    monkeypatch.setattr(openrouter.requests, "post", fake_post)
+    return SimpleNamespace(calls=calls, state=state)
+
+
+@pytest.fixture(autouse=True)
+def colibri_on(no_colibri_server):
+    """Switched on at its default address (the shared fixtures switch it off)."""
+    settings.set("colibri_base_url", colibri.DEFAULT_BASE_URL)
+
+
+def _last_log() -> InferenceLog:
+    with session() as s:
+        return s.query(InferenceLog).order_by(InferenceLog.id.desc()).first()
+
+
+# --- the prefix ------------------------------------------------------------
+
+
+def test_only_a_prefixed_model_belongs_to_colibri():
+    assert colibri.is_colibri("colibri/qwen36-35b")
+    assert colibri.model_id("colibri/qwen36-35b") == "qwen36-35b"
+    assert not colibri.is_colibri("qwen3.5:4b")
+    assert not colibri.is_colibri("hf.co/bartowski/Qwen_Qwen3.6-35B-A3B-GGUF:Q4_K_M")
+
+
+# --- the call --------------------------------------------------------------
+
+
+def test_a_call_goes_to_the_configured_server_without_thinking(posted):
+    settings.set("colibri_base_url", "http://127.0.0.1:8000/v1/")
+
+    text = colibri.client().generate("ask", "Du bist knapp.", "Was ist zu tun?", "colibri/qwen36-35b")
+
+    assert text == "Hallo"
+    call = posted.calls[0]
+    assert call["url"] == "http://127.0.0.1:8000/v1/chat/completions"
+    assert call["payload"]["model"] == "qwen36-35b"  # the server's id, not GUPPI's prefixed name
+    assert call["payload"]["enable_thinking"] is False
+    assert call["payload"]["temperature"] == 0
+
+
+def test_thinking_is_asked_for_only_when_the_caller_wants_it(posted):
+    colibri.client().generate("review", "s", "u", "colibri/qwen36-35b", think=True)
+
+    assert posted.calls[0]["payload"]["enable_thinking"] is True
+
+
+def test_a_call_is_logged_under_its_prefixed_name_with_tokens_and_no_cost(posted):
+    colibri.client().generate("ask", "s", "u", "colibri/qwen36-35b")
+
+    row = _last_log()
+    assert row.model == "colibri/qwen36-35b"
+    assert (row.prompt_tokens, row.output_tokens) == (40, 160)
+    assert row.cost_usd is None  # a local engine costs nothing measurable, and nothing is estimated
+
+
+def test_a_structured_answer_sends_the_schema_and_is_validated(posted):
+    posted.state["response"] = completion('{"title": "Zahnarzt"}')
+
+    answer = colibri.client().structured("parse_items", "s", "u", Answer, "colibri/qwen36-35b")
+
+    assert answer.title == "Zahnarzt"
+    payload = posted.calls[0]["payload"]
+    assert payload["response_format"]["type"] == "json_schema"
+    assert payload["enable_thinking"] is False
+
+
+def test_a_stream_asks_for_the_usage_colibri_only_sends_on_request(posted):
+    posted.state["response"] = FakeResponse(lines=[
+        "data: " + json.dumps({"choices": [{"delta": {"content": "Hal"}}]}),
+        "data: " + json.dumps({"choices": [{"delta": {"content": "lo"}}]}),
+        "data: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 7}}),
+        "data: [DONE]",
+    ])
+    pieces: list[str] = []
+
+    text = colibri.client().generate("chat", "s", "u", "colibri/qwen36-35b", on_token=pieces.append)
+
+    assert (text, pieces) == ("Hallo", ["Hal", "lo"])
+    assert posted.calls[0]["payload"]["stream_options"] == {"include_usage": True}
+    assert (_last_log().prompt_tokens, _last_log().output_tokens) == (5, 7)
+
+
+def test_a_server_that_is_not_running_raises(posted):
+    import requests
+
+    posted.state["raise"] = requests.ConnectionError("refused")
+
+    with pytest.raises(openrouter.OpenRouterError, match="ConnectionError"):
+        colibri.client().generate("ask", "s", "u", "colibri/qwen36-35b")
+
+
+# --- the routing -------------------------------------------------------------
+
+
+class Local(client_module.LlmClient):
+    def __init__(self):
+        self.models: list[str] = []
+
+    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+        self.models.append(model)
+        return "local"
+
+    def structured(self, feature, system, user, schema, model):
+        self.models.append(model)
+        return schema(title="local")
+
+
+def test_the_app_client_sends_a_colibri_model_to_colibri_and_every_other_to_ollama(posted):
+    local = Local()
+    routed = client_module.Routed(local)
+
+    assert routed.generate("ask", "s", "u", "colibri/qwen36-35b") == "Hallo"
+    assert routed.generate("ask", "s", "u", "qwen3.5:4b") == "local"
+    posted.state["response"] = completion('{"title": "remote"}')
+    assert routed.structured("x", "s", "u", Answer, "colibri/qwen36-35b").title == "remote"
+    assert routed.structured("x", "s", "u", Answer, "qwen3.5:4b").title == "local"
+
+    assert local.models == ["qwen3.5:4b", "qwen3.5:4b"]
+    assert len(posted.calls) == 2
+
+
+def test_a_failing_colibri_call_is_not_silently_answered_by_another_model(posted):
+    """A capture fails visibly and can be retried, as with Ollama down; another model's answer would pass for
+    the one the user chose."""
+    import requests
+
+    posted.state["raise"] = requests.ConnectionError("refused")
+    local = Local()
+
+    with pytest.raises(openrouter.OpenRouterError):
+        client_module.Routed(local).generate("ask", "s", "u", "colibri/qwen36-35b")
+    assert local.models == []
+
+
+# --- the model list ------------------------------------------------------------
+
+
+def test_the_server_s_models_are_offered_with_the_prefix(monkeypatch):
+    def fake_get(url, timeout=None):
+        assert url == "http://127.0.0.1:8000/v1/models"
+        return FakeResponse({"object": "list", "data": [{"id": "qwen36-35b", "object": "model"}]})
+
+    monkeypatch.setattr(colibri.requests, "get", fake_get)
+
+    assert colibri.list_models() == ["colibri/qwen36-35b"]
+
+
+def test_no_server_means_no_models_and_no_error(monkeypatch):
+    import requests
+
+    def refused(url, timeout=None):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr(colibri.requests, "get", refused)
+
+    assert colibri.list_models() == []
+
+
+def test_an_empty_address_switches_colibri_off(monkeypatch):
+    settings.set("colibri_base_url", "")
+
+    def never(url, timeout=None):
+        raise AssertionError("nothing may be asked")
+
+    monkeypatch.setattr(colibri.requests, "get", never)
+
+    assert colibri.list_models() == []
+
+
+# --- the settings and the Ollama banner -------------------------------------
+
+
+def test_the_settings_offer_the_colibri_models_for_every_job(monkeypatch):
+    from guppi.services import ollama_check
+    from guppi.web import settings_schema
+
+    monkeypatch.setattr(ollama_check, "list_models", lambda *a, **k: ["qwen3.5:4b"])
+    monkeypatch.setattr(colibri, "list_models", lambda: ["colibri/qwen36-35b"])
+    monkeypatch.setattr(settings_schema.voice, "list_input_devices", lambda: [])
+
+    fields = {field["key"]: field for group in settings_schema.build()["groups"] for field in group["fields"]}
+
+    for key in ("model_router", "model_standard", "model_quality"):
+        values = [option["value"] for option in fields[key]["options"]]
+        assert "qwen3.5:4b" in values and "colibri/qwen36-35b" in values
+    assert "colibri/qwen36-35b" in fields["colibri_base_url"]["hint"]
+
+
+def test_a_colibri_model_is_never_reported_missing_by_ollama(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from guppi.services import ollama_check
+    from guppi.web.app import create_app
+
+    asked: list[list[str]] = []
+
+    def check(url, models):
+        asked.append(list(models))
+        return ollama_check.OllamaStatus(reachable=True)
+
+    monkeypatch.setattr(ollama_check, "check", check)
+    settings.set("model_standard", "qwen3.5:4b")
+    settings.set("model_quality", "colibri/qwen36-35b")
+
+    with TestClient(create_app()) as client:
+        client.get("/api/bootstrap")
+
+    assert asked and all("colibri/qwen36-35b" not in models for models in asked)
+    assert any("qwen3.5:4b" in models for models in asked)

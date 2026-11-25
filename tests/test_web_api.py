@@ -77,7 +77,7 @@ def test_the_settings_schema_carries_the_web_controls(client):
         for field in group["fields"]
         if field.get("section")
     }
-    assert {"System & Sprache", "Lokale Modelle (Ollama)", "Lokale Sicherung"} <= sections
+    assert {"System & Sprache", "Lokale Modelle (Ollama, colibri)", "Lokale Sicherung"} <= sections
 
 
 def test_item_crud_uses_the_normal_service(client):

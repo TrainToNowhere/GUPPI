@@ -57,6 +57,17 @@ def no_provider_catalogue(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_colibri_server(fresh_db):
+    """colibri is off in a test: the settings form would otherwise ask
+    127.0.0.1:8000 for its models — and on a machine where `coli serve` runs,
+    the answer would depend on which model the developer started. A test that
+    is about colibri switches it on itself (tests/test_colibri.py)."""
+    from guppi.services import settings
+
+    settings.set("colibri_base_url", "")
+
+
+@pytest.fixture(autouse=True)
 def clean_stream_buffers():
     """The live answer buffers are process-wide; a leftover from a test that
     stops mid-answer would show up as a running answer in the next one."""

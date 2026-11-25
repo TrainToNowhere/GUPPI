@@ -2,6 +2,28 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E67: The user's wishes — speed in the monitoring, and colibri
+
+**Why.** The user: monitoring in more detail (t/s for models, latest requests and purposes; tokens in/out and time for
+purposes; a line in the small tiles) and colibri as a second local engine — "hier läuft qwen3.6 mit knapp 16 t/s".
+
+**Decided.** t/s = output tokens over the *whole* time, as a ratio of sums. The log has no prefill/decode split, so the
+number is what a caller waits for and lower than colibri's or Ollama's eval rate — said in a tooltip and the README,
+not hidden. colibri is chosen per model by its name ("colibri/<id>"), so jobs mix (small model on the card, the 35B
+through colibri for reviews and meeting pages); the OpenRouter client was generalised (URL, timeout, one hook for
+server-only fields) instead of copied. No fallback from colibri to Ollama: another model's answer would pass for the
+chosen one. colibri is off in every test (a running `coli serve` would otherwise answer the settings tests).
+
+**Checked.** 19 new tests (colibri 14, stats 5; one existing test names the renamed section); gate 1325 passed / 1 skipped, node 130. A
+throwaway instance with invented calls over 30 days, in the browser: tiles with lines and tooltips ("W47: 120.274"),
+t/s column, purpose detail lines, latest requests with in/out/time/t/s, the colibri field in the settings. The first
+hover marked the bucket with a block that hid the line — now a thin crosshair at the point (edge columns are half
+wide, so the crosshair takes the point's own position). Not with the real data copy: it would have fired real
+reminders aloud and synced mail, calendar and Jira with the stored credentials.
+
+**Not checked.** A live call to colibri — nothing listened on 8000, and starting a 35B model on the user's machine is
+theirs to do.
+
 ## 2026-11-25 — E66: A mark that is wrong most of the time
 
 **Why.** Bob measured that a false mark is worse than none. My cue hook had spoken up three times in this session —

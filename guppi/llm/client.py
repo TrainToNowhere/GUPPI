@@ -333,7 +333,7 @@ class Routed(LlmClient):
                 self.last_remote = True
                 self._last_reason = None
                 return answer
-        return self.local.generate(
+        return self._local_for(model).generate(
             feature, system, user, model, think=think, on_token=on_token, num_ctx=num_ctx
         )
 
@@ -348,7 +348,18 @@ class Routed(LlmClient):
                 self.last_remote = True
                 self._last_reason = None
                 return answer
-        return self.local.structured(feature, system, user, schema, model)
+        return self._local_for(model).structured(feature, system, user, schema, model)
+
+    def _local_for(self, model: str) -> LlmClient:
+        """Ollama, unless the model is named "colibri/…" (llm/colibri.py).
+
+        No fallback from colibri to Ollama: the user chose that model for this
+        job, and another model's answer would pass for its answer. A server that
+        is not running fails the call the way a stopped Ollama does.
+        """
+        from guppi.llm import colibri
+
+        return colibri.client() if colibri.is_colibri(model) else self.local
 
 
 def default_client() -> LlmClient:

@@ -23,6 +23,12 @@ export function seconds(ms) {
     return t('stats.value.seconds', {value: num(ms / 1000, 1)})
 }
 
+// Output tokens per second with one decimal: "16,2 t/s".
+export function perSecond(value) {
+    if (value === null || value === undefined) return DASH
+    return t('stats.value.tps', {value: num(value, 1)})
+}
+
 // A US dollar amount the way the language writes it: "1,50 $" or "$1.50".
 function money(text) {
     return store.language === 'de' ? `${text} $` : `$${text}`
