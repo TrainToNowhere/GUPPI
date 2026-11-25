@@ -32,10 +32,6 @@ DEFAULTS: dict[str, str] = {
     "model_router": "",
     "model_standard": DEFAULT_MODEL,
     "model_quality": DEFAULT_QUALITY_MODEL,
-    # The context window every call asks Ollama for. Not a taste: the KV cache
-    # lives in VRAM, so this is what decides how much of a model fits on the
-    # card (measured: phi4-mini 2,3 GB → 73 % GPU at 8192, 94 % at 2048).
-    "num_ctx": "8192",
     # The speech-recognition model for voice input and meeting transcripts — a
     # local faster-whisper model, not an Ollama one. Must match
     # voice.DEFAULT_WHISPER_MODEL, so an untouched install and the default the

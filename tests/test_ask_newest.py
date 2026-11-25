@@ -281,23 +281,26 @@ def test_the_question_pipeline_asks_for_the_notes():
     assert "notes: Das Budget bleibt bei 40k." in data
 
 
-def test_the_answer_gets_room_for_the_data_it_was_given():
-    """A window set small for the GPU must not cut off the entries the model
-    was supposed to answer from — Ollama drops the overflow silently."""
+def test_the_fixed_window_holds_the_largest_data_block_an_answer_gets():
+    """Ollama drops what does not fit without a word, so the entries a question
+    is answered from must fit: the data block is bounded (agenda.NOTES_BUDGET),
+    and the fixed window holds even the largest one."""
     from guppi.llm import client as llm_client
+    from guppi.pipeline import ask_num_ctx
 
-    settings.set("num_ctx", "2048")
     now = datetime.now()
     for index in range(20):
-        _note(f"Protokoll {index}", "Sitzung " * 300)
+        _note(f"Protokoll {index}", "Sitzung " * 1500)
 
     client = FakeLlmClient({"ask_query": [AskQuery(keywords=["Protokoll"])], "ask_answer": ["Antwort"]})
     Pipeline(client).process_ask("Was steht in den Protokollen?", now)
 
-    assert client.context["ask_answer"] > 2048
+    assert client.context["ask_answer"] == llm_client.DEFAULT_NUM_CTX
+    # and a block that ever outgrew it would get the room it needs
+    assert ask_num_ctx("x" * 60_000) > llm_client.DEFAULT_NUM_CTX
 
 
-def test_the_answer_window_never_shrinks_below_the_configured_one():
+def test_the_answer_window_never_shrinks_below_the_fixed_one():
     from guppi.llm import client as llm_client
 
     now = datetime.now()

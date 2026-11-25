@@ -376,8 +376,6 @@ ollama ps                   # dieselbe Zahl direkt von Ollama (PROCESSOR-Spalte)
 ```
 
 und als Größenangabe neben den Modellfeldern in den Einstellungen — dort steht auch, wenn ein Modell die Karte füllt.
-Ein Hinweis am
-Kontextfenster sagt, was ein kleineres Fenster bringt.
 
 Gemessen auf einer RTX 500 Ada (4 GB VRAM), Kontext 8192:
 
@@ -397,10 +395,12 @@ Was hilft, in dieser Reihenfolge:
    **30,9 s** pro Erfassung (Median, n=12; Router 8,8 s, obwohl er warm 1,0 s braucht), Router leer = Standardmodell
    **13,7 s**. Ein eigenes, kleineres Router-Modell lohnt erst, wenn beide zugleich geladen bleiben (`ollama ps` nach
    einer Erfassung zeigt dann beide).
-2. **Kleineres Kontextfenster** — Einstellungen → KI-Modelle → *Kontextfenster* (2048, 4096, 8192 …). Das Fenster liegt
-   als KV-Cache ebenfalls im VRAM, deshalb ist das der einzige Hebel, den die App selbst hat: bei `phi4-mini`
-   sind es 73 % GPU mit 8192 und 94 % mit 2048. Der Preis ist real — eine lange Eingabe wird früher abgeschnitten —,
-   darum bleibt 8192 der Standard.
+2. **Das Kontextfenster ist fest** (8192, seit 2026-11-25 keine Einstellung mehr). Es liegt als KV-Cache ebenfalls im
+   VRAM — bei `phi4-mini` 73 % GPU mit 8192, 94 % mit 2048. Ollama selbst nähme ohne Angabe nur 4096 (gemessen mit
+   Ollama 0.40, obwohl `phi4-mini` 131072 könnte) und schnitte Längeres still ab; das Maximum des Modells würde es auf
+   einer 4-GB-Karte auf die CPU drängen. Nur eine Eingabe, die mehr braucht (eine Frage mit vielen Einträgen, ein
+   Meeting-Transkript), bekommt ein größeres Fenster. colibri betrifft das nicht: sein Kontext wird beim Start von
+   `coli serve` festgelegt.
 3. **KV-Cache quantisieren.** In der Ollama-Unit (oder der Umgebung des Dienstes):
    `OLLAMA_FLASH_ATTENTION=1` und `OLLAMA_KV_CACHE_TYPE=q8_0`, danach `systemctl restart ollama`. Das halbiert den
    Speicher für den Kontext und holt damit weitere Layer auf die GPU — zusätzlich zum kleineren Fenster.

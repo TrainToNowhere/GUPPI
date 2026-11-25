@@ -27,25 +27,20 @@ T = TypeVar("T", bound=BaseModel)
 
 log = logging.getLogger(__name__)
 
+# The window every Ollama call asks for — no longer a setting (the user,
+# 2026-11-25). Not left to Ollama: without num_ctx, Ollama 0.40 loads a model
+# with 4096 (measured: phi4-mini, though it could take 131072) and drops what
+# does not fit without a word. Not the model's maximum either: on a 4 GB card
+# that KV cache would push the model onto the CPU. Every call asks for the same
+# window on purpose — Ollama keeps one runner per (model, options) pair, so
+# mixing widths would reload the model between two calls of one capture; only
+# an input that needs more room (a question with many entries, a meeting
+# transcript) widens it (pipeline.ask_num_ctx, meeting_num_ctx).
 DEFAULT_NUM_CTX = 8192
-# What the user picked in the settings. Every call asks for the same window on
-# purpose: Ollama keeps one runner per (model, options) pair, so mixing widths
-# would reload the model between two calls of the same capture.
-CONTEXT_CHOICES = (2048, 4096, 8192, 16384, 32768)
 
 
 def default_num_ctx() -> int:
-    """The configured context window — the knob that decides how much of a
-    model fits on the graphics card. A smaller window means less KV cache and
-    therefore more layers in VRAM, which is the usual reason a local answer
-    crawls (see the README)."""
-    from guppi.services import settings
-
-    try:
-        value = int(settings.get("num_ctx") or DEFAULT_NUM_CTX)
-    except ValueError:
-        return DEFAULT_NUM_CTX
-    return value if value in CONTEXT_CHOICES else DEFAULT_NUM_CTX
+    return DEFAULT_NUM_CTX
 
 
 class SchemaValidationFailed(Exception):

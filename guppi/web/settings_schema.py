@@ -11,7 +11,6 @@ from guppi import paths
 from guppi.i18n import t
 from guppi.llm import colibri
 from guppi.llm import openrouter
-from guppi.llm.client import CONTEXT_CHOICES
 from guppi.services import announce
 from guppi.services import atlassian_sync
 from guppi.services import autostart
@@ -246,14 +245,6 @@ def build() -> dict:
             t("settings.model_quality.hint"),
             reloadable=True,
             options=_model_options(model_names),
-        ),
-        _field(
-            "num_ctx",
-            "select",
-            t("settings.num_ctx"),
-            str(values.get("num_ctx") or ""),
-            t("settings.num_ctx.hint"),
-            options=[_option(str(choice), str(choice)) for choice in CONTEXT_CHOICES],
         ),
         _field(
             "whisper_model",
