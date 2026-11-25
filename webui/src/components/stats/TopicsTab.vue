@@ -4,7 +4,7 @@ import {openSearchFor, openSearchInArea, refreshData, store, t} from '../../stor
 import {loadCategories} from '../../categories'
 import {api} from '../../api'
 import {notify} from '../../notify'
-import {num} from '../../statsFormat'
+import {num, trend} from '../../statsFormat'
 import {useConfirm} from '../../composables/useConfirm'
 import {letGoTopic} from '../../topicActions'
 import {ICON_SIZE} from '../../icons'
@@ -34,6 +34,13 @@ onMounted(() => {
 })
 
 const kpis = computed(() => props.topics.kpis)
+// The line in each tile, per bucket; "dormant" counts today's sleepers that
+// already slept at the bucket's end (services/topics.py says why).
+const trends = computed(() => ({
+  active: trend(props.topics.buckets, 'active', (value) => num(value)),
+  new: trend(props.topics.buckets, 'new', (value) => num(value)),
+  dormant: trend(props.topics.buckets, 'dormant', (value) => t('stats.topics.dormant.trend', {count: num(value)})),
+}))
 const active = computed(() => props.topics.active)
 const dormant = computed(() => props.topics.dormant)
 const variants = computed(() => props.topics.variants || [])
@@ -172,9 +179,12 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
 
 <template>
   <div class="stat-kpis">
-    <StatKpi :label="t('stats.topics.active')" :sub="t('stats.topics.active.sub')" :value="num(kpis.active)"/>
-    <StatKpi :label="t('stats.topics.new')" :sub="t('stats.topics.new.sub')" :value="num(kpis.new)"/>
-    <StatKpi :label="t('stats.topics.dormant')" :sub="t('stats.topics.dormant.sub')" :value="num(kpis.dormant)"
+    <StatKpi :label="t('stats.topics.active')" :sub="t('stats.topics.active.sub')" :trend="trends.active"
+             :value="num(kpis.active)"/>
+    <StatKpi :label="t('stats.topics.new')" :sub="t('stats.topics.new.sub')" :trend="trends.new"
+             :value="num(kpis.new)"/>
+    <StatKpi :label="t('stats.topics.dormant')" :sub="t('stats.topics.dormant.sub')" :trend="trends.dormant"
+             :value="num(kpis.dormant)"
              danger/>
   </div>
 

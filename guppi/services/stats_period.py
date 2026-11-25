@@ -69,12 +69,12 @@ def bucket_starts(win: Window) -> list[datetime]:
     return starts
 
 
-def _bucket_bounds(win: Window) -> list[tuple[datetime, datetime]]:
+def bucket_bounds(win: Window) -> list[tuple[datetime, datetime]]:
     starts = bucket_starts(win)
     return list(zip(starts, starts[1:] + [win.end]))
 
 
-def _label(win: Window, start: datetime) -> str:
+def bucket_label(win: Window, start: datetime) -> str:
     # Language-neutral: the UI can still format `start` itself.
     if win.key == "7d":
         return start.date().isoformat()
@@ -169,13 +169,16 @@ def _entry_kpis(rows: list[_Row], win: Window, now: datetime) -> dict:
 
 def _entry_buckets(rows: list[_Row], win: Window, now: datetime) -> list[dict]:
     result = []
-    for start, end in _bucket_bounds(win):
+    for start, end in bucket_bounds(win):
         result.append(
             {
-                "label": _label(win, start),
+                "label": bucket_label(win, start),
                 "start": start.isoformat(),
                 "created": sum(_between(r.captured, start, end) for r in rows),
                 "closed": sum(_between(r.closed, start, end) for r in rows),
+                "lead_days": _mean(
+                    [(r.closed - r.created).total_seconds() / 86400 for r in rows if _between(r.closed, start, end)]
+                ),
                 "overdue": sum(r.overdue_at(min(end, now)) for r in rows),
             }
         )
@@ -210,13 +213,13 @@ def _entry_fate(rows: list[_Row], win: Window) -> dict:
     decision, not a failure — the chart shows the proportions, nothing more.
     """
     buckets = []
-    for start, end in _bucket_bounds(win):
+    for start, end in bucket_bounds(win):
         cohort = [r for r in rows if r.countable and _between(r.captured, start, end)]
         done = sum(r.done for r in cohort)
         let_go = sum(not r.done and r.archived is not None for r in cohort)
         buckets.append(
             {
-                "label": _label(win, start),
+                "label": bucket_label(win, start),
                 "start": start.isoformat(),
                 "done": done,
                 "open": len(cohort) - done - let_go,
@@ -247,11 +250,11 @@ def _appointment_hours(win: Window) -> list[dict]:
     ]
     return [
         {
-            "label": _label(win, start),
+            "label": bucket_label(win, start),
             "start": start.isoformat(),
             "hours": round(sum(hours for begin, hours in spans if _between(begin, start, end)), 2),
         }
-        for start, end in _bucket_bounds(win)
+        for start, end in bucket_bounds(win)
     ]
 
 
@@ -393,7 +396,7 @@ def _ai_kpis(calls: list[_Call]) -> dict:
 
 def _ai_buckets(calls: list[_Call], win: Window) -> list[dict]:
     result = []
-    for start, end in _bucket_bounds(win):
+    for start, end in bucket_bounds(win):
         inside = [c for c in calls if start <= c.at < end]
         counts = Counter(c.model for c in inside)
         # Only calls with a known cost count; a model without one is left out.
@@ -402,7 +405,7 @@ def _ai_buckets(calls: list[_Call], win: Window) -> list[dict]:
             if c.cost is not None:
                 spent[c.model] += c.cost
         result.append({
-            "label": _label(win, start),
+            "label": bucket_label(win, start),
             "start": start.isoformat(),
             # What the four tiles above the charts draw as a line.
             "calls": len(inside),

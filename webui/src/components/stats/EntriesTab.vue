@@ -4,7 +4,7 @@ import {t} from '../../store'
 import {openEditor} from '../../editor'
 import {typeClass, typeIcon} from '../../nav'
 import {dateTimeShort} from '../../format'
-import {change, days, num} from '../../statsFormat'
+import {change, days, num, trend} from '../../statsFormat'
 import {ICON_SIZE} from '../../icons'
 import {useBucketChart} from '../../composables/useBucketChart'
 import Icon from '../ui/Icon.vue'
@@ -23,6 +23,13 @@ const LOG_KINDS = ['changed', 'sync_mail', 'sync_ics', 'sync_atlassian']
 
 const kpis = computed(() => props.entries.kpis)
 const {buckets, labels, grid, dense} = useBucketChart(props, 'entries')
+// The line in each tile: the same figure per bucket.
+const trends = computed(() => ({
+  created: trend(buckets.value, 'created', (value) => num(value)),
+  closed: trend(buckets.value, 'closed', (value) => num(value)),
+  lead: trend(buckets.value, 'lead_days', days),
+  overdue: trend(buckets.value, 'overdue', (value) => num(value)),
+}))
 
 const createdSub = computed(() => {
   if (props.period === 'year') return t('stats.entries.created.year')
@@ -75,11 +82,14 @@ function repeatsLabel(row) {
 
 <template>
   <div class="stat-kpis">
-    <StatKpi :label="t('stats.entries.created')" :sub="createdSub" :value="num(kpis.created)"/>
-    <StatKpi :label="t('stats.entries.closed')" :sub="t('stats.entries.closed.sub')" :value="num(kpis.closed)"/>
-    <StatKpi :label="t('stats.entries.lead')" :sub="t('stats.entries.lead.sub')" :value="days(kpis.lead_days)"/>
+    <StatKpi :label="t('stats.entries.created')" :sub="createdSub" :trend="trends.created"
+             :value="num(kpis.created)"/>
+    <StatKpi :label="t('stats.entries.closed')" :sub="t('stats.entries.closed.sub')" :trend="trends.closed"
+             :value="num(kpis.closed)"/>
+    <StatKpi :label="t('stats.entries.lead')" :sub="t('stats.entries.lead.sub')" :trend="trends.lead"
+             :value="days(kpis.lead_days)"/>
     <StatKpi :label="t('stats.entries.overdue')" :sub="t('stats.entries.overdue.sub', {open: num(kpis.open)})"
-             :value="num(kpis.overdue)" danger/>
+             :trend="trends.overdue" :value="num(kpis.overdue)" danger/>
   </div>
 
   <div class="stat-grid">

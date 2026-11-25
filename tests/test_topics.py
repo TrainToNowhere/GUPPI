@@ -552,3 +552,58 @@ def test_waiting_by_area_uses_the_categories():
 
     assert [row["tag"] for row in rows] == ["Arbeit"]
     assert rows[0]["done_days"] == 6 and rows[0]["open_days"] == 20 and rows[0]["search"] == "Arbeit"
+
+
+# --- per bucket: what the tiles draw as a line (user wish 2026-11-25) ----------
+
+
+def _bucket_of(win, moment: datetime) -> int:
+    return next(i for i, (start, end) in enumerate(stats_period.bucket_bounds(win)) if start <= moment < end)
+
+
+def test_every_bucket_counts_the_topics_active_in_it():
+    entry("a", ["alt"], 20)
+    entry("b", ["jetzt"], 1)
+    win = stats_period.window("30d", NOW)
+
+    buckets = payload()["buckets"]
+
+    assert len(buckets) == len(stats_period.bucket_bounds(win))
+    assert buckets[_bucket_of(win, NOW - timedelta(days=20))]["active"] == 1
+    assert buckets[_bucket_of(win, NOW - timedelta(days=1))]["active"] == 1
+    assert sum(b["active"] for b in buckets) == 2
+
+
+def test_the_new_topics_line_adds_up_to_the_key_figure():
+    """Each of the period's new topics counts once, in the bucket its first
+    entry of the period arrived in; a topic with entries before the period is
+    not new, however quiet its last weeks were."""
+    win = stats_period.window("30d", NOW)
+    entry("x", ["frisch"], 20)
+    entry("y", ["frisch"], 1)
+    entry("z", ["auch_neu"], 1)
+    entry("a", ["laufend"], 40)
+    entry("b", ["laufend"], 1)
+
+    data = payload()
+
+    assert data["kpis"]["new"] == 2
+    assert sum(b["new"] for b in data["buckets"]) == 2
+    assert data["buckets"][_bucket_of(win, NOW - timedelta(days=20))]["new"] == 1
+    assert data["buckets"][_bucket_of(win, NOW - timedelta(days=1))]["new"] == 1
+
+
+def test_dormant_counts_today_s_sleepers_that_already_slept_at_the_bucket_s_end():
+    """Whether a topic slept on a past day depends on states the database does
+    not keep the history of; today's sleepers and when they fell asleep it does."""
+    entry("a", ["lange"], 80)  # asleep since 59 days ago: in every bucket
+    entry("b", ["frisch_eingeschlafen"], 25)  # asleep since 4 days ago: only at the end
+    win = stats_period.window("30d", NOW)
+
+    data = payload()
+    buckets = data["buckets"]
+
+    assert data["kpis"]["dormant"] == 2
+    assert buckets[-1]["dormant"] == 2
+    assert buckets[0]["dormant"] == 1
+    assert buckets[_bucket_of(win, NOW - timedelta(days=10))]["dormant"] == 1

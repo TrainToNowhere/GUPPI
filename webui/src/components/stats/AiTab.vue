@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import {t} from '../../store'
 import {dateTimeShort} from '../../format'
-import {cost, costPrecise, num, perSecond, rate, seconds} from '../../statsFormat'
+import {cost, costPrecise, num, perSecond, rate, seconds, trend} from '../../statsFormat'
 import {ICON_SIZE} from '../../icons'
 import {useBucketChart} from '../../composables/useBucketChart'
 import Icon from '../ui/Icon.vue'
@@ -28,19 +28,12 @@ const perCall = computed(() => (kpis.value.calls ? tokens.value / kpis.value.cal
 const hasCalls = computed(() => kpis.value.calls > 0)
 const {buckets, labels, grid, dense} = useBucketChart(props, 'ai')
 
-// The line in each tile: the same figure per bucket. The tooltip names the
-// bucket by its full label, also where the axis below the charts leaves it out.
-function trend(key, format) {
-  return buckets.value.map((bucket) => ({
-    value: bucket[key] ?? null,
-    tip: t('stats.ai.trend.tip', {label: bucket.label, value: format(bucket[key] ?? null)}),
-  }))
-}
+// The line in each tile: the same figure per bucket.
 const trends = computed(() => ({
-  cost: trend('cost', cost),
-  calls: trend('calls', (value) => num(value)),
-  tokens: trend('tokens', (value) => num(value)),
-  time: trend('avg_ms', seconds),
+  cost: trend(buckets.value, 'cost', cost),
+  calls: trend(buckets.value, 'calls', (value) => num(value)),
+  tokens: trend(buckets.value, 'tokens', (value) => num(value)),
+  time: trend(buckets.value, 'avg_ms', seconds),
 }))
 
 // A model keeps its color across the legend, the bars and the table.

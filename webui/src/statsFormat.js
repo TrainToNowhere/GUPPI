@@ -36,6 +36,16 @@ export function rate(value) {
     return num(value, value >= 100 ? 0 : 1)
 }
 
+// The line in a key-figure tile: one figure per bucket, oldest first, each
+// with a tooltip that names the bucket by its full label (the axes below the
+// charts leave some out). A bucket without the figure is a gap, not a zero.
+export function trend(buckets, key, format) {
+    return (buckets || []).map((bucket) => ({
+        value: bucket[key] ?? null,
+        tip: t('stats.trend.tip', {label: bucket.label, value: format(bucket[key] ?? null)}),
+    }))
+}
+
 // A US dollar amount the way the language writes it: "1,50 $" or "$1.50".
 function money(text) {
     return store.language === 'de' ? `${text} $` : `$${text}`

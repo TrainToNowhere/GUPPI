@@ -436,7 +436,8 @@ HTML/CSS bars, there is no chart library.
 
 **Einträge** — four key figures (captured, with a comparison to the previous period or "since 1 January" for the year;
 closed; average lead time; currently overdue — by the overview's rule: an entry without a time is overdue from the
-next day), "created vs. closed" (daily for 7 days, otherwise weekly), "overdue over
+next day; each tile with a line of the same figure per bucket in a column on its right — the lead time leaves a gap
+where nothing was closed), "created vs. closed" (daily for 7 days, otherwise weekly), "overdue over
 time", "types & lead times", **"Zeit in Terminen"** (hours of timed appointments per bucket, series expanded by the calendar's own logic —
 `agenda.appointment_spans`, shared with `/api/appointments` —, all-day entries and spans over 12 hours left out; a
 subscribed calendar counts here, its meetings are real time), **"Was aus Vorhaben wurde"** (per bucket the tasks, ideas, goals and shopping items captured then, stacked by their fate since: done, still open, or archived undone — "let go"; a done entry archived later stays done; the head shows the share done over the period, as a proportion, not a score), the "Aktivität" heatmap (Mon–Sun × weeks, five levels) and the activity log (a click opens
@@ -446,7 +447,11 @@ the entry).
 section: *Was sich bewegt* (flow, landscape, momentum), *Was wartet* (waiting, fallen asleep) and, only when there
 is something to do, *Was sich aufräumen lässt* (spellings). Entries that belong together share a tag,
 so the tags are the map of what you are busy with; this tab draws it. Three key figures (active topics, new ones, ones
-that fell asleep), the **Themenlandschaft** — one chip per topic something happened to in the period, its size the
+that fell asleep), each with a line per bucket: the topics active in the bucket; the period's new topics, each in the
+bucket its first entry arrived in, so the line adds up to the tile's figure; and how many of today's sleepers already
+slept at the bucket's end (asleep from the last activity + 21 days — whether a topic slept on a past day depends on
+edits and snoozes the database keeps no history of, so the line traces today's figure back instead of guessing), the
+**Themenlandschaft** — one chip per topic something happened to in the period, its size the
 number of entries captured and closed, • new, ↑ rising, ↓ falling against the previous period; pointing at a chip
 lights up the topics it is used together with and dims the rest —, the **Themenfluss** (two lenses, chosen in the toolbar next to the period while the tab is open and remembered: **Bereiche**, the default, runs the streams by category — on a real
 database the six busiest areas drew 41 % of the movement and the six busiest tags 18 %, because most tags are used

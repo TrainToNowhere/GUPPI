@@ -525,3 +525,18 @@ def test_every_bucket_carries_the_figures_the_tiles_draw():
     assert last["cost"] == pytest.approx(0.02)
     empty = buckets[0]
     assert (empty["calls"], empty["tokens"], empty["avg_ms"], empty["cost"]) == (0, 0, None, None)
+
+
+def test_every_entry_bucket_carries_its_mean_lead_time():
+    item = items_service.create(ItemType.TASK, "x")
+    stamp = datetime.now() - timedelta(days=3)
+    with session() as s:
+        row = s.get(Item, item.id)
+        row.created_at = stamp
+        row.updated_at = stamp
+    items_service.set_done(item.id, True)
+
+    buckets = stats("7d")["entries"]["buckets"]
+
+    assert buckets[-1]["lead_days"] == pytest.approx(3.0, abs=0.1)
+    assert buckets[0]["lead_days"] is None

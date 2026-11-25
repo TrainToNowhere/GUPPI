@@ -35,7 +35,7 @@ from guppi.db.engine import session
 from guppi.db.models import Item
 from guppi.services import items as items_service
 from guppi.services import ics_sync, recurrence, tag_variants, taxonomy
-from guppi.services.stats_period import CLOSABLE, Window, bucket_starts
+from guppi.services.stats_period import CLOSABLE, Window, bucket_bounds, bucket_label, bucket_starts
 
 # A topic is dormant after this many days without any activity.
 DORMANT_DAYS = 21
@@ -309,6 +309,50 @@ def _dormant(groups: list[_Group], now: datetime) -> list[_Group]:
     return found
 
 
+def _buckets(win: Window, groups: list[_Group], dormant: list[_Group], moments_of: dict, now: datetime) -> list[dict]:
+    """The three key figures per bucket, for the line in each tile.
+
+    * `active` — topics with an entry captured or closed in the bucket;
+    * `new` — the period's new topics (the key figure's rule: something
+      captured in the period, nothing in the one before), each in the bucket
+      its first entry of the period arrived in — so the line adds up to the
+      key figure. The same rule per bucket gave other numbers than the tile
+      beside it (week-new is not month-new), which reads as a contradiction;
+    * `dormant` — how many of today's sleepers already slept at the bucket's
+      end (asleep from their last activity + DORMANT_DAYS). Whether a topic slept
+      on a past day depends on edits and snoozes the database keeps no history
+      of; when today's sleepers fell asleep it knows exactly, and the last
+      point is the key figure.
+    """
+    times = {
+        id(group): (
+            [moments_of[i][0] for i in group.topic.ids],
+            [moments_of[i][1] for i in group.topic.ids if moments_of[i][1] is not None],
+        )
+        for group in groups
+    }
+    asleep_from = [group.topic.last + timedelta(days=DORMANT_DAYS) for group in dormant]
+    first_new = [
+        min(moment for moment in times[id(group)][0] if _between(moment, win.start, win.end))
+        for group in groups
+        if group.topic.trend == "new"
+    ]
+    rows = []
+    for start, end in bucket_bounds(win):
+        active = 0
+        for group in groups:
+            created, closed = times[id(group)]
+            active += any(_between(moment, start, end) for moment in created + closed)
+        rows.append({
+            "label": bucket_label(win, start),
+            "start": start.isoformat(),
+            "active": active,
+            "new": sum(_between(moment, start, end) for moment in first_new),
+            "dormant": sum(moment <= min(end, now) for moment in asleep_from),
+        })
+    return rows
+
+
 def _dormant_row(group: _Group, found: dict, of: dict, now: datetime) -> dict:
     return {
         "tag": group.name,
@@ -396,6 +440,7 @@ def topics(win: Window, now: datetime | None = None) -> dict:
             for group in active[:ACTIVE_LIMIT]
         ],
         "dormant": [_dormant_row(group, found, of, now) for group in dormant[:DORMANT_LIMIT]],
+        "buckets": _buckets(win, groups, dormant, moments_of, now),
         "flow": _flow(win, active, moments_of),
         "flow_categories": _flow_categories(win, moments_of),
         "waiting": _waiting(win, [(g.name, g.names[0], g.topic.ids) for g in groups], moments_of, now),
