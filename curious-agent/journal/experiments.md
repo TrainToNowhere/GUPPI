@@ -2,6 +2,39 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E78: A short README, and the chat answers from the FAQ
+
+**Why.** The user: the README is "maximal schlecht" — huge and unhelpful. It is to say what GUPPI is, which problems
+it solves, what one can do with it and how it is installed (Ollama, colibri, NPU: why and how, with a hint what is
+faster), in bullets, good to look at, fully English, with screenshots of English entries; everything else belongs in
+the in-app FAQ. And the chat should answer questions about how GUPPI works.
+
+**Built.**
+- README 841 → 105 lines: why, a feature table, three screenshots (an invented English capture through colibri,
+  topics, AI usage — a scratch instance, no entry due before tomorrow, stopped afterwards), install in bullets per
+  component, run, data, more.
+- FAQ: nine new answers that only the README had (what one sentence can do, cues, focus, research, help in the chat,
+  t/s-pp/s-tg/s, autostart, speech on the NPU, colibri), two corrected (the slow-answers one still named the context
+  window setting removed this morning; the roles one knew only Ollama).
+- Ask mode: `app_help.relevant()` picks the FAQ entries for a question about the app — no model: a question pattern
+  ("wie kann ich", "wo stelle ich", "was bedeutet", "how do I") gates it, shared word stems in both languages rank it
+  (question words count three times). They go to the answer model as a "GUPPI help" section; a help question shows no
+  database request box.
+
+**Measured** (`help_questions.py`, written before the rule): development 12/12 found (10 first), 0 of 10 questions
+about one's entries got FAQ text; held out 5/6, 0/5 — "Was macht der Router?" missed (the word stands only in the
+answer). Live through colibri: four help questions answered with the right menu paths, "Was steht morgen an?" with
+entries only.
+
+**Found on the way.** "Also buy coffee, butter and apples" became "Buy coffee", "Butter", "And apples": the model
+wrote a comma before "and", and the English verb comes first. Fixed in the list split, with a test. And "What is due
+this week?" is answered with the whole open-task list, December included — not chased yet.
+
+**Fixed after the held-out run.** The pattern also took any question naming "GUPPI" as help — the gate's own test
+"offene Aufgaben zu GUPPI" lost its database request, and the user's entries are about a project of that name. The
+word is out; development set unchanged (12/12, 0/10), the held-out set not re-run (it would no longer be held out).
+On the user's 5 kept Ask captures (read only, counted): none gets FAQ text.
+
 ## 2026-11-25 — E77: Counted dates — the guard that ate them
 
 **Why.** E72's bench left three date errors no prompt variant fixed: "In drei Tagen Bericht fertig machen" and "In

@@ -1,7 +1,7 @@
 """The tags seen as topics: what grows, what fades, what fell asleep.
 
-Entries that belong together share a tag (the linked entries are gone, see the
-README), so the tags are the only map of what the user is busy with — and no
+Entries that belong together share a tag (linked entries between them were
+removed), so the tags are the only map of what the user is busy with — and no
 view showed that map. This module reads it, without any model: per topic how
 many entries arrived in the period and in the one before, how many were closed,
 which other topics it is used together with, and when anything last happened.
