@@ -13,6 +13,7 @@ FAQ_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "start",
         (
             "capture",
+            "sentences",
             "voice",
             "undo",
             "modes",
@@ -28,6 +29,7 @@ FAQ_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "categories",
             "move",
             "recurring",
+            "cues",
             "shopping",
             "attach",
         ),
@@ -47,6 +49,9 @@ FAQ_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "ai",
         (
             "ask",
+            "help",
+            "focus",
+            "research",
             "prompt",
             "review",
             "meeting",
@@ -60,6 +65,7 @@ FAQ_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "entries",
             "costs",
+            "speed",
         ),
     ),
     (
@@ -68,6 +74,7 @@ FAQ_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "save",
             "secrets",
             "language",
+            "autostart",
         ),
     ),
     (
@@ -75,6 +82,8 @@ FAQ_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "roles",
             "slow",
+            "speech",
+            "colibri",
             "cloud",
         ),
     ),

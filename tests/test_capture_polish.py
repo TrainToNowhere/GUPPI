@@ -402,6 +402,13 @@ def test_an_enumeration_becomes_one_item_each():
     assert _shop("Milch, Eier und Brot kaufen") == ["Brot", "Eier", "Milch"]
 
 
+@pytest.mark.parametrize("title", ["Buy coffee, butter, and apples", "Kaffee, Butter, und Äpfel kaufen"])
+def test_a_comma_before_the_last_and_splits_like_the_and(title):
+    """Seen while taking the README screenshots (E78): "Also buy coffee, butter and apples" came back as "Buy coffee",
+    "Butter" and "And apples" — the model wrote a comma before "and", and the leading verb stayed on."""
+    assert _shop(title) in (["Apples", "Butter", "Coffee"], ["Butter", "Kaffee", "Äpfel"])
+
+
 @pytest.mark.parametrize("title", ["Milch und Eier besorgen", "Milch; Eier", "milk and eggs"])
 def test_other_enumerations_are_split_too(title):
     assert len(_shop(title)) == 2

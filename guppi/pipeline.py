@@ -35,7 +35,7 @@ from guppi.llm.schemas import (
     meeting_meta_schema,
     parsed_items_schema,
 )
-from guppi.services import agenda, cues
+from guppi.services import agenda, app_help, cues
 from guppi.services import items as items_service
 from guppi.services import planner
 from guppi.services import query as entry_query
@@ -607,9 +607,12 @@ def _anchor_before(parsed: ParsedItems, raw_text: str) -> None:
 # "Milch, Eier und Brot kaufen" is three things to tick off, not one; the small
 # model returns one item with the whole sentence (found by using the app).
 _BUY_VERB = re.compile(r"\s+(?:kaufen|besorgen|holen|mitbringen|einkaufen|buy|get|pick\s+up)\s*$", re.IGNORECASE)
+# English puts the verb first: "Buy coffee, butter and apples".
+_BUY_VERB_FIRST = re.compile(r"^(?:buy|get|pick\s+up)\s+", re.IGNORECASE)
 # A comma between digits is a decimal ("1,5 Liter"), and "&" is part of names
 # ("Ben & Jerry's") — neither separates a list (review 2026-11-23).
-_LIST_SEPARATOR = re.compile(r"\s*(?:(?<!\d),(?!\d)|;|\s+und\s+|\s+and\s+)\s*", re.IGNORECASE)
+# ", and" / ", und" (a comma before the last part) is one separator, not a comma and a part "and apples" (E78).
+_LIST_SEPARATOR = re.compile(r"\s*(?:(?<!\d),(?!\d)(?:\s*(?:und|and)\s+)?|;|\s+und\s+|\s+and\s+)\s*", re.IGNORECASE)
 _BINDS_ALL = re.compile(r"\b(?:für|fuer|for|zum|zur)\b", re.IGNORECASE)
 MAX_SHOPPING_PART_WORDS = 3
 
@@ -622,7 +625,7 @@ def _split_shopping(parsed: ParsedItems) -> None:
     for item in parsed.items:
         parts: list[str] = []
         if item.type == "SHOPPING_ITEM" and not _BINDS_ALL.search(item.title):
-            body = _BUY_VERB.sub("", item.title.strip())
+            body = _BUY_VERB_FIRST.sub("", _BUY_VERB.sub("", item.title.strip()))
             parts = [part.strip(" .") for part in _LIST_SEPARATOR.split(body) if part.strip(" .")]
         if (
             len(parts) >= 2
@@ -1325,9 +1328,13 @@ class Pipeline:
         # does not ask when: given the added date, the small model appended
         # "wurde am … hinzugefügt" to 4 of 5 fact answers (live, E43).
         fact_lookup = bool(query.keywords) and not period_line and query.about != "created"
+        # A question about the app itself ("Wie lege ich eine Serie an?") gets the FAQ answers that fit, next to
+        # whatever entries the search found (E78).
+        help_entries = app_help.relevant(raw_text)
         user = (
             f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n"
             f"{_context_block(context)}\n"
+            f"{app_help.block(help_entries)}"
             f"{period_line}Data:\n"
             f"{agenda.format_items(items, include_status=True, include_created=not fact_lookup, include_notes=True)}"
         )
@@ -1340,7 +1347,9 @@ class Pipeline:
             num_ctx=ask_num_ctx(user),
         )
         summary = {"answer": answer}
-        if request.clause():
+        # A question about the app is no request to the database: "How do I record a meeting?" is not "every
+        # appointment", whatever the request builder read into the word.
+        if request.clause() and not help_entries:
             summary["query"] = request.clause()
             summary["query_count"] = len(matched)
         return summary
