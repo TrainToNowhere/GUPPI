@@ -83,6 +83,8 @@ class Bench:
         from guppi.pipeline import Pipeline
         from guppi.services import settings
 
+        # Only colibri is shared with other programs; Ollama's queue is GUPPI's own.
+        self.shared = model.startswith("colibri/")
         settings.set("model_standard", model)
         settings.set("model_router", "")
         settings.set("openrouter_enabled", "0")
@@ -112,7 +114,7 @@ class Bench:
             before = s.query(InferenceLog.id).order_by(InferenceLog.id.desc()).limit(1).scalar() or 0
         for attempt in range(4):
             waited = 0
-            while not colibri._idle(colibri.base_url()) and waited < 3600:
+            while self.shared and not colibri._idle(colibri.base_url()) and waited < 3600:
                 time.sleep(5)
                 waited += 5
             try:

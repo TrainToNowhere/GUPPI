@@ -2,6 +2,112 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E77: Counted dates — the guard that ate them
+
+**Why.** E72's bench left three date errors no prompt variant fixed: "In drei Tagen Bericht fertig machen" and "In
+zwei Wochen Zahnreinigung" came back without a date, "Täglich um 8 Tabletten nehmen" as `daily:1` without time and day.
+
+**Found.** Not the model. The bench runs through `_parse_items`, and its guard against invented dates (no temporal
+wording → no date) knew "in 3 Tagen" but not "in drei Tagen" — it dropped whatever the model had resolved. And "um 8"
+without "Uhr" was no time to the series rule, so the daily series had no first day.
+
+**Built.** The number as a word counts as temporal wording, and with one entry and one "in N Tagen/Wochen/Monaten"
+the app computes the date itself (with several entries the model decides which one it belongs to). Next to a series
+the rule reads a bare hour ("um 8", not "um 8 Prozent"), and a daily series starts today if the hour is still ahead,
+else tomorrow. Designed from set 1 only; "in zwei Wochen" of the held-out set was the check. 8 tests, gate 1383 passed.
+
+**Measured.** The date corpus with colibri (Vulkan, E76): 29 of 29, 14.9 s per capture median, no repair round. On
+the user's 82 kept captures the rule fires never (no "in N …" among them): no harm, no proof of use yet either.
+
+## 2026-11-25 — E76: colibri on the graphics card — fast, until a cached prefix is reused
+
+**Why.** The user: "danach dann colibri und cuda testen". The laptop has an RTX 500 Ada (4 GB); colibri v2.2.0 builds
+qwen36 with `VK=1` (Vulkan) — CUDA needs a toolkit that is not installed, Vulkan needed only `glslc` and
+`libvulkan-dev`, which the user installed.
+
+**Measured** (raw HTTP, GUPPI's real capture prompt, invented text): on the CPU a cold capture took 50 s (34 s of it
+reading the prompt), a cached one 16.6 s. On Vulkan the first capture took 18–22 s — and the next request that reused
+the cached beginning of a prompt ended in "the device was lost; rebuilding the state" and minutes of rebuilding: 5 of
+7 reuses. Two cross-checks pinned it: with and without GUPPI's `/health` question before each call, the same; a
+request with another beginning, fine; the shared beginning again, lost. Thread tuning (OMP) changed nothing.
+
+**The workaround.** `COLI_PREFIX_STORE=0` (no stored prefixes): 5 captures at 11–12 s each, then 15 mixed requests
+like a day of GUPPI — captures 10–13 s, questions 5–6 s, chat 4–7 s, two ~4 800-token prompts 19.5 s and 28.8 s — all
+fine, no slowdown. The price: no prompt cache, and a host pool of 17 GB with 1.25 GiB headroom by colibri's own count
+(4.3–4.9 GB free RAM observed). Still about four times the CPU's speed for a capture.
+
+**Also seen.** colibri's start log advises "Rebuild with CUDA=1" even for a Vulkan build that runs on the card. The
+user decided against a bug report.
+
+## 2026-11-25 — E75: The user's words, after whisper on the NPU
+
+**Why.** The user's idea: "ein fachwörterbuch automatisch generieren und mit jedem neuen eintrag wachsen lassen". On
+the CPU the vocabulary of the open entries already goes into whisper as hotwords (E58); on the NPU hotwords fail
+(fixed shapes), and whisper writes "Miller" for Müller, "Relunge" for Relaunch (E73: 35 % word errors on such
+sentences, 12 % on others).
+
+**Built.** A rule after whisper, no model (`guppi/services/vocab_fix.py`): a word of six letters or more that is not a
+real German word becomes the one vocabulary word with the same Kölner Phonetik code, at most one letter longer or
+shorter and at least half alike; two candidates or none, it stays. The vocabulary is the capitalised words of the
+titles in the hotwords string, without salutations — so it grows with every entry, as the user wished.
+
+**The harm first.** Without a guard, the rule changed 154 of 211 250 words of the user's real entries (read only) — 85
+of them "Fehler" → "Flyer", which sound alike. With the system word list (`wngerman`) as guard: 4 changes, and 0 of
+17 241 words of the mirrored calendar and Jira entries. No word list, no correction — the rule without its guard does
+harm.
+
+**Result.** Known words 35 % → 29 % word errors on the development sentences, 7 % → 0 % on held-out ones; the other
+sentences unchanged, also the traps ("Bäckerei", "Flüge", "Medien"). It costs "Bäcker" → "Becker" (both real words).
+7 tests.
+
+## 2026-11-25 — E74: Reading screens on the NPU
+
+**Why.** After whisper (E73) the user chose OCR as the next job for the NPU (variant b: lines on the NPU).
+
+**Built.** The line recognizer runs on the NPU: each batch is padded to one of a few fixed shapes, compiled once in the
+background (onnxruntime reads until then). The text-box detector stays on OpenVINO's CPU plugin at full precision — on
+the NPU's FP16 it merged two table cells. On nine invented screens of 30 lines each: all 270 lines as before,
+2.6–3.1 s instead of 6.3–9.4 s per full-HD screen, 6.8 s instead of 24 s for 4K. Without an NPU nothing changes.
+
+## 2026-11-25 — E73: Whisper on the NPU
+
+**Why.** The user: "könntest du aufgaben sinnvoll und gezielt auf npu auslagern?" — then "bau whisper auf der npu ein
+und denke an das makefile". The NPU (Intel Core Ultra, OpenVINO 2026.4) sat unused; whisper competed with colibri for
+the CPU.
+
+**Measured** (`whisper_npu.py`, speech by Piper): the same word error rate as faster-whisper on the CPU; real-time
+factor 0.38–0.8 on the NPU against 2.14 on the CPU while colibri loads it, and almost no CPU seconds. Two things do not
+work on the NPU's fixed shapes: hotwords and word times.
+
+**Built.** `NpuWhisper` answers faster-whisper's `transcribe()` through `openvino_genai`, with faster-whisper's VAD in
+front. The first compile takes about five minutes and runs in the background (then cached); until then, and without
+an NPU, the CPU answers. Setting "whisper device": automatic or CPU. `make npu` fetches and compiles the model, `make
+setup` and `make doctor` know it. The missing hotwords led to E75.
+
+## 2026-11-25 — E72 (nothing adopted): Shorter rules for the capture prompt
+
+**Why.** The user asked whether the rules in the capture prompt could be summarised and simplified, maybe into a
+formula — "optimiere das so lange, bis es keine messbare veränderung mehr gibt".
+
+**The bench.** `parse_bench.py` runs every corpus that guards `parse_items.txt` (flags 80, fact 32, dates 29 — new and
+held out —, moves 16, states) with one model and one prompt file; gemma4:e4b, compared sentence by sentence with the
+prompt as it is (v0: 157 of 176).
+
+| variant | idea | correct | vs v0 |
+|---|---|---|---|
+| v1 | leave out null fields | worse | — |
+| v1b | v1, repaired | 156 | −1 |
+| v2b | rules merged into one decision list | 153 | −4 |
+| v2c | v2b, 15 % shorter, examples kept | 155 | −2, 10 % fewer tokens, 0 invented titles |
+
+No variant fixed a single error of v0; every one added some. That is the stop the user named: the prompt stays. Three
+date errors every variant shared — "in drei Tagen", "in zwei Wochen", "täglich um 8" — were arithmetic, not wording;
+they turned out to be the code's own (E77).
+
+**Also tried, not kept.** A compact form of the JSON schema for colibri, which has no grammar and reads the schema as
+text (1 775 → 619 characters). Unmeasured against the bench, and on the graphics card (E76) the prompt costs seconds,
+not half a minute — not worth a change I cannot show to be harmless.
+
 ## 2026-11-25 — E71: The experiment E70 left — neither cache nor experts, but someone else
 
 **Why.** The user started colibri and said I may use it: E70's open question (the capture prompt read at 17–418 pp/s).
