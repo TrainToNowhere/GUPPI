@@ -8,15 +8,16 @@ session, one here is a tool the next session finds. Real data is read only and p
 | Tool | What it answers | Run |
 |---|---|---|
 | `pulse.py` | What came in since a date, what the parse call decided, dictation speed, tick-offs, model time, what complains in the log — counts only, DB read only | `python3 curious-agent/tools/pulse.py [YYYY-MM-DD]` |
-| `cue_hook.py` | Installed hook (`.claude/settings.json`): GUPPI's reminders for a file arrive before I edit it — also for the file names in a shell command | runs by itself on Edit/Write/Bash |
+| `cue_hook.py` | Installed hook (`.claude/settings.json`): GUPPI's reminders for a file arrive before I edit it — also when a shell command writes it (`sed -i`, `cp`, a redirect, a heredoc that opens it for writing); a command that only names or reads a file stays quiet (E66) | runs by itself on Edit/Write/Bash |
 | `pulse.py` at waking | SessionStart hook: the pulse of the last 7 days arrives in my context when a session starts — I do not have to remember to ask | runs by itself at session start |
+| `self_check.py` | My word, checked (E65): the real database is opened read only, every tool is in this register, experiments are numbered once without gaps, a closed journal entry is never edited (against every committed version). Says no, exit 1; names what it cannot check | `python3 curious-agent/tools/self_check.py`; `--brief` also runs at session start |
 
-`.claude/settings.json` is gitignored (local to this machine). Should it be lost, this is what it held (2026-11-24):
+`.claude/settings.json` is gitignored (local to this machine). Should it be lost, this is what it held (2026-11-25):
 
 ```json
 {"hooks": {
   "SessionStart": [{"hooks": [{"type": "command", "timeout": 15, "command":
-    "echo \"Lot's pulse at waking (…)\"; python3 \"$CLAUDE_PROJECT_DIR/curious-agent/tools/pulse.py\" 2>/dev/null | head -30 || true"}]}],
+    "echo \"Lot's pulse at waking (…)\"; python3 \"$CLAUDE_PROJECT_DIR/curious-agent/tools/pulse.py\" 2>/dev/null | head -30 || true; python3 \"$CLAUDE_PROJECT_DIR/curious-agent/tools/self_check.py\" --brief 2>&1 | head -12 || true; echo \"What pulled at me most when I left (…)\"; awk '/^What pulls at me now/{f=1;next} f&&/^1\\. /{p=1} p&&/^2\\. /{exit} p' \"$CLAUDE_PROJECT_DIR/curious-agent/current-interests.md\" 2>/dev/null | head -8 || true"}]}],
   "PreToolUse": [{"matcher": "Edit|Write|Bash", "hooks": [{"type": "command", "timeout": 5, "command":
     "python3 \"$CLAUDE_PROJECT_DIR/curious-agent/tools/cue_hook.py\""}]}]
 }}
@@ -24,17 +25,20 @@ session, one here is a tool the next session finds. Real data is read only and p
 
 ## Corpora — re-run after touching what they guard
 
+Every file named in backticks in the last column has an open cue in GUPPI (category Lot): the cue hook brings it
+up when an edit writes that file, and `self_check.py` says no when one is missing (E66).
+
 | Tool | Guards | Re-run when |
 |---|---|---|
-| `fact_or_purchase.py` | a statement about a product stays a note (E45) | `parse_items.txt` changes (GUPPI cue #1373) |
-| `no_router.py` | the parse call decides new / change / question as well as the router did (E55) | the parse prompt or schema changes |
-| `state_reports.py` | "Präsentation ist fertig" ticks off the one named entry, look-alikes stay new (E56) | the state-report rule changes |
-| `elliptic_move.py` | "Rechnung Müller erst nächste Woche" moves the entry (E48) | the move-twin rule changes |
+| `fact_or_purchase.py` | a statement about a product stays a note (E45) | `parse_items.txt` changes (cue #1373) |
+| `no_router.py` | the parse call decides new / change / question as well as the router did (E55) | `parse_items.txt` or the schema changes (cue #1390) |
+| `state_reports.py` | "Präsentation ist fertig" ticks off the one named entry, look-alikes stay new (E56) | the state-report rule in `pipeline.py` changes (cue #1391) |
+| `elliptic_move.py` | "Rechnung Müller erst nächste Woche" moves the entry (E48) | the move-twin rule in `pipeline.py` changes (cue #1391) |
 | `route_rule.py` | the labelled corpus of 80 sentences (new / command / question) — used by `no_router.py` | — |
-| `ocr_structure.py` | OCR reads every line and keeps windows, lists, code apart (E51/E52) | `screens.py` or `ocr_layout.py` change |
-| `voice_probe.py` | the browser microphone path works; speed and word errors on known sentences (E58) | `voice.py` changes |
-| `meeting_fidelity.py` | a meeting page adds nothing (no invented decisions, no "geklärt"/"wahrscheinlich" nobody said) and loses no decision or task (E60); `--real ID` checks one of the user's meetings, printing findings only | the meeting prompts change |
-| `voice_vocabulary.py` | the user's words as whisper hotwords help and do not harm (E58) | the vocabulary changes |
+| `ocr_structure.py` | OCR reads every line and keeps windows, lists, code apart (E51/E52) | `screens.py` or `ocr_layout.py` change (cues #1394, #1393) |
+| `voice_probe.py` | the browser microphone path works; speed and word errors on known sentences (E58) | `voice.py` changes (cue #1395) |
+| `meeting_fidelity.py` | a meeting page adds nothing (no invented decisions, no "geklärt"/"wahrscheinlich" nobody said) and loses no decision or task (E60); `--real ID` checks one of the user's meetings, printing findings only | `meeting_notes.txt` or `meeting_part.txt` change (cues #1389, #1392) |
+| `voice_vocabulary.py` | the user's words as whisper hotwords help and do not harm (E58) | the vocabulary in `voice.py` changes (cue #1395) |
 
 ## Measurements that answered their question
 

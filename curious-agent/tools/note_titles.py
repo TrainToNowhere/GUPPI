@@ -35,7 +35,7 @@ def f1(a: str, b: str) -> float:
 
 
 def cases(db_path: str) -> list[tuple[str, datetime, str, str, datetime]]:
-    db = sqlite3.connect(db_path)
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     out = []
     for cid, js in db.execute("select capture_id, summary_json from chat_messages where capture_id is not null"):
         raw, at = db.execute("select raw_text, created_at from captures where id=?", (cid,)).fetchone()

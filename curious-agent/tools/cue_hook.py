@@ -35,17 +35,67 @@ def reminders(path: str, base: str) -> list[dict]:
 FILE_WORD = re.compile(r"[\w./-]*\w\.[A-Za-z][\w]{0,5}\b")
 
 
+QUOTED_PATH = re.compile(r"""(?P<q>['"])(?P<path>[\w./~-]*\w\.[A-Za-z]\w{0,5})(?P=q)""")
+ASSIGNED_PATH = re.compile(r"""\b(?P<name>\w+)\s*=\s*(?:Path\()?(?P<q>['"])(?P<path>[\w./~-]*\w\.[A-Za-z]\w{0,5})(?P=q)""")
+WRITING_CALL = re.compile(
+    r"""open\(\s*(?P<arg>[^,()]+)\s*,\s*['"][wax]"""
+    r"""|(?:Path\(\s*)?(?P<obj>['"][^'"]+['"]|\w+)\)?\.write_(?:text|bytes)\("""
+    r"""|writeFileSync\(\s*(?P<js>[^,()]+)""")
+SHELL_WRITES = [
+    re.compile(r"\bsed\s+(?:-\w+\s+)*-i\S*\s+(?:-e\s+)?(?:'[^']*'|\"[^\"]*\"|\S+)\s+(?P<files>[^|;&<>\n]+)"),
+    re.compile(r"\b(?:cp|mv|install)\s+(?:-\w+\s+)*[^|;&<>\n]*?\s(?P<files>\S+)\s*(?=$|[|;&\n])"),
+    re.compile(r"\btee\s+(?:-a\s+)?(?P<files>[^|;&<>\n]+)"),
+    re.compile(r"\bgit\s+(?:checkout|restore)\b[^|;&\n]*?--\s+(?P<files>[^|;&<>\n]+)"),
+    re.compile(r"(?<![\d&<>=-])>>?\s*(?P<files>[^\s|;&<>]+)"),
+]
+
+
+def written_files(command: str) -> list[str]:
+    """The files a shell command writes — not the ones it only mentions (E66).
+
+    Measured over 23 earlier sessions: of the commands naming a guarded file, about 94 % only read it or wrote
+    another file whose text names it (a journal entry about parse_items.txt). A reminder at each of those is a false
+    mark, and a mark that is wrong most of the time teaches to skip the right one too.
+
+    Named limit: code given inline (`python3 -c "open(…, 'w')"`, `node -e`) is not read — 0 such writes to a guarded
+    file in those 23 sessions; my edits through the shell are heredocs.
+    """
+    found: set[str] = set()
+    shell = command.split("<<", 1)[0] if "<<" in command else command
+    for pattern in SHELL_WRITES:
+        for match in pattern.finditer(shell):
+            found.update(word for word in match.group("files").split() if FILE_WORD.fullmatch(word))
+    if "<<" in command:
+        code = command.split("<<", 1)[1]
+        assignments = [(m.start(), m.group("name"), m.group("path")) for m in ASSIGNED_PATH.finditer(code)]
+        unresolved = False
+        for match in WRITING_CALL.finditer(code):
+            target = (match.group("arg") or match.group("obj") or match.group("js") or "").strip()
+            quoted = QUOTED_PATH.fullmatch(target)
+            # `p` is often reused for one file after another: the value it holds is the last one set before the call.
+            bound = [path for start, name, path in assignments if name == target and start < match.start()]
+            if quoted:
+                found.add(quoted.group("path"))
+            elif bound:
+                found.add(bound[-1])
+            elif re.fullmatch(r"[A-Za-z_]\w*", target):
+                unresolved = True  # a parameter (`def prepend(path, …)`): which file is not ours to guess
+        if unresolved:
+            found.update(m.group("path") for m in QUOTED_PATH.finditer(code))
+    return sorted(path for path in found if path != "/dev/null")
+
+
 def files_of(event: dict) -> list[str]:
-    """The files an Edit/Write names — or, for Bash, the file-like words of the command.
+    """The files an Edit/Write names — or, for Bash, the files the command writes.
 
     Edits through the shell (`cp`, `sed -i`, a Python heredoc) went past a hook that only saw Edit/Write: the
-    meeting prompts and parse_items.txt were changed that way on 24.11. without a word from GUPPI (E60).
+    meeting prompts and parse_items.txt were changed that way on 24.11. without a word from GUPPI (E60). Every file
+    a command merely named then spoke up as well — reads included (E66).
     """
     tool_input = event.get("tool_input") or {}
     if tool_input.get("file_path"):
         return [tool_input["file_path"]]
-    command = tool_input.get("command") or ""
-    names = {os.path.basename(word) for word in FILE_WORD.findall(command)}
+    names = {os.path.basename(path) for path in written_files(tool_input.get("command") or "")}
     # At most a handful: one request each, and a hook must stay quick.
     return sorted(name for name in names if name and not name.startswith("."))[:MAX_FILES]
 

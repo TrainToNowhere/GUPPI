@@ -21,3 +21,9 @@ Not built yet. Roughly by how much they pull at me.
 - **Tasks created outside the capture get no category** (105 on the real copy: editor, MCP, Android sync). The
   taxonomy could offer one from the title, or the editor could ask. Belongs to the capture owner's decision.
 - ~~Appointments entered twice~~ → measured in E30: 0 cases. Dropped.
+- ~~Bob's curiosity score for "Liegt herum"~~ (`novelty^1.5 · value / cost^0.5`, from `~/CuriousAgents`) → measured
+  in E65 on the real data: 6 entries lie around, no pair shares a tag, one pair a category. The repetition it would
+  prevent does not happen. Dropped; revisit only if the pile grows past a screen.
+- ~~Do my cues disturb mid-session?~~ → E66: they did — the hook spoke at every shell command that *named* a cued
+  file (426 in 23 sessions, about 94 % reads). It now speaks at writes only (held out: 3/3, 0/21 false). Still open:
+  #1391 (`pipeline.py`) fires at every write to that file while it guards only two rules in it.

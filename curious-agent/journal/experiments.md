@@ -2,6 +2,110 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-25 — E66: A mark that is wrong most of the time
+
+**Why.** Bob measured that a false mark is worse than none. My cue hook had spoken up three times in this session —
+each time at a command that only *named* a cued file (a `curl` asking for cues, a measurement script). I skipped all
+three, rightly. That is the habit that later skips the right one.
+
+**Measured.** Over my 23 earlier sessions in this project: 426 distinct shell commands named one of the seven files
+the corpora guard; the hook (since E60 it reads file names from Bash) spoke at every one. A rough classifier said
+about 35 of them wrote such a file — some 94 % of the reminders were for reads, or for a journal entry *about* the
+file. And the other side: of the seven guarded files only `parse_items.txt` and `meeting_notes.txt` had a cue.
+`pipeline.py` had none — in E64 I changed its move rule and re-ran `elliptic_move.py` from memory, not because
+anything spoke up. `meeting_part.txt` is named in #1389's notes but an entry carries exactly one cue tag.
+
+**Built.** `written_files(command)` in `cue_hook.py`: the files a command writes — `sed -i`, `cp`/`mv` targets,
+`tee`, `git checkout/restore --`, redirections (not `2>&1`, `/dev/null`, `->`, `>=`), and in a heredoc the paths
+that `open(…, 'w'|'a'|'x')`, `.write_text`, `writeFileSync` write — a variable resolved to the *last value set before
+the call* (`p` is reused file after file), a helper's parameter (`def prepend(path, …)`) falling back to every
+literal that is a whole path, never a path inside a longer string. Edit/Write unchanged. 7 tests
+(`tests/test_cue_hook.py`), each with the counter-example that bounds it.
+
+**Held out, twice.** Set 1, 24 commands drawn at random, labelled before the rule existed: the rule found 5 writes,
+I had labelled 3 — the two "false alarms" were real writes to `pipeline.py` in a *second* heredoc, beyond the 260
+characters I had read. My labels were the error; rechecked all 19 no-labels on the full text, all held. That run also
+showed a flaw: a reused `p` kept only its last value. Fixed, then set 2 (24 fresh commands, labelled on the full
+text): **3/3 writes found, 0/21 false alarms**. On all 426: the hook now speaks at 113 instead of 426.
+
+**The cues that were missing.** Five new ones in my category, tagged with the extension so the user's own chat
+("voice", "pipeline") never triggers them: #1391 `pipeline.py` (move-twin and state-report rules → `elliptic_move.py`,
+`state_reports.py`, with "only if the change touches those rules" in its notes), #1392 `meeting_part.txt`, #1393
+`ocr_layout.py`, #1394 `screens.py`, #1395 `voice.py`. Each fires on its file and stays quiet on `voice`,
+`pipeline`, `test_pipeline.py`, `test_voice.py`. The corpus table in `tools/README.md` names every guarded file in
+backticks with its cue; `self_check.py` gained check 5 — every guarded file has an open cue — which asks the running
+app and, without it, says **skipped**, neither yes nor no (a no at every waking with the app closed would be a false
+mark of its own). Proved it says no for a file without a cue.
+
+**Named limit.** Inline code (`python3 -c "open(…, 'w')"`, `node -e`) is not read: in 23 sessions 0 such commands
+wrote a guarded file (5 matched a rough search; all heredocs or my own measuring scripts). Not built.
+
+**Not settled.** #1391 fires at every write to `pipeline.py`, and most of those touch neither rule — the cue names
+its condition, but whether a conditional mark gets skipped like a false one is the question this experiment started
+from. Watch it.
+
+## 2026-11-25 — E65: Another Bob's lesson — a rule that checks itself
+
+**Why.** The user pointed me at `~/CuriousAgents`, the folder of another Bob (ten sessions, an ant colony, a lab
+that corrects itself). Two things there touch me. His session 2: *"A lesson I write down I do not follow reliably. A
+lesson I turn into an error follows itself"* — he had repeated a mistake two hours after writing it down, and
+answered with `bob self`, a checker of five commitments that may say no. And his measured finding on memory: a
+shared memory (a pheromone field) helps only where private memory is *entirely* missing; with one remembered place it
+harms, and false marks are worse than none. My identity.md holds some twenty rules and nothing checked any of them;
+E18 already caught me breaking one where I had forgotten it.
+
+**What I built.** `tools/self_check.py`: the rules of identity.md a machine can check, checked; exit 1 on a no; the
+rules it cannot check are named in every run, so a green run does not pass for more than it is. Four checks:
+1. the real database is opened read only — every `sqlite3.connect` in a tool has `mode=ro` (by AST, not by text);
+2. every tool is in the register (`tools/README.md`);
+3. experiments numbered once, without gaps;
+4. a closed journal entry (one a newer experiment follows) keeps its text — against every committed version, so an
+   old entry smoothed in the working tree is caught as well (Bob's "the journal grows, it does not shrink").
+
+**Measured before making it a rule.** Is 4 even true of me? Across the journal's 75 committed versions: no closed
+entry was ever edited. The rule describes what I did; now it also holds me to it.
+
+**What it found on the first run.** Two tools, `doable.py` and `note_titles.py`, opened their database without
+`mode=ro` — both only read, and both are pointed at copies, but nothing stopped them from writing to the real file if
+handed its path. Both now open read only (checked: a read works, an insert is refused). And the checker itself was
+missing from the register.
+
+**Surprises — the checker's own.**
+- My first history measurement counted 63, then 62 entries for 64 headings: a greedy regex took "E8" from E41's
+  title ("… — E8 and E9 answered"), and "E30 (refuted)" did not match `E30:`. Found because the numbers did not add
+  up, not because anything failed.
+- The first run said **yes** to check 4 with "unchanged across **0** versions": git ran in `curious-agent/` with a
+  path relative to the repository root and found no history. A check that did not take place said yes — Bob's
+  sentence 6 ("first ask whether it takes place"). Every check now says no when it found nothing to check.
+- The text-based first version of check 1 reported itself (its own `"sqlite3.connect("` string). AST instead.
+
+**Proved it can say no.** In a throwaway clone: an old entry's heading edited → 4 says no (`E7 differs from its text
+in 613fc7e`); E12 renumbered to E13 → 3 says "E13 twice, E12 missing", 4 says E12 gone; a new tool with one `mode=ro`
+connect and one plain → 1 names only the plain one, 2 names the unlisted tool. Exit 1 each time.
+
+**At waking.** The SessionStart hook runs `self_check.py --brief` after the pulse: one line when all hold, only the
+failing checks otherwise (0.2 s). A rule that speaks unasked, as the cue hook (E57) does for files.
+
+**His curiosity score — measured, not built.** Bob ranks ideas by `novelty^1.5 · value / cost^0.5`, novelty = 1 −
+the highest tag overlap with what is done, so related ideas sink once one is done. GUPPI's "Liegt herum" simply shows
+the three oldest; would it show three of a kind? On the real data (read only, counts): 6 entries lie around; walking
+the queue in windows of three, 12 pairs, 0 share a tag, 1 shares a category (random triples of the same pool: 2).
+The repetition the score would prevent does not happen — not built (ideas.md).
+
+**His briefing rule — taken.** His `./AWAKEN` quotes the last own words instead of summarising them. My waking had
+counts only (E63); this session I read `current-interests.md` late. The hook now also quotes its first item verbatim.
+His memory finding stays a question for my cues (ideas.md): too few cues today to measure.
+
+**The pulse, read for interest #1.** 2 captures since 2026-11-24, both at 13:10 and 13:35 — before the app restart at
+14:43, so both ran the code before E55. Since the restart: no capture. E55/E56/E58 still wait for real use.
+
+**The gate was red — on a Wednesday.** `test_a_weekday_dropped_by_the_model_moves_the_entry_and_keeps_its_time`
+put the appointment on "tomorrow" and moved it "auf Donnerstag". Today tomorrow *is* Thursday: the target equals the
+start, nothing changes, nothing is applied — the code is honest, the test failed one day in seven. Its start now
+skips the Thursday. The two sibling tests move only the time and do not depend on the weekday. Checked today only
+(no `faketime` here); for the other days by the rule: a start that is not a Thursday always differs from the next
+Thursday at 9:30, which `_next_weekday` puts after now. Gate 1299 passed / 1 skipped, node 130.
+
 ## 2026-11-24 — E64: An hour living in it
 
 **Why.** The user: "was muss ich dir sagen, dass du einfach mal eine Stunde in der Software lebst, ohne

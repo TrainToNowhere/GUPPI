@@ -44,7 +44,7 @@ class Sorting(BaseModel):
 def main() -> None:
     copy = sys.argv[1]
     show = sys.argv[sys.argv.index("--show-category") + 1] if "--show-category" in sys.argv else None
-    db = sqlite3.connect(copy)
+    db = sqlite3.connect(f"file:{copy}?mode=ro", uri=True)
     query = ("select title, coalesce(notes, ''), category from items where done = 0 and archived_at is null "
              "and type in ('TASK', 'IDEA', 'GOAL') and parent_id is null")
     rows = db.execute(query).fetchall()
