@@ -30,7 +30,7 @@ def test_disallowed_methods_make_no_call(client, method):
 @respx.mock
 def test_not_running_is_explained(client):
     respx.get(f"{BASE}/api/today").mock(side_effect=httpx.ConnectError("refused"))
-    with pytest.raises(GuppiError, match="nicht erreichbar"):
+    with pytest.raises(GuppiError, match="not reachable"):
         client.request("GET", "/api/today")
 
 

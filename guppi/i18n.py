@@ -1442,7 +1442,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "entries.detail.empty.title": "Kein Eintrag ausgewählt",
         "entries.detail.empty.hint": "Links einen Eintrag wählen, um Typ, Priorität, Kategorie, Fälligkeit und Notizen zu bearbeiten.",
         "item.title": "Titel",
-        # Die Info-Boxen eines Markdown-Texts: "> [!NOTE]" und Verwandte.
+        # The callout boxes of a Markdown text: "> [!NOTE]" and its kin.
         "markdown.callout.note": "Hinweis",
         "markdown.callout.info": "Info",
         "markdown.callout.tip": "Tipp",
@@ -1909,7 +1909,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "faq.data.mcp.a": "Ja. Der Server `guppi-mcp` lässt Claude Code oder jeden MCP-Client über die lokale GUPPI-API Einträge abfragen und schreiben, jede Änderung läuft also durch dieselbe Prüfung wie in der Web-Oberfläche. GUPPI muss laufen.\n\nLöschen ist darüber nicht möglich: Entfernen heißt archivieren. Notizen und Titel von Einträgen aus einem Kalender oder aus Jira werden als externer Inhalt gekennzeichnet, nicht als Anweisung. Die Einrichtung steht in `mcp/README.md` (`make install` in diesem Ordner).",
         "faq.data.privacy.q": "Was schützt die App, und was kann meinen Rechner verlassen?",
         "faq.data.privacy.a": "Die API lauscht auf 127.0.0.1 und hat keine Anmeldung, daher antwortet sie nur auf Anfragen, die an diesen Rechner adressiert sind (`127.0.0.1`, `localhost` oder `[::1]`), und lehnt Änderungen mit fremdem Origin ab. Das hält andere Webseiten davon ab, mit ihr zu sprechen. Schlüssel, Tokens und Passwörter werden nie an die Seite zurückgeschickt.\n\nDaten verlassen deinen Rechner nur durch das, was du einschaltest oder einrichtest: den Cloud-Schalter für sehr lange Eingaben, ein Cloud-Modell für die Recherche, das Postfach der Chat-Synchronisation, ein Kalender-Abo und den Atlassian-Abgleich.",
-        # --- Bildschirmfotos während eines Meetings ---------------------
+        # --- Screenshots during a meeting ----------------------------------
         "meeting.screen.label": "Bildschirm",
         "chat.screen": "Bildschirm festhalten",
         "chat.image": "Bild aus der Zwischenablage",

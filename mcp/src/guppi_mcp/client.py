@@ -42,15 +42,15 @@ class GuppiClient:
     def request(self, method: str, path: str, *, params: dict | None = None, json: Any = None) -> Any:
         method = method.upper()
         if method not in ALLOWED_METHODS:
-            raise MethodNotAllowedError(f"HTTP-Methode {method} ist nicht erlaubt (nur lesen/bearbeiten).")
+            raise MethodNotAllowedError(f"HTTP method {method} is not allowed (read/modify only).")
         try:
             resp = self._http.request(method, path, params=params, json=json)
         except httpx.ConnectError:
-            raise GuppiError(0, f"GUPPI ist unter {self.base_url} nicht erreichbar – läuft die App (`make run`)?") from None
+            raise GuppiError(0, f"GUPPI is not reachable at {self.base_url} – is the app running (`make run`)?") from None
         except httpx.HTTPError as e:
-            raise GuppiError(0, f"Verbindungsfehler: {type(e).__name__}") from None
+            raise GuppiError(0, f"Connection error: {type(e).__name__}") from None
         if resp.status_code == 404:
-            raise GuppiError(404, "Nicht gefunden")
+            raise GuppiError(404, "Not found")
         if resp.status_code >= 400:
             raise GuppiError(resp.status_code, _detail(resp))
         if resp.status_code == 204 or not resp.content:

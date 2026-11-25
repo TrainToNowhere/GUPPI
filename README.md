@@ -378,48 +378,46 @@ second per notification. More voices: [rhasspy/piper-voices](https://huggingface
 model the app speaks in the system voice (speech-dispatcher, espeak, macOS `say`, Windows SAPI) — always available,
 unmistakably robotic.
 
-### Wenn ein Modell auf der CPU läuft
+### When a model runs on the CPU
 
-Lokale Inferenz ist nur so schnell wie der Prozessor, auf dem sie landet. Ollama legt ein Modell in den VRAM, so weit es
-passt, und rechnet den Rest auf der CPU — bei einer 4-GB-Karte und einem 3,4-GB-Modell bleibt für den Kontext nichts
-übrig, und die Antwort kriecht. Wo das gerade passiert, steht an zwei Stellen:
+Local inference is only as fast as the processor it lands on. Ollama puts as much of a model into VRAM as fits and
+computes the rest on the CPU — with a 4 GB card and a 3.4 GB model nothing is left for the context, and the answer
+crawls. Where that is happening shows in two places:
 
 ```bash
-make doctor                 # Zeile "on the gpu": welches Modell wieviel Prozent auf der GPU hat
-ollama ps                   # dieselbe Zahl direkt von Ollama (PROCESSOR-Spalte)
+make doctor                 # line "on the gpu": which model has how many percent on the GPU
+ollama ps                   # the same number straight from Ollama (PROCESSOR column)
 ```
 
-und als Größenangabe neben den Modellfeldern in den Einstellungen — dort steht auch, wenn ein Modell die Karte füllt.
+and as the size next to the model fields in the settings — which also says when a model fills the card.
 
-Gemessen auf einer RTX 500 Ada (4 GB VRAM), Kontext 8192:
+Measured on an RTX 500 Ada (4 GB VRAM), context 8192:
 
-| Modell       | Größe   | auf der GPU (Kontext 8192 → 2048) | Bemerkung                                             |
-|--------------|---------|-----------------------------------|-------------------------------------------------------|
-| `phi4-mini`  | 2,3 GB  | 73 % → **94 %**                   | passt fast ganz, sobald der Kontext klein bleibt      |
-| `qwen3.5:4b` | 3,2 GB  | 58 % → 61 %                       | die Gewichte allein füllen die Karte, mehr geht nicht |
-| 35B-MoE (Q4) | 21,6 GB | 0 %                               | passt nicht, bleibt auf der CPU                       |
+| Model        | Size    | on the GPU (context 8192 → 2048) | Note                                                   |
+|--------------|---------|----------------------------------|--------------------------------------------------------|
+| `phi4-mini`  | 2.3 GB  | 73 % → **94 %**                  | fits almost entirely once the context stays small      |
+| `qwen3.5:4b` | 3.2 GB  | 58 % → 61 %                      | the weights alone fill the card, more is not possible  |
+| 35B-MoE (Q4) | 21.6 GB | 0 %                              | does not fit, stays on the CPU                         |
 
-Was hilft, in dieser Reihenfolge:
+What helps, in this order:
 
-1. **Ein Modell für Router und Standard, solange zwei nicht nebeneinander passen.** Der Router läuft seit E55 nur
-   noch, wenn Einträge an die Nachricht angehängt sind. Dann fragt eine Erfassung erst ihn, dann das
-   Standardmodell. Sind das zwei verschiedene Modelle und reicht der Grafikspeicher nicht für beide, lädt Ollama
-   zweimal um — und das kostet beide Schritte. Gemessen auf der RTX 500 Ada (4 GB),
-   Kontext 32768, gemma4:e4b als Standard, abwechselnd im selben Prozess (journal E54): `phi4-mini` als Router
-   **30,9 s** pro Erfassung (Median, n=12; Router 8,8 s, obwohl er warm 1,0 s braucht), Router leer = Standardmodell
-   **13,7 s**. Ein eigenes, kleineres Router-Modell lohnt erst, wenn beide zugleich geladen bleiben (`ollama ps` nach
-   einer Erfassung zeigt dann beide).
-2. **Das Kontextfenster ist fest** (8192, seit 2026-11-25 keine Einstellung mehr). Es liegt als KV-Cache ebenfalls im
-   VRAM — bei `phi4-mini` 73 % GPU mit 8192, 94 % mit 2048. Ollama selbst nähme ohne Angabe nur 4096 (gemessen mit
-   Ollama 0.40, obwohl `phi4-mini` 131072 könnte) und schnitte Längeres still ab; das Maximum des Modells würde es auf
-   einer 4-GB-Karte auf die CPU drängen. Nur eine Eingabe, die mehr braucht (eine Frage mit vielen Einträgen, ein
-   Meeting-Transkript), bekommt ein größeres Fenster. colibri betrifft das nicht: sein Kontext wird beim Start von
-   `coli serve` festgelegt.
-3. **KV-Cache quantisieren.** In der Ollama-Unit (oder der Umgebung des Dienstes):
-   `OLLAMA_FLASH_ATTENTION=1` und `OLLAMA_KV_CACHE_TYPE=q8_0`, danach `systemctl restart ollama`. Das halbiert den
-   Speicher für den Kontext und holt damit weitere Layer auf die GPU — zusätzlich zum kleineren Fenster.
-4. **Teilweise Auslagerung ist kein Fehler.** 58 % GPU ist immer noch schneller als 0 %; ein Modell, das überhaupt nicht
-   passt, ist langsamer als ein kleineres, das ganz passt.
+1. **One model for router and standard, as long as two do not fit side by side.** Since E55 the router only runs when
+   entries are attached to the message. Then a capture asks it first, then the standard model. If those are two
+   different models and the graphics memory does not hold both, Ollama reloads twice — and that costs both steps.
+   Measured on the RTX 500 Ada (4 GB), context 32768, gemma4:e4b as standard, alternating in one process (journal
+   E54): `phi4-mini` as router **30.9 s** per capture (median, n=12; router 8.8 s, although warm it needs 1.0 s), router
+   empty = standard model **13.7 s**. A separate, smaller router model only pays off when both stay loaded at the same
+   time (`ollama ps` after a capture then shows both).
+2. **The context window is fixed** (8192, no setting since 2026-11-25). It sits in VRAM as KV cache too — for
+   `phi4-mini` 73 % GPU at 8192, 94 % at 2048. Left to itself Ollama would take only 4096 (measured with Ollama 0.40,
+   although `phi4-mini` could take 131072) and cut longer input off silently; the model's maximum would push it onto
+   the CPU on a 4 GB card. Only an input that needs more (a question with many entries, a meeting transcript) gets a
+   larger window. colibri is not affected: its context is set when `coli serve` starts.
+3. **Quantize the KV cache.** In the Ollama unit (or the service's environment): `OLLAMA_FLASH_ATTENTION=1` and
+   `OLLAMA_KV_CACHE_TYPE=q8_0`, then `systemctl restart ollama`. That halves the memory for the context and so brings
+   more layers onto the GPU — on top of the smaller window.
+4. **Partial offloading is not a failure.** 58 % GPU is still faster than 0 %; a model that does not fit at all is
+   slower than a smaller one that fits entirely.
 
 ### A second local engine: colibri
 
@@ -656,34 +654,33 @@ How it works, and what it costs:
 
 ### A backup that makes itself
 
-Settings → Daten → **Automatische Sicherung**: einen Ordner wählen, eine Uhrzeit (Standard 20:00) und wie viele Kopien
-bleiben sollen (Standard 30, `0` behält alle). Dann liegt dort jeden Tag `guppi-2026-10-29.json` — dasselbe Format,
-das der Export-Knopf schreibt, inklusive Archiv. War die App zur Uhrzeit aus, holt sie die Sicherung beim nächsten Start
-nach, statt den Tag zu überspringen. „Jetzt sichern" daneben schreibt sofort eine Kopie und zeigt, ob der Ordner
-überhaupt beschreibbar ist; das ist die Frage, die man vor dem ersten Ausfall beantworten will.
+Settings → Daten → **Automatische Sicherung**: pick a folder, a time (default 20:00) and how many copies to keep
+(default 30, `0` keeps all). Then `guppi-2026-10-29.json` lands there every day — the same format the export button
+writes, archive included. If the app was off at that time, it makes up the backup at the next start instead of
+skipping the day. "Jetzt sichern" next to it writes a copy at once and shows whether the folder is writable at all;
+that is the question one wants answered before the first failure.
 
-Ein Netzlaufwerk, das gerade nicht eingebunden ist, führt zu einer Meldung in den Einstellungen und einem Eintrag im
-Log — nicht zu einer Fehlerschleife jede Minute.
+A network drive that is not mounted right now leads to a notice in the settings and an entry in the log — not to an
+error loop every minute.
 
 ### A calendar that comes in
 
 Outlook (web), Nextcloud, Google Calendar and most others can *publish* a calendar as one `.ics` file:
 
-- **Outlook / Microsoft 365:** Kalender → Freigeben → „Kalender veröffentlichen" → den ICS-Link kopieren. Bei
-  outlook.com dieselbe Ecke unter „Freigeben".
-- **Nextcloud/Google:** Kalender-Einstellungen → „Link abonnieren" bzw. „Geheime Adresse im iCal-Format".
+- **Outlook / Microsoft 365:** Calendar → Share → "Publish calendar" → copy the ICS link. On outlook.com the same
+  corner under "Share".
+- **Nextcloud/Google:** calendar settings → "Subscribe link" or "Secret address in iCal format".
 
-Diesen Link unter Settings → Daten → **Kalender-Abo** eintragen, fertig: die App holt ihn alle 15 Minuten (und auf
-Knopfdruck daneben). Ein Pfad zu einer exportierten `.ics`-Datei funktioniert genauso — nützlich, wenn du den Kalender
-lieber manuell exportierst.
+Enter that link under Settings → Daten → **Kalender-Abo**, done: the app fetches it every 15 minutes (and on the
+button next to it). A path to an exported `.ics` file works the same way — useful if you prefer to export the calendar
+by hand.
 
-Zwei Dinge, die man vorher wissen sollte:
+Two things worth knowing beforehand:
 
-- **Der veröffentlichte Link ist ein Geheimnis, keine Anmeldung.** Wer die URL hat, kann den Kalender lesen. Wenn das
-  nicht in Frage kommt, bleibt der Datei-Weg oder eine Anbindung über die Microsoft-Graph-API (nicht eingebaut).
-- **Der Abgleich läuft in eine Richtung.** Was hier entsteht, landet nicht in Outlook; importierte Termine sind im
-  Kalender und in den Listen als „aus dem Kalender" gekennzeichnet, und sie hier zu löschen blendet sie nur aus — im
-  Kalender bleiben sie stehen.
+- **The published link is a secret, not a login.** Whoever has the URL can read the calendar. If that is out of the
+  question, the file route remains, or a connection through the Microsoft Graph API (not built in).
+- **The sync runs one way.** What is created here does not land in Outlook; imported appointments are marked "aus dem
+  Kalender" in the calendar and the lists, and deleting them here only hides them — they stay in the calendar.
 
 ### Tasks from Jira and Confluence
 

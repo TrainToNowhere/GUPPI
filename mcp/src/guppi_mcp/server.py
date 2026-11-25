@@ -8,12 +8,12 @@ from . import items
 from .client import GuppiClient, GuppiError
 from .config import load_config
 
-WRITE = "[SCHREIBT] "
+WRITE = "[WRITE] "
 
 FIELDS_DOC = (
-    "Typen: TASK, IDEA, GOAL, APPOINTMENT, SHOPPING_ITEM, NOTE. Datum als ISO, z. B. 2026-11-20 oder "
-    "2026-11-20T14:30 (lokale Zeit). priority: LOW, MEDIUM, HIGH. category: nur Namen aus guppi_categories "
-    "(für Termine und Einkäufe frei). recurrence nur für Termine (RRULE, z. B. FREQ=WEEKLY)."
+    "Types: TASK, IDEA, GOAL, APPOINTMENT, SHOPPING_ITEM, NOTE. Date as ISO, e.g. 2026-11-20 or "
+    "2026-11-20T14:30 (local time). priority: LOW, MEDIUM, HIGH. category: only names from guppi_categories "
+    "(free for appointments and shopping). recurrence only for appointments (RRULE, e.g. FREQ=WEEKLY)."
 )
 
 
@@ -24,7 +24,7 @@ def _friendly(fn):
         try:
             return fn(*args, **kwargs)
         except (GuppiError, ValueError) as e:
-            return f"Fehler: {e}"
+            return f"Error: {e}"
     return wrapper
 
 
@@ -35,64 +35,64 @@ def build_server(client: GuppiClient) -> FastMCP:
     @mcp.tool()
     @_friendly
     def guppi_search(query: str, status: str = "open") -> str:
-        """Alle GUPPI-Einträge (Aufgaben, Ideen, Ziele, Termine, Einkäufe, Wiki) per Volltext durchsuchen.
-        status: open, done oder archived."""
+        """Search all GUPPI entries (tasks, ideas, goals, appointments, shopping, wiki) by full text.
+        status: open, done, or archived."""
         return items.search(client, query, status)
 
     @mcp.tool()
     @_friendly
     def guppi_list(type: str = "TASK", filter: str = "open", query: str = "") -> str:
-        """Einträge eines Typs auflisten (TASK, IDEA, GOAL, APPOINTMENT, SHOPPING_ITEM, NOTE).
-        filter: open, today, done, all; query filtert zusätzlich nach Text."""
+        """List entries of a type (TASK, IDEA, GOAL, APPOINTMENT, SHOPPING_ITEM, NOTE).
+        filter: open, today, done, all; query additionally filters by text."""
         return items.list_items(client, type, filter, query)
 
     @mcp.tool()
     @_friendly
     def guppi_get(item_id: int) -> str:
-        """Einen GUPPI-Eintrag mit allen Feldern und vollständigen Notizen lesen."""
+        """Read one GUPPI entry with all fields and full notes."""
         return items.get_item(client, item_id)
 
     @mcp.tool()
     @_friendly
     def guppi_today() -> str:
-        """Tagesübersicht: heutige Termine, fällige/überfällige Aufgaben, heute angelegt und erledigt."""
+        """Daily overview: today's appointments, due/overdue tasks, created and done today."""
         return items.today(client)
 
     @mcp.tool()
     @_friendly
     def guppi_appointments(start: str, end: str) -> str:
-        """Termine (inkl. Serienterminen) zwischen start und end (ISO, z. B. 2026-11-16 bis 2026-11-23)."""
+        """Appointments (including recurring) between start and end (ISO, e.g. 2026-11-16 to 2026-11-23)."""
         return items.appointments(client, start, end)
 
     @mcp.tool()
     @_friendly
     def guppi_focus() -> str:
-        """Woran der Nutzer gerade arbeitet: die aktivsten Themen (Tags) der letzten 14 Tage mit Trend, Zahlen und
-        Nachbarthemen, dazu eingeschlafene Themen mit offenen Einträgen. Von GUPPI exakt gezählt, kein Modell."""
+        """What the user is working on: the most active topics (tags) from the last 14 days with trend, numbers and
+        neighboring topics, plus dormant topics with open entries. Counted exactly by GUPPI, no model."""
         return items.focus(client)
 
     @mcp.tool()
     @_friendly
     def guppi_category(category: str, filter: str = "open") -> str:
-        """Alle Einträge einer Kategorie, alle Typen in einer Antwort, mit Notizanfang.
+        """All entries of one category, all types in one answer, with notes preview.
         filter: open, today, done, all."""
         return items.category(client, category, filter)
 
     @mcp.tool()
     @_friendly
     def guppi_recall(text: str = "") -> str:
-        """Was wartet auf diesen Anlass? Offene Erinnerungen („Wenn ich X sehe/anfasse, …“), deren Anlass der
-        Text nennt – z. B. ein Name, ein Ort oder eine Datei, bevor man sie bearbeitet. Ohne Text: alle."""
+        """What is waiting for this cue? Open reminders ("When I see/touch X, …"), whose cue the
+        text names – e.g. a name, a place, or a file before you edit it. Without text: all."""
         return items.recall(client, text)
 
     @mcp.tool()
     @_friendly
     def guppi_categories() -> str:
-        """Die Kategorienliste für Aufgaben, Ideen, Ziele und Wiki-Einträge."""
+        """The categories list for tasks, ideas, goals, and wiki entries."""
         return items.categories(client)
 
     # ---- write ----
-    @mcp.tool(description=WRITE + "Neuen GUPPI-Eintrag anlegen. " + FIELDS_DOC)
+    @mcp.tool(description=WRITE + "Create a new GUPPI entry. " + FIELDS_DOC)
     @_friendly
     def guppi_create(
         type: str,
@@ -112,8 +112,8 @@ def build_server(client: GuppiClient) -> FastMCP:
 
     @mcp.tool(
         description=WRITE
-        + "GUPPI-Eintrag ändern. Nur angegebene Felder werden geändert; ein leerer String entfernt den Wert "
-        "(z. B. due_at=\"\"). tags ersetzt alle Tags. notes ersetzt die ganzen Notizen – vorher guppi_get. "
+        + "Modify a GUPPI entry. Only specified fields are changed; an empty string removes the value "
+        "(e.g. due_at=\"\"). tags replaces all tags. notes replaces all notes – use guppi_get first. "
         + FIELDS_DOC
     )
     @_friendly
@@ -134,31 +134,31 @@ def build_server(client: GuppiClient) -> FastMCP:
             end_at=end_at, priority=priority, recurrence=recurrence,
         )
 
-    @mcp.tool(description=WRITE + "Eintrag als erledigt markieren (done=false öffnet ihn wieder).")
+    @mcp.tool(description=WRITE + "Mark entry as done (done=false reopens it).")
     @_friendly
     def guppi_set_done(item_id: int, done: bool = True) -> str:
         return items.set_done(client, item_id, done)
 
-    @mcp.tool(description=WRITE + "Eintrag archivieren (ausblenden, nicht löschen; rückgängig mit guppi_restore).")
+    @mcp.tool(description=WRITE + "Archive entry (hide, not delete; undo with guppi_restore).")
     @_friendly
     def guppi_archive(item_id: int) -> str:
         return items.archive(client, item_id)
 
-    @mcp.tool(description=WRITE + "Archivierten Eintrag wiederherstellen.")
+    @mcp.tool(description=WRITE + "Restore archived entry.")
     @_friendly
     def guppi_restore(item_id: int) -> str:
         return items.restore(client, item_id)
 
-    @mcp.tool(description=WRITE + "Neue Kategorie zur Kategorienliste hinzufügen.")
+    @mcp.tool(description=WRITE + "Add new category to the categories list.")
     @_friendly
     def guppi_add_category(name: str) -> str:
         return items.add_category(client, name)
 
     @mcp.tool(
         description=WRITE
-        + "Freitext an GUPPIs Erfassung übergeben, wie eine Chat-Eingabe in der App. GUPPIs lokales Modell "
-        "zerlegt ihn im Hintergrund in Einträge. Für genau definierte Einträge besser guppi_create. "
-        "wait=true wartet (bis 3 Minuten) und nennt, was angelegt wurde."
+        + "Pass free text to GUPPI's capture, like a chat input in the app. GUPPI's local model "
+        "breaks it down into entries in the background. For precisely defined entries, use guppi_create instead. "
+        "wait=true waits (up to 3 minutes) and reports what was created."
     )
     @_friendly
     def guppi_capture(text: str, wait: bool = False) -> str:
@@ -169,7 +169,7 @@ def build_server(client: GuppiClient) -> FastMCP:
 
 def main() -> None:
     config = load_config()
-    print(f"guppi-mcp: GUPPI-API unter {config.base_url}", file=sys.stderr)
+    print(f"guppi-mcp: GUPPI API at {config.base_url}", file=sys.stderr)
     build_server(GuppiClient(config)).run()
 
 

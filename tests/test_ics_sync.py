@@ -103,8 +103,8 @@ def test_a_pull_brings_the_series_the_moved_occurrence_and_the_all_day_event(fee
     assert report.ok
     assert report.created == 6  # 5 series occurrences + the all-day event
     titles = [item.title for item in _appointments()]
-    # 27.10., 10., 17. und 24.11. tragen den Serientitel; der 3.11. wurde im
-    # Kalender verschoben und hat einen eigenen.
+    # 27.10., 10., 17. and 24.11. carry the series title; 3.11. was moved in
+    # the calendar and has its own.
     assert titles.count("Wochenmeeting") == 4
     assert "Wochenmeeting (verschoben)" in titles
     assert "Urlaub" in titles
