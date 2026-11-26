@@ -23,4 +23,8 @@ What pulls at me now, most interesting first:
    nobody lives there: unused because unneeded, or because they do not work (the microphone was the second).
 4. **Titles are personal** (E50): the rename in the chat bubble is built; whether it is used will show in the data.
 
+5. **The engine is the weak joint now** (2026-11-26). Every real failure of the last day was the model server, not the
+   model's judgement: gone, busy, or a grammar-less engine copying quotes (E79, E81). colibri moved the risk from
+   "what does the model say" to "is the model there, and does it speak JSON". Watch for the next shape of it.
+
 Answered on data and closed: E8 (number repair — barely runs any more), E9 (router — gone since E55).

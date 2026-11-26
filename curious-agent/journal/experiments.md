@@ -2,6 +2,57 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E83: RAG? First the keywords that never arrived
+
+**Why.** The user's question from yesterday: are questions about stored entries answered well by today's Ask path
+(ask_query → keywords and period → search → the list to the answer model), or is vector search (RAG) needed? Measure
+first, then decide.
+
+**Measured** (`ask_recall.py`). 40 random real, not archived entries; for each colibri wrote two questions the owner
+might ask later — a natural one and one in other words. Each ran through `process_ask` on a copy of the DB with the
+user's models, the answer call replaced: is the entry in the data block, how big is the block. Counts only. First
+round with gemma questions, then — the user's wish — colibri for the questions too.
+
+| | entry in data (natural) | (other words) | entries in block (median) | prompt chars | ask_query s |
+|---|---|---|---|---|---|
+| before | 17/40 | 15/40 | 90 | 22 339 | 14.9 |
+| after the fix | **32/40** | **22/40** | **22.5** | **7 192** | **7.2** |
+| BM25, no model (top 10 / top 30) | 26 / 36 | 13 / 19 | — | — | — |
+
+**Found.** Not the search: ask_query returned *no keywords* for 24 of 40 natural questions, and the question fell into
+the "what is new" bundle (~130 entries) — the entry was in it 4 times of 24. Six invented subject questions: 0/6
+keywords. The raw answer had them: qwen36, shown the JSON schema (no grammar, E68), answered in the schema's shape,
+`{"description": …, "properties": {"keywords": ["Ersatzschlüssel"], …}}`. Pydantic ignored both keys and every field
+fell back to its default — a "successful" empty answer. In the user's log the same shape shows as four captures of
+2026-11-25 with "items=0, no change, no question" — the all-defaults signature: they were swallowed.
+
+**Built.**
+- `colibri.unwrapped`: an answer made only of schema keys is read from its "properties"; the rule asks for values,
+  not the schema. Invented questions: 6/6 keywords.
+- An outside audit (Sonnet, read only) listed every schema passed to `structured`: only AskQuery and MeetingMeta have
+  all fields defaulted — the two that can fail silently. Both refuse unknown keys now (`extra="forbid"`), so a wrong
+  shape goes into the repair round instead of passing empty. The others fail loudly on a required field already.
+- On the way: the LIKE searches (`agenda.search`, the command search) took "_" and "%" as wildcards; they use the
+  escaping rule `query.py` already had. Cue #1391 (pipeline.py) asked for the move and state-report benches: run on
+  colibri (see below). The running ask_recall had loaded the code before that change; for words without "%"/"_" the
+  SQL is the same.
+
+**Answer to the user's question.** RAG is not needed for questions asked in the entry's own words: with the keywords
+arriving, 32 of 40 entries reach the answer model, from a block four times smaller and twice as fast. In other words
+it is 22/40 — that is where meaning-based search would help, and also where BM25 is weak (13/40). Worth measuring
+with an embedding model before building anything; that needs a model download, the user's call. Of the 8 natural
+misses, 5 had an empty block (the keywords matched nothing). A BM25 fallback for that case looked cheap — offline on
+the same questions it rescues 0 of 5 (other words: 1 of 8). Not built: the words that fail the keywords fail BM25 too.
+
+**Cue #1391 benches on colibri** (first time on this model; earlier numbers were gemma): state reports 13/13;
+moves 11/16 (set 1 5/8, held out 6/8) vs 13–14/16 on gemma. Four misses are the model writing a new entry or an
+appointment instead of moving; one is worse — "Steuerberater erst im Januar anrufen" moved the look-alike
+"Steuererklärung abgeben", which never happened on gemma (E48). Not caused by the LIKE change (same SQL for these
+words); a model-dependent weakness of the move-twin rule, open.
+
+**Limits.** The questions are written by a model from the entry, so they lean on its words; real questions may be
+vaguer. 40 entries, one seed.
+
 ## 2026-11-26 — E82: The queue, seen from the outside
 
 **Why.** E79 left a capture behind a waiting one saying "wird verarbeitet…" — it was not. And an outside review
