@@ -79,6 +79,27 @@ _COMMAND = re.compile(
     re.IGNORECASE,
 )
 
+# A question that names a span ("What is due this week?", "Aufgaben für
+# morgen") asks for part of the list. The lookup knows no period and answered
+# with all of it, December included (found 2026-11-25); the Ask path reads the
+# period, so the question goes there (journal E80).
+_SPAN = re.compile(
+    r"""
+    \b(?:
+        heute|morgen|übermorgen|uebermorgen|gestern
+      | (?:diese[nrs]?|nächste[nrs]?|naechste[nrs]?|kommende[nrs]?|letzte[nrs]?)\s+(?:woche|monat|jahr|wochenende)
+      | (?:am|bis|ab|für|fuer|zum)\s+(?:wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monatsende|jahresende)
+      | (?:am|bis)\s+\d{1,2}\.
+      | montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag
+      | today|tonight|tomorrow|yesterday
+      | (?:this|next|last|coming)\s+(?:week|month|year|weekend)
+      | (?:on|by|until|for)\s+(?:the\s+)?(?:weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)
+      | monday|tuesday|wednesday|thursday|friday|saturday|sunday
+    )\b
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
 # Long input is not a question about the list — it is a capture that mentions
 # one (a note, a dictated thought, a meeting transcript).
 MAX_WORDS = 14
@@ -102,7 +123,7 @@ def parse_request(text: str) -> Request | None:
     limit = MAX_PROMPT_WORDS if wants_prompt else MAX_WORDS
     if not cleaned or len(cleaned.split()) > limit:
         return None
-    if _COMMAND.search(cleaned):
+    if _COMMAND.search(cleaned) or _SPAN.search(cleaned):
         return None
     trigger = _LIST.search(cleaned)
     if trigger is None:

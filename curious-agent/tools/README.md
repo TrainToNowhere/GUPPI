@@ -42,6 +42,7 @@ up when an edit writes that file, and `self_check.py` says no when one is missin
 | `whisper_npu.py` | whisper on the NPU vs the CPU (E73): word error rate, real-time factor and the CPU seconds spent, for faster-whisper and OpenVINO on CPU and NPU, on E58's spoken sentences | `whisper_npu.py` in guppi/services, OpenVINO or the NPU driver change — `--backends faster-cpu,ov-cpu,ov-npu` |
 | `voice_vocabulary.py` | the user's words as whisper hotwords help and do not harm (E58) | the vocabulary in `voice.py` changes (cue #1395) |
 | `help_questions.py` | a question about the app finds its FAQ answer, a question about one's entries gets none (E78; held-out set, run once per rule change) | `app_help.py` changes (cue #1405) |
+| `span_questions.py` | a list question with a time span goes to Ask, the open-task lookup keeps the rest (E80; held-out set, run once per rule change) | `tasklist.py` trigger changes |
 
 ## Measurements that answered their question
 

@@ -88,9 +88,30 @@ def test_a_topic_narrows_the_list():
     )
 
 
-def test_a_date_is_not_a_topic():
-    """Filtering by the literal word "morgen" would find nothing at all."""
-    assert tasklist.parse_request("Welche offenen Aufgaben habe ich für morgen?").needle == ""
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Welche offenen Aufgaben habe ich für morgen?",
+        "What is due this week?",
+        "What's due today?",
+        "Which tasks are open for tomorrow?",
+        "Welche Aufgaben sind diese Woche offen?",
+        "offene Aufgaben bis Freitag",
+        "Meine Aufgaben am Montag?",
+    ],
+)
+def test_a_question_with_a_span_goes_to_the_ask_path(text: str):
+    """The lookup knows no period: it answered "this week" with the whole list,
+    December included (E80). The Ask path reads the period."""
+    assert tasklist.parse_request(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Welche Aufgaben zum Wochenbericht sind offen?", "Welche Aufgaben zum Montagsmeeting sind offen?"],
+)
+def test_a_day_inside_a_word_is_no_span(text: str):
+    assert tasklist.parse_request(text) is not None
 
 
 def test_an_article_is_dropped_from_the_topic():

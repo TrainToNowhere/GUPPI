@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E80: "this week" is not "everything"
+
+**Why.** Open since E78: "What is due this week?" was answered with the whole open-task list, December included.
+
+**Found.** Not the Ask path. The open-task lookup (`tasklist`, no model) took the question — "what is due" is one of
+its trigger phrases — and the lookup knows no period. The German "Was ist diese Woche fällig?" never matched it and
+went to Ask, which reads the period. A test even pinned the wrong half: "Welche offenen Aufgaben habe ich für
+morgen?" was to give the whole list with an empty topic.
+
+**Built.** A question that names a span (heute, morgen, diese/nächste Woche, am/bis Freitag, weekday names, today,
+tomorrow, this/next week, by Friday …) is no list question; it goes on to Ask. A weekday inside a word
+("Montagsmeeting", "Wochenbericht") is no span. The old test became the opposite one.
+
+**Measured** (`span_questions.py`, written before the rule). Development 8/14 before, 14/14 after; held out 8/8 (run
+once). On the user's 90 kept captures (read only, counted): the lookup still takes 2, 1 with a span goes to Ask now.
+Gate 1417 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E79: A capture waits for its model server
 
 **Why.** The pulse at waking said 5 worker errors since yesterday. Read as types only: all five were "the engine is
