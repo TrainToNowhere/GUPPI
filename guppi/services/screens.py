@@ -46,6 +46,8 @@ model still works, it just guesses the umlauts.
 
 from __future__ import annotations
 
+import hashlib
+
 import asyncio
 import json
 import logging
@@ -86,6 +88,12 @@ DICT_URL = (
 )
 MODEL_NAME = "latin_rec.onnx"
 DICT_NAME = "latin_dict.txt"
+# The model is code that ONNX Runtime runs; only these files are kept. Taken
+# from the copies the app had fetched on 2026-10-30 and used since (a new
+# download to compare was not made): a changed file upstream fails the check
+# and the bundled model is used, until these are updated on purpose.
+MODEL_SHA256 = "b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a"
+DICT_SHA256 = "3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff"
 DOWNLOAD_TIMEOUT = 120
 
 # One engine per process: loading the ONNX session costs a second, and a meeting
@@ -544,27 +552,43 @@ def _fetch_model() -> tuple[Path | None, Path | None]:
     """The Latin recognition model, fetched once into the data dir."""
     model = paths.ocr_dir() / MODEL_NAME
     table = paths.ocr_dir() / DICT_NAME
-    if model.exists() and table.exists():
-        return model, table
+    wanted = ((MODEL_URL, model, MODEL_SHA256), (DICT_URL, table, DICT_SHA256))
     try:
-        for url, target in ((MODEL_URL, model), (DICT_URL, table)):
-            _download(url, target)
-    except Exception:  # noqa: BLE001 — offline is not a reason to have no OCR
+        for url, target, digest in wanted:
+            if not (target.exists() and _sha256(target) == digest):
+                _download(url, target, digest)
+    except Exception:  # noqa: BLE001 — offline (or a changed file) is not a reason to have no OCR
         log.warning("could not fetch the OCR model; falling back to the bundled one", exc_info=True)
+        for _, target, _ in wanted:
+            target.unlink(missing_ok=True)
         return None, None
     return model, table
 
 
-def _download(url: str, target: Path) -> None:
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _download(url: str, target: Path, digest: str) -> None:
     """Fetch to a sibling file and rename at the end, so an interrupted
-    download never leaves a half model that the next start would happily use."""
+    download never leaves a half model that the next start would happily use —
+    and only a file with the expected checksum is renamed at all."""
     part = target.with_suffix(target.suffix + ".part")
-    with requests.get(url, timeout=DOWNLOAD_TIMEOUT, stream=True) as response:
-        response.raise_for_status()
-        with part.open("wb") as handle:
-            for chunk in response.iter_content(chunk_size=1 << 16):
-                handle.write(chunk)
-    part.replace(target)
+    try:
+        with requests.get(url, timeout=DOWNLOAD_TIMEOUT, stream=True) as response:
+            response.raise_for_status()
+            with part.open("wb") as handle:
+                for chunk in response.iter_content(chunk_size=1 << 16):
+                    handle.write(chunk)
+        if _sha256(part) != digest:
+            raise ValueError(f"{target.name}: checksum differs from the pinned one")
+        part.replace(target)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def frame(interactive: bool = False) -> tuple[bytes, bytes]:
