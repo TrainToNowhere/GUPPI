@@ -475,27 +475,60 @@ def ocr(png: bytes) -> tuple[str, bool]:
 
 # Fewer lines than this is "almost nothing": what an upside-down page gives.
 ALMOST_NOTHING = 3
+# A reading this unsure is noise. Measured (E91, orientation_probe): pages read
+# the right way round score 0.89–0.90 on average, upside-down pages read as
+# they are 0.58–0.75 — on 1 to 3 lines, so "almost nothing" alone missed one.
+WEAK_SCORE = 0.8
+
+
+def _score(entry) -> float:
+    try:
+        return float(entry[2] or 0)
+    except (TypeError, ValueError, IndexError):
+        return 0.0
+
+
+def _sure_chars(result) -> float:
+    """How much was read, and how surely: the characters weighed by their score."""
+    return sum(len(str(entry[1])) * _score(entry) for entry in (result or []) if len(entry) > 1)
 
 
 def _read(engine, png: bytes):
     """The recognizer's lines, from the picture as it is — or turned around.
 
     The engine runs without its angle classifier (see `_recognizer`), so it
-    reads every line as upright. A screen always is; an upside-down photo or
-    scan of a page then reads as one or two stray words (measured: 1 line,
-    5 characters, for a page of 30 lines). Only then is the picture read once
-    more turned by 180°, and that reading is kept if it finds more lines — the
-    same "only when the first pass found nothing" as the inverted dark screen.
+    reads every line as upright. A screen always is: it reads surely, once.
+    An upside-down photo or scan reads as a few stray, unsure words (measured:
+    1–3 lines at a mean score of 0.58–0.75). Then the picture is read once
+    more turned by 180°, and the reading with more surely read characters is
+    kept (journal E51, E91).
     """
     result, _ = engine(png)
-    if len(result or []) >= ALMOST_NOTHING:
+    result = result or []
+    scores = [_score(entry) for entry in result]
+    if len(result) >= ALMOST_NOTHING and sum(scores) / len(scores) >= WEAK_SCORE:
         return result
     try:
         turned, _ = engine(_turned_png(png))
     except Exception:  # noqa: BLE001 — a picture that cannot be turned keeps the first reading
         log.debug("could not turn the picture", exc_info=True)
         return result
-    return turned if len(turned or []) > len(result or []) else result
+    return turned if _sure_chars(turned) > _sure_chars(result) else result
+
+
+def _shown_upright(data: bytes) -> bytes:
+    """The picture as it is shown: a phone stores "turned" as an EXIF
+    orientation and leaves the pixels as they were taken (E91). Pictures
+    without one — every screen — are returned untouched."""
+    from PIL import Image, ImageOps
+
+    try:
+        with Image.open(_buffer(data)) as image:
+            if image.getexif().get(0x0112, 1) in (0, 1):
+                return data
+            return _encoded(ImageOps.exif_transpose(image).convert("RGB"))
+    except Exception:  # noqa: BLE001 — what PIL cannot open goes on as it came
+        return data
 
 
 def structured_text(result) -> str:
@@ -621,6 +654,7 @@ def frame(interactive: bool = False) -> tuple[bytes, bytes]:
 def snapshot_of(png: bytes) -> Snapshot:
     """The text on a picture, with the time it was read."""
     started = time.monotonic()
+    png = _shown_upright(png)
     text, degraded = ocr(png)
     if not text.strip():
         # Dark editors and dark slides are light text on a dark ground; the

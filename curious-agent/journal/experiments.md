@@ -2,6 +2,31 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E91: Upside down, judged by how sure the reading is
+
+**Why.** The user, after E87's look at the screen notes: "bilder die auf dem kopf stehen müssten erstmal gedreht werden
+und danach dann ins ocr". Since E51 the recognizer runs without its per-line angle classifier, and `_read` turns a
+picture by 180° only when reading it as it is gives fewer than 3 lines.
+
+**Measured** (`orientation_probe.py`, three invented pages, as screen and as photo — smaller, soft, JPEG, warm paper —
+upright and upside down, each read both ways round). Upside down read as it is: 0–3 lines of noise at a mean score of
+0.58–0.75; read the right way: 29 lines at 0.89–0.90. Today's rule turned 5 of 6 upside-down pictures; the pale photo
+gave 3 noisy lines — enough to pass "almost nothing" — and came out as 0 of 30 lines. And nowhere was a photo's
+EXIF orientation applied: a phone stores "upside down" as a tag and leaves the pixels as taken.
+
+**Built.**
+- `_read` also tries the turned picture when the reading is unsure (mean score < 0.8), and keeps the reading with more
+  surely read characters (characters × score). A screen reads at 0.9: still one pass.
+- `snapshot_of` shows a picture upright by its EXIF orientation before reading it (and keeps it that way); pictures
+  without one — every screen — go on untouched.
+- Four tests; the conftest stubs `screens.ocr`, so the EXIF test hooks there.
+
+**After.** All twelve probe pictures: upside down reads as well as upright (the pale photo 30/30, was 0/30; dark photo
+29/30 both ways). Cue #1394, the screen bench: 30/30 raw and layout on all nine pages, same times — no second pass on
+screens. Its peak is 4.4 GB (the 6240 px pages): measured now, the heavy job of E86. Gate 1473 passed / 1 skipped.
+
+**Not covered.** A picture turned by 90° without EXIF (a scan fed in sideways) — the user named upside down.
+
 ## 2026-11-26 — E90: "Today" over notes means written today
 
 **Why.** E89 saw two real questions after the restart whose request found 0 entries. Their shape (words replaced by

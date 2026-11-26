@@ -290,3 +290,75 @@ def test_the_turned_reading_is_kept_only_when_it_finds_more():
 
     assert seen == [False, True]
     assert [entry[1] for entry in result] == ["Hallo"]
+
+
+# --- E91: upside down, judged by how sure the reading is --------------------
+
+_BOX = [[0, 0], [30, 0], [30, 10], [0, 10]]
+
+
+def test_a_weak_reading_of_several_lines_is_tried_upside_down():
+    """Measured (orientation_probe): a pale photo upside down reads as 3 lines
+    of noise at a mean score of 0.65 — enough lines to pass the old "almost
+    nothing" test, so it was never turned and gave 0 of 30 lines."""
+    from guppi.services import screens
+
+    noise = [[_BOX, "uo!ss", "0.65"]] * 3
+    page = [[_BOX, "Projektstatus Relaunch", "0.9"]] * 29
+
+    def engine(png):
+        return (page if _is_turned(png) else noise), None
+
+    assert len(screens._read(engine, _upright_png())) == 29
+
+
+def test_a_weak_reading_is_kept_when_turning_reads_even_less():
+    from guppi.services import screens
+
+    blurry = [[_BOX, "Rechnung Müller 4,90", "0.7"]] * 5
+    noise = [[_BOX, "x", "0.5"]] * 2
+
+    def engine(png):
+        return (noise if _is_turned(png) else blurry), None
+
+    assert [entry[1] for entry in screens._read(engine, _upright_png())] == ["Rechnung Müller 4,90"] * 5
+
+
+def test_a_sure_screen_is_never_read_twice():
+    from guppi.services import screens
+
+    calls = []
+
+    def engine(png):
+        calls.append(_is_turned(png))
+        return [[_BOX, "Erster Punkt", "0.9"]] * 29, None
+
+    screens._read(engine, _upright_png())
+    assert calls == [False]
+
+
+def test_a_photo_turned_only_in_its_exif_is_read_upright(monkeypatch):
+    """A phone stores "upside down" as EXIF orientation 3 and leaves the pixels
+    as they were taken; the recognizer sees pixels."""
+    import io
+
+    from PIL import Image
+
+    from guppi.services import screens
+
+    with Image.open(io.BytesIO(_upright_png())) as image:
+        flipped = image.rotate(180)  # the pixels as the camera stored them
+        exif = Image.Exif()
+        exif[0x0112] = 3  # Orientation: rotate 180 to show
+        buffer = io.BytesIO()
+        flipped.save(buffer, format="JPEG", exif=exif.tobytes(), quality=95)
+    seen = []
+
+    def ocr(png):
+        seen.append(_is_turned(png))
+        return "Erster Punkt", False
+
+    monkeypatch.setattr(screens, "ocr", ocr)
+    shot = screens.snapshot_of(buffer.getvalue())
+    assert seen == [False]  # shown upright, read upright, once
+    assert not _is_turned(shot.png)  # and kept the way it is shown
