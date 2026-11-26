@@ -2,6 +2,26 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E93: 4200 tokens nobody wrote
+
+**Paid first.** E92's big screen bench (cue #1394) ran once 9 GB were free: nine pages 30/30 raw and layout, same
+times, peak 4.4 GB; the three-window desktop (`--h3`) still reads sidebar, article and mail whole and apart — no turn
+on a screen.
+
+**Why.** The screen captures cost 25–40 s on colibri, ~7000 prompt tokens each. Is the schema in the prompt (no
+grammar, E68) the weight?
+
+**Measured.** No: the schema is ~1700 characters (~500 tokens). Counted with the model's own tokenizer
+(`tokenizers` on `qwen36-35b/tokenizer.json`), the message GUPPI builds today for a short capture (#93) is 2809 tokens —
+the log says 2808, exact. For the screen capture #104 it is 3291 — the log says 7522. All screen captures of the day
+carry the same lump (+4100 to +4500 tokens, whatever their length: 1144–1736 characters); captures of similar length
+typed or pasted (#106, #120) do not. GUPPI sends no image to the model, and neither the capture path nor `_parse_items`
+adds anything that is not in the stored text.
+
+**Open.** Where the lump comes from — the request as it left the running app, or colibri's own count. A single
+call to colibri with #104's message would tell; it was refused (rightly: the user had asked for themes other than
+colibri, and the message is the user's text). Left for when colibri is a theme again.
+
 ## 2026-11-26 — E92: Every turn, told by the shape of the boxes
 
 **Why.** The user, after E91 and a test of their own ("Pasta al Pollo", "Sfiha-Fleisch-Pizzen": OCR fits, colibri's
