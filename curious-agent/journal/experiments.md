@@ -2,6 +2,19 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E99: A dictation is no meeting
+
+**Why.** GUPPI #1409, the user: the chat bubble of an audio recording does not look good, does not fit its content,
+and says "Meeting-Aufnahme" in every mode.
+
+**Reproduced** (scratch instance, a 6 s dictation in capture mode and a 30 min meeting): the dictation read
+"Meeting-Aufnahme · 0:06 ▸ Transkript" — the label fixed to `meeting.note`, the words folded away behind a click; the
+meeting's transcript, unfolded, grew the bubble to its full length.
+
+**Built.** The head names the recording by its mode ("Sprachaufnahme" / "Meeting-Aufnahme"), with the mic icon and
+the duration. A dictation shows what was said like typed text; a meeting keeps the folded transcript, which unfolded
+scrolls inside the bubble (16 rem). Browser: both as described. Gate 1486 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E98: Cards that end at eight
 
 **Why.** GUPPI #1412, the user: the card "Entwicklung und Wartezeit je Bereich" is shifted, and should probably scroll.

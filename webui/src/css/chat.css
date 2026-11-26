@@ -75,6 +75,28 @@
     font-size: var(--fs-base);
 }
 
+/* A recording: what it is and how long it ran, above what was said. */
+.bubble-recording {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.bubble-recording-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+}
+
+/* A meeting's transcript, unfolded, scrolls inside the bubble. */
+.bubble-transcript {
+    max-height: 16rem;
+    overflow-y: auto;
+    margin-top: var(--sp-1);
+}
+
 /* Markdown in the chat bubble reads like the rest of the bubble text. */
 .bubble .markdown {
     font-size: var(--fs-base);

@@ -571,6 +571,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.mode.MEETING": "Meeting",
         "meeting.transcribing": "Transcribing the recording — this takes a while for a long meeting…",
         "meeting.note": "Meeting recording",
+        "voice.note": "Voice recording",
         "meeting.transcript": "Transcript",
         # Who spoke, in a transcript that had two sound sources. The microphone
         # is the user, the loopback is everyone else on the call.
@@ -1466,6 +1467,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chat.mode.MEETING": "Meeting",
         "meeting.transcribing": "Aufnahme wird transkribiert — bei einem langen Meeting dauert das etwas…",
         "meeting.note": "Meeting-Aufnahme",
+        "voice.note": "Sprachaufnahme",
         "meeting.transcript": "Transkript",
         # Wer gesprochen hat, wenn die Aufnahme zwei Tonquellen hatte: das
         # Mikrofon ist der Nutzer, der Systemton die anderen im Call.
