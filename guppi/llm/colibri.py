@@ -168,7 +168,67 @@ class ColibriClient(OpenRouterClient):
             start, end = text.find("{"), text.rfind("}")
             if 0 <= start < end:
                 text = text[start:end + 1]
+        return repaired_quotes(text)
+
+
+def repaired_quotes(text: str) -> str:
+    """The JSON with the quotes a model copied into a string escaped.
+
+    Without a grammar qwen36 copies the user's quotes as they are: 'zeigt
+    "Meeting-Aufnahme", was …' ended the string early, and the repair round
+    wrote it the same way (a capture failed three times, 2026-11-26). Only JSON
+    that does not parse is touched, and only if the result parses; anything
+    else goes to the repair round unchanged.
+    """
+    try:
+        json.loads(text)
         return text
+    except ValueError:
+        pass
+    out: list[str] = []
+    inside = False
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if inside and char == "\\":
+            out.append(text[index:index + 2])
+            index += 2
+            continue
+        if char == '"':
+            if not inside:
+                inside = True
+            elif _closes(text, index + 1):
+                inside = False
+            else:
+                char = '\\"'
+        out.append(char)
+        index += 1
+    repaired = "".join(out)
+    try:
+        json.loads(repaired)
+    except ValueError:
+        return text
+    return repaired
+
+
+_LITERALS = ("true", "false", "null")
+
+
+def _closes(text: str, index: int) -> bool:
+    """Whether a quote ending before `index` closes its string: what follows
+    must be JSON — a colon, a bracket, or a comma and the next value. ", was"
+    is the sentence going on."""
+    rest = text[index:].lstrip()
+    if not rest or rest[0] in ":}]":
+        return True
+    if rest[0] != ",":
+        return False
+    after = rest[1:].lstrip()
+    if not after or after[0] in '"{[-0123456789':
+        return True
+    return any(
+        after.startswith(word) and not after[len(word):len(word) + 1].isalpha() for word in _LITERALS
+    )
 
 
 def client() -> ColibriClient:

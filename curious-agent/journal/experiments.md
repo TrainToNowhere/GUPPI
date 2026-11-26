@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E81: Quotes the model copies
+
+**Why.** The user: a chat capture fails with "SchemaValidationFailed … key must be a string". It failed three times.
+
+**Found.** The sentence had quotes in it ("Meeting-Aufnahme", plain ASCII). qwen36 on colibri has no grammar (E68)
+and copied them into the JSON string unescaped — the string ended early. The repair round wrote it the same way.
+Every capture with a quote in it failed on colibri; a grammar engine escapes them itself.
+
+**Built.** `colibri.repaired_quotes`: only for JSON that does not parse, a quote inside a string is escaped unless
+JSON follows it (a colon, a bracket, a comma and the next value — ", was" is the sentence going on). Kept only if the
+result parses; otherwise the repair round gets the answer unchanged. Valid JSON is never touched.
+
+**Measured.** 7 tests. The user's failed capture, re-run on a copy of the DB through colibri: 4 entries, no repair
+round. Gate 1424 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E80: "this week" is not "everything"
 
 **Why.** Open since E78: "What is due this week?" was answered with the whole open-task list, December included.

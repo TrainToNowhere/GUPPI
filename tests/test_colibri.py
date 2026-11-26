@@ -344,3 +344,47 @@ def test_an_answer_in_a_code_fence_is_read_as_its_json(answers):
 
     assert colibri.client().structured("x", "s", "u", Answer, "colibri/qwen3.6-colibri").title == "Zahnarzt"
     assert len(answers.calls) == 2  # no repair round for a fence
+
+
+# --- quotes the model copies from the sentence (2026-11-26) -----------------
+# Without a grammar qwen36 copies the user's quotes into a JSON string as they
+# are: 'zeigt "Meeting-Aufnahme", was unpassend ist' broke the answer, and the
+# repair round wrote it the same way — the capture failed three times.
+
+
+class Note(BaseModel):
+    title: str
+    notes: str = ""
+
+
+def test_quotes_copied_from_the_sentence_are_read_as_text(answers):
+    raw = '{"title": "Hilfe-Box", "notes": "zeigt "Meeting-Aufnahme", was unpassend ist."}'
+    answers.queue += [UNSUPPORTED, completion(raw)]
+
+    answer = colibri.client().structured("x", "s", "u", Note, "colibri/qwen3.6-colibri")
+
+    assert answer.notes == 'zeigt "Meeting-Aufnahme", was unpassend ist.'
+    assert len(answers.calls) == 2  # no repair round needed
+
+
+@pytest.mark.parametrize(
+    "raw, notes",
+    [
+        ('{"title": "a", "notes": "Modus "Fragen" fehlt"}', 'Modus "Fragen" fehlt'),
+        ('{"title": "a", "notes": "„Meeting-Aufnahme" passt nicht"}', '„Meeting-Aufnahme" passt nicht'),
+        ('{"title": "a", "notes": "ein "Zitat"."}', 'ein "Zitat".'),
+        ('{"title": "a",\n  "notes": "x "y"" }', 'x "y"'),
+    ],
+)
+def test_inner_quotes_are_escaped(raw, notes):
+    assert json.loads(colibri.repaired_quotes(raw))["notes"] == notes
+
+
+def test_valid_json_is_left_exactly_as_it_is():
+    raw = '{"title": "a", "notes": "schon \\"maskiert\\"", "tags": ["x", "y"], "n": 1}'
+    assert colibri.repaired_quotes(raw) == raw
+
+
+def test_what_cannot_be_repaired_is_left_for_the_repair_round():
+    raw = '{"title": "a", "notes": }'
+    assert colibri.repaired_quotes(raw) == raw
