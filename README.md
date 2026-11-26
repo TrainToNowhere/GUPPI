@@ -33,7 +33,9 @@ shopping items, with dates, categories and tags. It runs on your own computer, a
 </table>
 
 Everything else — how each feature works, settings, privacy — is in the **FAQ inside the app**
-(Settings → FAQ), and the chat answers the same questions in *Ask* mode.
+(Settings → FAQ), and the chat answers the same questions in *Ask* mode — next to questions about your entries:
+
+<img src="docs/images/help.jpg" alt="Ask mode: a question about the app answered from the FAQ, and a question about an entry answered from the data" width="560">
 
 ## Install
 
