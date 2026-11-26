@@ -28,6 +28,10 @@ from guppi.db.models import Item
 from guppi.services import settings, taxonomy
 
 SETTING = "tag_aliases"
+# Suggestions the user said no to: each a sorted list of tag slugs. A group is
+# not offered while all its spellings are in one declined set — a new spelling
+# is news and brings it back (GUPPI entry 1411, E97).
+DECLINED = "tag_variants_declined"
 SUFFIXES = ("en", "n", "s", "e")
 MIN_STEM = 4
 
@@ -88,6 +92,39 @@ def remember(variant: str, target: str) -> None:
     settings.set(SETTING, json.dumps(known, ensure_ascii=False, sort_keys=True))
 
 
+def _declined() -> list[set[str]]:
+    try:
+        value = json.loads(settings.get(DECLINED) or "[]")
+    except ValueError:
+        return []
+    return [set(map(str, group)) for group in value if isinstance(group, list)] if isinstance(value, list) else []
+
+
+def _declined_key(tags: list[str]) -> list[str]:
+    key = sorted({taxonomy.slug(tag) for tag in tags} - {""})
+    if len(key) < 2:
+        raise ValueError("a suggestion has at least two spellings")
+    return key
+
+
+def decline(tags: list[str]) -> None:
+    """"These are different words": the group is not offered again. No entry
+    and no alias is touched."""
+    key = _declined_key(tags)
+    known = [sorted(group) for group in _declined() if group != set(key)]
+    settings.set(DECLINED, json.dumps(sorted([*known, key]), ensure_ascii=False))
+
+
+def undecline(tags: list[str]) -> bool:
+    """Take a decline back — the undo of `decline`."""
+    key = set(_declined_key(tags))
+    known = _declined()
+    if key not in known:
+        return False
+    settings.set(DECLINED, json.dumps(sorted(sorted(group) for group in known if group != key), ensure_ascii=False))
+    return True
+
+
 def _counts() -> tuple[Counter, dict[str, str]]:
     """Entries per tag slug (archive included) and the spelling used most."""
     counts: Counter = Counter()
@@ -137,9 +174,10 @@ def groups() -> list[dict]:
             continue
         members.setdefault(root(key), []).append(key)
 
+    declined = _declined()
     result = []
     for group in members.values():
-        if len(group) < 2:
+        if len(group) < 2 or any(set(group) <= no for no in declined):
             continue
         ranked = sorted(group, key=lambda key: (-counts[key], len(key), key))
         target, rest = ranked[0], ranked[1:]

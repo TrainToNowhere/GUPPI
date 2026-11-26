@@ -2,6 +2,22 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E97: "Different words" is an answer too
+
+**Why.** GUPPI #1411, the user: the "Schreibweisen eines Tags" card needs a button to decline a suggestion. The rule
+that finds spellings (E3) is plain on purpose and offers false pairs ("post"/"posten"); the only answer was merging.
+
+**Built.** `tag_variants.decline(tags)` / `undecline(tags)`: the group's slugs are kept in the setting
+`tag_variants_declined`; `groups()` skips a group whose spellings all lie in one declined set — a new spelling
+("posts") is news and brings the suggestion back. No entry and no alias is touched. Routes
+`/api/tags/variants/decline` and `/undecline`; an "Ablehnen" button before "Zusammenlegen", the notice with undo.
+Five tests.
+
+**Browser** (scratch instance, "kunde/kunden" and "post/posten"): the second button broke the row — a grid of name
+and one button pushed "Zusammenlegen" to a line of its own; the grid has a column for each button now. Declining
+"post" removed the row with "post, posten bleiben getrennt und werden nicht mehr vorgeschlagen"; undo brought it back.
+Gate 1486 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E96: A sleeping topic answers like an entry
 
 **Why.** GUPPI #1410, the user: the "ist eingeschlafen" line on the "Liegt herum" tile needs "erledigt" and "später"

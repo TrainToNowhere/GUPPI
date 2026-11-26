@@ -886,8 +886,10 @@
     font-weight: var(--fw-semibold);
 }
 
+/* The names, then one or two buttons (decline, merge); a row with one button
+   leaves the last column empty. */
 .topic-variant {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 /* The topic flow: a streamgraph in an SVG stretched to the card's width, the

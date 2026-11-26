@@ -92,6 +92,10 @@ class IdsIn(BaseModel):
     ids: list[int]
 
 
+class TagsIn(BaseModel):
+    tags: list[str]
+
+
 class TopicAnswerIn(BaseModel):
     tag: str
     action: str
@@ -1480,6 +1484,23 @@ def create_app(
         if not tag_variants.forget(variant):
             raise HTTPException(404, "no such alias")
         return {"forgotten": True}
+
+    @app.post("/api/tags/variants/decline")
+    def decline_variants(payload: TagsIn):
+        """A suggested group of spellings is no group: not offered again."""
+        try:
+            tag_variants.decline(payload.tags)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        return {"ok": True}
+
+    @app.post("/api/tags/variants/undecline")
+    def undecline_variants(payload: TagsIn):
+        """The undo of declining a suggestion."""
+        try:
+            return {"ok": tag_variants.undecline(payload.tags)}
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
 
     @app.post("/api/tags/merge")
     def merge_tags(payload: TagMerge):

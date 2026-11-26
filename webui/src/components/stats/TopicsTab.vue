@@ -161,6 +161,26 @@ async function merge(group) {
   }
 }
 
+// "These are different words" (GUPPI entry 1411): the suggestion goes and is
+// not offered again; no entry changes, and the notice takes it back.
+async function decline(group) {
+  const tags = [group.target, ...group.variants.map((variant) => variant.tag)]
+  try {
+    await api('/api/tags/variants/decline', {method: 'POST', body: JSON.stringify({tags})})
+    refreshData()
+    notify(t('stats.variants.declined', {names: tags.join(', ')}), 'ok', t('action.undo'), async () => {
+      try {
+        await api('/api/tags/variants/undecline', {method: 'POST', body: JSON.stringify({tags})})
+      } catch (error) {
+        notify(error.message, 'error')
+      }
+      refreshData()
+    })
+  } catch (error) {
+    notify(error.message, 'error')
+  }
+}
+
 // Letting go of a topic that fell asleep (topicActions.js).
 const letting = ref('')
 
@@ -300,6 +320,9 @@ const TREND_SIGNS = {new: '•', rising: '↑', falling: '↓'}
                 variant.tag
               }} <span class="stat-muted">({{ num(variant.count) }})</span></template>
             </span>
+            <button :disabled="merging === group.target" class="btn btn--small btn--ghost" type="button"
+                    @click="decline(group)">{{ t('stats.variants.decline') }}
+            </button>
             <button :disabled="merging === group.target" class="btn btn--small btn--outlined" type="button"
                     @click="merge(group)">{{ t('stats.variants.merge') }}
             </button>

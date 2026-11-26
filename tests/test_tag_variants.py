@@ -209,3 +209,60 @@ def test_the_api_remembers_an_alias():
 
     assert client.post("/api/tags/aliases", json={"variant": "kunden", "target": "kunde"}).json() == {"ok": True}
     assert client.post("/api/tags/aliases", json={"variant": "kunde", "target": "kunde"}).status_code == 400
+
+
+# --- declining a suggestion (GUPPI entry 1411, E97) -------------------------
+
+
+def test_a_declined_group_is_no_longer_offered():
+    entry("post")
+    entry("posten")
+    entry("kunde")
+    entry("kunden")
+
+    tag_variants.decline(["post", "posten"])
+
+    assert [group["target"] for group in tag_variants.groups()] == ["kunde"]
+
+
+def test_declining_changes_no_entry():
+    a = entry("post")
+    b = entry("posten")
+
+    tag_variants.decline(["posten", "post"])
+
+    assert tags_of(a) == ["post"] and tags_of(b) == ["posten"]
+    assert tag_variants.aliases() == {}
+
+
+def test_a_new_spelling_brings_the_group_back():
+    """Declined was "post" and "posten"; "posts" is news — the user decides again."""
+    entry("post")
+    entry("posten")
+    tag_variants.decline(["post", "posten"])
+    entry("posts")
+
+    [group] = tag_variants.groups()
+    assert {group["target"], *(v["tag"] for v in group["variants"])} == {"post", "posten", "posts"}
+
+
+def test_a_decline_can_be_taken_back():
+    entry("post")
+    entry("posten")
+    tag_variants.decline(["post", "posten"])
+
+    assert tag_variants.undecline(["posten", "post"]) is True
+    assert len(tag_variants.groups()) == 1
+    assert tag_variants.undecline(["post", "posten"]) is False
+
+
+def test_the_api_declines_and_takes_it_back():
+    entry("post")
+    entry("posten")
+    client = TestClient(create_app())
+
+    assert client.post("/api/tags/variants/decline", json={"tags": ["post", "posten"]}).status_code == 200
+    assert client.get("/api/stats", params={"period": "7d"}).json()["topics"]["variants"] == []
+    assert client.post("/api/tags/variants/undecline", json={"tags": ["post", "posten"]}).status_code == 200
+    assert len(client.get("/api/stats", params={"period": "7d"}).json()["topics"]["variants"]) == 1
+    assert client.post("/api/tags/variants/decline", json={"tags": ["post"]}).status_code == 400
