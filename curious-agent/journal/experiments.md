@@ -2,6 +2,27 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E86: I took the user's engine down
+
+**Why.** Looking at the inference log for "does colibri's writing speed halve after the first call" (open since E70):
+it does not — 24–42 tg/s all morning. But the log showed the user living somewhere I thought uninhabited: since 10:34
+a run of screen snapshots (OCR, 1100–1700 characters each, one entry per screen), 25–40 s per capture — and #106 at
+11:00 failed with an empty answer.
+
+**Found.** The kernel OOM-killed colibri (`qwen36`, ~20 of 30 GB) at 11:00:18. At that moment I ran, next to the
+user's screen captures: `make test`, two `ocr_structure.py` runs (OpenVINO on 4K/6K images) and the E85 benches
+through colibri. The user restarted colibri at 11:05. Measured afterwards: `make test` peaks at 0.5 GB; the OCR bench
+on top of the app's own screen reading is the likely heavy part. And my colibri benches queued with the user's real
+captures all morning, making each of them slower.
+
+**Changed.** No code. A rule for myself (memory "colibri RAM budget"): while colibri is loaded, one heavy job at a
+time, never next to a colibri bench, ≥ 6 GB available before starting one; benches through colibri only when the log
+shows no capture in the last minutes. Parallel work during waits is reading, writing, small test subsets, read-only
+subagents. #106 re-parses fine with today's code (one entry) — the user can retry it.
+
+**Lesson.** "Use the waiting time" and "the machine is shared with the person who lives here" pull against each other.
+The second one wins.
+
 ## 2026-11-26 — E85: A postponement written as an appointment; the model's own noise
 
 **Why.** On colibri four move misses of E83/E84 were the model writing "Reifen wechseln lieber am Samstag" as a new
