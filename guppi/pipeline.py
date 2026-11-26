@@ -939,6 +939,10 @@ def _postponed_as_appointment(raw_text: str, made: Item) -> bool:
     return made.due_at.strftime("%H:%M") == "00:00" and not _APPOINTMENT_WORD.search(raw_text or "")
 
 
+class EmptyAnswer(RuntimeError):
+    """The answer model returned nothing: the question failed, it was not answered."""
+
+
 def _move_twins(raw_text: str, summary: dict) -> None:
     """"Rechnung Müller erst nächste Woche": the router took it for a new entry
     and a second, dated "Rechnung Müller" was created (E41, corpus E48 — a
@@ -1367,6 +1371,10 @@ class Pipeline:
             on_token=self.on_token,
             num_ctx=ask_num_ctx(user),
         )
+        if not (answer or "").strip():
+            # Lived in (E89): colibri streamed nothing for 5.6 minutes before it
+            # died, and the blank answer stood as DONE — no text, no retry.
+            raise EmptyAnswer(f"the answer model ({_model()}) returned no text")
         summary = {"answer": answer}
         # A question about the app is no request to the database: "How do I record a meeting?" is not "every
         # appointment", whatever the request builder read into the word.
@@ -1440,6 +1448,8 @@ class Pipeline:
         answer = self.client.generate(
             "review", prompts.load("review"), user, _quality_model(), think=True, on_token=self.on_token
         )
+        if not (answer or "").strip():
+            raise EmptyAnswer(f"the review model ({_quality_model()}) returned no text")
         return {"answer": answer}
 
     # --- meetings ----------------------------------------------------------
@@ -1465,6 +1475,10 @@ class Pipeline:
             text = self._page_in_one_call(raw_text, now)
         else:
             text = self._page_in_parts(raw_text, now)
+        if not (text or "").strip():
+            # An empty page is never saved (meeting.accept), so the meeting would
+            # end without a word; the capture fails instead and can be retried.
+            raise EmptyAnswer(f"the meeting model ({_quality_model()}) returned no text")
         title, body = split_title(text, now)
         meta = self._meeting_meta(title, body)
         return {

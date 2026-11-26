@@ -2,6 +2,22 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E89: A blank answer is no answer
+
+**Why.** Checking whether E83's fix reaches real questions (counts only): every question since the restart carries a
+database request — but yesterday's #90 had an answer of zero words. The inference log: colibri streamed for 5.6
+minutes and returned nothing (shortly before it died). The question stood as DONE: a blank bubble, no retry button.
+(#81 looked the same and was not — the open-task list answered it without a model.)
+
+**Built.** An empty answer from the answer model raises `EmptyAnswer` — the capture fails and can be retried. The same
+for a review, and for a meeting page: an empty page is never saved, so the meeting ended without a word. Five tests.
+
+**Not run.** Cue #1391 (pipeline.py) asks for the move and state-report benches; the change does not touch those rules
+(their sentences are no questions, no meeting), and colibri was in the user's use — so not run, deliberately.
+
+**Seen on the way.** Two questions after the restart found 0 entries for their request; whether the request or the
+data was at fault cannot be told from counts. Gate 1467 passed / 1 skipped.
+
 ## 2026-11-26 — E88: The line the layout did not lose
 
 **Why.** E85's side run of `ocr_structure.py` showed one page (1920x1080, 14 px, pale) with 30 lines found raw and 29

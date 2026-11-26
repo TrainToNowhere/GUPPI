@@ -1259,3 +1259,48 @@ def test_a_sentence_that_says_termin_keeps_its_appointment():
 
     assert items_service.get(call.id).due_at == datetime(2026, 11, 27, 10, 0)
     assert len(summary["created"]) == 1
+
+
+# --- an empty answer is no answer (2026-11-26, E89) -------------------------
+
+
+@pytest.mark.parametrize("empty", ["", "   \n"])
+def test_an_empty_answer_fails_the_question_instead_of_standing_as_its_answer(empty):
+    """Lived in: colibri streamed nothing for 5.6 minutes before it died; the
+    question was stored as DONE with a blank bubble and no retry button."""
+    from guppi.pipeline import EmptyAnswer
+
+    client = FakeLlmClient({"ask_query": [AskQuery(keywords=["Doku"])], "ask_answer": [empty]})
+    with pytest.raises(EmptyAnswer):
+        Pipeline(client).process_ask("Was habe ich zur Doku?")
+
+
+def test_an_empty_answer_leaves_the_capture_failed_and_retryable():
+    from guppi import worker
+    from guppi.db.engine import session
+    from guppi.db.models import Capture, CaptureMode, CaptureStatus
+    from guppi.services import capture as capture_service
+
+    capture = capture_service.enqueue("Was habe ich zur Doku?", CaptureMode.ASK)
+    client = FakeLlmClient({"ask_query": [AskQuery(keywords=["Doku"])], "ask_answer": [""]})
+    assert worker.process_one(client) is True
+    with session() as s:
+        row = s.get(Capture, capture.id)
+        assert row.status == CaptureStatus.FAILED
+        assert "EmptyAnswer" in row.error_message
+
+
+def test_an_empty_review_fails_too():
+    from guppi.pipeline import EmptyAnswer
+
+    client = FakeLlmClient({"ask_query": [AskQuery()], "review": [""]})
+    with pytest.raises(EmptyAnswer):
+        Pipeline(client).process_review("Wie war die Woche?")
+
+
+def test_an_empty_meeting_page_fails_too():
+    from guppi.pipeline import EmptyAnswer
+
+    client = FakeLlmClient({"meeting_notes": ["  "]})
+    with pytest.raises(EmptyAnswer):
+        Pipeline(client).process_meeting("Ich: Hallo. Andere: Hallo zurück.")
