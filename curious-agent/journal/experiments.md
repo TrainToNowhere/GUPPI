@@ -2,6 +2,31 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E94: The recipe the user photographed
+
+**Why.** GUPPI #1430, filed by the user at 11:13: "Die OCR-Ausgabe ist immer noch nicht korrekt", with the photo
+(`~/Downloads/20261126_102648.jpg`) and the output: every word right, the order backwards — the title last, the steps
+from the end, all in one table row.
+
+**Found.** The photo is 4000×2252 with EXIF orientation 8; shown upright it is a portrait page — upside down. Before
+E91 GUPPI applied no EXIF and read a page lying on its side: the recognizer turned the tall crops itself (the E92
+case), so the words came right and the order wrong. Today's code (E91 EXIF + E92 turns) reads it in order: title,
+ingredients, servings, step 1, step 2 — peak 2.9 GB, 15 s. Three faults were left:
+1. The first line of step 2 ("2 Das Öl in einer Pfanne erhitzen …") missing — already in the raw result, so not the
+   layout; no score filter either (text_score 0 changes nothing): the detector did not see it. With
+   `box_thresh` 0.3 instead of RapidOCR's 0.5 it is there and reads at 0.98 — the large "2" in front makes the box
+   unsure.
+2. "Liebling der Saison" (orange sub-line) joined to the ingredients line instead of standing alone.
+3. "2 TL Honig |" read as "Honig l".
+
+**Built.** The detector runs with `box_thresh` 0.3 (a thin wrapper around the engine in `_recognizer`, so the app,
+the benches and the NPU path take the same way). One test.
+
+**Measured.** Screens: same line counts at 0.3 and 0.5 on five pages (the "extra" texts are the same lines read a
+letter differently), the screen bench 30/30 raw and layout on all nine pages, the three-window desktop whole and
+apart; the orientation probe unchanged (20 × 30/30, 4 × 29/30 — the dark photo, as before). The recipe: 23 lines,
+step 2 complete. Gate 1476 passed / 1 skipped. Faults 2 and 3 left: one photo is no corpus.
+
 ## 2026-11-26 — E93: 4200 tokens nobody wrote
 
 **Paid first.** E92's big screen bench (cue #1394) ran once 9 GB were free: nine pages 30/30 raw and layout, same

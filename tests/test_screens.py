@@ -414,3 +414,32 @@ def test_a_flat_sure_reading_is_never_turned():
 
     screens._read(engine, _upright_png())
     assert seen == [0]
+
+
+def test_the_detector_reads_with_the_lower_box_threshold(monkeypatch):
+    """E94: on the user's photographed recipe the first line of step 2 (a large
+    "2" in front of it) fell under RapidOCR's default 0.5 and was never read."""
+    import sys
+    import types
+
+    from guppi.services import screens
+
+    calls = []
+
+    class FakeRapidOCR:
+        def __init__(self, **kwargs):
+            pass
+
+        def __call__(self, png, **kwargs):
+            calls.append(kwargs)
+            return [], None
+
+    monkeypatch.setitem(sys.modules, "rapidocr_onnxruntime", types.SimpleNamespace(RapidOCR=FakeRapidOCR))
+    monkeypatch.setattr(screens, "_engine", None)
+    monkeypatch.setattr(screens, "_fetch_model", lambda: (None, None))
+    monkeypatch.setattr("guppi.services.ocr_npu.npu_present", lambda: False)
+
+    engine, _ = screens._recognizer()
+    engine(b"png")
+    assert calls == [{"box_thresh": screens.BOX_THRESH}]
+    assert screens.BOX_THRESH == 0.3

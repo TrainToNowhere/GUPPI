@@ -610,7 +610,29 @@ def _recognizer():
         rec_path = model if model is not None else bundled / "ch_PP-OCRv3_rec_infer.onnx"
         if ocr_npu.install(_engine[0], str(bundled / "ch_PP-OCRv3_det_infer.onnx"), str(rec_path)):
             log.info("ocr: the NPU reads screens (the CPU until a shape is compiled)")
+    _engine = (_Detecting(_engine[0]), _engine[1])
     return _engine
+
+
+# How sure the text detector has to be that a box is a line. RapidOCR's default
+# is 0.5; on a photographed recipe the first line of a step — a large "2" in
+# front of it — fell under it and was never read, though at 0.3 it reads at
+# 0.98 (E94, the user's photo in #1430).
+BOX_THRESH = 0.3
+
+
+class _Detecting:
+    """The engine, with the detector's threshold set for every call."""
+
+    def __init__(self, engine):
+        self.engine = engine
+
+    def __call__(self, png, **kwargs):
+        kwargs.setdefault("box_thresh", BOX_THRESH)
+        return self.engine(png, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self.engine, name)  # its recognizer, its sessions
 
 
 def _fetch_model() -> tuple[Path | None, Path | None]:
