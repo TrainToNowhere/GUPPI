@@ -3,6 +3,8 @@
 Rules from lesson learned #1: a permanently failing capture must never block
 the queue (it goes to FAILED immediately, manual retry only), and worker
 crashes must not leave captures stuck in PROCESSING (reset at startup).
+A model server that is not there is no such failure: the capture waits for it
+(EngineWaiting), unless part of it was already written.
 Inference runs in a thread so the UI event loop never blocks.
 
 Only one process may do this at a time — see guppi/worker_lock.py. A
@@ -22,8 +24,9 @@ from typing import Awaitable, Callable
 from sqlalchemy import select
 
 from guppi.db.engine import session
-from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, DraftStatus, PlanDraft
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, DraftStatus, Item, PlanDraft
 from guppi.llm.client import LlmClient, SchemaValidationFailed
+from guppi.llm.openrouter import EngineUnreachable
 from guppi.pipeline import Pipeline
 from guppi.services import capture as capture_service
 from guppi.services import plan_draft
@@ -40,6 +43,44 @@ POLL_INTERVAL_SECONDS = 1.0
 # enough not to spin, short enough that a restart hands the queue over while the
 # user is still looking at it.
 LOCK_RETRY_SECONDS = 5.0
+
+# While the model server is not there, the queue waits: 5 s, then longer, at
+# most a minute between tries — a restarted server is noticed within a minute.
+ENGINE_WAIT_FIRST_SECONDS = 5
+ENGINE_WAIT_MAX_SECONDS = 60
+
+
+class EngineWaiting(Exception):
+    """The next capture waits for its model server; it is back in PENDING."""
+
+
+def engine_wait_seconds(streak: int) -> int:
+    """Seconds to wait after the streak-th unreachable try in a row."""
+    return min(ENGINE_WAIT_FIRST_SECONDS * 2 ** (streak - 1), ENGINE_WAIT_MAX_SECONDS)
+
+
+def _unreachable(error: Exception) -> bool:
+    # The ollama package raises the builtin ConnectionError when nothing
+    # listens; the HTTP clients raise EngineUnreachable.
+    return isinstance(error, (EngineUnreachable, ConnectionError))
+
+
+def _wrote_since(started: datetime) -> bool:
+    """Whether any entry was created or changed since the try began.
+
+    Coarse on purpose: a sync or a click in the meantime counts too, and then
+    the capture fails as before and the user decides. Waiting is only safe
+    when a second run cannot write anything twice.
+    """
+    with session() as s:
+        return (
+            s.scalars(
+                select(Item.id)
+                .where((Item.created_at >= started) | (Item.updated_at >= started))
+                .limit(1)
+            ).first()
+            is not None
+        )
 
 
 def reset_stale() -> int:
@@ -82,6 +123,7 @@ def _claim_next() -> Capture | None:
 
 def process_one(client: LlmClient) -> bool:
     """Process the next pending capture, else the next plan draft. True if one was processed."""
+    started = datetime.now()
     capture = _claim_next()
     if capture is None:
         # Plan drafts wait behind the chat: a person typing is waiting for that.
@@ -139,10 +181,19 @@ def process_one(client: LlmClient) -> bool:
             message_id = message.id
             row = s.get(Capture, capture.id)
             row.status = CaptureStatus.DONE
+            row.error_message = None  # a wait that is over
             row.processed_at = datetime.now()
         if capture.mode == CaptureMode.MEETING and message_id is not None:
             meeting_service.accept(message_id, automatic=True)
     except (SchemaValidationFailed, Exception) as e:  # noqa: BLE001 — any failure must surface, not block
+        if _unreachable(e) and not _wrote_since(started):
+            log.warning("capture %s waits for its model server: %s: %s", capture.id, type(e).__name__, e)
+            with session() as s:
+                row = s.get(Capture, capture.id)
+                row.status = CaptureStatus.PENDING
+                # Shown in the chat bubble while it waits (chat.waiting).
+                row.error_message = f"{type(e).__name__}: {e}"
+            raise EngineWaiting(str(e)) from e
         log.error("capture %s failed: %s", capture.id, traceback.format_exc())
         with session() as s:
             row = s.get(Capture, capture.id)
@@ -161,15 +212,19 @@ async def run(
     on_processed: Callable[[], Awaitable[None]] | None = None,
     lock: WorkerLock | None = None,
     on_active: Callable[[bool], Awaitable[None]] | None = None,
+    on_waiting: Callable[[], Awaitable[None]] | None = None,
 ) -> None:
     """Worker loop, runs for the lifetime of the app.
 
     Processes only while holding the outbox lock; otherwise it retries
     acquiring it and reports the state change through on_active, so the UI can
-    say why nothing is being processed.
+    say why nothing is being processed. While the model server is not there it
+    waits longer and longer (engine_wait_seconds) and says so once per outage
+    through on_waiting.
     """
     lock = lock if lock is not None else WorkerLock()
     active: bool | None = None
+    waits = 0
     try:
         while True:
             if not lock.acquire():
@@ -191,9 +246,17 @@ async def run(
 
             try:
                 processed = await asyncio.to_thread(process_one, client)
+            except EngineWaiting:
+                waits += 1
+                if waits == 1 and on_waiting is not None:
+                    await on_waiting()
+                await asyncio.sleep(engine_wait_seconds(waits))
+                continue
             except Exception:  # pragma: no cover — loop must survive anything
                 log.exception("worker iteration crashed")
                 processed = False
+            if processed:
+                waits = 0
             if processed and on_processed is not None:
                 await on_processed()
             if not processed:

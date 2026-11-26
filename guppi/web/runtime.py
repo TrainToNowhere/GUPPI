@@ -76,6 +76,7 @@ class Runtime:
             self.client,
             self._on_capture_processed,
             on_active=self._on_worker_active,
+            on_waiting=self._on_engine_waiting,
         )
 
     async def _on_capture_processed(self) -> None:
@@ -108,6 +109,9 @@ class Runtime:
             return
         if sent:
             self.events.push(mail_sync.sent_notice(sent), "ok")
+
+    async def _on_engine_waiting(self) -> None:
+        self.events.push(t("worker.engine_waiting"), "info")
 
     async def _on_worker_active(self, active: bool) -> None:
         if not active:

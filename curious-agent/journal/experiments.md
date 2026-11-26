@@ -2,6 +2,36 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E79: A capture waits for its model server
+
+**Why.** The pulse at waking said 5 worker errors since yesterday. Read as types only: all five were "the engine is
+not there" — colibri refused the connection (3), said 429 "Timed out waiting for the inference engine" (1), or broke
+off mid-answer and refused the repair call (1). None was a wrong answer. Three were retried by hand (3, 7 and 30
+minutes later), two still lay failed. The worker's rule "a permanently failing capture goes to FAILED" was applied to
+failures that are not permanent.
+
+**Checked first.** Could an automatic second run write twice? `process()` writes the entries, *then* asks for
+commands, research or an answer — a server lost between them leaves half a capture in the DB. On the user's data none
+of the seven retried or failed captures had written anything (all failed at the first call), but the order allows it.
+
+**Built.**
+- `EngineUnreachable(OpenRouterError)`: connection refused or broken mid-stream, HTTP 429/502/503. A certificate or
+  proxy error, 400/401/404/500 stay plain errors. Ollama's builtin `ConnectionError` counts too.
+- The worker puts such a capture back to PENDING with the reason and raises `EngineWaiting`; the loop waits 5, 10,
+  20, 40, then 60 s between tries and says once per outage "Das Sprachmodell ist nicht erreichbar …". The queue keeps
+  its order (the waiting capture is tried first again).
+- Only if nothing was written since the try began — any entry created or changed, by anyone. Coarse on purpose: a
+  sync in between makes it fail as before, and the user decides.
+- The chat bubble says "wartet auf das Sprachmodell …" instead of "wird verarbeitet…"; FAQ entry `models.offline`.
+
+**Found on the way.** The bubble did not change at first: the chat refreshes on a signature of status, message and
+time — a pending capture that gained a reason looked unchanged. The reason is part of the signature now.
+
+**Measured.** 19 tests (`test_worker_engine_wait.py`, written before the code). Live, through the real colibri
+client against a dead port, then a server answering 429, then a proper answer: wait, wait, wait, done — one entry,
+attempts 4. Browser on a scratch instance (dead colibri): notice and waiting bubble shown. Gate 1409 passed / 1
+skipped, node 136. Whether it helps shows the next time colibri stops while the user dictates.
+
 ## 2026-11-25 — E78: A short README, and the chat answers from the FAQ
 
 **Why.** The user: the README is "maximal schlecht" — huge and unhelpful. It is to say what GUPPI is, which problems

@@ -82,6 +82,7 @@ FAQ_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "roles",
             "slow",
+            "offline",
             "speech",
             "colibri",
             "cloud",

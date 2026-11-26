@@ -87,7 +87,8 @@ function copyText() {
       </template>
       <template v-else-if="['PENDING','PROCESSING','TRANSCRIBING'].includes(capture.status)">
         <div class="bubble-status"><span class="spinner"></span><span class="muted">{{
-            capture.status === 'TRANSCRIBING' ? (capture.mode === 'MEETING' ? t('meeting.transcribing') : t('voice.transcribing')) : t('chat.processing')
+            capture.status === 'TRANSCRIBING' ? (capture.mode === 'MEETING' ? t('meeting.transcribing') : t('voice.transcribing'))
+              : capture.status === 'PENDING' && capture.error_message ? t('chat.waiting') : t('chat.processing')
           }}</span></div>
         <div class="is-streaming">{{ store.liveText }}</div>
       </template>

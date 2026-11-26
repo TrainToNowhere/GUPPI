@@ -53,6 +53,38 @@ class OpenRouterError(RuntimeError):
     unreadable body. The caller falls back to the local model on this."""
 
 
+class EngineUnreachable(OpenRouterError):
+    """The server is not there for now: nothing listens, the connection broke
+    off mid-answer, or it said it is busy (429) or cannot reach its engine
+    (502, 503). Waiting may help — the worker keeps the capture for a later
+    run (worker.EngineWaiting). A wrong key, model or certificate is no such
+    case: those answers stay plain errors."""
+
+
+# 429: busy (colibri: "Timed out waiting for the inference engine", seen on the
+# user's log 2026-11-25); 502/503: a proxy or server whose engine is not up.
+_UNREACHABLE_STATUS = frozenset({429, 502, 503})
+
+
+def _request_failed(error: Exception) -> OpenRouterError:
+    """The client error for a failed request: unreachable where waiting may help."""
+    message = f"{type(error).__name__}: {error}"
+    if isinstance(error, (requests.exceptions.SSLError, requests.exceptions.ProxyError)):
+        return OpenRouterError(message)
+    if isinstance(error, (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)):
+        return EngineUnreachable(message)
+    return OpenRouterError(message)
+
+
+def _status_failed(response) -> OpenRouterError:
+    # The body says what is wrong (bad key, no credit, unknown model) — worth
+    # keeping, but short: it ends up in a log line.
+    message = f"HTTP {response.status_code}: {response.text[:300]}"
+    if response.status_code in _UNREACHABLE_STATUS:
+        return EngineUnreachable(message)
+    return OpenRouterError(message)
+
+
 def _cost(usage: dict) -> float | None:
     """What OpenRouter charged for the call (usage.cost, USD). Missing or not a
     number -> None: unknown is not free, and nothing is estimated."""
@@ -145,14 +177,12 @@ class OpenRouterClient(LlmClient):
                 self.url, headers=self._headers(), json=payload, timeout=self.timeout
             )
         except requests.RequestException as error:
-            raise OpenRouterError(f"{type(error).__name__}: {error}") from error
+            raise _request_failed(error) from error
         return self._checked(response)
 
     def _checked(self, response) -> dict:
         if response.status_code != 200:
-            # The body says what is wrong (bad key, no credit, unknown model) —
-            # worth keeping, but short: it ends up in a log line.
-            raise OpenRouterError(f"HTTP {response.status_code}: {response.text[:300]}")
+            raise _status_failed(response)
         try:
             return response.json()
         except ValueError as error:
@@ -253,9 +283,9 @@ class OpenRouterClient(LlmClient):
                 stream=True,
             )
         except requests.RequestException as error:
-            raise OpenRouterError(f"{type(error).__name__}: {error}") from error
+            raise _request_failed(error) from error
         if response.status_code != 200:
-            raise OpenRouterError(f"HTTP {response.status_code}: {response.text[:300]}")
+            raise _status_failed(response)
         parts: list[str] = []
         stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None, "prompt_ms": None,
                  "generation_ms": None}
@@ -291,6 +321,11 @@ class OpenRouterClient(LlmClient):
                         stats["prompt_tokens"] = usage.get("prompt_tokens")
                         stats["output_tokens"] = usage.get("completion_tokens")
                         stats["cost_usd"] = _cost(usage)
+        except requests.RequestException as error:
+            # The server went away mid-answer (colibri stopped, 2026-11-25).
+            failed = _request_failed(error)
+            failed.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
+            raise failed from error
         except Exception as error:
             error.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
             raise
