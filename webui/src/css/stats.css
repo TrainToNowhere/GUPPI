@@ -840,8 +840,11 @@
     white-space: nowrap;
 }
 
+/* The name column has a ceiling, the bars take the rest: as a share of the
+   width, the names pushed the bars to the middle of a full-width card
+   (GUPPI entry 1412). 13rem holds an area name of 22 characters. */
 .topic-move {
-    grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr) 4rem 4.5rem;
+    grid-template-columns: minmax(6rem, 13rem) minmax(0, 1fr) 4rem 4.5rem;
     gap: var(--sp-3);
 }
 
@@ -1003,7 +1006,7 @@
 }
 
 .topic-wait {
-    grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr) minmax(11rem, 1.2fr);
+    grid-template-columns: minmax(6rem, 13rem) minmax(0, 1fr) minmax(11rem, auto);
     gap: var(--sp-3);
 }
 
