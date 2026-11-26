@@ -55,17 +55,15 @@ and what the app uses, `make help` lists every target.
 - `make install` creates `.venv` and installs GUPPI with its extras.
 - By hand / Windows: `python -m venv .venv`, activate it, `pip install -e ".[extras]"`.
 
-**Ollama** — required for anything the AI does (manual entries work without it).
-- Runs the local language models. `make ollama models` installs it and pulls `qwen3.5:4b` (capture, questions) and
-  `qwen3:14b` (reviews); by hand: [ollama.com](https://ollama.com), then `ollama pull …`.
-- ⚡ **Performance:** a model that fits entirely into the graphics card is many times faster than one that spills onto
-  the CPU. On a small card choose a small standard model and leave the router empty. `ollama ps` shows the GPU share.
-- ⚡ More room on the card: set `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` for the Ollama service.
-
-**colibri** — optional, for large models without a large graphics card.
-- Runs big mixture-of-experts models (e.g. Qwen3.6 35B) from RAM, ~16 tokens/s on a laptop CPU.
-- Install and build it as its [README](https://github.com/JustVugg/colibri) says, then `coli serve --model …`. Its
-  models appear in GUPPI's model lists as `colibri/…`.
+**colibri** — required for anything the AI does (manual entries work without it).
+- Runs the language model locally: large mixture-of-experts models (e.g. Qwen3.6 35B) from RAM, ~16 tokens/s on a
+  laptop CPU. It also loads other published GGUF files of the architectures it has an engine for (Qwen3, DeepSeek,
+  GLM, Kimi, …; not Gemma, Llama or Phi) — see its README.
+- Install and build it as its [README](https://github.com/JustVugg/colibri) says, then `coli web --model …`. GUPPI
+  asks it at `http://127.0.0.1:8000/v1` (Settings → Local models); `make doctor` shows whether it answers and which
+  model it holds.
+- A colibri server holds one model; every job uses it unless the settings name another. While it is not running,
+  captures wait and are processed as soon as it answers.
 - ⚡ **Performance:** built with Vulkan (`VK=1`) it also uses the graphics card — about **4× faster** than CPU only
   (~12 s instead of ~50 s per capture here). If its log says *"device was lost"*, start it with `COLI_PREFIX_STORE=0`.
 

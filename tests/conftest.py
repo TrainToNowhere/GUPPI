@@ -96,12 +96,10 @@ class FakeLlmClient:
         self.responses = {k: list(v) for k, v in responses.items()}
         self.calls: list[tuple[str, str]] = []  # (feature, user message)
         self.thinking: dict[str, bool] = {}  # feature -> think flag it was called with
-        self.context: dict[str, int | None] = {}  # feature -> num_ctx it asked for
 
-    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+    def generate(self, feature, system, user, model, think=False, on_token=None):
         self.calls.append((feature, user))
         self.thinking[feature] = think
-        self.context[feature] = num_ctx
         response = self.responses[feature].pop(0)
         if on_token is not None:
             # Same contract as the real client: chunks out AND the full text

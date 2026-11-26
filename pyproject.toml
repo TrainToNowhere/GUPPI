@@ -8,7 +8,6 @@ dependencies = [
     "alembic>=1.13",
     "pydantic>=2.7",
     "platformdirs>=4.0",
-    "ollama>=0.4",
     # AES-256-GCM for the encrypted chat sync (services/mail_sync.py). SMTP
     # and IMAP themselves come from the standard library.
     "cryptography>=42",

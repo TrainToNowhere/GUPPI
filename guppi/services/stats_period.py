@@ -361,7 +361,7 @@ def _tokens_per_s(calls: list[_Call]) -> float | None:
 
 def _phase_rate(calls: list[_Call], tokens, ms) -> float | None:
     """Tokens per second of one phase, over the calls where it was measured
-    (Ollama, colibri) — a ratio of sums, like the whole speed above."""
+    (colibri) — a ratio of sums, like the whole speed above."""
     timed = [c for c in calls if (ms(c) or 0) > 0 and tokens(c) > 0]
     if not timed:
         return None

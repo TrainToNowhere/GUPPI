@@ -16,7 +16,6 @@ from guppi.services import atlassian_sync
 from guppi.services import autostart
 from guppi.services import ics_sync
 from guppi.services import mail_sync
-from guppi.services import ollama_check
 from guppi.services import screens
 from guppi.services import settings as settings_service
 from guppi.services import transfer
@@ -55,11 +54,9 @@ def _switch(key: str, label: str, on: bool, hint: str = "", **extra) -> dict:
 
 
 def _models(values: dict, colibri_names: list[str]) -> list[str]:
-    """Ollama's installed models, then the running colibri server's ("colibri/…"),
-    then whatever is configured but neither offers right now."""
-    base_url = values.get("ollama_base_url") or "http://localhost:11434"
-    installed = ollama_check.list_models(base_url)
-    names = list(installed) + [name for name in colibri_names if name not in installed]
+    """The running colibri server's models ("colibri/…"), then whatever is
+    configured but the server does not offer right now."""
+    names = list(colibri_names)
     for key in ("model_router", "model_standard", "model_quality"):
         current = (values.get(key) or "").strip()
         if current and current not in names:
@@ -204,14 +201,6 @@ def build() -> dict:
 
     models = [
         _field(
-            "ollama_base_url",
-            "text",
-            t("settings.ollama_base_url"),
-            values.get("ollama_base_url") or "",
-            t("settings.models.hint") if model_names else t("settings.models.unreachable"),
-            section=t("settings.section.local_models"),
-        ),
-        _field(
             "colibri_base_url",
             "text",
             t("settings.colibri_base_url"),
@@ -219,6 +208,7 @@ def build() -> dict:
             t("settings.colibri.hint", models=", ".join(colibri_names))
             if colibri_names
             else t("settings.colibri.unreachable"),
+            section=t("settings.section.local_models"),
         ),
         _field(
             "model_router",
@@ -236,7 +226,8 @@ def build() -> dict:
             values.get("model_standard") or "",
             t("settings.model_standard.hint"),
             reloadable=True,
-            options=_model_options(model_names),
+            # Empty: the model the colibri server has loaded (a server holds one).
+            options=_model_options(model_names, t("settings.model.served")),
         ),
         _field(
             "model_quality",
@@ -245,7 +236,7 @@ def build() -> dict:
             values.get("model_quality") or "",
             t("settings.model_quality.hint"),
             reloadable=True,
-            options=_model_options(model_names),
+            options=_model_options(model_names, t("settings.model.served")),
         ),
         _field(
             "whisper_model",

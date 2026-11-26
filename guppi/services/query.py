@@ -27,7 +27,7 @@ ran and run it again — the query in the chat is not a picture of the work, it
 Two things make it useful rather than decorative:
 
 * it runs against the database, not against a model — the result is exact, and
-  it is the same answer whether Ollama is switched on or off;
+  it is the same answer whether a model runs or not;
 * it is built from the question, so asking the same question twice asks the
   database the same thing.
 """

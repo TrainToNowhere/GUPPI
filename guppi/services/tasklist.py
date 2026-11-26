@@ -2,7 +2,7 @@
 
 Both are lookups, not generations, so both run without a model (lesson learned
 #2: the app fetches the data, the model never invents it): "what is still open"
-is answered exactly, instantly, and with Ollama switched off.
+is answered exactly, instantly, and with no model running.
 
 The second half is why this module exists at all. A list read in the chat is
 read once; the same list as a **prompt** leaves the app — pasted into whichever

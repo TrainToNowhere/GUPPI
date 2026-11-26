@@ -3,7 +3,7 @@
 Like the open-task list (services/tasklist.py) this is a lookup, not a
 generation: the topics of the last two weeks are counted in the database
 (services/topics.py) and written out as a short answer — exact, instant, and
-the same with Ollama switched off. A model asked the same question would
+the same with no model running. A model asked the same question would
 summarize a sample of entries and guess; the tags already know.
 
 The trigger is narrow on purpose: only a sentence that *opens* as a question

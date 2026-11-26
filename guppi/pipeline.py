@@ -20,7 +20,7 @@ from sqlalchemy import String, cast, or_, select
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
 from guppi.llm import prompts
-from guppi.llm.client import LlmClient, default_num_ctx
+from guppi.llm.client import LlmClient
 from guppi.i18n import t
 from guppi.llm.schemas import (
     AskQuery,
@@ -82,7 +82,10 @@ RESCUE_EXEMPT_ACTIONS = frozenset({"DELETE", "COMPLETE"})
 
 
 def _model() -> str:
-    return settings.get("model_standard") or settings.DEFAULT_MODEL
+    """The standard model; unset, the one colibri has loaded (a server holds one)."""
+    from guppi.llm import colibri
+
+    return settings.get("model_standard") or colibri.served_model()
 
 
 def _quality_model() -> str:
@@ -390,11 +393,10 @@ def _resolve_due(due_date: str | None, due_time: str | None) -> tuple[datetime |
     return value, True
 
 
-# Context window for a meeting. Ollama drops silently whatever does not fit,
-# and dropping is exactly what the meeting prompt forbids — so the window is
-# sized from the transcript instead of left at the default. ~3 characters per
-# token is the pessimistic end for German; the room for the answer on top is
-# generous because the page may be long.
+# A meeting longer than the window is written in parts. The window is the
+# engine's (colibri sets it when the server starts); this is the line the app
+# draws below it. ~3 characters per token is the pessimistic end for German;
+# the room for the answer on top is generous because the page may be long.
 CHARS_PER_TOKEN = 3
 MEETING_ANSWER_TOKENS = 4096
 # Appended to the meeting prompt when the page is written from notes instead of
@@ -410,35 +412,13 @@ number, name, date and task that appears in one part's notes appears in your
 page too. A part whose notes say nothing worth keeping contributes nothing.
 """
 
-# An answer to a question is short; the reserve only has to cover the paragraph
-# the model writes back.
-ASK_ANSWER_TOKENS = 1024
+# The widest input-plus-answer this app sends in one call.
 MAX_NUM_CTX = 32768
-
-
-def ask_num_ctx(data: str) -> int:
-    """How much room an answer needs for the data it was given.
-
-    The data block is bounded (services/agenda.py), so this rarely grows past
-    the configured window — but the window can be set small for the sake of the
-    GPU, and Ollama silently drops whatever does not fit. Cutting off entries a
-    question was supposed to be answered from is the one failure an answer must
-    not have.
-    """
-    needed = len(data) // CHARS_PER_TOKEN + ASK_ANSWER_TOKENS
-    return max(default_num_ctx(), min(needed, MAX_NUM_CTX))
-
-
-def meeting_num_ctx(transcript: str) -> int:
-    """How much context the transcript needs, within what a desktop can hold."""
-    needed = len(transcript) // CHARS_PER_TOKEN + MEETING_ANSWER_TOKENS
-    return max(default_num_ctx(), min(needed, MAX_NUM_CTX))
 
 
 def fits_one_window(transcript: str) -> bool:
     """Whether the transcript and the room for its page fit the widest window
-    this app will ask for. Ollama drops what does not fit, silently — so this is
-    the line between one call and one call per part."""
+    this app sends in one call — the line between one call and one call per part."""
     return meeting_needed(transcript) <= MAX_NUM_CTX
 
 
@@ -1377,7 +1357,6 @@ class Pipeline:
             user,
             _model(),
             on_token=self.on_token,
-            num_ctx=ask_num_ctx(user),
         )
         if not (answer or "").strip():
             # Lived in (E89): colibri streamed nothing for 5.6 minutes before it
@@ -1509,7 +1488,6 @@ class Pipeline:
             user,
             _quality_model(),
             on_token=self.on_token,
-            num_ctx=meeting_num_ctx(transcript),
         ).strip()
 
     def _page_in_parts(self, transcript: str, now: datetime) -> str:
@@ -1539,7 +1517,6 @@ class Pipeline:
             prompts.load("meeting_part"),
             user,
             _quality_model(),
-            num_ctx=meeting_num_ctx(part),
         ).strip()
 
     def _merge_notes(self, notes: list[str], count: int, now: datetime, round_: int) -> str:
@@ -1559,7 +1536,6 @@ class Pipeline:
                 user,
                 _quality_model(),
                 on_token=self.on_token,
-                num_ctx=meeting_num_ctx(user),
             ).strip()
         # More notes than one window holds: merge them in batches, then merge
         # the merged ones. Only a very long meeting gets here at all.
@@ -1570,7 +1546,6 @@ class Pipeline:
                 f"{self._meeting_user(now)}Notes of consecutive parts of one meeting:\n\n"
                 + "\n\n".join(batch),
                 _quality_model(),
-                num_ctx=meeting_num_ctx("".join(batch)),
             ).strip()
             for batch in group_notes(notes, CHUNK_CHARS)
         ]

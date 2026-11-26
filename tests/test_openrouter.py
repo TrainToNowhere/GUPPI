@@ -238,7 +238,7 @@ class Local:
         self.calls = 0
         self.error = error
 
-    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+    def generate(self, feature, system, user, model, think=False, on_token=None):
         self.calls += 1
         if self.error is not None:
             raise self.error
@@ -598,8 +598,8 @@ def test_structured_repair_round_adds_up_the_cost(posted):
     assert _last_log().cost_usd == pytest.approx(0.5)
 
 
-def test_an_ollama_style_log_has_no_cost():
-    client_module.log_inference("chat", "qwen3:8b", 10, 1, 2)
+def test_a_local_log_has_no_cost():
+    client_module.log_inference("chat", "colibri/qwen36-35b", 10, 1, 2)
 
     assert _last_log().cost_usd is None
 

@@ -31,7 +31,7 @@ from guppi.llm import colibri, openrouter
 from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, focus as focus_service, ics_sync
 from guppi.services import items as items_service
-from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
+from guppi.services import mail_sync, meeting as meeting_service, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
 from guppi.services import cues as cues_service
 from guppi.services import stream, tag_variants, tasklist, taxonomy, topics as topics_service, transfer, voice
@@ -476,24 +476,6 @@ def create_app(
             ],
             "counts": _counts(),
             "screen_auto": settings_service.get("screen_auto") or "60",
-            "ollama": _ollama_state(),
-        }
-
-    def _ollama_state() -> dict:
-        base_url = settings_service.get("ollama_base_url") or "http://localhost:11434"
-        configured = (
-            settings_service.get("model_router"),
-            settings_service.get("model_standard"),
-            settings_service.get("model_quality"),
-        )
-        # A "colibri/…" model is not Ollama's to have (llm/colibri.py).
-        models = list(dict.fromkeys(model for model in configured if model and not colibri.is_colibri(model)))
-        status = ollama_check.check(base_url, models)
-        return {
-            "ok": status.ok,
-            "reachable": status.reachable,
-            "missing": status.missing_models,
-            "url": base_url,
         }
 
     @app.get("/api/counts")

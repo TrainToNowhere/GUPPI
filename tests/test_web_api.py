@@ -10,18 +10,14 @@ import pytest
 from guppi import paths
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
-from guppi.services import capture as capture_service, items as items_service, ollama_check, settings as settings_service, voice
+from guppi.services import capture as capture_service, items as items_service, settings as settings_service, voice
+from guppi.llm import colibri
 from guppi.web.app import create_app
 
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(
-        ollama_check,
-        "check",
-        lambda url, models: ollama_check.OllamaStatus(reachable=True),
-    )
-    monkeypatch.setattr(ollama_check, "list_models", lambda *a, **k: [])
+    monkeypatch.setattr(colibri, "list_models", lambda: [])  # no server asked from a test
     monkeypatch.setattr(voice, "list_input_devices", lambda: [])
     with TestClient(create_app()) as test_client:
         yield test_client
@@ -77,7 +73,7 @@ def test_the_settings_schema_carries_the_web_controls(client):
         for field in group["fields"]
         if field.get("section")
     }
-    assert {"System & Sprache", "Lokale Modelle (Ollama, colibri)", "Lokale Sicherung"} <= sections
+    assert {"System & Sprache", "Lokale Modelle (colibri)", "Lokale Sicherung"} <= sections
 
 
 def test_item_crud_uses_the_normal_service(client):

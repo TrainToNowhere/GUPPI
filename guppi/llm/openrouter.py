@@ -213,7 +213,6 @@ class OpenRouterClient(LlmClient):
         model: str,  # ignored: a local model name means nothing to a provider
         think: bool = False,
         on_token: Callable[[str], None] | None = None,
-        num_ctx: int | None = None,
     ) -> str:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         started = time.monotonic()

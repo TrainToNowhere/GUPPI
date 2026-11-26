@@ -20,8 +20,8 @@ BACKLOG_MIN_AGE_DAYS = 3
 
 # How much of an entry's own text travels with it, in characters. A question
 # narrowed to a few entries may quote them; a broad one gets the gist of each —
-# and the whole block stays inside what a model can hold, because Ollama drops
-# the overflow silently.
+# and the whole block stays inside what a model can hold, because a model's window
+# is finite and what does not fit is lost.
 NOTES_FEW = 2000
 NOTES_EACH = 400
 NOTES_BUDGET = 8000
@@ -298,7 +298,7 @@ def format_items(
     only ever be answered about titles — a wiki page *is* its notes, and "how
     high is the budget" lives in there, not in the heading. The excerpt is
     bounded on purpose: the whole text of thirty entries would fill the model's
-    context and Ollama drops whatever does not fit without saying so.
+    context, and what does not fit is lost.
     """
     if not items:
         return "(none)"

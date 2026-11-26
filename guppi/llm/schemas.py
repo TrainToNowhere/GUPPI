@@ -47,8 +47,9 @@ class ParsedItems(BaseModel):
 def _category_field(categories: list[str]):
     """`category` restricted to the list, or null.
 
-    Ollama turns the JSON schema into a grammar, so an enum here is a value the
-    model cannot leave — a category it would make up never reaches the app.
+    The schema goes to the engine — as a grammar where it enforces one, else in
+    the prompt (llm/colibri.py) — and pydantic checks the answer against it, so
+    a category the model would make up never reaches the app.
     """
     return (
         Optional[Literal[tuple(categories)]],  # noqa: UP007 — Literal[...] | None needs a type, not a form
@@ -59,8 +60,8 @@ def _category_field(categories: list[str]):
 def plan_draft_result(candidate_ids: list[int]) -> type[BaseModel]:
     """The plan draft answer: `steps`, each pointing at one of `candidate_ids`.
 
-    Same idea as `_category_field`: the id is a `Literal`, Ollama turns it into
-    a grammar, and the model cannot name an entry that is not offered — it can
+    Same idea as `_category_field`: the id is a `Literal` the answer is
+    checked against, and the model cannot name an entry that is not offered — it can
     only pick, never invent work. Built per call because the candidates change.
     """
     if not candidate_ids:
@@ -77,7 +78,7 @@ def _plan_draft_result(candidate_ids: tuple[int, ...]) -> type[BaseModel]:
         item=(Literal[candidate_ids], Field(description="The id of the chosen candidate")),
         start_date=(str | None, Field(default=None, description="YYYY-MM-DD or null")),
         start_time=(str | None, Field(default=None, description="HH:MM or null")),
-        # Required: Ollama turns the schema into a grammar, and an optional date was
+        # Required: as a grammar (Ollama then) an optional date was
         # left out for most steps (measured with gemma4:e4b) — a step without a
         # date has no bar in the chart. A date the code cannot read is still dropped.
         end_date=(str, Field(description="YYYY-MM-DD: the day the step ends or is due")),

@@ -84,7 +84,7 @@ const callBars = computed(() => {
 })
 const callGrid = computed(() => ({'--buckets': Math.max(1, callBars.value.length)}))
 
-// " · pp 512 · tg 15,6" where the phases were measured (Ollama, colibri);
+// " · pp 512 · tg 15,6" where the phases were measured (colibri);
 // nothing where they were not, rather than two dashes on every cloud row.
 function phases(row) {
   if (row.prompt_per_s == null && row.generation_per_s == null) return ''

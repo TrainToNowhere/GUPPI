@@ -64,8 +64,8 @@ def engine_wait_seconds(streak: int) -> int:
 
 
 def _unreachable(error: Exception) -> bool:
-    # The ollama package raises the builtin ConnectionError when nothing
-    # listens; the HTTP clients raise EngineUnreachable.
+    # The HTTP clients (colibri, the cloud) raise EngineUnreachable; a builtin
+    # ConnectionError from anywhere below means the same.
     return isinstance(error, (EngineUnreachable, ConnectionError))
 
 

@@ -1,7 +1,6 @@
 """The two phases of an answer, measured apart: reading the prompt (pp/s) and writing the answer (tg/s).
 
-Ollama reports both durations in every answer (`prompt_eval_duration`, `eval_duration`, nanoseconds). colibri
-reports only token counts, so its calls are streamed and timed here: the first delta ends the prompt phase, the
+colibri reports only token counts, so its calls are streamed and timed here: the first delta ends the prompt phase, the
 last one ends the writing. OpenRouter stays unmeasured — its first byte also carries the network and the
 provider's queue, and a number that mixes those in would pass for an engine speed.
 """
@@ -18,11 +17,10 @@ from pydantic import BaseModel
 from guppi.db.engine import session
 from guppi.db.models import InferenceLog
 from guppi.llm import colibri, openrouter
-from guppi.llm.client import OllamaClient, log_inference
+from guppi.llm.client import log_inference
 from guppi.services import settings
 from guppi.web.app import create_app
 
-MS = 1_000_000  # nanoseconds per millisecond
 REAL_IDLE = colibri._idle
 
 
@@ -33,62 +31,6 @@ class Answer(BaseModel):
 def _last() -> InferenceLog:
     with session() as s:
         return s.query(InferenceLog).order_by(InferenceLog.id.desc()).first()
-
-
-class FakeOllama:
-    def __init__(self, answers: list):
-        self.answers = answers
-
-    def show(self, model):
-        return {"capabilities": []}
-
-    def chat(self, **kwargs):
-        return self.answers.pop(0)
-
-
-def ollama(*answers) -> OllamaClient:
-    client = OllamaClient("http://localhost:11434")
-    client._client = FakeOllama(list(answers))
-    return client
-
-
-# --- Ollama ------------------------------------------------------------------
-
-
-def test_an_ollama_answer_logs_both_phases():
-    ollama({"message": {"content": "Hallo"}, "prompt_eval_count": 400, "eval_count": 50,
-            "prompt_eval_duration": 800 * MS, "eval_duration": 2_500 * MS}).generate("chat", "s", "u", "gemma")
-
-    row = _last()
-    assert (row.prompt_ms, row.generation_ms) == (800, 2_500)
-
-
-def test_a_streamed_ollama_answer_takes_the_phases_from_the_final_chunk():
-    ollama(iter([
-        {"message": {"content": "Hal"}},
-        {"message": {"content": "lo"}, "done": True, "prompt_eval_count": 40, "eval_count": 2,
-         "prompt_eval_duration": 120 * MS, "eval_duration": 90 * MS},
-    ])).generate("chat", "s", "u", "gemma", on_token=lambda _: None)
-
-    assert (_last().prompt_ms, _last().generation_ms) == (120, 90)
-
-
-def test_a_repaired_ollama_answer_sums_the_phases_of_both_rounds():
-    ollama(
-        {"message": {"content": "kein json"}, "prompt_eval_count": 100, "eval_count": 5,
-         "prompt_eval_duration": 200 * MS, "eval_duration": 100 * MS},
-        {"message": {"content": '{"title": "x"}'}, "prompt_eval_count": 150, "eval_count": 6,
-         "prompt_eval_duration": 300 * MS, "eval_duration": 120 * MS},
-    ).structured("parse_items", "s", "u", Answer, "gemma")
-
-    row = _last()
-    assert (row.prompt_tokens, row.output_tokens, row.prompt_ms, row.generation_ms) == (250, 11, 500, 220)
-
-
-def test_an_ollama_answer_without_durations_leaves_them_unknown():
-    ollama({"message": {"content": "Hallo"}, "prompt_eval_count": 4, "eval_count": 1}).generate("chat", "s", "u", "g")
-
-    assert (_last().prompt_ms, _last().generation_ms) == (None, None)
 
 
 # --- colibri -------------------------------------------------------------------

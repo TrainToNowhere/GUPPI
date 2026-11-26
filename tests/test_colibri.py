@@ -168,44 +168,25 @@ def test_a_server_that_is_not_running_raises(posted):
 # --- the routing -------------------------------------------------------------
 
 
-class Local(client_module.LlmClient):
-    def __init__(self):
-        self.models: list[str] = []
-
-    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
-        self.models.append(model)
-        return "local"
-
-    def structured(self, feature, system, user, schema, model):
-        self.models.append(model)
-        return schema(title="local")
-
-
-def test_the_app_client_sends_a_colibri_model_to_colibri_and_every_other_to_ollama(posted):
-    local = Local()
-    routed = client_module.Routed(local)
+def test_the_app_client_sends_every_model_to_colibri(posted):
+    """Ollama is gone (E101): a prefixed name and a bare id both reach colibri, as the server's id."""
+    routed = client_module.Routed()
 
     assert routed.generate("ask", "s", "u", "colibri/qwen36-35b") == "Hallo"
-    assert routed.generate("ask", "s", "u", "qwen3.5:4b") == "local"
-    posted.state["response"] = completion('{"title": "remote"}')
-    assert routed.structured("x", "s", "u", Answer, "colibri/qwen36-35b").title == "remote"
-    assert routed.structured("x", "s", "u", Answer, "qwen3.5:4b").title == "local"
+    assert routed.generate("ask", "s", "u", "qwen36-35b") == "Hallo"
 
-    assert local.models == ["qwen3.5:4b", "qwen3.5:4b"]
-    assert len(posted.calls) == 2
+    assert [call["payload"]["model"] for call in posted.calls] == ["qwen36-35b", "qwen36-35b"]
 
 
-def test_a_failing_colibri_call_is_not_silently_answered_by_another_model(posted):
-    """A capture fails visibly and can be retried, as with Ollama down; another model's answer would pass for
-    the one the user chose."""
+def test_a_colibri_that_is_not_there_fails_the_call_for_the_worker_to_wait(posted):
+    """No other model answers instead — another model's answer would pass for the one the user chose; the
+    worker keeps the capture waiting (worker.EngineWaiting)."""
     import requests
 
     posted.state["raise"] = requests.ConnectionError("refused")
-    local = Local()
 
-    with pytest.raises(openrouter.OpenRouterError):
-        client_module.Routed(local).generate("ask", "s", "u", "colibri/qwen36-35b")
-    assert local.models == []
+    with pytest.raises(openrouter.EngineUnreachable):
+        client_module.Routed().generate("ask", "s", "u", "colibri/qwen36-35b")
 
 
 # --- the model list ------------------------------------------------------------
@@ -243,14 +224,12 @@ def test_an_empty_address_switches_colibri_off(monkeypatch):
     assert colibri.list_models() == []
 
 
-# --- the settings and the Ollama banner -------------------------------------
+# --- the settings ---------------------------------------------------------------
 
 
-def test_the_settings_offer_the_colibri_models_for_every_job(monkeypatch):
-    from guppi.services import ollama_check
+def test_the_settings_offer_the_colibri_models_and_the_loaded_one_for_every_job(monkeypatch):
     from guppi.web import settings_schema
 
-    monkeypatch.setattr(ollama_check, "list_models", lambda *a, **k: ["qwen3.5:4b"])
     monkeypatch.setattr(colibri, "list_models", lambda: ["colibri/qwen36-35b"])
     monkeypatch.setattr(settings_schema.voice, "list_input_devices", lambda: [])
 
@@ -258,31 +237,19 @@ def test_the_settings_offer_the_colibri_models_for_every_job(monkeypatch):
 
     for key in ("model_router", "model_standard", "model_quality"):
         values = [option["value"] for option in fields[key]["options"]]
-        assert "qwen3.5:4b" in values and "colibri/qwen36-35b" in values
+        assert values == ["", "colibri/qwen36-35b"]
     assert "colibri/qwen36-35b" in fields["colibri_base_url"]["hint"]
+    assert "ollama_base_url" not in fields
 
 
-def test_a_colibri_model_is_never_reported_missing_by_ollama(monkeypatch):
-    from fastapi.testclient import TestClient
+def test_with_no_model_set_the_loaded_one_is_used(monkeypatch):
+    from guppi import pipeline
 
-    from guppi.services import ollama_check
-    from guppi.web.app import create_app
+    monkeypatch.setattr(colibri, "list_models", lambda: ["colibri/qwen36-35b"])
+    settings.set("model_standard", "")
 
-    asked: list[list[str]] = []
-
-    def check(url, models):
-        asked.append(list(models))
-        return ollama_check.OllamaStatus(reachable=True)
-
-    monkeypatch.setattr(ollama_check, "check", check)
-    settings.set("model_standard", "qwen3.5:4b")
-    settings.set("model_quality", "colibri/qwen36-35b")
-
-    with TestClient(create_app()) as client:
-        client.get("/api/bootstrap")
-
-    assert asked and all("colibri/qwen36-35b" not in models for models in asked)
-    assert any("qwen3.5:4b" in models for models in asked)
+    assert pipeline._model() == "colibri/qwen36-35b"
+    assert pipeline._quality_model() == "colibri/qwen36-35b"
 
 
 # --- an engine without grammars (qwen36, colibri 2026-11) -------------------

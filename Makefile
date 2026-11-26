@@ -1,7 +1,8 @@
 # Makefile for GUPPI
 #
 # Quick start:
-#   make            # set everything up (venv, dependencies, Ollama models) and start the app
+#   make            # set everything up (venv, dependencies, speech, voice, NPU) and start the app
+#                   # the language model runs in colibri, installed on its own (README)
 #   make setup      # only set up, without starting
 #   make run        # start the app (assumes a completed setup)
 #   make help       # every target with one line about it
@@ -12,10 +13,9 @@ VENV          ?= .venv
 BIN           := $(VENV)/bin
 PY            := $(BIN)/python
 PIP           := $(BIN)/pip
-# Standard and quality model — must match settings.DEFAULT_MODEL /
-# DEFAULT_QUALITY_MODEL, otherwise a fresh install pulls models the app then
-# does not ask for and greets you with a banner.
-OLLAMA_MODELS ?= qwen3.5:4b qwen3:14b
+# colibri's gateway (llm/colibri.py, settings colibri_base_url): the local
+# engine. `make doctor` asks it which model it holds.
+COLIBRI_URL   ?= http://127.0.0.1:8000/v1
 # Speech recognition for voice input and meeting transcripts — must match
 # settings.DEFAULT_WHISPER_MODEL / voice.DEFAULT_WHISPER_MODEL, so a fresh
 # install has the model ready instead of downloading it at the first dictation.
@@ -41,7 +41,7 @@ STAMP := $(VENV)/.install-stamp
 all: setup run   ## Set everything up and start the app
 
 .PHONY: setup
-setup: $(STAMP) ollama models voice whisper npu  ## Fully prepare the app (venv, dependencies, Ollama, models, voice, NPU)
+setup: $(STAMP) voice whisper npu  ## Fully prepare the app (venv, dependencies, speech, voice, NPU)
 
 .PHONY: venv
 venv: $(VENV)/pyvenv.cfg   ## Create the virtual environment
@@ -56,22 +56,6 @@ install: $(STAMP)   ## Install dependencies (including extras)
 $(STAMP): pyproject.toml | venv
 	$(PIP) install -e ".[extras]"
 	@touch $(STAMP)
-
-.PHONY: ollama
-ollama:   ## Install Ollama if not present
-	@if command -v ollama >/dev/null 2>&1; then \
-		echo ">> Ollama already installed: $$(ollama --version 2>/dev/null)"; \
-	else \
-		echo ">> Ollama not found – installing via official script ..."; \
-		curl -fsSL https://ollama.com/install.sh | sh; \
-	fi
-
-.PHONY: models
-models: ollama   ## Download the required Ollama models
-	@for m in $(OLLAMA_MODELS); do \
-		echo ">> ollama pull $$m"; \
-		ollama pull $$m; \
-	done
 
 .PHONY: whisper
 whisper: $(STAMP)   ## Download the speech-recognition model (voice input)
@@ -136,9 +120,9 @@ test: $(STAMP)   ## Run the tests (Python and the frontend's pure modules; insta
 	cd webui && npm test --silent
 
 # The model the app actually uses: the standard model from the settings table,
-# read without opening the app (which would migrate the real database), and
-# OLLAMA_MODELS' first entry on a fresh install. Override with MODEL=...
-MODEL ?= $(shell sqlite3 -readonly "$(DATA_DIR)/guppi.db" "select value from settings where key = 'model_standard'" 2>/dev/null | grep . || echo $(firstword $(OLLAMA_MODELS)))
+# read without opening the app (which would migrate the real database); empty
+# means the model colibri holds, which the scripts ask for. Override with MODEL=...
+MODEL ?= $(shell sqlite3 -readonly "$(DATA_DIR)/guppi.db" "select value from settings where key = 'model_standard'" 2>/dev/null)
 
 .PHONY: benchmark-parse
 benchmark-parse: $(STAMP)   ## Quick parse benchmark against the standard model (MODEL=... to override)
@@ -151,11 +135,9 @@ benchmark-plan: $(STAMP)   ## Plan draft benchmark against the standard model (M
 .PHONY: doctor
 doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- python      : $$($(PY) -V)"
-	@echo "-- ollama      : $$(command -v ollama >/dev/null 2>&1 && ollama --version 2>/dev/null || echo 'not installed')"
-	@echo "-- models      :"; ollama list 2>/dev/null | tail -n +2 | awk '{print "   " $$1}' || echo "   (ollama not reachable)"
+	@echo "-- colibri     : $$(curl -s --max-time 2 '$(COLIBRI_URL)/models' | $(PY) -c "import json,sys; print(', '.join(m['id'] for m in json.load(sys.stdin).get('data') or []) or 'answers, holds no model')" 2>/dev/null || echo 'not reachable at $(COLIBRI_URL) — start it with coli web --model …')"
 	@echo "-- data dir    : $(DATA_DIR)"
-	@echo "-- gpu         : $$($(PY) -c "from guppi.services import ollama_check as o; c=o.gpu(); print(f'{c[0]} ({c[1]/1024**3:.0f} GB VRAM)' if c else 'no NVIDIA GPU found')" 2>/dev/null || echo 'unknown')"
-	@echo "-- on the gpu  : $$($(PY) -c "from guppi.services import ollama_check as o; m=o.loaded('http://localhost:11434'); print(', '.join(f'{x.name} {x.gpu_share*100:.0f}% GPU' for x in m) or 'no model loaded')" 2>/dev/null || echo 'unknown')"
+	@echo "-- gpu         : $$(nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader 2>/dev/null || echo 'no NVIDIA GPU found')"
 	@echo "-- whisper     : $$($(PY) -c "from pathlib import Path; from faster_whisper.utils import _MODELS; print('$(WHISPER_MODEL)' if Path.home().joinpath('.cache/huggingface/hub/models--' + _MODELS['$(WHISPER_MODEL)'].replace('/', '--')).is_dir() else 'not downloaded — run make whisper')" 2>/dev/null || echo 'faster-whisper not installed')"
 	@echo "-- npu whisper : $$($(PY) -c "from guppi.services import whisper_npu as w; s=w.status('$(WHISPER_MODEL)'); print({'idle': 'ready (compiled on first use)', 'no_model': 'NPU found, model missing — run make npu', 'no_npu': 'no NPU (or driver/OpenVINO missing) — whisper on the CPU'}.get(s, s))" 2>/dev/null || echo 'unknown')"
 	@echo "-- word list   : $$([ -f /usr/share/dict/ngerman ] && echo 'ngerman — the NPU corrects misheard names towards your words' || echo 'none — install wngerman for the NPU vocabulary correction')"

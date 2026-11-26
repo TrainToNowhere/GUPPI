@@ -259,7 +259,7 @@ def test_a_whole_list_gets_the_gist_of_each_entry():
 
 
 def test_the_block_stays_inside_what_a_model_can_hold():
-    """Ollama drops the overflow silently, so the app has to bound its data."""
+    """A model's window is finite, so the app has to bound its data."""
     for index in range(40):
         _note(f"Notiz {index}", "Inhalt " * 300)
 
@@ -279,36 +279,6 @@ def test_the_question_pipeline_asks_for_the_notes():
     data = _ask("Was ist mit Sprint 42?", AskQuery(keywords=["Sprint"]), now)
 
     assert "notes: Das Budget bleibt bei 40k." in data
-
-
-def test_the_fixed_window_holds_the_largest_data_block_an_answer_gets():
-    """Ollama drops what does not fit without a word, so the entries a question
-    is answered from must fit: the data block is bounded (agenda.NOTES_BUDGET),
-    and the fixed window holds even the largest one."""
-    from guppi.llm import client as llm_client
-    from guppi.pipeline import ask_num_ctx
-
-    now = datetime.now()
-    for index in range(20):
-        _note(f"Protokoll {index}", "Sitzung " * 1500)
-
-    client = FakeLlmClient({"ask_query": [AskQuery(keywords=["Protokoll"])], "ask_answer": ["Antwort"]})
-    Pipeline(client).process_ask("Was steht in den Protokollen?", now)
-
-    assert client.context["ask_answer"] == llm_client.DEFAULT_NUM_CTX
-    # and a block that ever outgrew it would get the room it needs
-    assert ask_num_ctx("x" * 60_000) > llm_client.DEFAULT_NUM_CTX
-
-
-def test_the_answer_window_never_shrinks_below_the_fixed_one():
-    from guppi.llm import client as llm_client
-
-    now = datetime.now()
-    client = FakeLlmClient({"ask_query": [AskQuery(keywords=["nichts"])], "ask_answer": ["Antwort"]})
-
-    Pipeline(client).process_ask("Was ist mit nichts?", now)
-
-    assert client.context["ask_answer"] == llm_client.default_num_ctx()
 
 
 # --- asking by category or tag --------------------------------------------

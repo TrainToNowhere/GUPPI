@@ -1,24 +1,22 @@
-"""A second engine on this machine: colibri's `coli serve`.
+"""The local engine: colibri's `coli serve`.
 
 colibri runs large mixture-of-experts models on the CPU and RAM this computer
 already has — it keeps the active part in memory and reads the experts from the
 disk when they are asked for. Measured by the user: Qwen3.6 35B answers at about
 16 tokens per second there, where the same model through Ollama on a 4 GB card
-took minutes for a meeting page.
+took minutes for a meeting page. Ollama is gone since (journal E101).
 
 Its gateway speaks the OpenAI protocol (colibri docs/api.md): /v1/chat/completions
 with `response_format`, usage counts, server-sent events, and /v1/models. So this
 is the cloud client pointed at a local address — with three differences:
 
-* `enable_thinking` is sent explicitly, off unless a caller asks for it — the
-  same rule as for Ollama (llm/client.py);
+* `enable_thinking` is sent explicitly, off unless a caller asks for it;
 * a stream reports its usage only when asked (`stream_options.include_usage`);
 * nothing costs money, so no cost is ever logged — unknown, not zero.
 
-Which model goes where is the model's name: "colibri/<id>" is colibri, anything
-else stays with Ollama. A user can therefore mix — a small model on the graphics
-card for the quick calls, a big one through colibri for the meeting pages. An
-empty address switches colibri off; then nothing is ever asked.
+A server holds one model. GUPPI names it "colibri/<id>" (the settings of older
+installs say so) or by its bare id; with no model set, the one the server has
+loaded is used (`served_model`).
 """
 
 from __future__ import annotations
@@ -136,8 +134,8 @@ class ColibriClient(OpenRouterClient):
     def label(self) -> str:
         return f"{PREFIX}{self._model}"
 
-    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None) -> str:
-        # num_ctx is Ollama's knob; colibri's context is set when the server starts.
+    def generate(self, feature, system, user, model, think=False, on_token=None) -> str:
+        # The context window is colibri's own, set when the server starts.
         target = self.for_model(model)
         return OpenRouterClient.generate(target, feature, system, user, model, think=think, on_token=on_token)
 
@@ -260,6 +258,12 @@ def _closes(text: str, index: int) -> bool:
 
 def client() -> ColibriClient:
     return ColibriClient(base_url())
+
+
+def served_model() -> str:
+    """The model the running server holds ("colibri/<id>"), or "" when none answers."""
+    models = list_models()
+    return models[0] if models else ""
 
 
 def list_models() -> list[str]:

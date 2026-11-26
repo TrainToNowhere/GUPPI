@@ -36,10 +36,10 @@ def test_unreachable_engine_puts_the_capture_back_and_says_why():
     assert "refused" in reason
 
 
-def test_a_stopped_ollama_counts_as_unreachable():
-    # The ollama package raises the builtin ConnectionError when nothing listens.
+def test_a_builtin_connection_error_counts_as_unreachable():
+    # A refused socket below the HTTP clients surfaces as the builtin ConnectionError.
     capture = capture_service.enqueue("Aufgabe: Doku lesen")
-    client = FakeLlmClient({"parse_items": [ConnectionError("Failed to connect to Ollama.")]})
+    client = FakeLlmClient({"parse_items": [ConnectionError("connection refused")]})
     with pytest.raises(worker.EngineWaiting):
         worker.process_one(client)
     assert _status(capture.id)[0] == CaptureStatus.PENDING

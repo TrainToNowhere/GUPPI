@@ -5,11 +5,6 @@ from __future__ import annotations
 from guppi.db.engine import session
 from guppi.db.models import Setting
 
-# What a fresh install is set up with — the Makefile and the README pull
-# exactly these. Kept as names so the fallbacks elsewhere cannot drift away
-# from the default the setup actually installs.
-DEFAULT_MODEL = "qwen3.5:4b"
-DEFAULT_QUALITY_MODEL = "qwen3:14b"
 
 DEFAULTS: dict[str, str] = {
     "language": "de",
@@ -22,18 +17,18 @@ DEFAULTS: dict[str, str] = {
     # reminders are useless if the app only starts when the user remembers to
     # click it.
     "autostart": "1",
-    "ollama_base_url": "http://localhost:11434",
-    # colibri's `coli serve` (llm/colibri.py): a second local engine for large
-    # models, chosen per model with the prefix "colibri/". Empty switches it off.
+    # colibri's `coli serve` (llm/colibri.py), the local engine since Ollama
+    # was removed (journal E101).
     "colibri_base_url": "http://127.0.0.1:8000/v1",
-    # Stage 1 of the parse pipeline is a 3-bool classification (§5) — a small
-    # model is enough and, unlike the 8B, fits on a 4 GB GPU. Empty means
-    # "use the standard model", so an unpulled model can never break capture.
+    # The models, as colibri names them ("colibri/<id>"). Empty means the one
+    # the colibri server has loaded — a server holds one model, so that is the
+    # usual case; the router and the quality model fall back to the standard
+    # one in the same way.
     "model_router": "",
-    "model_standard": DEFAULT_MODEL,
-    "model_quality": DEFAULT_QUALITY_MODEL,
+    "model_standard": "",
+    "model_quality": "",
     # The speech-recognition model for voice input and meeting transcripts — a
-    # local faster-whisper model, not an Ollama one. Must match
+    # local faster-whisper model, not a language model. Must match
     # voice.DEFAULT_WHISPER_MODEL, so an untouched install and the default the
     # settings show are the same model.
     "whisper_model": "large-v3-turbo",

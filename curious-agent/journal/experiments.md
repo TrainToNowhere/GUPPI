@@ -2,6 +2,36 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E101: Ollama gone
+
+**Why.** GUPPI #1406, the user: remove Ollama, colibri as the standard. Asked how far (colibri default with Ollama
+kept optional, or Ollama gone entirely) the user chose: gone. #1407 answered first, from colibri's own docs: it loads
+published GGUFs of the architectures it has an engine for (Qwen3/3.5/3.6/3.8, DeepSeek, GLM, Kimi, MiMo, Inkling,
+OLMoE, LFM3, …) — not Gemma, Llama or Phi — and a server holds one model.
+
+**Found first** (read only). The user's settings were colibri already (standard and quality `colibri/qwen3.6-colibri`,
+router empty); since 2026-11-24 six Ollama calls, all before the switch. Ollama lived in the client, a status check,
+the settings, the bootstrap payload (which the UI never read), the Makefile's setup, the dependency, two benchmark
+scripts, README, FAQ, comments and twelve test files.
+
+**Changed.**
+- `llm/client.py`: no OllamaClient; `Routed` takes colibri (read from the settings at every call) as the local engine;
+  `num_ctx` — Ollama's knob — gone from every interface (colibri sets its window at start; the meeting split by
+  window stays). `services/ollama_check.py` deleted.
+- Models: "colibri/<id>" or the bare id; an empty setting means the model the server holds (`colibri.served_model`).
+  Migration 0019 empties model settings that are no colibri name and drops `ollama_base_url` — checked on a copy of
+  the user's DB: their settings unchanged, an old "qwen3.5:4b" emptied, the address gone; the app migrates at start.
+- Settings page: colibri URL heads "Local models (colibri)", every job offers "the loaded model"; texts rewritten.
+- Makefile: `setup` without `ollama`/`models`; `doctor` asks colibri which model it holds and nvidia-smi for the card.
+  `pyproject.toml` without `ollama`. README and FAQ (roles, slow, colibri, offline, the pp tooltip) rewritten.
+- Tests: Ollama-only tests removed (GPU share, `num_ctx` window, Ollama streaming and thinking retry, the status
+  check); the fixtures stub colibri's model list instead; two new (every model goes to colibri; no setting → the
+  loaded model). Gate 1466 passed / 1 skipped, node 136.
+
+**Live** (scratch instance, no model set): the model resolved to the one colibri holds — or, as it turned out, to
+nothing: colibri had stopped completely in between (its web UI and setup processes too; no OOM in the journal), and
+the capture waited as E79 says. The positive run is left for when colibri runs again.
+
 ## 2026-11-26 — E100: A shopping list from a recipe
 
 **Why.** GUPPI #1435, the user: shopping lists are to be made from entries — "Chatverlauf dazu durchsehen", the
