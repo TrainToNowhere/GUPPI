@@ -939,6 +939,12 @@ def _postponed_as_appointment(raw_text: str, made: Item) -> bool:
     return made.due_at.strftime("%H:%M") == "00:00" and not _APPOINTMENT_WORD.search(raw_text or "")
 
 
+# Kinds that carry no due date in practice (2026-11-26: 0 of 326 notes, 0 of 39
+# ideas in the user's data). A period in a question about them is when they
+# were written — "type = NOTE and due = today" found nothing (E90).
+_UNDATED_KINDS = (ItemType.NOTE, ItemType.IDEA)
+
+
 class EmptyAnswer(RuntimeError):
     """The answer model returned nothing: the question failed, it was not answered."""
 
@@ -1317,6 +1323,8 @@ class Pipeline:
         now = now or datetime.now()
         context = context or []
         query, start, end = self._resolve_query(raw_text, now)
+        if (start or end) and query.about == "due" and entry_query.type_from_text(raw_text) in _UNDATED_KINDS:
+            query = query.model_copy(update={"about": "created"})
         # Two ways a question names a tag without the model being reliable
         # about it: it is written as "#kunde", or the question says "Tag" and
         # names a word that this organizer actually uses as a tag. Without the

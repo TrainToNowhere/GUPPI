@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E90: "Today" over notes means written today
+
+**Why.** E89 saw two real questions after the restart whose request found 0 entries. Their shape (words replaced by
+placeholders): `type = NOTE and due >= today and due <= today`, once with a category, once with words and a tag.
+
+**Found.** In the user's data 0 of 326 notes and 0 of 39 ideas have a due date (tasks: 30 of 247, appointments all).
+ask_query read "today" as due, the default — over notes that can only find nothing.
+
+**Built.** A question that names notes or ideas (`query.type_from_text`) reads a due period as "added". Tasks keep
+the due reading (and the existing fallback that also reads an empty day the other way). Two tests.
+
+**Measured** without a model, on a copy of the DB, re-running the two real requests: one goes from 0 to 10 entries;
+the other stays at 0 — words *and* a tag *and* today, narrow on its own. Gate 1469 passed / 1 skipped. Cue #1391
+benches not run (move/state-report rules untouched, colibri in the user's use).
+
 ## 2026-11-26 — E89: A blank answer is no answer
 
 **Why.** Checking whether E83's fix reaches real questions (counts only): every question since the restart carries a

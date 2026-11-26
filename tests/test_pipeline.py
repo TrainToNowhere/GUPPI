@@ -1304,3 +1304,38 @@ def test_an_empty_meeting_page_fails_too():
     client = FakeLlmClient({"meeting_notes": ["  "]})
     with pytest.raises(EmptyAnswer):
         Pipeline(client).process_meeting("Ich: Hallo. Andere: Hallo zurück.")
+
+
+# --- a period over notes means when they were written (E90) -----------------
+
+
+def test_a_period_in_a_question_about_notes_means_when_they_were_added():
+    """Real requests (2026-11-26): "type = NOTE and due >= today and due <= today"
+    found nothing — 0 of the user's 326 notes have a due date. Asked for notes,
+    a period is when they were written."""
+    note = items_service.create(ItemType.NOTE, "Gedanken zum Relaunch")
+    today = datetime.now().strftime("%Y-%m-%d")
+    client = FakeLlmClient({
+        "ask_query": [AskQuery(period_start=today, period_end=today, about="due")],
+        "ask_answer": ["Eine Notiz."],
+    })
+    pipeline = Pipeline(client)
+    summary = pipeline.process_ask("Welche Notizen habe ich heute geschrieben?")
+    data = client.calls[-1][1]
+    assert "Gedanken zum Relaunch" in data
+    assert "due >=" not in summary.get("query", "")
+    assert summary.get("query_count") == 1
+    assert note.id
+
+
+def test_a_period_over_tasks_still_means_their_due_date():
+    items_service.create(ItemType.TASK, "Heute angelegt, fällig nächstes Jahr", due_at=datetime(2027, 6, 1, 10, 0))
+    today = datetime.now().strftime("%Y-%m-%d")
+    client = FakeLlmClient({
+        "ask_query": [AskQuery(period_start=today, period_end=today, about="due")],
+        "ask_answer": ["Nichts."],
+    })
+    summary = Pipeline(client).process_ask("Welche Aufgaben sind heute fällig?")
+    # (An empty day is also read the other way — the existing fallback; the
+    # request itself stays about the due date.)
+    assert "due >=" in summary["query"]
