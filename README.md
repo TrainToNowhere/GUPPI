@@ -40,7 +40,7 @@ Everything else — how each feature works, settings, privacy — is in the **FA
 ### Quick start (Linux)
 
 ```bash
-git clone <this repository> && cd GUPPI
+git clone https://github.com/TrainToNowhere/GUPPIDesktop.git && cd GUPPIDesktop
 make            # sets everything up and starts the app
 ```
 
