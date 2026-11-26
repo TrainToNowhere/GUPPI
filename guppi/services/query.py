@@ -286,6 +286,12 @@ def _like(value: str) -> str:
     return value.replace(ESCAPE, ESCAPE * 2).replace("%", ESCAPE + "%").replace("_", ESCAPE + "_")
 
 
+def contains_pattern(value: str) -> str:
+    """A LIKE pattern for "contains this text", literally — use with escape=ESCAPE.
+    The one rule for every LIKE search in the app (agenda.search, the command search)."""
+    return f"%{_like(value)}%"
+
+
 def _any_text_clause(value: str):
     """Any of the alternatives, in any of the text fields."""
     clauses = []

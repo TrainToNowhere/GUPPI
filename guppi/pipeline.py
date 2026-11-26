@@ -1876,13 +1876,13 @@ class Pipeline:
             return []
 
         def clauses(term: str):
-            pattern = f"%{term}%"
+            pattern = entry_query.contains_pattern(term)
             return or_(
-                Item.title.ilike(pattern),
-                Item.notes.ilike(pattern),
-                Item.category.ilike(pattern),
+                Item.title.ilike(pattern, escape=entry_query.ESCAPE),
+                Item.notes.ilike(pattern, escape=entry_query.ESCAPE),
+                Item.category.ilike(pattern, escape=entry_query.ESCAPE),
                 # tags is a JSON column; match against the serialized list
-                cast(Item.tags, String).ilike(pattern),
+                cast(Item.tags, String).ilike(pattern, escape=entry_query.ESCAPE),
             )
 
         with session() as s:

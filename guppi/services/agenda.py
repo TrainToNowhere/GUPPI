@@ -52,6 +52,8 @@ SEARCH_CANDIDATES = 10
 
 
 def search(keywords: list[str], limit: int = 30) -> list[Item]:
+    from guppi.services.query import ESCAPE, contains_pattern
+
     keywords = [k for k in keywords if k.strip()]
     if not keywords:
         return []
@@ -60,16 +62,16 @@ def search(keywords: list[str], limit: int = 30) -> list[Item]:
         # "#kunde" is a tag and nothing else. Searching it as prose would find
         # every note that happens to mention the word, and as a JSON substring
         # it finds nothing at all — the tags are stored without the hash.
-        pattern = f"%{keyword.lstrip('#')}%"
+        pattern = contains_pattern(keyword.lstrip("#"))
         if keyword.startswith("#"):
-            clauses.append(cast(Item.tags, String).ilike(pattern))
+            clauses.append(cast(Item.tags, String).ilike(pattern, escape=ESCAPE))
             continue
         clauses.append(
             or_(
-                Item.title.ilike(pattern),
-                Item.notes.ilike(pattern),
-                Item.category.ilike(pattern),
-                cast(Item.tags, String).ilike(pattern),
+                Item.title.ilike(pattern, escape=ESCAPE),
+                Item.notes.ilike(pattern, escape=ESCAPE),
+                Item.category.ilike(pattern, escape=ESCAPE),
+                cast(Item.tags, String).ilike(pattern, escape=ESCAPE),
             )
         )
     with session() as s:

@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
 class RouterResult(BaseModel):
@@ -122,9 +122,18 @@ class ParsedCommands(BaseModel):
     commands: list[ParsedCommand]
 
 
+# Every field of the next two schemas has a default, so any object validates —
+# a wrong-shaped answer ({"properties": {...}}, "keyword" for "keywords")
+# passed as an empty one (E83: the Ask path lost its keywords in 24 of 40
+# questions). Unknown keys fail instead, and the repair round asks again.
+_NO_UNKNOWN_KEYS = ConfigDict(extra="forbid")
+
+
 class AskQuery(BaseModel):
     """ASK/REVIEW stage 1: which data does the question need? The app fetches
     the data itself (lesson learned #2) — the model never guesses agenda content."""
+
+    model_config = _NO_UNKNOWN_KEYS
 
     period_start: str | None = Field(default=None, description="YYYY-MM-DD or null")
     period_end: str | None = Field(default=None, description="YYYY-MM-DD or null")
@@ -181,6 +190,8 @@ class MeetingMeta(BaseModel):
     than a line in the page, because the page is what the user edits and reads —
     metadata squeezed into it is metadata that gets edited away.
     """
+
+    model_config = _NO_UNKNOWN_KEYS
 
     category: str | None = Field(default=None, description="One of the listed categories, or null")
     tags: list[str] = Field(
