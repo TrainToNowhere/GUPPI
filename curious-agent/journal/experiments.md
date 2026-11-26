@@ -2,6 +2,21 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E88: The line the layout did not lose
+
+**Why.** E85's side run of `ocr_structure.py` showed one page (1920x1080, 14 px, pale) with 30 lines found raw and 29
+after the layout step — as if `ocr_layout` dropped a line.
+
+**Found** (a read-only Sonnet analysis while colibri was busy, then checked here in plain Python). The layout never
+drops text — it only regroups and joins with " ", "\n" or " | ". The bench's fuzzy check reads two characters past the
+match; a table cell with one misread letter on a pale page ("Druckdaten prufen") passes alone, but in the layout row
+"| Druckdaten prufen | Jonas | …" the window picks up " |J" and falls under 90 %. Reproduced: raw True, layout False.
+
+**Changed.** The bench, not the app: a table row is compared cell by cell. Run while colibri was down (22 GB free):
+all nine pages 30/30 raw and 30/30 layout.
+
+**Lesson.** Before fixing a loss, check that the counter counts what it claims — the "lost" line was a ruler problem.
+
 ## 2026-11-26 — E87: The screen captures — and colibri down a second time
 
 **Why.** The screen is inhabited (E86): one NOTE per screen snapshot, 25–40 s each, and the number repair ran on them

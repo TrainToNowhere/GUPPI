@@ -118,6 +118,10 @@ def norm(text: str) -> str:
 
 def found(truth: str, lines: list[str]) -> bool:
     want = norm(truth)
+    # A table row is compared cell by cell: the fuzzy window reads two characters
+    # past the match, and " | Jonas" after a misread cell turned one wrong letter
+    # into a lost line — in the layout count only (E88, found by a read-only review).
+    lines = [cell for line in lines for cell in ([line] + (line.split(" | ") if " | " in line else []))]
     for line in lines:
         have = norm(line)
         if want in have:
