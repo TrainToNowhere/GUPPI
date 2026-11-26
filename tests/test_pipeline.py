@@ -1222,3 +1222,40 @@ def test_a_postponement_matching_two_open_entries_moves_neither():
 
     assert len(summary["created"]) == 1 and not summary["applied"]
     assert items_service.get(first.id).due_at == datetime(2026, 11, 24, 10, 0)
+
+
+# --- E85: colibri writes a postponement down as a new appointment -----------
+
+
+def test_a_postponement_the_model_wrote_down_as_a_dateonly_appointment_moves_the_entry():
+    """E83 bench on colibri: "Reifen wechseln lieber am Samstag" came back as an
+    APPOINTMENT "Reifen wechseln" on Saturday, next to the open task."""
+    tyres = items_service.create(ItemType.TASK, "Reifen wechseln", due_at=datetime(2026, 11, 27, 10, 0))
+
+    summary = _route_new("Reifen wechseln lieber am Samstag",
+                         ParsedItem(type="APPOINTMENT", title="Reifen wechseln", due_date="2026-11-28"))
+
+    assert items_service.get(tyres.id).due_at == datetime(2026, 11, 28, 10, 0)
+    assert summary["created"] == []
+
+
+def test_an_appointment_with_a_time_is_a_new_appointment():
+    """"Termin beim Steuerberater erst am Freitag um 10" is a meeting with the
+    advisor, not the open "Steuerberater anrufen" moved."""
+    call = items_service.create(ItemType.TASK, "Steuerberater anrufen", due_at=datetime(2026, 11, 27, 10, 0))
+
+    summary = _route_new("Steuerberater erst am Freitag um 10",
+                         ParsedItem(type="APPOINTMENT", title="Steuerberater", due_date="2026-11-28", due_time="10:00"))
+
+    assert items_service.get(call.id).due_at == datetime(2026, 11, 27, 10, 0)
+    assert len(summary["created"]) == 1
+
+
+def test_a_sentence_that_says_termin_keeps_its_appointment():
+    call = items_service.create(ItemType.TASK, "Steuerberater anrufen", due_at=datetime(2026, 11, 27, 10, 0))
+
+    summary = _route_new("Termin beim Steuerberater erst am Freitag",
+                         ParsedItem(type="APPOINTMENT", title="Termin beim Steuerberater", due_date="2026-11-28"))
+
+    assert items_service.get(call.id).due_at == datetime(2026, 11, 27, 10, 0)
+    assert len(summary["created"]) == 1

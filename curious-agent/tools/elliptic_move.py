@@ -8,6 +8,7 @@ Each case seeds one open task due tomorrow 10:00, captures the sentence, then wi
 "move": the seeded task got a new due date and nothing new was kept.
 "new": something new was created and the seeded task kept its date.
 Set 2 is held out from shaping the rule; re-run both after touching the move rule or the router.
+Set 3 (E85, 2026-11-26) was written before appointments were let into the rule; `--set3` runs only it.
 """
 import os
 import sys
@@ -34,6 +35,18 @@ SET_2 = [
     ("new", "Steuererklärung abgeben", "Steuerberater erst im Januar anrufen"),
 ]
 
+# E85: colibri writes a postponement as a new appointment. Written before the change; run once after it.
+SET_3 = [
+    ("move", "Steuerberater anrufen", "Steuerberater anrufen erst nächsten Dienstag"),
+    ("move", "Auto waschen", "Auto waschen lieber am Sonntag"),
+    ("move", "Geschenk für Mama kaufen", "Geschenk für Mama erst nächste Woche kaufen"),
+    ("move", "Keller aufräumen", "Keller aufräumen verschieben auf Samstag"),
+    ("new", "Auto waschen", "Werkstatt erst am Montag anrufen"),
+    ("new", "Keller aufräumen", "Dachboden aufräumen erst im Januar"),
+    ("new", "Steuerberater anrufen", "Termin beim Steuerberater erst am Freitag um 10"),
+    ("new", "Geschenk für Mama kaufen", "Geschenk für Papa erst nächste Woche kaufen"),
+]
+
 
 def main() -> None:
     os.environ["GUPPI_DATA_DIR"] = sys.argv[1]
@@ -50,7 +63,9 @@ def main() -> None:
 
     pipeline = Pipeline(default_client())
     seed_due = (datetime.now() + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
-    for label, corpus in (("set 1", SET_1), ("set 2 (held out)", SET_2)):
+    sets = (("set 3 (held out, E85)", SET_3),) if "--set3" in sys.argv else (
+        ("set 1", SET_1), ("set 2 (held out)", SET_2))
+    for label, corpus in sets:
         good = 0
         for want, seed_title, sentence in corpus:
             seed = items_service.create(type=ItemType.TASK, title=seed_title, due_at=seed_due)

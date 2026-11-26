@@ -926,6 +926,19 @@ def _postponed_names(raw_text: str) -> list[str]:
     return [word.casefold() for word in (capitalised or words)]
 
 
+# What a postponement may come back as. An APPOINTMENT too: colibri wrote
+# "Reifen wechseln lieber am Samstag" as an appointment on Saturday (E85).
+_MOVABLE_AS = ("TASK", "IDEA", "GOAL", "NOTE", "APPOINTMENT")
+_APPOINTMENT_WORD = re.compile(r"\b(?:termin\w*|appointment|meeting|besprechung)\b", re.IGNORECASE)
+
+
+def _postponed_as_appointment(raw_text: str, made: Item) -> bool:
+    """An appointment stands for a postponed entry only without a time of day
+    and without the sentence calling it one: "Termin beim Steuerberater erst
+    am Freitag um 10" is a meeting, not "Steuerberater anrufen" moved."""
+    return made.due_at.strftime("%H:%M") == "00:00" and not _APPOINTMENT_WORD.search(raw_text or "")
+
+
 def _move_twins(raw_text: str, summary: dict) -> None:
     """"Rechnung Müller erst nächste Woche": the router took it for a new entry
     and a second, dated "Rechnung Müller" was created (E41, corpus E48 — a
@@ -943,7 +956,9 @@ def _move_twins(raw_text: str, summary: dict) -> None:
         mine = words(entry["title"])
         # A NOTE too: after E55 the model sometimes writes a postponement down as
         # a dated note ("Bericht an Jonas kommt erst Donnerstag", corpus E48).
-        if made is None or made.due_at is None or not mine or entry["type"] not in ("TASK", "IDEA", "GOAL", "NOTE"):
+        if made is None or made.due_at is None or not mine or entry["type"] not in _MOVABLE_AS:
+            continue
+        if entry["type"] == "APPOINTMENT" and not _postponed_as_appointment(raw_text, made):
             continue
         twins = [
             item for item in open_rows

@@ -2,6 +2,40 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E85: A postponement written as an appointment; the model's own noise
+
+**Why.** On colibri four move misses of E83/E84 were the model writing "Reifen wechseln lieber am Samstag" as a new
+appointment on Saturday — and the move rule only looked at tasks, ideas, goals and notes.
+
+**Built.** An appointment the sentence created may stand for a postponed entry too, but only without a time of day
+and when the sentence does not call it one ("Termin beim Steuerberater erst am Freitag um 10" stays a meeting).
+Three tests, two of them guards.
+
+**Measured** (colibri). A new held-out set 3 was written before the change, its baseline counted only (7/8).
+
+| set | before | after |
+|---|---|---|
+| 1 | 5/8 | 6/8 |
+| 2 (held out) | 7/8 | 8/8 |
+| 3 (held out, new) | 7/8 | 6/8 |
+| state reports / held out | 13/13, 8/8 | 13/13, 8/8 |
+
+Read honestly: the rule fixes the cases where colibri writes an appointment (set 1 and 2). Set 3's two misses after
+the change are a dateless NOTE ("Bevorzugter Tag für Auto waschen") and a SHOPPING_ITEM — nothing the rule touches,
+and the same sentences went otherwise in the baseline run. One run per set cannot tell a one-case difference from
+colibri's own variation. And on the user's real data: 3 of 84 captures carry a postponing word, none created an
+appointment. Kept because it is small and guarded; not because the data asked for it.
+
+**On the side** (while colibri was busy):
+- The OCR model (code ONNX Runtime runs) came from the network unchecked — open since the review of 2026-11-19.
+  SHA-256 pinned from the copies in use since 2026-10-30 (no new download to compare); a different file is discarded
+  and the bundled model used. Cue #1394: ocr_structure with the real files, raw 30/30 everywhere; layout loses one line
+  on "1920x1080 14px pale" — older than this change (layout was not counted in E74), noted.
+- "guard allows Host testserver" from the same list was already fixed (conftest, and a test forbids it in the source).
+- A read-only Sonnet audit for dead UI code: CSS classes clean; 107 i18n keys used nowhere (checked again by script
+  against every tracked file and 31 dynamic prefixes) — removed in both languages, most from the meeting draft editor
+  and the old shell that no longer exist.
+
 ## 2026-11-26 — E84: Two compounds are two things; the help that described the past
 
 **Why.** E83's bench on colibri moved "Steuererklärung abgeben" for "Steuerberater erst im Januar anrufen". And the
