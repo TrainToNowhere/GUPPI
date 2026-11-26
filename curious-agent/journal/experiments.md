@@ -2,6 +2,23 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E95: The editor that collapsed when written in
+
+**Why.** GUPPI #1429, the user: "Overlay-Editor: Größe anpassen, damit er beim Editieren nicht zusammenfällt".
+
+**Reproduced** on a scratch instance (invented note with headings, a list and a long paragraph): the rendered notes
+stood ~300 px tall; one click into them and the dialog shrank to a box of a few rows.
+
+**Found.** Two things. The notes' textarea never grew with its text (the title has `fitTitle`, the notes had nothing);
+and even a height set on it was ignored: `flex: 1` makes the basis 0 in the column, so only the 7.5 rem min-height
+counted — a set height of 372 px showed as 120.
+
+**Built.** `fitNotes` after the title's pattern: the textarea grows with its text and never below the height the
+rendered view had when it was clicked; `flex: 1 0 auto` lets that height be the basis. Browser: the dialog keeps its
+size on the click and grows with three typed lines; the entries page's detail pane still fills its height. A comment
+"(#1429)" tripped the colour-literal test (a hash and four hex digits) — reworded. Gate 1476 passed / 1 skipped,
+node 136.
+
 ## 2026-11-26 — E94: The recipe the user photographed
 
 **Why.** GUPPI #1430, filed by the user at 11:13: "Die OCR-Ausgabe ist immer noch nicht korrekt", with the photo

@@ -124,7 +124,9 @@
 }
 
 .entry-detail-notes textarea {
-    flex: 1;
+    /* auto, not 0: the height the editor sets as the text grows (fitNotes) is
+       the basis — with flex: 1 a column took only the min-height (GUPPI entry 1429). */
+    flex: 1 0 auto;
     min-height: 7.5rem;
     resize: vertical;
     padding: 0;

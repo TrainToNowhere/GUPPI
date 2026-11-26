@@ -65,6 +65,20 @@ function fitTitle() {
   })
 }
 
+// The notes grow with their text too, and never below the height the rendered
+// view had: clicked into, the dialog kept collapsing to a few rows (GUPPI entry 1429).
+const notesView = ref(null)
+let notesViewHeight = 0
+
+function fitNotes() {
+  nextTick(() => {
+    const field = notesField.value
+    if (!field) return
+    field.style.height = 'auto'
+    field.style.height = `${Math.max(field.scrollHeight, notesViewHeight)}px`
+  })
+}
+
 // The backend is the source of truth — the list may carry an older copy.
 // Refetch on first mount and whenever the rest of the view reloads.
 let refreshSeq = 0
@@ -141,8 +155,13 @@ function startEdit() {
 function startEditFromText(event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
   if (!editing.value) fillForm(props.item)
+  // The text area inside the box: the view's height less the box's padding.
+  const view = notesView.value
+  notesViewHeight = view ? view.clientHeight - parseFloat(getComputedStyle(view).paddingTop)
+      - parseFloat(getComputedStyle(view).paddingBottom) : 0
   editing.value = true
   notesEditing.value = true
+  fitNotes()
   nextTick(() => notesField.value?.focus())
 }
 
@@ -306,9 +325,9 @@ async function convert() {
     </div>
 
     <div v-if="notesEditing" class="entry-detail-notes">
-      <textarea ref="notesField" v-model="form.notes" spellcheck="false"></textarea>
+      <textarea ref="notesField" v-model="form.notes" spellcheck="false" @input="fitNotes"></textarea>
     </div>
-    <div v-else class="entry-detail-notes entry-detail-notes-view" @click="startEditFromText">
+    <div v-else ref="notesView" class="entry-detail-notes entry-detail-notes-view" @click="startEditFromText">
       <MarkdownContent v-if="item.notes" :source="item.notes"/>
       <div v-else class="entry-detail-empty-text">
         {{ item.type === 'NOTE' ? t('wiki.empty_note') : t('item.no_notes') }}
