@@ -2,6 +2,26 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E92: Every turn, told by the shape of the boxes
+
+**Why.** The user, after E91 and a test of their own ("Pasta al Pollo", "Sfiha-Fleisch-Pizzen": OCR fits, colibri's
+restructuring of the notes is "super, bleibt also so"): every turned picture is to be turned right, not only upside
+down.
+
+**Measured** (`orientation_probe.py`, now 0°/90°/180°/270°). Turned by 90° a page reads as noise (2–5 lines, 0.59–0.72)
+— E91 caught it, but tried only 180° and got 20–29 of 30 lines. Turned by 270° it reads *surely* (0.84–0.90), because
+RapidOCR turns tall crops by itself — and still loses up to 10 of 30 lines. No score threshold tells that apart; the
+boxes do: a line read the right way round lies in a box wider than tall.
+
+**Built.** `_read` also tries 90°, 180° and 270° when the reading is unsure *or* most of its boxes stand upright, and
+keeps the reading with the most surely read characters counted in flat boxes only. A screen — sure, flat — is still
+read once. `_turned_png` takes the turn and lets the canvas follow. Two tests (one pins that a flat, sure page is never
+turned).
+
+**After.** All 24 probe pictures (three themes × screen/photo × four turns) read as well as the upright one. The big
+screen bench (cue #1394) is not run: its peak is 4.4 GB and only 5 GB were free next to colibri — the upright 1920 px
+screens of the probe stand in (read once, unchanged). Gate 1475 passed / 1 skipped.
+
 ## 2026-11-26 — E91: Upside down, judged by how sure the reading is
 
 **Why.** The user, after E87's look at the screen notes: "bilder die auf dem kopf stehen müssten erstmal gedreht werden

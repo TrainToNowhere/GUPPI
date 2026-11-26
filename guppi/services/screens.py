@@ -488,32 +488,64 @@ def _score(entry) -> float:
         return 0.0
 
 
+def _lies_flat(entry) -> bool:
+    """A line read the right way round lies in a box wider than tall."""
+    try:
+        xs = [float(point[0]) for point in entry[0]]
+        ys = [float(point[1]) for point in entry[0]]
+    except (TypeError, ValueError, IndexError):
+        return True  # no box: nothing to judge by
+    return (max(xs) - min(xs)) >= (max(ys) - min(ys))
+
+
 def _sure_chars(result) -> float:
-    """How much was read, and how surely: the characters weighed by their score."""
-    return sum(len(str(entry[1])) * _score(entry) for entry in (result or []) if len(entry) > 1)
+    """How much was read, and how surely: the characters weighed by their score —
+    counted in flat boxes only, because a picture lying on its side reads in tall
+    ones (E92)."""
+    return sum(
+        len(str(entry[1])) * _score(entry)
+        for entry in (result or [])
+        if len(entry) > 1 and _lies_flat(entry)
+    )
+
+
+# The turns tried for a picture that does not read as upright, counterclockwise.
+TURNS = (90, 180, 270)
 
 
 def _read(engine, png: bytes):
     """The recognizer's lines, from the picture as it is — or turned around.
 
     The engine runs without its angle classifier (see `_recognizer`), so it
-    reads every line as upright. A screen always is: it reads surely, once.
-    An upside-down photo or scan reads as a few stray, unsure words (measured:
-    1–3 lines at a mean score of 0.58–0.75). Then the picture is read once
-    more turned by 180°, and the reading with more surely read characters is
-    kept (journal E51, E91).
+    reads every line as upright. A screen always is: it reads surely, in flat
+    boxes, once. A picture that is not upright gives itself away (measured,
+    orientation_probe): upside down or turned by 90° it reads as a few stray,
+    unsure words (mean score 0.58–0.75); turned by 270° it reads surely but in
+    tall boxes — the recognizer turns tall crops itself — and loses up to a
+    third of the lines. Then the picture is read turned by 90°, 180° and 270°
+    too, and the reading with the most surely read characters in flat boxes is
+    kept (journal E51, E91, E92).
     """
     result, _ = engine(png)
     result = result or []
     scores = [_score(entry) for entry in result]
-    if len(result) >= ALMOST_NOTHING and sum(scores) / len(scores) >= WEAK_SCORE:
+    flat = sum(1 for entry in result if _lies_flat(entry))
+    if (
+        len(result) >= ALMOST_NOTHING
+        and sum(scores) / len(scores) >= WEAK_SCORE
+        and flat * 2 > len(result)
+    ):
         return result
-    try:
-        turned, _ = engine(_turned_png(png))
-    except Exception:  # noqa: BLE001 — a picture that cannot be turned keeps the first reading
-        log.debug("could not turn the picture", exc_info=True)
-        return result
-    return turned if _sure_chars(turned) > _sure_chars(result) else result
+    best = result
+    for turn in TURNS:
+        try:
+            turned, _ = engine(_turned_png(png, turn))
+        except Exception:  # noqa: BLE001 — a picture that cannot be turned keeps the readings it has
+            log.debug("could not turn the picture by %d°", turn, exc_info=True)
+            continue
+        if _sure_chars(turned) > _sure_chars(best):
+            best = turned or []
+    return best
 
 
 def _shown_upright(data: bytes) -> bytes:
@@ -672,11 +704,12 @@ def snapshot_of(png: bytes) -> Snapshot:
     return Snapshot(at=datetime.now(), text=text, png=png, degraded=degraded)
 
 
-def _turned_png(png: bytes) -> bytes:
+def _turned_png(png: bytes, turn: int = 180) -> bytes:
+    """The picture turned counterclockwise by `turn` degrees, the canvas following."""
     from PIL import Image
 
     with Image.open(_buffer(png)) as image:
-        return _encoded(image.convert("RGB").rotate(180))
+        return _encoded(image.convert("RGB").rotate(turn, expand=True))
 
 
 def _inverted_png(png: bytes) -> bytes:

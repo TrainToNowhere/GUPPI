@@ -1,6 +1,6 @@
 """E91: does an upside-down picture get turned before it is read?
 
-The user (2026-11-26): pictures upside down have to be turned first, then read. `screens._read` reads a picture
+The user (2026-11-26): pictures upside down have to be turned first, then read — then: every turned picture (90°, 180°, 270°). `screens._read` reads a picture
 as it is and turns it by 180° only when that gives fewer than 3 lines. This draws the invented pages of
 `ocr_structure.py` upright and upside down — as a clean screen and as a photo (smaller, blurred, JPEG, tinted) —
 and reads each with the app's recognizer both ways round. Per picture: lines, mean recognition score,
@@ -39,10 +39,10 @@ def photo(png: bytes) -> bytes:
         return out.getvalue()
 
 
-def turned(data: bytes) -> bytes:
+def turned(data: bytes, degrees: int = 180) -> bytes:
     with Image.open(io.BytesIO(data)) as image:
         out = io.BytesIO()
-        image.convert("RGB").rotate(180).save(out, "PNG")
+        image.convert("RGB").rotate(degrees, expand=True).save(out, "PNG")
         return out.getvalue()
 
 
@@ -65,18 +65,17 @@ def main() -> None:
     engine, _ = screens._recognizer()
     engine = getattr(engine, "__call__", engine)
     variants = [("light", 1.0), ("dark", 1.0), ("pale", 1.0)]
-    print(f"{'picture':34} {'read as it is':28} {'read turned':28} the app keeps")
+    print(f"{'picture':30} {'read as it is':28} the app keeps")
     for theme, scale in variants:
         png, truth = ocr_structure.page(1920, 1080, scale, theme)
         for label, picture in (("screen", png), ("photo", photo(png))):
-            for orientation, data in (("upright", picture), ("upside down", turned(picture))):
+            for degrees in (0, 90, 180, 270):
+                data = turned(picture, degrees) if degrees else picture
                 straight = measure(engine, data, truth)
-                other = measure(engine, turned(data), truth)
                 kept = screens._read(engine, data)  # what the app keeps
-                keeps = f"{sum(ocr_structure.found(line, [str(e[1]) for e in kept]) for line in truth):2d}/{len(truth)} found"
-                fmt = lambda m: f"{m['lines']:2d} l {m['score']:.2f} s {m['found']:2d}/{len(truth)} found"  # noqa: E731
-                print(f"{theme:5} {label:6} {orientation:12}         {fmt(straight):28} {fmt(other):28} {keeps}", flush=True)
-
+                keeps = sum(ocr_structure.found(line, [str(e[1]) for e in kept]) for line in truth)
+                fmt = f"{straight['lines']:2d} l {straight['score']:.2f} s {straight['found']:2d}/{len(truth)} found"
+                print(f"{theme:5} {label:6} turned {degrees:3d}°      {fmt:28} {keeps:2d}/{len(truth)} found", flush=True)
 
 if __name__ == "__main__":
     main()

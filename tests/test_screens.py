@@ -362,3 +362,55 @@ def test_a_photo_turned_only_in_its_exif_is_read_upright(monkeypatch):
     shot = screens.snapshot_of(buffer.getvalue())
     assert seen == [False]  # shown upright, read upright, once
     assert not _is_turned(shot.png)  # and kept the way it is shown
+
+
+# --- every turn: 90°, 180°, 270° (E92) ---------------------------------------
+
+_WIDE = [[0, 0], [120, 0], [120, 14], [0, 14]]
+_TALL = [[0, 0], [14, 0], [14, 120], [0, 120]]
+
+
+def _turn_of(png: bytes) -> int:
+    """Which way the test picture was turned, from where its corner mark went."""
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(png)) as image:
+        image = image.convert("L")
+        w, h = image.size
+        corners = {0: (0, 0), 90: (0, h - 1), 180: (w - 1, h - 1), 270: (w - 1, 0)}
+        return next((turn for turn, xy in corners.items() if image.getpixel(xy) < 128), -1)
+
+
+def test_a_page_read_in_tall_boxes_is_turned_until_its_lines_lie_flat():
+    """Measured (orientation_probe): turned by 270° a page reads *surely* (0.84–0.90)
+    in tall boxes — the recognizer turns tall crops itself — yet loses up to 10
+    of 30 lines. The shape of the boxes says the picture lies on its side."""
+    from guppi.services import screens
+
+    seen = []
+
+    def engine(png):
+        turn = _turn_of(png)
+        seen.append(turn)
+        if turn == 90:  # this turn brings the page upright
+            return [[_WIDE, "Projektstatus Relaunch Woche 47", "0.9"]] * 30, None
+        return [[_TALL, "Projektstatus", "0.88"]] * 20, None
+
+    result = screens._read(engine, _upright_png())
+    assert [entry[1] for entry in result] == ["Projektstatus Relaunch Woche 47"] * 30
+    assert sorted(seen) == [0, 90, 180, 270]
+
+
+def test_a_flat_sure_reading_is_never_turned():
+    from guppi.services import screens
+
+    seen = []
+
+    def engine(png):
+        seen.append(_turn_of(png))
+        return [[_WIDE, "Erster Punkt", "0.9"]] * 29, None
+
+    screens._read(engine, _upright_png())
+    assert seen == [0]
