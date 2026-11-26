@@ -44,6 +44,7 @@ up when an edit writes that file, and `self_check.py` says no when one is missin
 | `help_questions.py` | a question about the app finds its FAQ answer, a question about one's entries gets none (E78; held-out set, run once per rule change) | `app_help.py` changes (cue #1405) |
 | `span_questions.py` | a list question with a time span goes to Ask, the open-task lookup keeps the rest (E80; held-out set, run once per rule change) | `tasklist.py` trigger changes |
 | `ask_recall.py` | does the Ask path bring the entry a question is about to the answer model — and would BM25 or vectors do better (E83; questions by colibri on a copy of the DB, counts only) | the Ask retrieval changes (`agenda.py` search, `query.py`, `_ask_data` in pipeline) |
+| `screen_numbers.py` | on long (screen) captures of one day: figures missing after the parse, restored by the number repair, seconds of both calls (E87; copy of the DB, counts only) | the number repair in `pipeline.py` changes (cue #1391) |
 
 ## Measurements that answered their question
 

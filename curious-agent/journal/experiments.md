@@ -2,6 +2,31 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E87: The screen captures — and colibri down a second time
+
+**Why.** The screen is inhabited (E86): one NOTE per screen snapshot, 25–40 s each, and the number repair ran on them
+three times (2 failed). Is the repair worth its round there?
+
+**Measured on the stored entries** (read only, counts). Ten long captures of the day: each became one NOTE whose
+notes are 70–100 % as long as the input — but no copy: only 15–40 % of the words in the same order, 4–17 markdown
+marks. colibri restructures the screen. Figures of the input (plain regex) found again in the note: 7/17 to 15/15.
+
+**Measured by re-parsing** (`screen_numbers.py`, copy of the DB, colibri). By the pipeline's own figure rule the first
+answer lost figures in 2 of 8 parses; the repair restored 1 of 2 and 3 of 3, at 91 and 105 s. The parses themselves
+took 74–104 s — distorted: the machine was swapping.
+
+**And then colibri died again.** 11:52:19, OOM killer, qwen36 at 24.3 GB anon RSS (19.6 GB before the run). No other
+heavy job of mine ran this time; ten distinct ~7000-token prompts in a row made colibri itself grow. The last two
+measurements ran into the dead server (E79's EngineUnreachable — in the user's app new captures now wait instead of
+failing). No capture of the user was lost (the last ones, 11:31–11:35, were done). The user has to restart colibri.
+
+**Decided.** Nothing built — the data on the repair is thin and the timing measurement is spoiled. The rule for
+myself is sharper (memory "colibri RAM budget"): no colibri bench with many distinct long prompts on this machine;
+long-prompt measurements only with the user's OK and with qwen36's RSS watched between calls.
+
+**Lesson.** E86 named the wrong suspect: not only my jobs next to colibri — my prompts *inside* colibri grow it. I
+blamed the neighbours and then repeated the act.
+
 ## 2026-11-26 — E86: I took the user's engine down
 
 **Why.** Looking at the inference log for "does colibri's writing speed halve after the first call" (open since E70):
