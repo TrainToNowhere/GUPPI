@@ -388,3 +388,41 @@ def test_valid_json_is_left_exactly_as_it_is():
 def test_what_cannot_be_repaired_is_left_for_the_repair_round():
     raw = '{"title": "a", "notes": }'
     assert colibri.repaired_quotes(raw) == raw
+
+
+# --- an answer in the shape of the schema (2026-11-26, E83) -----------------
+# Shown the schema, qwen36 answered {"description": …, "properties": {values}}.
+# Pydantic ignored both keys and every field fell back to its default: the Ask
+# path lost its keywords in 24 of 40 questions, silently.
+
+
+class Query(BaseModel):
+    keywords: list[str] = []
+    about: str = "due"
+
+
+def test_values_wrapped_in_the_schema_shape_are_read(answers):
+    raw = ('{"description": "stage 1", "properties": {"keywords": ["Ersatzschlüssel"], "about": "due"},'
+           ' "title": "AskQuery", "type": "object"}')
+    answers.queue += [UNSUPPORTED, completion(raw)]
+
+    answer = colibri.client().structured("ask_query", "s", "u", Query, "colibri/qwen3.6-colibri")
+
+    assert answer.keywords == ["Ersatzschlüssel"]
+
+
+def test_a_plain_answer_is_not_unwrapped():
+    raw = '{"keywords": ["a"], "about": "created"}'
+    assert colibri.unwrapped(raw) == raw
+
+
+def test_an_object_with_other_keys_beside_properties_is_left_alone():
+    raw = '{"keywords": ["a"], "properties": {"x": 1}}'
+    assert colibri.unwrapped(raw) == raw
+
+
+def test_the_schema_is_shown_as_a_description_of_the_values(answers):
+    answers.queue += [UNSUPPORTED, completion('{"keywords": []}')]
+    colibri.client().structured("ask_query", "s", "u", Query, "colibri/qwen3.6-colibri")
+    system = answers.calls[1]["messages"][0]["content"]
+    assert "not the schema" in system

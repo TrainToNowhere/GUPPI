@@ -50,7 +50,8 @@ API_KEY = "local"
 _NO_GRAMMAR: set[str] = set()
 
 SCHEMA_RULE = (
-    "\n\nAnswer with one JSON object only — no other text, no code fence — that matches this JSON schema:\n"
+    "\n\nAnswer with one JSON object only — no other text, no code fence. Its fields and their meaning are given"
+    " by this JSON schema; answer with the values, not the schema itself:\n"
 )
 
 
@@ -168,7 +169,33 @@ class ColibriClient(OpenRouterClient):
             start, end = text.find("{"), text.rfind("}")
             if 0 <= start < end:
                 text = text[start:end + 1]
-        return repaired_quotes(text)
+        return unwrapped(repaired_quotes(text))
+
+
+# What a JSON schema has at its top. An answer made only of these keys is the
+# schema's shape with the values put under "properties".
+_SCHEMA_KEYS = frozenset({"description", "properties", "title", "type", "required", "$defs", "additionalProperties"})
+
+
+def unwrapped(text: str) -> str:
+    """The values of an answer written in the shape of its schema.
+
+    Shown the schema, qwen36 answered {"description": …, "properties": {the
+    values}}; the validation ignored both keys and every field fell back to
+    its default — the Ask path lost its keywords in 24 of 40 questions without
+    a word (E83). No schema of the app has a field "properties".
+    """
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    if (
+        isinstance(data, dict)
+        and isinstance(data.get("properties"), dict)
+        and set(data) <= _SCHEMA_KEYS
+    ):
+        return json.dumps(data["properties"], ensure_ascii=False)
+    return text
 
 
 def repaired_quotes(text: str) -> str:
