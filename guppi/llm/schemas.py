@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
 
 
 class RouterResult(BaseModel):
@@ -21,8 +21,36 @@ class RouterResult(BaseModel):
     question: bool = Field(description="True if the input asks a question about existing data")
 
 
+ITEM_TYPES = ("TASK", "IDEA", "GOAL", "APPOINTMENT", "SHOPPING_ITEM", "NOTE")
+# Names a model writes for the app's types — German ones, and the obvious others.
+_TYPE_NAMES = {
+    "AUFGABE": "TASK", "TODO": "TASK", "TO-DO": "TASK",
+    "IDEE": "IDEA",
+    "ZIEL": "GOAL",
+    "TERMIN": "APPOINTMENT", "EVENT": "APPOINTMENT", "MEETING_APPOINTMENT": "APPOINTMENT",
+    "EINKAUF": "SHOPPING_ITEM", "SHOPPING": "SHOPPING_ITEM", "EINKAUFSLISTE": "SHOPPING_ITEM",
+    "NOTIZ": "NOTE", "WIKI": "NOTE",
+}
+
+
 class ParsedItem(BaseModel):
     type: Literal["TASK", "IDEA", "GOAL", "APPOINTMENT", "SHOPPING_ITEM", "NOTE"]
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _known_type(cls, value):
+        """A type the model made up is read as the app's own. colibri wrote
+        "REZEPT" for screen captures of recipes; the validation failed and the
+        repair round sent the whole conversation again — twice the context,
+        the size at which colibri moves to the CPU (E102). A name for one of
+        the types is that type; any other kind of content is a note."""
+        if not isinstance(value, str) or not value.strip():
+            return value
+        name = value.strip().upper().replace(" ", "_")
+        if name in ITEM_TYPES:
+            return name
+        return _TYPE_NAMES.get(name, "NOTE")
+
     title: str
     notes: str | None = None
     category: str | None = Field(default=None, description="One of the listed categories, or null")

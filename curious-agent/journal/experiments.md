@@ -2,6 +2,36 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E102: The 4200 tokens were a repair round, and the repair was a recipe
+
+**Why.** The user: colibri moves from the GPU to the CPU whenever the context grows too large — their hypothesis,
+confirmed by them. E93 had left open why screen captures carried ~4200 more prompt tokens than GUPPI's prompt holds.
+
+**Found.**
+- colibri counts honestly: an invented screen-sized message, counted with the model's tokenizer 3085, colibri says
+  3101 (the chat template). So the lump came from GUPPI.
+- The inference log: 17 of 39 parse calls on colibri since 2026-11-25 had `validation_retries = 1` — mean prompt
+  6704 vs 2723, output 1168 vs 121, 85.6 s vs 36 s; every screen capture among them. The repair round sends the whole
+  conversation again (prompt, the first answer, the error) and the log sums both rounds.
+- Excluded on the way: quotes (E81; the texts have none), schema-shaped answers (E83; still after the fix), invented
+  categories (none with the user's 25), backslashes/tabs/control characters (none), truncation (colibri's ceiling
+  is 65536). An invented screen text did not reproduce it.
+- With the user's OK one real text (#104) went through once, printing only the error: `items.0.type` —
+  `"REZEPT"`. The screens were recipes; colibri invented a type.
+
+**Built.** `ParsedItem.type` reads a made-up type as the app's own before validation: German and common names map to
+their type (AUFGABE → TASK, TERMIN → APPOINTMENT, NOTIZ/WIKI → NOTE …), any other kind of content is a NOTE.
+18 tests. Live with #104: no repair round, 3308 prompt tokens instead of 7522, 44 s instead of ~87.
+
+**The user's question** (keep the context in RAM instead of VRAM?), from colibri's docs/vulkan.md: the host's RAM
+holds the KV cache already, the card only a mirror (Qwen3.6-35B: 40 KiB a position, ~280 MB at 7000 tokens); past
+the card's budget colibri splits it (`COLI_VK_KV_SPLIT`, on) and the CPU attends over the older part — likely the
+"switch to the CPU". `COLI_VK_KV_DEVICE_ROWS` fixes the GPU share, `COLI_VK_TIER_RESERVE_GB` leaves more VRAM.
+How colibri is started is the user's. Still large: the number repair round (E87: 2 of 8 screen captures, ~7300
+tokens) sends the conversation again too.
+
+Gate 1484 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E101: Ollama gone
 
 **Why.** GUPPI #1406, the user: remove Ollama, colibri as the standard. Asked how far (colibri default with Ollama
