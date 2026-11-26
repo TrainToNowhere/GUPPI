@@ -2,6 +2,20 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E98: Cards that end at eight
+
+**Why.** GUPPI #1412, the user: the card "Entwicklung und Wartezeit je Bereich" is shifted, and should probably scroll.
+
+**Tried.** A scratch instance at the real organizer's size (counted read-only: 25 areas, ~1060 tags, 644 entries
+with an area, 96 open): invented names, the same counts. At 1524 px and 1100 px, by areas and by topics: nothing
+shifted that I could see — not reproduced, so not touched; the user is asked what "verschoben" looks like.
+
+**Found.** Both cards ended at eight rows — "Wartezeit je Bereich" showed 8 of 25 areas (`WAIT_LIMIT` in
+topics.py), "Entwicklung" 8 movers (`MOVER_LIMIT` in TopicsTab.vue). `.stat-rows` already scrolls from 20 rem.
+
+**Built.** Both limits 40: every area, every topic that moved, in a card that scrolls inside and keeps the page's
+layout. Browser: both cards show their scrollbar. Gate 1486 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E97: "Different words" is an answer too
 
 **Why.** GUPPI #1411, the user: the "Schreibweisen eines Tags" card needs a button to decline a suggestion. The rule

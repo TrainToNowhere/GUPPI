@@ -25,7 +25,8 @@ const props = defineProps({
 })
 const lens = computed(() => props.lens)
 
-const MOVER_LIMIT = 8
+// The card scrolls (.stat-rows): every topic that moved, up to this many (GUPPI entry 1412).
+const MOVER_LIMIT = 40
 
 // The areas are coloured by their place in the category list, which is
 // loaded on demand elsewhere — make sure it is there.

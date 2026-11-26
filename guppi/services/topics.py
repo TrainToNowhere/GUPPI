@@ -45,9 +45,10 @@ NEIGHBOUR_LIMIT = 3
 # This many entries "updated" in the same minute are a bulk stamp, no activity.
 # Measured on a real database: 897 of 1364 entries sat in six such minutes.
 BULK_STAMP = 20
-# Waiting times: a side needs this many entries, and this many topics are shown.
+# Waiting times: a side needs this many entries, and this many topics are shown —
+# all areas of a real organizer (25), in a card that scrolls (GUPPI entry 1412).
 WAIT_MIN = 2
-WAIT_LIMIT = 8
+WAIT_LIMIT = 40
 # The flow shows this many topics as their own stream; the rest is one band.
 FLOW_TOPICS = 6
 
