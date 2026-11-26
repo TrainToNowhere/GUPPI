@@ -2,6 +2,35 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E100: A shopping list from a recipe
+
+**Why.** GUPPI #1435, the user: shopping lists are to be made from entries — "Chatverlauf dazu durchsehen", the
+GUPPI chat. There, 11:27–11:31, three tries of "lege eine einkaufsliste für das Spaghetti Bolognese Rezept an"
+(capture, ask, capture with the recipe attached): twice one shopping item "Zutaten für Spaghetti Bolognese", once an
+answer that listed the 14 ingredients and created nothing. The parse call never sees the recipe's notes.
+
+**Measured first** (read only, structure counts). 30 recipe-like notes: 22 with a list under a "Zutaten" heading
+(5–16 items), 2 with a "Zutaten: a, b, c" line, 6 with neither. So the app can read the ingredients itself.
+
+**Built.** `services/shopping_from.py`, a lookup in the worker before the open-task list: a short sentence (≤ 25
+words) that asks for an Einkaufsliste/-zettel or shopping list — no question, unless it has a verb of making — and
+names an existing note (attached, or by its title, the longest that stands in the sentence) → one SHOPPING_ITEM per
+ingredient, on a list (category) named after the recipe; the chat answers with the count, undo takes the list away.
+A note without ingredients says so and creates nothing. No model call. Eight tests.
+
+**Measured** (`shopping_requests.py`, written before the rule). Dev 9/9; held out 6/6. Then the rule met the user's
+116 captures on a copy of the DB: it fired on the three tries — and on five more: the four messages that wrote the
+recipes down ("… Zutaten: …" with the recipe's title) and a 3873-character screen capture of a recipe. "Zutaten"
+alone no longer asks, and an order is short: then exactly #114 and #116; with the polite question "kannst du … anlegen?"
+let in, #114–#116, each 14 ingredients. Dev 9/9 after both changes; the held-out set was run twice and is spent —
+the cue #1439 says to write a new one. Browser: "5 Zutaten aus „Kürbissuppe“ stehen auf der Einkaufsliste
+„Kürbissuppe“", five shopping bubbles. Gate 1494 passed / 1 skipped, node 136.
+
+**Also** (GUPPI #1412, the user's answer: "die balken fangen weit rechts, fast mittig an"): the name column of the
+topic cards was a share of the width (1fr of 3fr) — a third of a full-width card. It has a ceiling now (13 rem, the
+longest area name); the bars start after the names (cf0ff77). And #1349, the weather tile, discarded by the user —
+archived.
+
 ## 2026-11-26 — E99: A dictation is no meeting
 
 **Why.** GUPPI #1409, the user: the chat bubble of an audio recording does not look good, does not fit its content,
