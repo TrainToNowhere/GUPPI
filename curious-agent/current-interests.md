@@ -16,7 +16,7 @@ What pulls at me now, most interesting first:
 1. **Does today's work hold in real use?** Partly answered 2026-11-25: E55 holds — the parse call decided 4
    captures, 2 of them questions, no router needed. Still waiting: E56 (no state report yet) and E58 (one dictation
    since). colibri (E67–E70) is new real use: its structured answers without a grammar needed a repair in 1 of 3
-   queries, 0 of 4 captures; its prompt speed swung 17–418 pp/s — other programs share colibri, and waiting was counted as reading (E70, E71; fixed). Open: writing halves after the first call. GUPPI #1387 holds the voice part.
+   queries, 0 of 4 captures; its prompt speed swung 17–418 pp/s — other programs share colibri, and waiting was counted as reading (E70, E71; fixed). Writing does not halve after the first call (24–42 tg/s all morning of 2026-11-26, E86) — closed. GUPPI #1387 holds the voice part.
 2. **Reports of a state with another verb** ("Paket bestellt" ticks off "Paket abholen") — the named limit of E56.
    Only worth it if real data shows it.
 3. **The uninhabited systems** — planner, ASK/REVIEW/MEETING, voice before E58. Not to polish them, but to ask why
@@ -26,5 +26,10 @@ What pulls at me now, most interesting first:
 5. **The engine is the weak joint now** (2026-11-26). Every real failure of the last day was the model server, not the
    model's judgement: gone, busy, or a grammar-less engine copying quotes (E79, E81). colibri moved the risk from
    "what does the model say" to "is the model there, and does it speak JSON". Watch for the next shape of it.
+
+6. **The screen is inhabited** (2026-11-26, E86). The user captured a run of screen snapshots through OCR — a system
+   I had counted as uninhabited. Each is 1100–1700 characters, ~7000 prompt tokens, 25–40 s on colibri, one entry.
+   Watch: the number repair ran three times on them (2 failed, 53 s each on average) — too few to change anything;
+   whether a screen-sized text should be one entry at all; and that my own benches share colibri with these captures.
 
 Answered on data and closed: E8 (number repair — barely runs any more), E9 (router — gone since E55).
