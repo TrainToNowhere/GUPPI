@@ -2,6 +2,29 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E84: Two compounds are two things; the help that described the past
+
+**Why.** E83's bench on colibri moved "Steuererklärung abgeben" for "Steuerberater erst im Januar anrufen". And the
+README still lacked a picture of the chat answering from the FAQ (open since E78).
+
+**Found.** `_names` took six equal first letters as the same word. "Steuer|berater" and "Steuer|erklärung" share only
+their first part; the head of a German compound is its last part. The six-letter rule was meant for "Reifen" /
+"Reifenwechsel" (the word *is* the first part) and for endings ("bestellen" / "Bestellung").
+
+**Built.** Six equal letters count only where the rest is an ending (shared prefix ≥ shorter word − 3), or where the
+shorter word is the whole first part. Six cases as a test.
+
+**Measured** (cue #1391, colibri): moves set 1 5/8 (unchanged), held out 6/8 → 7/8 — the look-alike stays put;
+state reports 13/13, held out 8/8. The remaining move misses are colibri writing the postponement as a new
+appointment ("Reifen wechseln" on Saturday) or a new task without date — not the matching.
+
+**The screenshot showed a wrong answer.** On a scratch instance (invented English entries, no due dates) "How do I
+record a meeting?" was answered from the FAQ — correctly from the FAQ, wrongly about the app: the page "arrives as a
+draft … nothing is written until you file it". The worker saves meeting pages on their own since the design work of
+2026-11-18. FAQ fixed in both languages, screenshot retaken (docs/images/help.jpg, in the README). A read-only Sonnet
+check of all 102 English FAQ answers against the code found one more gap (the quality model also writes meeting
+pages), fixed. *Lesson: the FAQ is now part of the answer path — a stale sentence there is a wrong chat answer.*
+
 ## 2026-11-26 — E83: RAG? First the keywords that never arrived
 
 **Why.** The user's question from yesterday: are questions about stored entries answered well by today's Ask path

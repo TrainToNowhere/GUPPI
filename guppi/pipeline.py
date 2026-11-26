@@ -10,6 +10,7 @@ several candidates remain. Commands are applied only on a sure hit
 from __future__ import annotations
 
 import logging
+import os
 import re
 from datetime import datetime, time, timedelta
 from typing import Callable
@@ -837,14 +838,19 @@ def _names(word: str, title_word: str) -> bool:
     ("Reifen" / "Reifenwechsel"), or the title word is a compound that ends
     with it ("Bericht" / "Quartalsbericht" — the head of a German compound is
     its last part). Five equal letters were too loose: "Rechner" named
-    "Rechnungen" (outside attack, E56).
+    "Rechnungen" (outside attack, E56). Six equal letters count only where
+    the rest is an ending ("bestellen" / "Bestellung") — "Steuerberater" and
+    "Steuererklärung" share their first part and are two things (E83).
     """
     if word == title_word:
         return True
     short, long_ = sorted((word, title_word), key=len)
     if long_.startswith(short) and len(long_) - len(short) <= 2:
         return True
-    if len(word) >= 6 and len(title_word) >= 6 and word[:6] == title_word[:6]:
+    if len(short) >= 6 and long_.startswith(short):
+        return True  # the word is the first part: "Reifen" / "Reifenwechsel"
+    shared = len(os.path.commonprefix([word, title_word]))
+    if shared >= 6 and shared >= len(short) - 3:
         return True
     return len(word) >= 5 and title_word.endswith(word)
 

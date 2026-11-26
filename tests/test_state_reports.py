@@ -118,3 +118,25 @@ def test_a_tick_off_leaves_a_line_in_the_log(caplog):
 
     assert "state report ticked off 1 entry (2 words)" in caplog.text
     assert "Paket" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "word, title_word, names",
+    [
+        # Two compounds that share only their first part are two things: the
+        # head of a German compound is its last part (E83 bench on colibri:
+        # "Steuerberater erst im Januar anrufen" moved "Steuererklärung abgeben").
+        ("steuerberater", "steuererklärung", False),
+        ("kundentermin", "kundenliste", False),
+        # Still one thing: the word is the first part ("Reifen" / "Reifenwechsel"),
+        # or the two differ only in their last letters ("bestellen" / "Bestellung").
+        ("reifen", "reifenwechsel", True),
+        ("bestellen", "bestellung", True),
+        ("präsentation", "präsentationen", True),
+        ("bericht", "quartalsbericht", True),
+    ],
+)
+def test_six_equal_letters_name_a_word_only_if_the_rest_is_an_ending(word, title_word, names):
+    from guppi.pipeline import _names
+
+    assert _names(word, title_word) is names
