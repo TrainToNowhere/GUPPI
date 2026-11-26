@@ -2,7 +2,7 @@
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {typeIcon} from '../nav'
 import {openSearchFor, setDone, store, t, updateCounts} from '../store'
-import {letGoTopic} from '../topicActions'
+import {answerTopic, letGoTopic} from '../topicActions'
 import {notify} from '../notify'
 import {openEditor} from '../editor'
 import {api} from '../api'
@@ -211,6 +211,13 @@ function activateByKey(r, event) {
   activate(r, event)
 }
 
+async function answerTopicRow(topic, action) {
+  if (await answerTopic(topic, action)) {
+    await updateCounts()
+    await load()
+  }
+}
+
 // An entry opens in the editor; a topic opens the search with its tag.
 function activate(r, event) {
   if (r.topic) {
@@ -291,6 +298,12 @@ watch(() => store.dataTick, load)
           </div>
           <span v-if="r.right" :class="r.tone && `ov-right--${r.tone}`" class="ov-right">{{ r.right }}</span>
           <div v-if="r.topic" class="ov-actions" @click.stop>
+            <!-- Done and later as on every entry beside it (GUPPI entry 1410), then letting go. -->
+            <button v-for="action in ['done', 'later']" :key="action" :aria-label="t(`selection.${action}`)"
+                    :data-tip="t(`selection.${action}`)" class="icon-btn icon-btn--row ov-action tip" type="button"
+                    @click="answerTopicRow(r.topic, action)">
+              <Icon :name="action === 'done' ? 'check' : 'clock'" :size="ICON_SIZE.toolbar"/>
+            </button>
             <button :aria-label="t('stats.topics.letgo')" :data-tip="t('stats.topics.letgo')"
                     class="icon-btn icon-btn--row ov-action tip" type="button" @click="letGoTopic(r.topic)">
               <Icon :size="ICON_SIZE.toolbar" name="archive"/>

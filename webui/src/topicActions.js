@@ -32,3 +32,31 @@ export async function letGoTopic(row) {
         return false
     }
 }
+
+// Done or later for a topic that fell asleep (the overview's reminders): the
+// same answers as for one entry, given to each of its sleeping entries. The
+// notice takes them back to the exact state before, so the topic sleeps again
+// as it did. Resolves to true when something was answered.
+export async function answerTopic(row, action) {
+    try {
+        const {answered} = await api('/api/topics/answer', {
+            method: 'POST', body: JSON.stringify({tag: row.search, action}),
+        })
+        refreshData()
+        notify(t(`today.topic.${action}.notice.${answered.length === 1 ? 'one' : 'other'}`, {n: answered.length, tag: row.tag}),
+            'ok', t('action.undo'), async () => {
+                try {
+                    for (const {id, before} of answered) {
+                        await api(`/api/selection/${id}/undo`, {method: 'POST', body: JSON.stringify(before)})
+                    }
+                } catch (error) {
+                    notify(error.message, 'error')
+                }
+                refreshData()
+            })
+        return answered.length > 0
+    } catch (error) {
+        notify(error.message, 'error')
+        return false
+    }
+}

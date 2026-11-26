@@ -464,10 +464,44 @@ def let_go(tag: str, now: datetime | None = None) -> list[int]:
     snoozed, a note or an appointment stays.
     """
     now = now or datetime.now()
+    # Putting away is not activity on the topic: the moment each entry was
+    # last touched stays, so an undo leaves it exactly as asleep as it was.
+    return [item_id for item_id in _sleeping_ids(tag, now) if items_service.set_archived_quietly(item_id, True)]
+
+
+def _sleeping_ids(tag: str, now: datetime) -> list[int]:
+    """The entries a gesture on a sleeping topic acts on — one rule for all of them."""
     key = taxonomy.slug(tag)
     if not key:
         return []
-    ids = [item.id for item in _rows() if _sleeps(item, now) and key in _keys(item.tags)]
-    # Putting away is not activity on the topic: the moment each entry was
-    # last touched stays, so an undo leaves it exactly as asleep as it was.
-    return [item_id for item_id in ids if items_service.set_archived_quietly(item_id, True)]
+    return [item.id for item in _rows() if _sleeps(item, now) and key in _keys(item.tags)]
+
+
+def answer(tag: str, action: str, now: datetime | None = None) -> list[dict]:
+    """"Erledigt" or "Später" for a topic that fell asleep, as for one entry.
+
+    The overview's reminders offer done and later on every entry; a sleeping
+    topic stood there with "let go" only (GUPPI entry 1410). The same entries
+    as `let_go`, the same answers as `selection` — each with the state its
+    undo writes back (`items.restore_answer_state`), so the topic falls asleep
+    again exactly as it was.
+    """
+    from guppi.services import selection
+
+    handlers = {"done": selection.done, "later": selection.later}
+    handler = handlers.get(action)
+    if handler is None:
+        raise ValueError(f"unknown answer: {action}")
+    now = now or datetime.now()
+    answered = []
+    for item_id in _sleeping_ids(tag, now):
+        item = items_service.get(item_id)
+        if item is None:
+            continue
+        before = {
+            key: (value.isoformat() if isinstance(value, datetime) else value)
+            for key, value in items_service.answer_state(item).items()
+        }
+        handler(item_id, now) if action == "later" else handler(item_id)
+        answered.append({"id": item_id, "before": before})
+    return answered

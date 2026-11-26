@@ -92,6 +92,11 @@ class IdsIn(BaseModel):
     ids: list[int]
 
 
+class TopicAnswerIn(BaseModel):
+    tag: str
+    action: str
+
+
 class AnswerStateIn(BaseModel):
     """What one of the reminders' answers changed — its undo writes this back."""
 
@@ -1443,6 +1448,15 @@ def create_app(
                 for item, tokens in cues_service.open_cues()
             ]
         }
+
+    @app.post("/api/topics/answer")
+    def answer_topic(payload: TopicAnswerIn):
+        """Done or later for every sleeping entry of a topic; each with the
+        state its undo (`/api/selection/{id}/undo`) writes back."""
+        try:
+            return {"answered": topics_service.answer(payload.tag, payload.action)}
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
 
     @app.post("/api/topics/let-go")
     def let_go_of_topic(payload: TopicIn):

@@ -2,6 +2,25 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E96: A sleeping topic answers like an entry
+
+**Why.** GUPPI #1410, the user: the "ist eingeschlafen" line on the "Liegt herum" tile needs "erledigt" and "später"
+like every entry beside it. It had one gesture, letting go (archive).
+
+**Decided** (my call, the user named the buttons, not their meaning for a group): the same answers as for one entry,
+given to exactly the entries "let go" takes — the topic's sleeping entries by the one rule (`_sleeping_ids`, now
+shared). Done ticks them off; later snoozes them for a week, which by the topic rule means the topic does not sleep
+until then. No question first, like the entries beside it; the notice takes it back — each entry through the
+existing `/api/selection/{id}/undo`, which writes back the exact state, `updated_at` included.
+
+**Built.** `topics.answer(tag, action)`, `POST /api/topics/answer`, `answerTopic` beside `letGoTopic`, two buttons in
+front of "let go", four notices. Five tests (the same entries as letting go; later puts the topic to rest; every
+answer carries its undo state and the restore leaves `updated_at` as it was; unknown answers refused; the route).
+
+**Browser** (scratch instance, a topic of three tasks untouched for 40 days): the line shows ✓ ◷ ▭ like the entries;
+"später" took topic and entries off the tile with "3 Einträge zu „gartenhaus“ warten eine Woche"; undo brought all
+back, the topic still "seit 40 T. still". Gate 1481 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E95: The editor that collapsed when written in
 
 **Why.** GUPPI #1429, the user: "Overlay-Editor: Größe anpassen, damit er beim Editieren nicht zusammenfällt".

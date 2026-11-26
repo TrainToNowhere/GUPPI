@@ -607,3 +607,66 @@ def test_dormant_counts_today_s_sleepers_that_already_slept_at_the_bucket_s_end(
     assert buckets[-1]["dormant"] == 2
     assert buckets[0]["dormant"] == 1
     assert buckets[_bucket_of(win, NOW - timedelta(days=10))]["dormant"] == 1
+
+
+# --- done and later for a sleeping topic (GUPPI entry 1410, E96) -------------
+
+
+def test_done_ticks_off_exactly_the_entries_letting_go_would_take():
+    a = entry("a", ["website"], 60)
+    b = entry("b", ["website", "seo"], 50)
+    note = entry("n", ["website"], 60, ItemType.NOTE)
+    other = entry("d", ["seo"], 1)
+
+    answered = topics.answer("website", "done")
+
+    assert sorted(row["id"] for row in answered) == sorted([a.id, b.id])
+    with session() as s:
+        assert s.get(Item, a.id).done and s.get(Item, b.id).done
+        assert not s.get(Item, note.id).done and not s.get(Item, other.id).done
+        assert s.get(Item, a.id).archived_at is None
+
+
+def test_later_puts_the_topic_to_rest_for_a_week():
+    a = entry("a", ["website"], 60)
+    now = datetime.now()
+
+    answered = topics.answer("website", "later", now=now)
+
+    assert [row["id"] for row in answered] == [a.id]
+    with session() as s:
+        assert s.get(Item, a.id).snoozed_until > now + timedelta(days=6)
+    # Snoozed entries wait on purpose: the topic no longer sleeps.
+    assert topics.answer("website", "later", now=now) == []
+
+
+def test_each_answer_carries_the_state_its_undo_writes_back():
+    a = entry("a", ["website"], 60)
+    with session() as s:
+        touched = s.get(Item, a.id).updated_at
+
+    [row] = topics.answer("website", "done")
+
+    assert row["before"]["done"] is False
+    assert row["before"]["updated_at"] == touched.isoformat()
+    assert items_service.restore_answer_state(a.id, {**row["before"], "updated_at": touched})
+    with session() as s:
+        restored = s.get(Item, a.id)
+        assert not restored.done and restored.updated_at == touched
+
+
+def test_an_unknown_answer_is_refused():
+    entry("a", ["website"], 60)
+    import pytest
+
+    with pytest.raises(ValueError):
+        topics.answer("website", "archive")
+
+
+def test_the_answer_route_answers_a_topic():
+    a = entry("a", ["website"], 60)
+    with TestClient(create_app()) as client:
+        response = client.post("/api/topics/answer", json={"tag": "website", "action": "later"})
+        assert response.status_code == 200
+        assert [row["id"] for row in response.json()["answered"]] == [a.id]
+        assert client.post("/api/topics/answer", json={"tag": "website", "action": "explode"}).status_code == 400
