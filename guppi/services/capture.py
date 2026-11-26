@@ -11,7 +11,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from guppi.db.engine import session
 from guppi.db.models import (
@@ -212,6 +212,18 @@ def message_for(capture_id: int) -> ChatMessage | None:
         return s.scalars(
             select(ChatMessage).where(ChatMessage.capture_id == capture_id)
         ).first()
+
+
+def ahead(capture_id: int) -> int:
+    """How many captures the worker takes before this one: the pending and the
+    processing ones with a lower id, in every mode — the queue is one."""
+    with session() as s:
+        return s.scalar(
+            select(func.count(Capture.id)).where(
+                Capture.id < capture_id,
+                Capture.status.in_((CaptureStatus.PENDING, CaptureStatus.PROCESSING)),
+            )
+        ) or 0
 
 
 def retry(capture_id: int) -> None:

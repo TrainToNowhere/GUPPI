@@ -67,6 +67,7 @@ function chatSignature(data) {
     turn.capture.status,
     // A pending capture with a reason waits for its model server (chat.waiting).
     turn.capture.error_message ? 'reason' : '',
+    turn.capture.ahead || 0,
     turn.message?.id || '',
     turn.capture.processed_at || '',
     turn.message?.summary?.undone ? 'undone' : '',

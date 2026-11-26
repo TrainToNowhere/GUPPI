@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from guppi.db.models import Capture, ChatMessage, Item, PlanDraft, PlanSuggestion
+from guppi.db.models import Capture, CaptureStatus, ChatMessage, Item, PlanDraft, PlanSuggestion
 from guppi.services import capture as capture_service
 
 
@@ -58,6 +58,8 @@ def capture(row: Capture) -> dict:
         "mode": row.mode.value,
         "status": row.status.value,
         "error_message": row.error_message,
+        # Only a pending capture waits for others; the chat says so (chat.queued).
+        "ahead": capture_service.ahead(row.id) if row.status == CaptureStatus.PENDING else 0,
         "audio_path": row.audio_path,
         "audio_seconds": row.audio_seconds,
         # A deleted entry keeps its badge, struck through and no longer a link.
