@@ -108,7 +108,13 @@ def test_a_question_with_a_span_goes_to_the_ask_path(text: str):
 
 @pytest.mark.parametrize(
     "text",
-    ["Welche Aufgaben zum Wochenbericht sind offen?", "Welche Aufgaben zum Montagsmeeting sind offen?"],
+    [
+        "Welche Aufgaben zum Wochenbericht sind offen?",
+        "Welche Aufgaben zum Montagsmeeting sind offen?",
+        # Names, not days (review of E79/E80).
+        "open tasks monday.com",
+        "offene Aufgaben Montag-Sync",
+    ],
 )
 def test_a_day_inside_a_word_is_no_span(text: str):
     assert tasklist.parse_request(text) is not None

@@ -230,3 +230,61 @@ async def test_the_loop_says_once_that_it_waits_and_processes_afterwards(tmp_pat
 
     assert notices == ["waiting"]
     assert _status(capture.id) == (CaptureStatus.DONE, None)
+
+
+# --- review of E79 (2026-11-26) ---------------------------------------------
+
+
+def test_a_lookup_without_a_model_is_not_held_up_by_a_waiting_capture():
+    # "Which tasks are open?" is answered from the database; a server that is
+    # down is no reason to keep it waiting behind a capture that needs one.
+    waiting = capture_service.enqueue("Aufgabe: Doku lesen")
+    client = FakeLlmClient({"parse_items": [EngineUnreachable("refused")]})
+    with pytest.raises(worker.EngineWaiting):
+        worker.process_one(client)
+    lookup = capture_service.enqueue("Welche Aufgaben sind offen?")
+    assert worker.process_one(client) is True
+    assert _status(lookup.id)[0] == CaptureStatus.DONE
+    assert _status(waiting.id)[0] == CaptureStatus.PENDING
+
+
+def test_a_capture_that_needs_the_model_does_not_overtake_a_waiting_one():
+    waiting = capture_service.enqueue("Aufgabe: Doku lesen")
+    client = FakeLlmClient({"parse_items": [EngineUnreachable("refused"), EngineUnreachable("refused")]})
+    with pytest.raises(worker.EngineWaiting):
+        worker.process_one(client)
+    later = capture_service.enqueue("Notiz: X")
+    with pytest.raises(worker.EngineWaiting):
+        worker.process_one(client)  # the waiting one is tried again, not the later one
+    assert _status(later.id) == (CaptureStatus.PENDING, None)
+    assert "refused" in _status(waiting.id)[1]
+
+
+def test_a_capture_waiting_too_long_fails_as_before(monkeypatch):
+    capture = capture_service.enqueue("Aufgabe: Doku lesen")
+    with session() as s:
+        s.get(Capture, capture.id).created_at -= worker.ENGINE_WAIT_LIMIT
+    client = FakeLlmClient({"parse_items": [EngineUnreachable("refused")]})
+    assert worker.process_one(client) is True
+    assert _status(capture.id)[0] == CaptureStatus.FAILED
+
+
+def test_a_failing_write_check_counts_as_written(monkeypatch):
+    def broken(started):
+        raise RuntimeError("database locked")
+
+    monkeypatch.setattr(worker, "_wrote_since", broken)
+    capture = capture_service.enqueue("Aufgabe: Doku lesen")
+    client = FakeLlmClient({"parse_items": [EngineUnreachable("refused")]})
+    assert worker.process_one(client) is True
+    assert _status(capture.id)[0] == CaptureStatus.FAILED
+
+
+def test_a_crash_while_retrying_forgets_the_old_reason():
+    capture = capture_service.enqueue("Aufgabe: Doku lesen")
+    with session() as s:
+        row = s.get(Capture, capture.id)
+        row.status = CaptureStatus.PROCESSING
+        row.error_message = "EngineUnreachable: refused"
+    worker.reset_stale()
+    assert _status(capture.id) == (CaptureStatus.PENDING, None)

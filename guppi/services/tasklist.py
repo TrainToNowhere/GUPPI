@@ -96,6 +96,8 @@ _SPAN = re.compile(
       | (?:on|by|until|for)\s+(?:the\s+)?(?:weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)
       | monday|tuesday|wednesday|thursday|friday|saturday|sunday
     )\b
+    # A day joined to a name is the name: "monday.com", "Montag-Sync".
+    (?![.\-]\w)
     """,
     re.IGNORECASE | re.VERBOSE,
 )

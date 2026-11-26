@@ -2,6 +2,31 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-26 — E82: The queue, seen from the outside
+
+**Why.** E79 left a capture behind a waiting one saying "wird verarbeitet…" — it was not. And an outside review
+(Sonnet, from the diff of E79–E81 only) was due after a run of changes.
+
+**Built.**
+- A pending capture knows how many pending or processing captures are ahead of it, in every mode (the queue is one,
+  the chat shows one mode): "in der Warteschlange — 2 davor". Browser on a scratch instance with a dead server:
+  waiting, 1 davor, 2 davor.
+- From the review, all checked against the code first:
+  - Head-of-line: a lookup without a model ("Welche Aufgaben sind offen?") waited behind a capture waiting for its
+    server. It may go first now — it changes nothing; anything else keeps its place, it may refer to what the waiting
+    one creates.
+  - No limit: a capture older than 12 h stops waiting and fails as before.
+  - The write check could raise inside the error handler and leave the capture in PROCESSING; a check that cannot be
+    made counts as written.
+  - A crash during a retry left the old reason, so the bubble said "waiting" without a known outage; reset_stale
+    clears it. The outage notice now also re-arms when the queue runs empty.
+  - Names with a day in them ("monday.com", "Montag-Sync") were spans; a day joined to a name by "." or "-" is the
+    name. span_questions: dev 14/14, held out 8/8 (the cue #1408 fired as it should).
+- Not changed: repaired_quotes can still read genuinely ambiguous text wrongly (`"he said "b", "c": 1`) — the reviewer
+  calls it ambiguous by nature, and so do I; it only runs where the answer would fail anyway.
+
+**Measured.** 9 new tests; gate 1435 passed / 1 skipped, node 136.
+
 ## 2026-11-26 — E81: Quotes the model copies
 
 **Why.** The user: a chat capture fails with "SchemaValidationFailed … key must be a string". It failed three times.

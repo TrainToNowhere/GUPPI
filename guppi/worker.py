@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import traceback
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Awaitable, Callable
 
 from sqlalchemy import select
@@ -48,6 +48,10 @@ LOCK_RETRY_SECONDS = 5.0
 # most a minute between tries — a restarted server is noticed within a minute.
 ENGINE_WAIT_FIRST_SECONDS = 5
 ENGINE_WAIT_MAX_SECONDS = 60
+# A capture older than this stops waiting and fails as before: a server that
+# answers 503 to this one request for half a day will not change its mind, and
+# the queue behind it has waited long enough (review of E79).
+ENGINE_WAIT_LIMIT = timedelta(hours=12)
 
 
 class EngineWaiting(Exception):
@@ -63,6 +67,16 @@ def _unreachable(error: Exception) -> bool:
     # The ollama package raises the builtin ConnectionError when nothing
     # listens; the HTTP clients raise EngineUnreachable.
     return isinstance(error, (EngineUnreachable, ConnectionError))
+
+
+def _wrote(started: datetime) -> bool:
+    """_wrote_since, and a check that cannot be made counts as written: the
+    capture then fails as before instead of being left in PROCESSING."""
+    try:
+        return _wrote_since(started)
+    except Exception:  # noqa: BLE001 — see above
+        log.exception("could not check what the capture wrote")
+        return True
 
 
 def _wrote_since(started: datetime) -> bool:
@@ -95,6 +109,8 @@ def reset_stale() -> int:
         stale = list(s.scalars(select(Capture).where(Capture.status == CaptureStatus.PROCESSING)).all())
         for capture in stale:
             capture.status = CaptureStatus.PENDING
+            # A reason from an earlier wait is no longer known to hold.
+            capture.error_message = None
         interrupted = list(
             s.scalars(select(Capture).where(Capture.status == CaptureStatus.TRANSCRIBING)).all()
         )
@@ -109,13 +125,28 @@ def reset_stale() -> int:
         return len(stale) + len(interrupted) + len(drafts)
 
 
+def _needs_no_model(capture: Capture) -> bool:
+    """A lookup answered from the database — the same test process_one uses."""
+    return (
+        capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK)
+        and not capture.context_items
+        and (tasklist.parse_request(capture.raw_text) is not None or focus.is_request(capture.raw_text))
+    )
+
+
 def _claim_next() -> Capture | None:
     with session() as s:
-        capture = s.scalars(
-            select(Capture).where(Capture.status == CaptureStatus.PENDING).order_by(Capture.id).limit(1)
-        ).first()
+        pending = select(Capture).where(Capture.status == CaptureStatus.PENDING).order_by(Capture.id)
+        capture = s.scalars(pending.limit(1)).first()
         if capture is None:
             return None
+        if capture.error_message:
+            # The oldest one waits for its model server. A lookup behind it
+            # needs none and changes nothing, so it may go first; anything
+            # else keeps its place — it may refer to what the waiting one
+            # creates (review of E79).
+            lookup = next((later for later in s.scalars(pending.offset(1)) if _needs_no_model(later)), None)
+            capture = lookup or capture
         capture.status = CaptureStatus.PROCESSING
         capture.attempts += 1
         return capture
@@ -186,7 +217,7 @@ def process_one(client: LlmClient) -> bool:
         if capture.mode == CaptureMode.MEETING and message_id is not None:
             meeting_service.accept(message_id, automatic=True)
     except (SchemaValidationFailed, Exception) as e:  # noqa: BLE001 — any failure must surface, not block
-        if _unreachable(e) and not _wrote_since(started):
+        if _unreachable(e) and datetime.now() - capture.created_at < ENGINE_WAIT_LIMIT and not _wrote(started):
             log.warning("capture %s waits for its model server: %s: %s", capture.id, type(e).__name__, e)
             with session() as s:
                 row = s.get(Capture, capture.id)
@@ -255,8 +286,9 @@ async def run(
             except Exception:  # pragma: no cover — loop must survive anything
                 log.exception("worker iteration crashed")
                 processed = False
-            if processed:
-                waits = 0
+            # Done, or nothing left to do: the next outage is a new one and is
+            # announced again.
+            waits = 0
             if processed and on_processed is not None:
                 await on_processed()
             if not processed:
