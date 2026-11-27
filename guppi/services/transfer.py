@@ -17,6 +17,9 @@ Documented decisions:
   Mirrors are the exception: a calendar/Jira/Confluence entry keeps its origin
   (external_source, external_id) through export and import, so the next sync
   updates it, and one already here is skipped — its source owns it (E108).
+- The category list and the remembered tag spellings travel along under
+  "settings" and are added to what is there, never overwriting. Nothing else
+  of the settings does: no password, token or device of this machine.
 - Captures, chat history and the inference log are not exported: they are a
   processing trail, not user data, and would dangle without their items.
 
@@ -64,6 +67,7 @@ class ImportReport:
         # Mirrors (calendar, Jira) that are here already: their source owns
         # them, and the database holds one row per origin.
         self.skipped_existing = 0
+        self.categories_added = 0
 
     def __repr__(self) -> str:  # pragma: no cover — debugging aid
         return (
@@ -119,7 +123,41 @@ def export_data(now: datetime | None = None) -> dict:
             }
             for item in items
         ],
+        "settings": _structure(),
     }
+
+
+def _structure() -> dict:
+    """What the user built besides the entries: the category list and the
+    remembered tag spellings. An allow-list on purpose: passwords, tokens and
+    this machine's devices never go into a plain JSON file (E108)."""
+    from guppi.services import tag_variants, taxonomy
+
+    return {"categories": taxonomy.categories(), "tag_aliases": tag_variants.aliases()}
+
+
+def _restore_structure(structure: dict, report: "ImportReport") -> None:
+    """Add what the backup knows to what is here — never overwrite: a category
+    joins the end of the list, a spelling is only learnt if it is unknown."""
+    from guppi.services import tag_variants, taxonomy
+
+    for name in structure.get("categories") or []:
+        if not isinstance(name, str) or taxonomy.resolve_category(name) is not None:
+            continue
+        try:
+            taxonomy.add_category(name)
+            report.categories_added += 1
+        except ValueError:
+            continue  # unreadable or the list is full: the entries still keep their category
+    known = tag_variants.aliases()
+    aliases = structure.get("tag_aliases") or {}
+    for variant, target in (aliases.items() if isinstance(aliases, dict) else []):
+        if str(variant) in known:
+            continue
+        try:
+            tag_variants.remember(str(variant), str(target))
+        except ValueError:
+            continue
 
 
 def export_to_file(path: str | Path, now: datetime | None = None) -> int:
@@ -299,6 +337,9 @@ def import_data(payload: dict) -> ImportReport:
         # A "links" list in an older export is skipped without a word: the
         # entries are imported, the relations between them are not a thing this
         # app has any more (categories and tags are how they are found).
+    structure = payload.get("settings")
+    if isinstance(structure, dict):
+        _restore_structure(structure, report)
     return report
 
 

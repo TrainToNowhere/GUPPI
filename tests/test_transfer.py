@@ -143,3 +143,40 @@ def test_a_mirror_already_here_is_skipped_not_doubled():
 
     assert report.items == 0 and report.skipped_existing == 1
     assert len(items_service.list_active(ItemType.APPOINTMENT)) == 1
+
+
+def test_a_backup_brings_back_the_category_list_and_the_aliases():
+    """The user's own structure: 16 categories (Lot, Rezepte, Pläne …) and remembered spellings.
+    Restored without them, the editor and the model only knew the defaults."""
+    from guppi.services import settings, tag_variants, taxonomy
+
+    taxonomy.add_category("Rezepte")
+    tag_variants.remember("kunden", "kunde")
+    data = json.loads(json.dumps(transfer.export_data()))
+    settings.set("categories", "")
+    settings.set("tag_aliases", "{}")
+
+    transfer.import_data(data)
+
+    assert "Rezepte" in taxonomy.categories()
+    assert tag_variants.aliases()["kunden"] == "kunde"
+
+
+def test_a_restore_adds_to_the_list_and_never_overwrites_a_spelling():
+    from guppi.services import tag_variants, taxonomy
+
+    tag_variants.remember("meetings", "meeting")
+    payload = {"items": [], "settings": {"categories": ["Garten"], "tag_aliases": {"meetings": "besprechung"}}}
+
+    transfer.import_data(payload)
+
+    assert taxonomy.categories()[-1] == "Garten"
+    assert tag_variants.aliases()["meetings"] == "meeting"
+
+
+def test_secrets_never_go_into_a_backup():
+    from guppi.services import settings
+
+    settings.set("mail_sync_password", "geheim")
+
+    assert set(transfer.export_data()["settings"]) == {"categories", "tag_aliases"}
