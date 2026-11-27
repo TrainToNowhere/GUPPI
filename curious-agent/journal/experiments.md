@@ -2,6 +2,31 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E110: What a screen reader hears — and a rename my own rule swallowed
+
+**Why.** After the eyes (E109) the ears: does every control have a name, can everything be reached without a mouse?
+E35 walked the overview and the Themen tab with the keyboard; not the chat or the planner.
+
+**Measured.** `tools/unnamed_controls.py` scans the Vue templates for icon-only buttons without aria-label/title. The
+first run found none — because it read nothing: `<script setup>` comes first in these files and I took the part
+before it as the template. Fixed, then: 47 icon-only buttons, 47 named. Clickable non-buttons: backdrops (Escape
+closes), the entry bubble and the plan card (each has a real button beside the click), and one gap — the answer
+bubble opened its entry (a saved meeting page, a changed entry) only on a mouse click on the bubble.
+
+**Built.** The entry bubble's open button on the answer bubble too.
+
+**Found sideways** (verifying it on a scratch instance, like E35): "Die Notiz Einkaufsliste Baumarkt in
+Baumarkt-Liste umbenennen" never reached the pipeline. My E100 rule took it as an order for the note's ingredients —
+the request word stood inside the note's own title — and answered "nennt keine Zutaten … Nichts angelegt". The rename
+was lost. The request is now judged on the sentence without the named title (`requested_recipe`). Written first, run
+once after: a titled set of 6 (renames, deletes, done reports, moves of such notes, and two real orders) 6/6; DEV 9/9
+and HELD_OUT 6/6 unchanged. Live: renamed, and the new button opened the note.
+
+**Lesson.** A trigger word can live inside the data it is meant to point at. Corpora with invented titles never
+contained a title that says "Einkaufsliste".
+
+Gate 1537 passed / 1 skipped.
+
 ## 2026-11-27 — E109: How readable is nacht-sand?
 
 **Why.** New land: nobody ever measured whether the text can be read. The roles of E31–E35 had a keyboard user, not
