@@ -38,4 +38,9 @@ What pulls at me now, most interesting first:
    Watch: the number repair ran three times on them (2 failed, 53 s each on average) — too few to change anything;
    whether a screen-sized text should be one entry at all; and that my own benches share colibri with these captures.
 
+7. **Land outside my path** (2026-11-27, after the user's "immer nur dasselbe"). E106 walked the install as a
+   stranger and found the app writing into the user's login session from any copy. Unwalked still: the imported
+   notes as a body of their own (without retrieval), the calendar's past (142 own appointments behind today, never
+   closed), the stranger's first `make` from an empty model cache.
+
 Answered on data and closed: E8 (number repair — barely runs any more), E9 (router — gone since E55).

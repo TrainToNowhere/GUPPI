@@ -2,6 +2,43 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E106: The first five minutes of a stranger
+
+**Why.** The user: "widme dich doch mal einem ganz neuem thema, du machst ja seit tagen immer nur dasselbe". Days of
+engine, parse and colibri. Looked for land I had never walked: the Android mail sync (switched off by the user since
+2026-11-10 — theirs), the 446 notes that came as an import on three days (finding them leads to retrieval, a wall:
+"RAG wann anders"), and the install. The README promises `git clone … && make`; nobody — me included — had ever
+tried it from nothing.
+
+**Did.** A fresh clone of the pushed branch (on disk: the scratchpad is tmpfs, 1.5 GB of venv would have been RAM
+next to colibri), `make install` + `make build-webui` + `make doctor`, then the app on its own data folder and port,
+first as someone who has not installed colibri yet.
+
+**Found.**
+- The install holds: 58 s, Python 3.14, the web build only warns about a 1.5 MB chunk. `make doctor` says the right
+  things (NPU found, model missing → `make npu`).
+- **The fresh instance took over the user's login entry.** `autostart.ensure()` at every start writes
+  `~/.config/autostart/guppi.desktop` with its own interpreter — the clone's, on a throwaway folder I was about to
+  delete. 37 s later the user restarted their app (after E105's note) and it wrote its own path back. Without that
+  coincidence their next login would have started a deleted copy. Every scratch instance I ever started did the same;
+  it only went unnoticed because they ran the same venv.
+- Without colibri the bubble said "es ist gerade nicht erreichbar" — a passing fault, to someone who has never
+  started a server. Nothing said what to start or where its address is (the settings page does say it).
+- Once colibri answered, the waiting capture went through by itself, about 30 s later. No resend needed.
+
+**Built.**
+- `autostart.owns_login_entry()`: only the instance on the default data folder writes or removes the entry; an
+  instance with `GUPPI_DATA_DIR` elsewhere leaves it alone, and the settings button answers 409 with the reason.
+  Live: the restarted fresh instance left the file untouched (mtime unchanged).
+- The waiting bubble asks whether colibri runs and points to Settings → Local models.
+- My own pulse said "open now 719": 477 notes and 142 past appointments counted as open. Now as the app counts:
+  88 closable + 157 appointments ahead.
+
+**Left.** A newcomer's `make` downloads whisper (~1.6 GB) and compiles for the NPU (~5 min) before the app opens —
+documented, not measured from an empty cache here (the model cache is shared with the real install).
+
+Gate 1526 passed / 1 skipped.
+
 ## 2026-11-27 — E105: The model changed, and its window with it
 
 **Why.** The pulse at waking: from 14:14 the user's colibri serves `qwen3-coder-30b` (`--no-think`); parse calls
