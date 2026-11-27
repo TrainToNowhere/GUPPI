@@ -63,10 +63,6 @@ def parse_leads(raw: str | None) -> list[int]:
     return sorted(set(minutes), reverse=True)  # earliest warning first
 
 
-def format_leads(minutes: list[int]) -> str:
-    return ", ".join(str(value) for value in minutes)
-
-
 def leads() -> list[int]:
     """The configured reminder times, earliest first."""
     return parse_leads(settings.get("reminder_leads"))

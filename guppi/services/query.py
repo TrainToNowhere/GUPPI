@@ -169,34 +169,8 @@ class Query:
 
 # --- parsing ---------------------------------------------------------------
 
-_TOKEN = re.compile(
-    r"""\s*(?:
-        (?P<quoted>"[^"]*"|'[^']*')
-      | (?P<word>[^\s]+
-        (?:\s+(?!(?:and|AND|And)\b)[^\s]+)*
-      )
-    )""",
-    re.VERBOSE,
-)
-
 _SPLIT = re.compile(r"\s+(and|AND|And)\s+")
 _WHERE = re.compile(r"^\s*where\b\s*", re.IGNORECASE)
-
-
-def _tokenize(text: str) -> list[str]:
-    """The parts of a request: quoted texts stay one part."""
-    parts: list[str] = []
-    position = 0
-    while position < len(text):
-        match = _TOKEN.match(text, position)
-        if match is None:
-            break
-        position = match.end()
-        if match.group("quoted"):
-            parts.append(match.group("quoted"))
-        elif match.group("word"):
-            parts.append(match.group("word"))
-    return parts
 
 
 def _unquote(value: str) -> str:

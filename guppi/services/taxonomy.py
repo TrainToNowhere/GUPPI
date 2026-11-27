@@ -264,10 +264,6 @@ def default_category() -> str:
     return t("taxonomy.category.default")
 
 
-def default_tag() -> str:
-    return t("taxonomy.tag.default")
-
-
 def placeholder_tags() -> frozenset[str]:
     """The placeholder tag in every language, as slugs: it says "no topic"."""
     from guppi.i18n import TRANSLATIONS

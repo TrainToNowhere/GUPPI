@@ -85,25 +85,6 @@ def search_all(item_type: ItemType, query: str) -> list[Item]:
     return [item for item in rows if matches(item, needle)]
 
 
-def search_everywhere(query: str) -> list[Item]:
-    """Search every unarchived entry, across every category.
-
-    The compact search window asks one question and expects one answer list;
-    it should not make the user pick the category first. Ordering keeps the
-    results grouped by type, with dated entries first inside each group.
-    """
-    needle = query.strip()
-    if not needle:
-        return []
-    with session() as s:
-        rows = s.scalars(
-            select(Item)
-            .where(Item.archived_at.is_(None))
-            .order_by(Item.type, Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
-        ).all()
-    return [item for item in rows if matches(item, needle) and not recurrence.is_exception(item)]
-
-
 def search_filtered(query: str, status: str = "open", category: str | None = None) -> list[Item]:
     """Search in one of the three states: open, closed or archived.
 
