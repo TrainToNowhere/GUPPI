@@ -894,16 +894,6 @@ def sidecar_of(key: str) -> Path:
     return _sidecar(key)
 
 
-def paths_of(key: str) -> list[Path]:
-    """The pictures that still exist for a capture."""
-    found = []
-    for entry in stored(key):
-        path = entry.get("path")
-        if path and Path(path).exists():
-            found.append(Path(path))
-    return found
-
-
 def count(key: str) -> int:
     return len(stored(key))
 

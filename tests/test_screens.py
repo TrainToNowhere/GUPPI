@@ -12,6 +12,7 @@ per 1920x1080 frame, Latin model: 12 of 12 lines of a German slide verbatim).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from datetime import datetime
 
 import pytest
@@ -64,7 +65,7 @@ def _key(capture) -> str:
 def test_a_snapshot_is_written_next_to_the_recording(shot):
     capture = _recording(snapshots=[shot])
 
-    files = sorted(p.name for p in screens.paths_of(_key(capture)))
+    files = sorted(Path(entry["path"]).name for entry in screens.stored(_key(capture)))
 
     assert files == ["meeting-20261029-123000-screen-0.png"]
 
@@ -87,11 +88,12 @@ def test_a_recording_without_snapshots_writes_nothing(shot):
 
 def test_pictures_are_deleted_with_the_recording(shot):
     capture = _recording(snapshots=[shot])
-    assert screens.paths_of(_key(capture))
+    paths = [Path(entry["path"]) for entry in screens.stored(_key(capture))]
+    assert paths and all(path.exists() for path in paths)
 
     capture_service.discard_recording(capture.id)
 
-    assert screens.paths_of(_key(capture)) == []
+    assert not any(path.exists() for path in paths)
     assert screens.count(_key(capture)) == 0
 
 

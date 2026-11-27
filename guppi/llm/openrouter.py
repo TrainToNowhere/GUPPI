@@ -484,15 +484,6 @@ def state() -> str:
     return "in use"
 
 
-def why_not(text: str) -> str:
-    """The same for one concrete input, so the switch never lies about itself."""
-    lock = state()
-    if lock != "in use":
-        return lock
-    _, _, _, minimum = settings_state()
-    return "short input" if len(text) < minimum else "in use"
-
-
 # The provider's own model list — public, no key needed. Read once an hour: it
 # changes weekly, not per call. Two consumers share the cache: the settings
 # dropdown (names, providers, prices) and the typo advisor (ids).

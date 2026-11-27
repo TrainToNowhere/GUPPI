@@ -10,14 +10,12 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-import pytest
 
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureMode, ChatMessage, ItemType
 from guppi.services import capture as capture_service
 from guppi.services import items as items_service
 from guppi.services import meeting as meeting_service
-from guppi.services import taxonomy
 
 START = datetime(2026, 11, 3, 9, 0)
 
@@ -146,25 +144,3 @@ def test_the_edited_filing_survives_accepting_twice():
     assert second.id == first.id
     assert second.category == HEALTH
     assert second.tags == first.tags
-
-
-# --- typing tags ----------------------------------------------------------
-
-
-def test_tags_are_typed_with_commas_and_hashes():
-    assert taxonomy.parse_tag_list("kunde, #Budget ; angebot") == ["kunde", "Budget", "angebot"]
-
-
-def test_the_same_tag_twice_is_one_tag():
-    assert taxonomy.parse_tag_list("kunde, Kunde, kunde") == ["kunde"]
-
-
-def test_an_empty_field_is_no_tag():
-    assert taxonomy.parse_tag_list("   ") == []
-    assert taxonomy.parse_tag_list(None) == []
-
-
-def test_a_tag_is_a_label_not_a_sentence():
-    long_tag = "ein sehr langer tag der eigentlich kein tag mehr ist sondern ein satz"
-
-    assert len(taxonomy.parse_tag_list(long_tag)[0]) <= taxonomy.MAX_TAG_LENGTH

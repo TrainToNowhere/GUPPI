@@ -92,8 +92,8 @@ def test_tasks_are_reminded_on_the_same_schedule():
     settings_service.set("reminder_leads", "30")
     items_service.create(type=ItemType.TASK, title="Angebot", due_at=DUE)
 
-    assert reminders.due_for_reminder(DUE - timedelta(minutes=29))
-    assert not reminders.due_for_reminder(DUE - timedelta(minutes=31))
+    assert reminders.due_with_leads(DUE - timedelta(minutes=29))
+    assert not reminders.due_with_leads(DUE - timedelta(minutes=31))
 
 
 def test_a_plan_task_is_reminded_when_its_period_starts():

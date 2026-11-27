@@ -239,7 +239,6 @@ def test_an_empty_list_makes_no_prompt():
     assert summary["tasks"]["shown"] == 0
     assert summary["tasks"]["items"] == []
     assert summary["tasks"]["prompt"] == ""
-    assert tasklist.empty_line(summary["tasks"]) == tasklist.t("tasks.empty")
 
 
 def test_a_narrowed_list_counts_what_it_shows():
@@ -250,9 +249,6 @@ def test_a_narrowed_list_counts_what_it_shows():
 
     assert summary["tasks"]["shown"] == 1
     assert summary["tasks"]["total"] == 2
-    assert tasklist.count_line(summary["tasks"]) == tasklist.t(
-        "tasks.count.filtered", shown=1, total=2
-    )
 
 
 def test_a_full_list_is_counted_as_a_whole():
@@ -262,7 +258,7 @@ def test_a_full_list_is_counted_as_a_whole():
 
     summary = tasklist.summary(tasklist.Request(), now=NOW)
 
-    assert tasklist.count_line(summary["tasks"]) == tasklist.t("tasks.count.all", n=2)
+    assert summary["tasks"]["shown"] == summary["tasks"]["total"] == 2
 
 
 # --- the prompt request -------------------------------------------------------

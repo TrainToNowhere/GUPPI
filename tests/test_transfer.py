@@ -29,7 +29,7 @@ def test_export_import_roundtrip_through_file(tmp_path):
     transfer.export_to_file(path)
 
     # Import into a DB that already holds the originals: ids must be reassigned.
-    report = transfer.import_from_file(path)
+    report = transfer.import_data(json.loads(path.read_text(encoding="utf-8")))
 
     assert report.items == 2
     titles = [i.title for i in items_service.list_active()]
@@ -81,16 +81,6 @@ def test_android_import_keeps_shopping_items_and_maps_camel_case():
     shopping = items_service.list_active(ItemType.SHOPPING_ITEM)[0]
     assert shopping.category == "Supermarkt"
     assert shopping.notes == "2 l"
-
-
-def test_import_rejects_non_object_payload(tmp_path):
-    path = tmp_path / "bad.json"
-    path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
-    try:
-        transfer.import_from_file(path)
-    except ValueError:
-        return
-    raise AssertionError("expected ValueError for a non-object payload")
 
 
 def test_import_of_unknown_type_is_skipped_not_crashed():

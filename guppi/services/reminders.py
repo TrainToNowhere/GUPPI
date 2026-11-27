@@ -129,11 +129,6 @@ def due_with_leads(now: datetime | None = None) -> list[tuple[Item, int]]:
     return [(item, lead) for item, lead in due if lead is not None]
 
 
-def due_for_reminder(now: datetime | None = None) -> list[Item]:
-    """Items whose reminder should fire now."""
-    return [item for item, _lead in due_with_leads(now)]
-
-
 def due_for_start(now: datetime | None = None) -> list[Item]:
     """Plan tasks whose period starts now and that have not been announced yet.
 

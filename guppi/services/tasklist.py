@@ -267,25 +267,3 @@ def _shorten(notes: str) -> str:
 
 def _stamp(now: datetime) -> str:
     return now.strftime("%d.%m.%Y %H:%M")
-
-
-def count_line(tasks: dict) -> str:
-    """How many tasks the answer lists, and out of how many.
-
-    Suppressed when nothing was filtered out: "7 von 7" is noise, and a count
-    line that is always there stops being read.
-    """
-    shown, total = tasks.get("shown", 0), tasks.get("total", 0)
-    if not shown:
-        return ""
-    if shown == total:
-        return t("tasks.count.all", n=total)
-    return t("tasks.count.filtered", shown=shown, total=total)
-
-
-def empty_line(tasks: dict) -> str:
-    """What to say when the list came back empty — with or without a topic."""
-    needle = tasks.get("needle") or ""
-    if needle:
-        return t("tasks.empty.topic", needle=needle)
-    return t("tasks.empty")

@@ -127,7 +127,9 @@ function copyText() {
               }}
             </div>
           </div>
-          <div v-else class="muted">{{ t('tasks.empty') }}</div>
+          <div v-else class="muted">{{
+              summary.tasks.needle ? t('tasks.empty.topic', {needle: summary.tasks.needle}) : t('tasks.empty')
+            }}</div>
           <button v-if="summary.tasks.prompt" class="btn btn--ghost" @click="emit('prompt', summary.tasks.prompt)">
             <Icon :size="ICON_SIZE.button" name="copy"/>
             {{ t('tasks.prompt') }}

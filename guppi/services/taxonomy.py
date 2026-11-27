@@ -44,8 +44,6 @@ WORK_CATEGORY = "Arbeit"
 
 # An entry with twenty tags is a tag soup, not an entry.
 MAX_TAGS = 6
-# A tag is a label, not a sentence.
-MAX_TAG_LENGTH = 40
 
 # Words that name no topic. English and German, because the tags live in the
 # user's language while this list is written once.
@@ -227,22 +225,6 @@ def _from_title(title: str) -> list[str]:
     words = [slug(word) for word in (title or "").split()]
     meaningful = [word for word in words if word and word not in STOPWORDS and len(word) > 2]
     return meaningful[:3] or ([slug(title)] if slug(title) else [t("taxonomy.tag.default")])
-
-
-def parse_tag_list(text: str | None) -> list[str]:
-    """Tags as they are typed: "kunde, #Budget ; angebot" → ["kunde", "Budget", "angebot"].
-
-    Commas and semicolons both work because both get typed, a leading "#" is
-    what people write when they mean a tag, and the spelling of the first
-    occurrence wins — the same tag written twice is one tag.
-    """
-    seen: dict[str, str] = {}
-    for part in (text or "").replace(";", ",").split(","):
-        name = part.strip().lstrip("#").strip()
-        if not name:
-            continue
-        seen.setdefault(slug(name), name[:MAX_TAG_LENGTH])
-    return list(seen.values())[:MAX_TAGS]
 
 
 def topics_from_markdown(text: str) -> list[str]:

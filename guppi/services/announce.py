@@ -80,17 +80,6 @@ def set_mode(value: str) -> None:
     settings.set(SETTING_KEY, value if value in MODES else OFF)
 
 
-def set_enabled(which: str, enabled: bool) -> None:
-    """Flip one of the two switches. Turning one on turns the other off;
-    turning the active one off leaves the app silent."""
-    if which not in (SPEECH, CHIME):
-        raise ValueError(f"unknown announcement channel: {which}")
-    if enabled:
-        set_mode(which)
-    elif mode() == which:
-        set_mode(OFF)
-
-
 def announce(title: str, body: str = "") -> None:
     """Announce a notification in the configured way — never blocks, never raises.
 

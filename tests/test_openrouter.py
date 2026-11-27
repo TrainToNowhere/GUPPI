@@ -123,7 +123,6 @@ def configure(on: str = "1", key: str = "sk-or-test", model: str = "qwen/qwen3-3
 
 def test_off_by_default():
     assert openrouter.client_if_wanted("x" * 10**6) is None
-    assert openrouter.why_not("x" * 10**6) == "off"
 
 
 def test_a_stored_key_alone_sends_nothing():
@@ -137,14 +136,12 @@ def test_a_switched_on_door_without_a_key_stays_shut():
     configure(key="")
 
     assert openrouter.client_if_wanted("x" * 10**6) is None
-    assert openrouter.why_not("x" * 10**6) == "no key"
 
 
 def test_a_switched_on_door_without_a_model_stays_shut():
     configure(model="   ")
 
     assert openrouter.client_if_wanted("x" * 10**6) is None
-    assert openrouter.why_not("x" * 10**6) == "no model"
 
 
 def test_a_short_input_never_leaves_the_house():
@@ -152,7 +149,6 @@ def test_a_short_input_never_leaves_the_house():
     configure(minimum="20000")
 
     assert openrouter.client_if_wanted("Bitte Milch kaufen" * 100) is None
-    assert openrouter.why_not("kurz") == "short input"
 
 
 def test_a_long_input_opens_it():
@@ -161,7 +157,6 @@ def test_a_long_input_opens_it():
     client = openrouter.client_if_wanted("x" * 5000)
 
     assert client is not None
-    assert openrouter.why_not("x" * 5000) == "in use"
 
 
 # --- the call itself -----------------------------------------------------

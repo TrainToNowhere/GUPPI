@@ -5,6 +5,11 @@ from guppi.services import items as items_service
 from guppi.services import recurrence, reminders
 
 
+def _due(now):
+    """The entries a reminder would fire for now."""
+    return [item for item, _lead in reminders.due_with_leads(now)]
+
+
 def test_next_occurrence_weekly():
     due = datetime(2026, 7, 14, 15, 30)  # Tue
     now = datetime(2026, 7, 15, 8, 0)
@@ -79,11 +84,11 @@ def test_reminders_fire_once_with_lead_time():
     due_task = items_service.create(ItemType.TASK, "Bericht", due_at=datetime(2026, 7, 15, 12, 0))
     items_service.create(ItemType.IDEA, "Idee", due_at=datetime(2026, 7, 15, 12, 0))  # never reminded
 
-    due = reminders.due_for_reminder(now)
+    due = _due(now)
     assert {item.id for item in due} == {soon.id, due_task.id}  # 15 min lead hits 14:00
 
     reminders.mark_reminded([item.id for item in due], now)
-    assert reminders.due_for_reminder(now) == []
+    assert _due(now) == []
 
 
 def test_skipped_occurrence_disappears_from_today_and_reminders():
@@ -94,11 +99,11 @@ def test_skipped_occurrence_disappears_from_today_and_reminders():
     )
     recurrence.skip_occurrence(series.id, due)
 
-    assert reminders.due_for_reminder(now) == []
+    assert _due(now) == []
     assert items_service.list_today(now)["appointments"] == []
 
     recurrence.restore_occurrence(series.id, due)
-    assert [item.id for item in reminders.due_for_reminder(now)] == [series.id]
+    assert [item.id for item in _due(now)] == [series.id]
     assert [item.id for item in items_service.list_today(now)["appointments"]] == [series.id]
 
 
@@ -121,18 +126,18 @@ def test_an_appointment_that_is_over_does_not_remind():
     items_service.create(ItemType.APPOINTMENT, "Gestern", due_at=datetime(2026, 11, 26, 14, 0),
                          end_at=datetime(2026, 11, 26, 15, 0))
 
-    assert reminders.due_for_reminder(NOW) == []
+    assert _due(NOW) == []
 
 
 def test_an_appointment_still_running_reminds_once():
     running = items_service.create(ItemType.APPOINTMENT, "Workshop", due_at=datetime(2026, 11, 27, 8, 0),
                                    end_at=datetime(2026, 11, 27, 12, 0))
 
-    assert [item.id for item in reminders.due_for_reminder(NOW)] == [running.id]
+    assert [item.id for item in _due(NOW)] == [running.id]
 
 
 def test_a_task_reminds_up_to_a_day_late_and_not_after():
     morning = items_service.create(ItemType.TASK, "Heute", due_at=datetime(2026, 11, 27, 0, 0))
     items_service.create(ItemType.TASK, "Letzte Woche", due_at=datetime(2026, 11, 20, 12, 0))
 
-    assert [item.id for item in reminders.due_for_reminder(NOW)] == [morning.id]
+    assert [item.id for item in _due(NOW)] == [morning.id]

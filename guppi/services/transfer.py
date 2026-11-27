@@ -343,13 +343,6 @@ def import_data(payload: dict) -> ImportReport:
     return report
 
 
-def import_from_file(path: str | Path) -> ImportReport:
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError("expected a JSON object with an 'items' list")
-    return import_data(payload)
-
-
 # --- the automatic export --------------------------------------------------
 
 # What the files are called and how many of them stay. One per day, named by
