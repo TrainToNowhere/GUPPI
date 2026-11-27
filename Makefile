@@ -16,8 +16,10 @@ PIP           := $(BIN)/pip
 # colibri's gateway (llm/colibri.py, settings colibri_base_url): the local
 # engine. `make doctor` asks it which model it holds.
 COLIBRI_URL   ?= http://127.0.0.1:8000/v1
-# colibri itself (make colibri): checkout, setup state and models all live in
-# ./colibri (git-ignored), so a colibri set up elsewhere stays untouched.
+# colibri itself (make colibri): the checkout and its setup state live in
+# ./colibri, the models in ./colibri-models (both git-ignored), so a colibri set
+# up elsewhere stays untouched. A model already in ./colibri-models (copied
+# there by hand, e.g. from ~/colibri-models) is used as it is, not downloaded.
 # COLIBRI_MODEL is an id from colibri's catalog (`coli setup --list`):
 # qwen36-35b (23 GB download) is the best at GUPPI's commands (E105: 160/176 vs
 # qwen3-coder-30b's 152, which is six times faster and 19 GB).
@@ -25,7 +27,8 @@ COLIBRI_URL   ?= http://127.0.0.1:8000/v1
 COLIBRI_REPO  ?= https://github.com/JustVugg/colibri
 COLIBRI_DIR   ?= $(CURDIR)/colibri
 COLIBRI_MODEL ?= qwen36-35b
-COLIBRI_MODEL_DIR ?=
+COLIBRI_MODELS ?= $(CURDIR)/colibri-models
+COLIBRI_MODEL_DIR ?= $(if $(wildcard $(COLIBRI_MODELS)/$(COLIBRI_MODEL)/config.json),$(COLIBRI_MODELS)/$(COLIBRI_MODEL))
 COLI          := $(COLIBRI_DIR)/c/coli
 # COLI_PREFIX_STORE=0: a reused prompt prefix lost the Vulkan device (E76, E104);
 # the dense part stays on the card (no COLI_VK_CHAIN=0 / COLI_VK_DENSE=0, E103).
@@ -109,14 +112,14 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 # this machine (Vulkan/CUDA when a GPU pays, else the CPU) and the model
 # downloaded by colibri's own setup - resumable: run it again after a break.
 .PHONY: colibri
-colibri:   ## Get colibri and its model into ./colibri (COLIBRI_MODEL=..., COLIBRI_MODEL_DIR=... to reuse one)
+colibri:   ## Get colibri into ./colibri and its model into ./colibri-models (COLIBRI_MODEL=..., or a model already there)
 	@if [ ! -x "$(COLI)" ]; then \
 		echo ">> cloning colibri into $(COLIBRI_DIR) ..."; \
 		git clone --depth 1 "$(COLIBRI_REPO)" "$(COLIBRI_DIR)" || exit 1; \
 	fi
-	@mkdir -p "$(COLIBRI_DIR)/models" "$(COLIBRI_DIR)/setup"
+	@mkdir -p "$(COLIBRI_MODELS)" "$(COLIBRI_DIR)/setup"
 	$(COLI_ENV) "$(COLI)" setup --yes --no-start --no-browser \
-		$(if $(COLIBRI_MODEL_DIR),--model-dir "$(COLIBRI_MODEL_DIR)",--model $(COLIBRI_MODEL) --dir "$(COLIBRI_DIR)/models")
+		$(if $(COLIBRI_MODEL_DIR),--model-dir "$(COLIBRI_MODEL_DIR)",--model $(COLIBRI_MODEL) --dir "$(COLIBRI_MODELS)")
 
 # Starts the server in the background unless one already answers at
 # COLIBRI_URL (a colibri started by hand, or by an earlier `make run`).

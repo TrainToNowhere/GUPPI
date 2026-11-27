@@ -60,9 +60,10 @@ and what the app uses, `make help` lists every target.
   laptop CPU. It also loads other published GGUF files of the architectures it has an engine for (Qwen3, DeepSeek,
   GLM, Kimi, …; not Gemma, Llama or Phi) — see its README.
 - `make colibri` (part of `make setup`) clones it into `./colibri`, builds it for this machine and downloads the
-  model there — checkout, setup and model stay in the repo folder (git-ignored), a colibri set up elsewhere is left
+  model into `./colibri-models` — both stay in the repo folder (git-ignored), a colibri set up elsewhere is left
   alone. The model is `qwen36-35b` (23 GB); `COLIBRI_MODEL=qwen3-coder-30b` is smaller and faster but weaker at
-  commands, `COLIBRI_MODEL_DIR=…` reuses a model already on disk. The download resumes when run again.
+  commands. A model already in `./colibri-models/<id>` (copied from `~/colibri-models`, say) is used as it is;
+  `COLIBRI_MODEL_DIR=…` points at one elsewhere. The download resumes when run again.
 - `make run` starts it in the background unless one already answers; `make colibri-stop` stops it. By hand it is
   `coli web --model …` as its [README](https://github.com/JustVugg/colibri) says. GUPPI asks it at
   `http://127.0.0.1:8000/v1` (Settings → Local models); `make doctor` shows whether it answers and which model it
