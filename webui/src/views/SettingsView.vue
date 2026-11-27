@@ -268,7 +268,7 @@ async function importFile(event) {
   try {
     await runBusy('import', async () => {
       const result = await api('/api/import', {method: 'POST', body: await file.text()})
-      notify(`${result.items} ${t('settings.import')}`, 'ok')
+      notify(t('settings.import.report', result), 'ok')
       await updateCounts()
       await load()
     })

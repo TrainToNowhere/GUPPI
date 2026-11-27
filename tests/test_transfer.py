@@ -98,3 +98,48 @@ def test_import_of_unknown_type_is_skipped_not_crashed():
     assert report.items == 0 and report.skipped_invalid == 1
     with session() as s:
         assert s.query(Item).count() == 0
+
+
+# --- what a backup must bring back (2026-11-27, E108) -------------------------
+# The export left out all_day and the mirrors' origin: restored, an all-day entry
+# became a midnight appointment, and the 220 calendar/Jira mirrors became own
+# entries that the next sync would have created a second time.
+
+
+def _restore(data: dict) -> None:
+    """Into an empty database, as after a reinstall."""
+    with session() as s:
+        s.query(Item).delete()
+    transfer.import_data(json.loads(json.dumps(data)))
+
+
+def test_an_all_day_entry_comes_back_all_day():
+    item = items_service.create(ItemType.APPOINTMENT, "Urlaub", due_at=datetime(2026, 12, 24))
+    items_service.update(item.id, all_day=True)
+
+    _restore(transfer.export_data())
+
+    assert items_service.list_active(ItemType.APPOINTMENT)[0].all_day is True
+
+
+def test_a_mirror_comes_back_as_a_mirror():
+    with session() as s:
+        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=datetime(2026, 12, 1, 10, 0),
+                   external_source="ics", external_id="uid-1@20261201T100000"))
+
+    _restore(transfer.export_data())
+
+    restored = items_service.list_active(ItemType.APPOINTMENT)[0]
+    assert (restored.external_source, restored.external_id) == ("ics", "uid-1@20261201T100000")
+
+
+def test_a_mirror_already_here_is_skipped_not_doubled():
+    with session() as s:
+        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=datetime(2026, 12, 1, 10, 0),
+                   external_source="ics", external_id="uid-1@20261201T100000"))
+    data = transfer.export_data()
+
+    report = transfer.import_data(data)
+
+    assert report.items == 0 and report.skipped_existing == 1
+    assert len(items_service.list_active(ItemType.APPOINTMENT)) == 1

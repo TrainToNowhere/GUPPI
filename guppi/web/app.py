@@ -1414,6 +1414,7 @@ def create_app(
             "items": report.items,
             "skipped_invalid": report.skipped_invalid,
             "skipped_shopping": report.skipped_shopping,
+            "skipped_existing": report.skipped_existing,
         }
 
     @app.post("/api/export")

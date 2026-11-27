@@ -14,6 +14,9 @@ Documented decisions:
 - Import APPENDS; it never wipes existing data and never overwrites by id.
   Ids are reassigned, so importing the same file twice creates duplicates —
   removing an entry by hand is the tool for that, not a guessing importer.
+  Mirrors are the exception: a calendar/Jira/Confluence entry keeps its origin
+  (external_source, external_id) through export and import, so the next sync
+  updates it, and one already here is skipped — its source owns it (E108).
 - Captures, chat history and the inference log are not exported: they are a
   processing trail, not user data, and would dangle without their items.
 
@@ -58,6 +61,9 @@ class ImportReport:
         self.items = 0
         self.skipped_shopping = 0
         self.skipped_invalid = 0
+        # Mirrors (calendar, Jira) that are here already: their source owns
+        # them, and the database holds one row per origin.
+        self.skipped_existing = 0
 
     def __repr__(self) -> str:  # pragma: no cover — debugging aid
         return (
@@ -104,6 +110,12 @@ def export_data(now: datetime | None = None) -> dict:
                 "start_at": _iso(item.start_at),
                 "plan_kind": item.plan_kind.value if item.plan_kind else None,
                 "is_milestone": bool(item.is_milestone),
+                # What a restore needs to be the same calendar: an all-day entry
+                # is not one at midnight, and a mirror that loses its origin is
+                # an own entry the next sync creates a second time (E108).
+                "all_day": bool(item.all_day),
+                "external_source": item.external_source,
+                "external_id": item.external_id,
             }
             for item in items
         ],
@@ -208,6 +220,9 @@ def _parse_item(entry: dict) -> dict | None:
         "start_at": start_at,
         "plan_kind": plan_kind,
         "is_milestone": bool(_pick(entry, "is_milestone") or False),
+        "all_day": bool(_pick(entry, "all_day", "allDay") or False),
+        "external_source": _pick(entry, "external_source") or None,
+        "external_id": _pick(entry, "external_id") or None,
     }
 
 
@@ -249,6 +264,16 @@ def import_data(payload: dict) -> ImportReport:
             fields = _parse_item(entry)
             if fields is None:
                 report.skipped_invalid += 1
+                continue
+            if fields["external_id"] and not fields["external_source"]:
+                fields["external_id"] = None  # an origin without a source names nothing
+            if fields["external_id"] and s.scalar(
+                select(Item.id).where(
+                    Item.external_source == fields["external_source"],
+                    Item.external_id == fields["external_id"],
+                )
+            ):
+                report.skipped_existing += 1
                 continue
             item = Item(**fields)
             s.add(item)

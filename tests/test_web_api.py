@@ -367,6 +367,7 @@ def test_json_export_and_import_cross_the_web_boundary(client):
     payload = {"items": [{"type": "SHOPPING_ITEM", "title": "Importiert", "listName": "Baumarkt"}]}
     report = client.post("/api/import", json=payload).json()
     assert report["items"] == 1
+    assert report["skipped_existing"] == 0  # the settings toast names all three counts
     items = client.get("/api/items?type=SHOPPING_ITEM&filter=all").json()["items"]
     assert any(item["title"] == "Importiert" for item in items)
 
