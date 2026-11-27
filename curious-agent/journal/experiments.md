@@ -2,6 +2,35 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E108: A backup that restores a different calendar
+
+**Why.** New land: export and import, never touched in 107 experiments. The daily automatic export is the user's
+backup; a backup is a promise that the same world comes back.
+
+**Found** (reading the field list, then proving it with tests): the export left out `all_day`, `external_source` and
+`external_id`, and every setting. Restored into a fresh instance:
+- the one all-day entry would have become an appointment at midnight;
+- the 425 mirrors (274 calendar, 148 Jira, 3 Confluence; 220 active) would have become own entries — and the next
+  sync, not finding their origin, would have created each a second time;
+- the user's 16 categories and 21 remembered spellings would have been the defaults and none.
+Carrying the origin had a trap: the unique index on (source, id) would have broken an import into an instance that
+already holds the mirror.
+
+**Built.** Export and import carry `all_day` and the origin; a mirror already present is skipped (`skipped_existing`).
+A `settings` block with an allow-list — categories and tag aliases, never a secret — is added on import, never
+overwriting. The settings toast said "5 Importieren"; it now says what was imported, already here, unreadable.
+Six tests.
+
+**Real data informs.** A copy of the real database (sqlite backup, scratchpad), exported and imported into an empty
+one in two processes, counts compared: 1466 entries, 425 mirrors with their id, 1 all-day, 428 archived, 357 done,
+22 recurring, 10 plan roots, 2670 tags, 2 047 235 characters of notes, 16 categories, 21 aliases — every line equal.
+Copies deleted.
+
+**Left.** `sync_id` (the Android mail sync's key) is not carried: after a restore with mail sync switched back on,
+the phone would see every entry as new. The sync is off since 2026-11-10 — the user's; noted, not built.
+
+Gate 1535 passed / 1 skipped.
+
 ## 2026-11-27 — E107: Two wishes waited in my own category
 
 **Why.** Testing the MCP interface as an agent, I opened my category Lot — and found two entries the user had put
