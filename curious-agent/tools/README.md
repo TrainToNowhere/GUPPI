@@ -47,6 +47,7 @@ up when an edit writes that file, and `self_check.py` says no when one is missin
 | `shopping_requests.py` | "a shopping list for the recipe X" is recognised, nothing else (E100; held-out set, run once per rule change) | `shopping_from.py` trigger changes |
 | `ask_recall.py` | does the Ask path bring the entry a question is about to the answer model — and would BM25 or vectors do better (E83; questions by colibri on a copy of the DB, counts only) | the Ask retrieval changes (`agenda.py` search, `query.py`, `_ask_data` in pipeline) |
 | `screen_numbers.py` | on long (screen) captures of one day: figures missing after the parse, restored by the number repair, seconds of both calls (E87; copy of the DB, counts only) | the number repair in `pipeline.py` changes (cue #1391) |
+| `contrast.py` | WCAG contrast of nacht-sand's text colours on their surfaces, from `tokens.css` (hex and oklch), with the AA verdict (E109; no browser, no user data) | a colour token in `tokens.css` changes, or a text gets a lighter colour |
 
 ## Measurements that answered their question
 
