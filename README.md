@@ -64,6 +64,9 @@ and what the app uses, `make help` lists every target.
   model it holds.
 - A colibri server holds one model and every job uses it; there is no model to choose in the settings. While it is
   not running, captures wait and are processed as soon as it answers.
+- Its context window (set per model when it starts; e.g. Qwen3-Coder 30B 16 384 tokens) bounds a meeting: a
+  transcript that does not fit is written in parts and merged. An answer cut off at the window fails and can be
+  retried instead of being kept as a whole.
 - ⚡ **Performance:** built with Vulkan (`VK=1`) it also uses the graphics card — about **4× faster** than CPU only
   (~12 s instead of ~50 s per capture here). If its log says *"device was lost"*, start it with `COLI_PREFIX_STORE=0`.
   - Leave the dense part on the card (no `COLI_VK_CHAIN=0` / `COLI_VK_DENSE=0`): GUPPI's prompts are long (~2 800

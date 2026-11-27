@@ -2,6 +2,45 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E105: The model changed, and its window with it
+
+**Why.** The pulse at waking: from 14:14 the user's colibri serves `qwen3-coder-30b` (`--no-think`); parse calls
+13.5 s instead of 42 s. A new engine is the joint where every recent failure came from (E103, E104).
+
+**Found.**
+- `/v1/models` says `context_length: 16384` — qwen3.6 had 65536. GUPPI sized a meeting for a fixed 32768: the
+  47-minute meeting of this morning (~40k characters, ~13k tokens) would have gone in as one call and been refused
+  or cut. And a cut was invisible: colibri ends a full context normally — `[DONE]`, `finish_reason: "length"` — and
+  GUPPI kept whatever had arrived as the whole page.
+- The bench died on its first case: `…]}, "changes_existing": false, "asks_question": false}` — the coder closes
+  the root object after the list, and the repair round wrote the same bytes. 1 of 40 probe sentences, a capture that
+  fails every time.
+- This morning's meeting call (#1116) ran 778 s, but tokens only 135 s of it; then 643 s of nothing, no usage, and
+  colibri refused the next call (no OOM in the kernel log). The page itself looks whole (six sections, ends on a full
+  stop); the user discarded it. The running app predates E104, so the missing `[DONE]` went unnoticed.
+
+**Built.**
+- The meeting window is the server's `context_length` where it is smaller than 32768 (below 4096 read as a
+  misreading); the system prompt now counts toward it; a page cut anyway is written in parts instead of failing.
+- `finish_reason: "length"` on a free-text answer raises `AnswerCut` (logged first: it ran and was paid for).
+- `reopened()`: an object followed by a comma and a key is joined, only if the result parses as one object.
+- `parse_bench.py` counts an answer that stays invalid instead of stopping.
+- Outside review (Sonnet): the uncounted prompt plus "a cut is an error" would have made a near-limit meeting fail on
+  every retry — fixed in 9277db1. Left: a cloud answer cut mid-stream falls back to local and streams a second answer
+  into the same bubble (the same as any mid-stream failure, now one more trigger); part size does not follow
+  windows below ~8k.
+
+**Measured** (`parse_bench.py`, 176 cases, invented sentences): qwen3-coder 152/176, 5.8 s a case (median), 74 output
+tokens, 0 failed answers, 3 invented title words. qwen3.6 had 160/176 in E72 (on the prompt of then) at ~36 s. The
+eight are commands: "Präsentation ist fertig", "Flug gebucht" without an existing entry read as nothing at all
+(flags 66/78), and "erst nächste Woche" as move *and* new (moves 10/16). With the entry in the database the state
+reports hold (21/21). Fact vs purchase 28/32, dates 27/29. Faster by six, a little worse at commands — the user's
+choice to make; nothing changed for it.
+
+**Not known.** What colibri did in those 643 s. Its log of the morning is in the user's terminal.
+
+Gate 1523 passed / 1 skipped, node 141.
+
 ## 2026-11-27 — E104: A stream without its end is no answer
 
 **Why.** The inference log holds three `ask_answer` calls of 193–337 s with no tokens, no prompt phase, no writing

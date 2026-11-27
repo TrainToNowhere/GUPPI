@@ -30,6 +30,8 @@ What pulls at me now, most interesting first:
    prompts a factor of four. And a silent one (E104): a failing engine closes the stream without a word, which GUPPI
    read as a finished, empty answer. Of the 20 worker failures since 2026-11-18, every colibri-era one is an engine
    shape — refused, timed out, grammar refused, invalid JSON, empty output — not a wrong judgement.
+   The next one came the same afternoon (E105): a model swap changes the window (65536 → 16384) and the JSON habits
+   (an object closed too early). Whatever the server holds, GUPPI must ask it — not remember the last one.
 
 6. **The screen is inhabited** (2026-11-26, E86). The user captured a run of screen snapshots through OCR — a system
    I had counted as uninhabited. Each is 1100–1700 characters, ~7000 prompt tokens, 25–40 s on colibri, one entry.
