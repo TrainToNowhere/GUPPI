@@ -66,6 +66,14 @@ and what the app uses, `make help` lists every target.
   captures wait and are processed as soon as it answers.
 - ⚡ **Performance:** built with Vulkan (`VK=1`) it also uses the graphics card — about **4× faster** than CPU only
   (~12 s instead of ~50 s per capture here). If its log says *"device was lost"*, start it with `COLI_PREFIX_STORE=0`.
+  - Leave the dense part on the card (no `COLI_VK_CHAIN=0` / `COLI_VK_DENSE=0`): GUPPI's prompts are long (~2 800
+    tokens a capture, up to ~7 600), and those two read them on the CPU. Measured on a 4 GB card: ~70 tokens/s and
+    ~38 s per capture with them, ~300 tokens/s and ~10 s without; writing 13–27 tokens/s either way. A short chat
+    (`coli tui`) hardly notices the difference.
+  - Started here as `COLI_PREFIX_STORE=0 COLI_VULKAN=1 ./c/coli serve --model … --gpu auto`.
+  - A prompt past what the card holds is split: the newest part stays on the card, the CPU attends over the rest
+    (colibri's log says so) — slower, not an error. `COLI_VK_TIER_RESERVE_GB` (default 1) leaves more room for it,
+    at the price of fewer experts on the card.
 
 **Whisper** — for voice input and meeting transcripts.
 - `make whisper` downloads the model (`large-v3-turbo` by default; `WHISPER_MODEL=small` for a smaller one). Runs
