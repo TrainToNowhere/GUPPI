@@ -2,6 +2,35 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E111: Time, and two dialects of one rule
+
+**Why.** New land: time. The user's calendar comes from Outlook, which names zones the Windows way ("W. Europe
+Standard Time"); the next clock change is 2027-03-28.
+
+**Refuted.** `tools/calendar_time.py` sends an invented Outlook ICS through `ics_sync`'s own parsing: a weekly 09:00
+series in the Windows zone across the March change, an IANA series across October, UTC events on both sides, an
+all-day event, a moved occurrence. 13/13 at the right local hour. Nothing to build.
+
+**Found next door** — GUPPI's own repeat rules:
+- "Am 31. jedes Monats" goes 31.01 → 28.02 → 28.03 → 28.04 … for ever. I was ready to call it a bug — then read the
+  Android app (MindUnload `data/Recurrence.kt`): its tests pin the same (28.02 → 28.03). Two apps agreeing is a
+  decision, not a bug. Left.
+- One real series (#577, from the phone on 2026-11-02) is `monthly_weekday:3`. In the phone's dialect — `daily[:n]`,
+  `weekly[:n]`, `monthly[:n]`, `monthly_weekday[:n]`, `yearly[:n]`, n the interval — it is "first Monday every three
+  months". The desktop knew only `daily:N`, `weekly:N`, `monthly_date`, `monthly_weekday`; `next_occurrence` said
+  None, and the calendar showed one date in the coming year. An old test even pinned "yearly" as unknown.
+
+**Built.** `next_occurrence` reads both dialects ("monthly" = "monthly_date", intervals for every kind, "yearly");
+what the desktop writes is unchanged. The editor shows such a rule as an option of its own ("Alle 3 Monate (gleicher
+Wochentag)") instead of an empty field — a pure `recurrenceRule.js` with node tests. Real data, a copy of the
+database: #577 had 1 occurrence in the coming year, now 4 (04.01., 05.04., 05.07., 04.10.2027).
+
+**For the user (another app).** The other direction is still open: the desktop writes `monthly_date`, which the
+phone's `Recurrence.isValid` rejects — with mail sync on, a monthly series made on the desktop would not repeat on
+the phone. Mail sync is off; MindUnload is not my code. Noted.
+
+Gate 1548 passed / 1 skipped, node 145.
+
 ## 2026-11-27 — E110: What a screen reader hears — and a rename my own rule swallowed
 
 **Why.** After the eyes (E109) the ears: does every control have a name, can everything be reached without a mouse?
