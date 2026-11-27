@@ -289,6 +289,7 @@ class OpenRouterClient(LlmClient):
         stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None, "prompt_ms": None,
                  "generation_ms": None}
         first = last = None
+        done = False
         try:
             with response:
                 for raw in response.iter_lines():
@@ -300,6 +301,7 @@ class OpenRouterClient(LlmClient):
                     if not line:
                         continue
                     if line == "[DONE]":
+                        done = True
                         break
                     try:
                         event = json.loads(line)
@@ -328,6 +330,19 @@ class OpenRouterClient(LlmClient):
         except Exception as error:
             error.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
             raise
+        if not done:
+            # A stream that stops without its [DONE] was cut off. colibri closes a
+            # committed stream silently when its engine fails (its `_fail`, #597):
+            # read as finished, that became a blank answer after minutes of
+            # waiting (capture 125, 2026-11-26) — or would keep half an answer as
+            # if it were whole. A plain error, not EngineUnreachable: an engine
+            # that fails on one request every time would hold the queue forever.
+            failed = OpenRouterError(
+                f"the stream ended without [DONE] after {len(''.join(parts))} characters"
+                " — the server stopped mid-answer"
+            )
+            failed.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
+            raise failed
         if self.measures_phases and first is not None:
             stats["prompt_ms"] = int((first - posted) * 1000)
             stats["generation_ms"] = int((last - first) * 1000)

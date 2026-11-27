@@ -2,6 +2,29 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E104: A stream without its end is no answer
+
+**Why.** The inference log holds three `ask_answer` calls of 193–337 s with no tokens, no prompt phase, no writing
+phase (#1052, #1107, #1110); the worker log: `EmptyAnswer` each time, capture 125 twice in seven minutes. E89 made a
+blank answer fail instead of standing as DONE — the cause stayed open.
+
+**Found.** No delta at all arrived, not even reasoning (the reader times both), so it was not a model thinking past its
+budget. colibri's gateway (`openai_server.py`, `_fail`, its #597): once a stream's 200 is committed, an engine failure
+can only "stop talking" — the connection closes with no error event, no usage, no `[DONE]` (only its Anthropic endpoint
+says why). A healthy stream ends with `data: [DONE]` (checked live). GUPPI's reader took any end as the end: a blank
+answer after minutes — and a cut after the first words would have been kept as a whole, shorter answer.
+
+**Built.** A stream that ends without `[DONE]` raises `OpenRouterError` naming how many characters had arrived. A
+plain error, not `EngineUnreachable`: the worker waits for that without limit, and an engine that fails on one request
+every time would hold the queue. The capture fails with its reason and the retry button, as before E89's blank. Two
+tests (nothing arrived; half an answer arrived); live, a healthy colibri stream still passes.
+
+**Not known.** Why the engine failed then. The evening of 2026-11-26 ran a Vulkan build; E76 saw the device lost on a
+reused prefix, and capture 125's second try reused its first one's prompt. Today's server runs `COLI_PREFIX_STORE=0`.
+Fits, unproven — colibri's own log of that evening is in the user's terminal, not here.
+
+Gate 1488 passed / 1 skipped.
+
 ## 2026-11-27 — E103: colibri was started for a chat, and GUPPI does not chat
 
 **Why.** The user: colibri is much slower through GUPPI than in `coli tui` with

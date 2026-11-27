@@ -156,6 +156,24 @@ def test_a_stream_asks_for_the_usage_colibri_only_sends_on_request(posted):
     assert (_last_log().prompt_tokens, _last_log().output_tokens) == (5, 7)
 
 
+def test_a_stream_the_server_closed_without_done_is_an_error_not_an_empty_answer(posted):
+    """colibri closes a committed stream silently when its engine fails (its _fail, #597):
+    no [DONE], no usage. That is no answer — not a blank one (capture 125, 2026-11-26)."""
+    posted.state["response"] = FakeResponse(lines=[])
+
+    with pytest.raises(openrouter.OpenRouterError, match="without \\[DONE\\]"):
+        colibri.client().generate("ask_answer", "s", "u", "colibri/qwen36-35b")
+
+
+def test_a_stream_cut_off_mid_answer_is_not_kept_as_a_shorter_answer(posted):
+    posted.state["response"] = FakeResponse(lines=[
+        "data: " + json.dumps({"choices": [{"delta": {"content": "Am 12.08. steht"}}]}),
+    ])
+
+    with pytest.raises(openrouter.OpenRouterError, match="without \\[DONE\\]"):
+        colibri.client().generate("ask_answer", "s", "u", "colibri/qwen36-35b", on_token=lambda _: None)
+
+
 def test_a_server_that_is_not_running_raises(posted):
     import requests
 
