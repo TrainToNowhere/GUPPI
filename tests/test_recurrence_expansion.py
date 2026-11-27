@@ -99,3 +99,37 @@ def test_yearly_on_the_29th_of_february_falls_back_like_the_phone():
 
 def test_an_unknown_rule_still_repeats_nothing():
     assert next_occurrence(D, "fortnightly", now=D) is None
+
+
+# --- rules written by other agents (MCP) as RRULE (E115) ------------------------
+# The MCP tool description asked for "RRULE, e.g. FREQ=WEEKLY" — which the app stored as
+# it was and never repeated. Written through the API, a plain RRULE is translated; what
+# cannot be said in the app's rules is refused with a reason.
+
+from guppi.services.recurrence import normalize_rule  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "written, stored",
+    [
+        ("weekly:2", "weekly:2"),
+        ("monthly_weekday:3", "monthly_weekday:3"),
+        ("FREQ=WEEKLY", "weekly:1"),
+        ("RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU", "weekly:2"),
+        ("FREQ=DAILY", "daily:1"),
+        ("FREQ=MONTHLY", "monthly_date"),
+        ("FREQ=MONTHLY;INTERVAL=3", "monthly:3"),
+        ("FREQ=MONTHLY;BYDAY=2TU", "monthly_weekday"),
+        ("FREQ=YEARLY", "yearly"),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_a_written_rule_is_stored_in_the_app_s_own_words(written, stored):
+    assert normalize_rule(written) == stored
+
+
+@pytest.mark.parametrize("written", ["FREQ=WEEKLY;BYDAY=MO,WE", "FREQ=WEEKLY;COUNT=5", "FREQ=HOURLY", "every tuesday"])
+def test_what_the_app_cannot_repeat_is_refused_with_a_reason(written):
+    with pytest.raises(ValueError):
+        normalize_rule(written)

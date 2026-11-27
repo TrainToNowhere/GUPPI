@@ -535,3 +535,20 @@ def test_an_occurrence_edit_refuses_fields_a_single_date_cannot_carry(client):
         "end_at": "2027-01-11T11:00", "type": "APPOINTMENT", "recurrence": None, "priority": "HIGH"})
     assert ok.status_code == 200
     assert ok.json()["title"] == "Nur dieses"
+
+
+def test_an_rrule_from_another_agent_is_stored_as_the_app_s_rule(client):
+    """E115: the MCP description asked for RRULE; FREQ=WEEKLY was stored raw and never repeated."""
+    created = client.post("/api/items", json={"type": "APPOINTMENT", "title": "Jour fixe",
+                                              "due_at": "2026-12-01T10:00", "recurrence": "FREQ=WEEKLY"}).json()
+    assert created["recurrence"] == "weekly:1"
+
+    patched = client.patch(f"/api/items/{created['id']}", json={"recurrence": "FREQ=MONTHLY;INTERVAL=3"}).json()
+    assert patched["recurrence"] == "monthly:3"
+
+
+def test_a_rule_the_app_cannot_repeat_is_refused_with_its_reason(client):
+    response = client.post("/api/items", json={"type": "APPOINTMENT", "title": "Kurs",
+                                               "due_at": "2026-12-01T10:00", "recurrence": "FREQ=WEEKLY;BYDAY=MO,WE"})
+    assert response.status_code == 422
+    assert "BYDAY" in response.json()["detail"]

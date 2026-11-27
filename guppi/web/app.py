@@ -560,6 +560,13 @@ def create_app(
         except KeyError as error:
             raise HTTPException(404, f"not on the category list: {name}") from error
 
+    def _rule(value: str | None) -> str | None:
+        """A repeat rule in the app's words; one it cannot repeat is a 422 with the reason (E115)."""
+        try:
+            return recurrence.normalize_rule(value)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
     @app.get("/api/items")
     def list_items(type: str, filter: str = "open", query: str = ""):
         kind = _item_type(type)
@@ -621,7 +628,7 @@ def create_app(
             due_at=due_at,
             end_at=end_at,
             priority=_priority(payload.priority),
-            recurrence=payload.recurrence,
+            recurrence=_rule(payload.recurrence),
         )
         return serializers.item(item)
 
@@ -634,6 +641,8 @@ def create_app(
             fields["end_at"] = _moment(fields["end_at"])
         if "priority" in fields:
             fields["priority"] = _priority(fields["priority"])
+        if "recurrence" in fields:
+            fields["recurrence"] = _rule(fields["recurrence"])
         if "done" in fields:
             fields["done_at"] = datetime.now() if fields["done"] else None
         if "type" in fields and fields["type"]:

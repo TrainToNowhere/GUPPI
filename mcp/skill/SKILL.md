@@ -34,7 +34,10 @@ is not possible** – only archiving (`guppi_archive`, undone with `guppi_restor
    category or ask – new categories only on request (`guppi_add_category`). For shopping items the category is the
    list name (free).
 4. **Dates:** ISO in local time, `2026-11-20` (all day / no time) or `2026-11-20T14:30`. Resolve relative wordings
-   ("Freitag") yourself. Appointments need `due_at`, optionally `end_at` (after `due_at`) and `recurrence` as RRULE.
+   ("Freitag") yourself. Appointments need `due_at`, optionally `end_at` (after `due_at`) and `recurrence`:
+   `daily:N`, `weekly:N`, `monthly_date`, `monthly_weekday`, `yearly` (N = interval; the due date sets the weekday or
+   day). A plain RRULE (`FREQ=…;INTERVAL=…`, monthly `BYDAY=2TU`) is translated; several weekdays, COUNT or UNTIL
+   are refused with the reason — make one entry per weekday instead.
 5. **Changing:** `guppi_update` changes only the fields passed; `""` removes a value. `notes` and `tags` replace the
    old content – read `guppi_get` first and merge.
 6. **IDs:** entries are shown as `#123`; tools expect the number only.

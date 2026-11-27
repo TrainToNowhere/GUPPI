@@ -193,6 +193,50 @@ def occurrences_between(
     return found
 
 
+_RRULE_KINDS = {"DAILY": "daily", "WEEKLY": "weekly", "MONTHLY": "monthly", "YEARLY": "yearly"}
+
+
+def normalize_rule(rule: str | None) -> str | None:
+    """A rule as written by a person or another agent, in the app's own words.
+
+    The app's and the phone's rules stand as they are. A plain iCalendar RRULE
+    — what the MCP description once asked for, "FREQ=WEEKLY" was stored raw and
+    never repeated (E115) — is translated: FREQ with INTERVAL, and a monthly
+    BYDAY with an ordinal ("2TU") as the same weekday of the month. What the
+    app cannot repeat (several weekdays, an end by COUNT/UNTIL, hours) raises
+    ValueError with the reason, so the writer can say it differently.
+    """
+    text = (rule or "").strip()
+    if not text:
+        return None
+    if RULE_RE.match(text.lower()):
+        return text.lower()
+    body = text[6:] if text.upper().startswith("RRULE:") else text
+    parts = dict(part.split("=", 1) for part in body.upper().split(";") if "=" in part)
+    kind = _RRULE_KINDS.get(parts.get("FREQ", ""))
+    if kind is None or not parts:
+        raise ValueError(
+            f"recurrence {text!r} is no rule this app repeats: use daily:N, weekly:N, monthly_date, "
+            "monthly_weekday, yearly, or an RRULE with FREQ=DAILY/WEEKLY/MONTHLY/YEARLY"
+        )
+    for unsupported in ("COUNT", "UNTIL", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "BYHOUR", "BYMINUTE"):
+        if unsupported in parts:
+            raise ValueError(f"recurrence {text!r}: {unsupported} cannot be repeated by this app")
+    interval = parts.get("INTERVAL", "1")
+    if not interval.isdigit() or int(interval) < 1:
+        raise ValueError(f"recurrence {text!r}: INTERVAL must be a positive number")
+    step = int(interval)
+    byday = [day for day in parts.get("BYDAY", "").split(",") if day]
+    if len(byday) > 1:
+        raise ValueError(f"recurrence {text!r}: BYDAY with several days cannot be repeated by this app "
+                         "(one entry per weekday instead)")
+    if kind == "monthly" and byday and byday[0][:-2]:
+        kind = "monthly_weekday"  # "2TU": the due date already says which Tuesday
+    if kind == "monthly" and step == 1:
+        return "monthly_date"
+    return f"{kind}:{step}" if step > 1 or kind in ("daily", "weekly") else kind
+
+
 def next_occurrence(due: datetime, rule: str, now: datetime | None = None) -> datetime | None:
     """First occurrence strictly after max(due, now). None for unknown rules."""
     now = now or datetime.now()

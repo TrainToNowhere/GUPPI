@@ -13,7 +13,9 @@ WRITE = "[WRITE] "
 FIELDS_DOC = (
     "Types: TASK, IDEA, GOAL, APPOINTMENT, SHOPPING_ITEM, NOTE. Date as ISO, e.g. 2026-11-20 or "
     "2026-11-20T14:30 (local time). priority: LOW, MEDIUM, HIGH. category: only names from guppi_categories "
-    "(free for appointments and shopping). recurrence only for appointments (RRULE, e.g. FREQ=WEEKLY)."
+    "(free for appointments and shopping). recurrence only for appointments: daily:N, weekly:N, monthly_date, "
+    "monthly_weekday, yearly (N = interval; the due date sets the weekday/day); a plain RRULE "
+    "(FREQ=DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, monthly BYDAY=2TU) is translated, anything else is refused."
 )
 
 
