@@ -118,6 +118,20 @@ def _candidates(context: list[Item]) -> list[Item]:
         ).all())
 
 
+def requested_recipe(text: str, titles: list[str]) -> str | None:
+    """The title a request for a shopping list names — judged on the sentence
+    without that title. A note called "Einkaufsliste Baumarkt" carries the
+    request word itself: "Die Notiz Einkaufsliste Baumarkt … umbenennen" was
+    read as an order for its ingredients and the rename was lost (E110)."""
+    if not parse_request(text):
+        return None
+    title = recipe_named(text, titles)
+    if title is None:
+        return None
+    rest = re.sub(re.escape(title), " ", text, count=1, flags=re.IGNORECASE)
+    return title if parse_request(rest) else None
+
+
 def find_recipe(text: str, context: list[Item]) -> Item | None:
     """The note the request means: the one attached, or the one its title names."""
     if not parse_request(text):
@@ -126,7 +140,7 @@ def find_recipe(text: str, context: list[Item]) -> Item | None:
     if context and len(notes) == 1:
         return notes[0]
     by_title = {item.title: item for item in notes}
-    title = recipe_named(text, list(by_title))
+    title = requested_recipe(text, list(by_title))
     return by_title.get(title) if title else None
 
 

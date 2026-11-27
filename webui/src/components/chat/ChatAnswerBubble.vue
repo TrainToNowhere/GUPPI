@@ -195,6 +195,12 @@ function copyText() {
           {{ t('action.undo') }}
         </button>
         <div class="bubble-actions">
+          <!-- The bubble opens its entry on a click; this is the same for the keyboard and a
+               screen reader, as on an entry bubble (E110). -->
+          <button v-if="entryId" :aria-label="t('chat.context.open')" :data-tip="t('chat.context.open')"
+                  class="icon-btn tip" @click.stop="emit('open', entryId)">
+            <Icon :size="ICON_SIZE.toolbar" name="eye"/>
+          </button>
           <button v-if="copyText()" :aria-label="t('chat.copy')" :data-tip="t('chat.copy')" class="icon-btn tip"
                   @click="emit('copy', copyText())">
             <Icon :size="ICON_SIZE.toolbar" name="copy"/>

@@ -5,7 +5,11 @@ GUPPI entry 1435, the user: shopping lists are to be made from entries. In the c
 Bolognese". The request rule (`shopping_from.parse_request`) is checked here against invented sentences, with
 invented recipe titles; DEV shaped it, HELD_OUT is run once afterwards.
 
-Usage: .venv/bin/python curious-agent/tools/shopping_requests.py [--held-out]
+E110 added TITLED: notes whose title holds the request word itself ("Einkaufsliste Baumarkt"). A rename of such a
+note was taken as an order for its ingredients and answered "nennt keine Zutaten — Nichts angelegt". Written before
+the rule was changed, run once afterwards.
+
+Usage: .venv/bin/python curious-agent/tools/shopping_requests.py [--held-out | --titled]
 """
 
 import sys
@@ -29,6 +33,16 @@ DEV = [
     ("Linsensuppe kochen am Sonntag", None),
 ]
 
+TITLED_TITLES = TITLES + ["Einkaufsliste Baumarkt", "Einkaufszettel Party"]
+TITLED = [
+    ("Die Notiz Einkaufsliste Baumarkt in Baumarkt-Liste umbenennen", None),
+    ("Einkaufsliste Baumarkt löschen", None),
+    ("Einkaufszettel Party ist erledigt", None),
+    ("Einkaufsliste Baumarkt auf Samstag verschieben", None),
+    ("erstelle eine Einkaufsliste aus dem Rezept Linsensuppe", "Linsensuppe"),
+    ("mach eine Einkaufsliste für Spaghetti Bolognese", "Spaghetti Bolognese"),
+]
+
 HELD_OUT = [
     ("mach mir eine Einkaufsliste für Pasta al Pollo", "Pasta al Pollo"),
     ("Zutaten für die Kürbissuppe auf die Einkaufsliste setzen", "Kürbissuppe"),
@@ -40,10 +54,11 @@ HELD_OUT = [
 
 
 def main() -> None:
-    cases = HELD_OUT if "--held-out" in sys.argv else DEV
+    cases, titles = (HELD_OUT, TITLES) if "--held-out" in sys.argv else (
+        (TITLED, TITLED_TITLES) if "--titled" in sys.argv else (DEV, TITLES))
     right = 0
     for sentence, wanted in cases:
-        got = shopping_from.recipe_named(sentence, TITLES) if shopping_from.parse_request(sentence) else None
+        got = shopping_from.requested_recipe(sentence, titles)
         right += got == wanted
         if got != wanted:
             print(f"wrong: {sentence!r} -> {got!r}, wanted {wanted!r}")

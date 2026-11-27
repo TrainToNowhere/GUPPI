@@ -105,3 +105,19 @@ def test_a_polite_question_with_a_verb_of_making_is_an_order():
     """The user's own try in Ask mode: "kannst du eine einkaufsliste … anlegen?"."""
     assert shopping_from.parse_request("kannst du eine einkaufsliste für das Spaghetti Bolognese Rezept anlegen?")
     assert not shopping_from.parse_request("Ist die Kürbissuppe noch auf der Einkaufsliste?")
+
+
+def test_a_note_named_after_a_shopping_list_can_still_be_renamed():
+    """E110: the title carries the request word itself. "… umbenennen" is a change of that note,
+    not an order for its ingredients — it goes on to the capture pipeline."""
+    items_service.create(ItemType.NOTE, "Einkaufsliste Baumarkt", notes="- Schrauben")
+
+    assert shopping_from.find_recipe("Die Notiz Einkaufsliste Baumarkt in Baumarkt-Liste umbenennen", []) is None
+
+
+def test_such_a_note_is_still_found_when_the_list_is_asked_for_beside_it():
+    note = items_service.create(ItemType.NOTE, "Einkaufsliste Baumarkt", notes="## Zutaten\n- Schrauben")
+
+    found = shopping_from.find_recipe("erstelle eine Einkaufsliste aus Einkaufsliste Baumarkt", [])
+
+    assert found is not None and found.id == note.id
