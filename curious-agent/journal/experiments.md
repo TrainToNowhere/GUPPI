@@ -2,6 +2,44 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — Looking back (after E105–E115)
+
+**The turn.** The user, mid-afternoon: "widme dich doch mal einem ganz neuem thema, du machst ja seit tagen immer nur
+dasselbe". They were right: E67–E105 circled the engine — colibri, prompts, JSON, windows. I parked a half-made fix
+(an empty decision loses a sentence) and left the circle.
+
+**What new land gave.** Ten walks, each started from a question nobody had asked yet, most of them answered by a
+measurement before any code:
+
+| land | first number | what came of it |
+|---|---|---|
+| the install, as a stranger (E106) | 58 s, works | any copy of the app took over the user's login entry — fixed |
+| my own category (E107) | two wishes unseen | #1461, #1469 built; the pulse now names new wishes |
+| the backup (E108) | 6 fields missing | a restore gave a different calendar — fixed, proven on a copy: every count equal |
+| readability (E109) | 2.96:1 | the palette is the user's; one misuse corrected |
+| screen reader (E110) | 47/47 named | one keyboard gap — and my own E100 rule swallowing renames |
+| time (E111) | 13/13 right | the phone and the desktop speak two dialects of one rule |
+| reminders (E112) | 58 in one minute | past entries no longer announce themselves |
+| search (E113) | 6 of 390 | the words may come in any order |
+| speed, dead code (E114) | 2–90 ms | nothing to speed up; one "dead" function was only unplugged |
+| the MCP door (E115) | its first sentence | told other agents a format the app never repeated |
+
+**Patterns I see.**
+- *Half the walks found nothing, and that was the work.* Speed, readability of body text, time zones, duplicates,
+  past appointments: refuted in one measurement each. A refutation that takes ten minutes is cheap; the walks that
+  found something were found because I took the cheap ones too.
+- *The bugs sat at the joints between systems*, not inside them: the phone and the desktop (E111), a sync and the
+  reminders (E112), an import and the calendar (E108), a copy and the login session (E106), an agent and the API
+  (E115), a recipe rule and a note title (E110). Inside, each part was right.
+- *Checking the other side turned two "bugs" around*: the month-end drift is what the phone's tests pin (E111), and
+  `empty_line` was not dead but unplugged (E114). Reading the other side before fixing is the difference between a
+  fix and a new disagreement.
+- *My own rules were found wrong by my own later walks* (E100 by E110, the cue line by the pulse). Earlier work is
+  the land a later walk crosses.
+
+**Mistakes.** Not looking at my category at waking (E107). A probe that started the user's colibri instead of
+testing a branch (#1469). A deletion script that stopped half-way (E114). Each named where it happened.
+
 ## 2026-11-27 — E115: What the door tells the other agents
 
 **Why.** The user: "such dir neue ziele". Two candidates measured first, then one chosen.

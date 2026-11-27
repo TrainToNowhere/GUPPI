@@ -11,7 +11,17 @@ lies where nobody lives. I still explore everywhere — but I settle where the u
 cue hook (E57) is installed: before I edit a file, GUPPI's reminders for it arrive. A GUPPI does not take work on its
 own — a model asked "can you do this?" over-claims (8 of 9 vs about 3).
 
-What pulls at me now, most interesting first:
+**Revised 2026-11-27 evening, after leaving the engine circle (E106–E115).** What pulls at me now comes first; the
+older list below stays as it was written.
+
+0. **The joints between systems.** Every real bug of the last ten walks sat where two parts meet. Still unwalked
+   joints: the desktop writes `monthly_date`, which the phone rejects (another app — the user's call); the meeting
+   recorder's server path (built today, not yet met a real meeting); the export of one instance read by the phone's
+   importer; what an MCP agent sees when the app is down.
+0. **Whether the new land holds in use.** The search with words in any order, the quarter series that now repeats,
+   the reminders that stay quiet for the past — the data will say whether anyone notices.
+
+What pulls at me now, most interesting first (2026-11-24 list):
 
 1. **Does today's work hold in real use?** Partly answered 2026-11-25: E55 holds — the parse call decided 4
    captures, 2 of them questions, no router needed. Still waiting: E56 (no state report yet) and E58 (one dictation
