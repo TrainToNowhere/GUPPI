@@ -121,3 +121,39 @@ def test_the_search_filters_by_category():
 
     assert [item["id"] for item in everything] == [filed.id]
     assert narrowed == []
+
+
+# --- several words (2026-11-27, E113) -----------------------------------------
+# The query was one substring: "Müller Rechnung" did not find "Rechnung Müller", and
+# "Bender Angebot" not "Angebot für Bender". Now every word must stand somewhere.
+
+
+def _titles(query):
+    with _client() as client:
+        return sorted(item["title"] for item in client.get(f"/api/search?query={query}").json()["items"])
+
+
+def test_the_words_of_a_query_may_come_in_any_order():
+    _entry("Rechnung Müller schreiben")
+    _entry("Rechnung Meier schreiben")
+
+    assert _titles("Müller Rechnung") == ["Rechnung Müller schreiben"]
+
+
+def test_the_words_may_stand_in_different_fields():
+    _entry("Angebot kalkulieren", notes="für die Stadtwerke")
+
+    assert _titles("Stadtwerke Angebot") == ["Angebot kalkulieren"]
+
+
+def test_a_word_that_stands_nowhere_finds_nothing():
+    _entry("Rechnung Müller schreiben")
+
+    assert _titles("Rechnung Schulz") == []
+
+
+def test_a_tag_and_a_word_together():
+    _entry("Angebot kalkulieren", tags=["kunde"])
+    _entry("Angebot lesen")
+
+    assert _titles("%23kunde Angebot") == ["Angebot kalkulieren"]

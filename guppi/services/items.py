@@ -202,6 +202,12 @@ def matches(item: Item, needle: str) -> bool:
     needle = needle.strip().casefold()
     if not needle:
         return True
+    # Every word must stand somewhere, in any order and any field: "Müller
+    # Rechnung" finds "Rechnung Müller schreiben" (E113). One word is the old
+    # substring search; a phrase still finds itself, since its words are all there.
+    words = needle.split()
+    if len(words) > 1:
+        return all(matches(item, word) for word in words)
     haystack = (item.title, item.category or "", item.notes or "", " ".join(item.tags or []))
     if needle.startswith("#") and len(needle) > 1:
         # "#ki" is the tag, as in the question mode — not the letters, which
