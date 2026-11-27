@@ -53,23 +53,6 @@ def _switch(key: str, label: str, on: bool, hint: str = "", **extra) -> dict:
     return _field(key, "switch", label, "1" if on else "0", hint, **extra)
 
 
-def _models(values: dict, colibri_names: list[str]) -> list[str]:
-    """The running colibri server's models ("colibri/…"), then whatever is
-    configured but the server does not offer right now."""
-    names = list(colibri_names)
-    for key in ("model_router", "model_standard", "model_quality"):
-        current = (values.get(key) or "").strip()
-        if current and current not in names:
-            names.append(current)
-    return names
-
-
-def _model_options(names: list[str], allow_empty: str | None = None) -> list[dict]:
-    options = [_option("", allow_empty)] if allow_empty is not None else []
-    options += [_option(name, name) for name in names]
-    return options
-
-
 def cloud_model_options(current: str = "", empty_label: str | None = None) -> list[dict]:
     """The five-newest-per-provider list the settings UI shows."""
     models = openrouter.newest_models()
@@ -106,7 +89,6 @@ def build() -> dict:
     """Everything the settings page needs: groups, controls, values, statuses."""
     values = settings_service.all_with_defaults()
     colibri_names = colibri.list_models()
-    model_names = _models(values, colibri_names)
     input_devices = voice.list_input_devices()
     monitor_names = [monitor.name for monitor in screens.monitors()]
 
@@ -209,34 +191,6 @@ def build() -> dict:
             if colibri_names
             else t("settings.colibri.unreachable"),
             section=t("settings.section.local_models"),
-        ),
-        _field(
-            "model_router",
-            "select",
-            t("settings.model_router"),
-            values.get("model_router") or "",
-            t("settings.model_router.hint"),
-            reloadable=True,
-            options=_model_options(model_names, t("settings.model_router.empty")),
-        ),
-        _field(
-            "model_standard",
-            "select",
-            t("settings.model_standard"),
-            values.get("model_standard") or "",
-            t("settings.model_standard.hint"),
-            reloadable=True,
-            # Empty: the model the colibri server has loaded (a server holds one).
-            options=_model_options(model_names, t("settings.model.served")),
-        ),
-        _field(
-            "model_quality",
-            "select",
-            t("settings.model_quality"),
-            values.get("model_quality") or "",
-            t("settings.model_quality.hint"),
-            reloadable=True,
-            options=_model_options(model_names, t("settings.model.served")),
         ),
         _field(
             "whisper_model",

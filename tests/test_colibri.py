@@ -227,7 +227,8 @@ def test_an_empty_address_switches_colibri_off(monkeypatch):
 # --- the settings ---------------------------------------------------------------
 
 
-def test_the_settings_offer_the_colibri_models_and_the_loaded_one_for_every_job(monkeypatch):
+def test_the_settings_offer_no_model_choice_and_name_the_loaded_one(monkeypatch):
+    """A server holds one model, so there is nothing to choose (GUPPI entry 1406)."""
     from guppi.web import settings_schema
 
     monkeypatch.setattr(colibri, "list_models", lambda: ["colibri/qwen36-35b"])
@@ -235,9 +236,7 @@ def test_the_settings_offer_the_colibri_models_and_the_loaded_one_for_every_job(
 
     fields = {field["key"]: field for group in settings_schema.build()["groups"] for field in group["fields"]}
 
-    for key in ("model_router", "model_standard", "model_quality"):
-        values = [option["value"] for option in fields[key]["options"]]
-        assert values == ["", "colibri/qwen36-35b"]
+    assert not {"model_router", "model_standard", "model_quality"} & set(fields)
     assert "colibri/qwen36-35b" in fields["colibri_base_url"]["hint"]
     assert "ollama_base_url" not in fields
 
@@ -393,3 +392,13 @@ def test_the_schema_is_shown_as_a_description_of_the_values(answers):
     colibri.client().structured("ask_query", "s", "u", Query, "colibri/qwen3.6-colibri")
     system = answers.calls[1]["messages"][0]["content"]
     assert "not the schema" in system
+
+
+def test_the_header_names_the_loaded_model_when_none_is_set(monkeypatch):
+    """Since no model is chosen in the settings, the header asks the server (1406)."""
+    from guppi.web import app
+
+    monkeypatch.setattr(colibri, "list_models", lambda: ["colibri/qwen36-35b"])
+    settings.set("model_standard", "")
+
+    assert "colibri/qwen36-35b" in app._model_label()

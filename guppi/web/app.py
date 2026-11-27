@@ -368,7 +368,9 @@ def _counts() -> dict[str, int]:
 
 
 def _model_label() -> str:
-    model = settings_service.get("model_standard") or settings_service.get("model_router")
+    # No model is chosen in the settings any more (a colibri server holds one):
+    # the label names the one the server has loaded.
+    model = settings_service.get("model_standard") or colibri.served_model()
     return t("shell.model.local", model=model) if model else t("shell.model.none")
 
 

@@ -65,7 +65,7 @@ def test_the_settings_schema_carries_the_web_controls(client):
         for group in data["groups"]
         for field in group["fields"]
     }
-    assert {"language", "autostart", "model_standard", "openrouter_model", "research_model", "mail_sync_secret"} <= keys
+    assert {"language", "autostart", "colibri_base_url", "openrouter_model", "research_model", "mail_sync_secret"} <= keys
     assert [group["key"] for group in data["groups"]] == ["general", "models", "data", "mail"]
     sections = {
         field["section"]
