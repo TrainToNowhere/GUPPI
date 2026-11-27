@@ -91,6 +91,7 @@ class Bench:
         self.pipeline = Pipeline(default_client())
         self.calls: list[dict] = []
         self.inventions: list[str] = []
+        self.failures: int = 0  # answers that stayed invalid after the repair round
 
     def wipe(self) -> None:
         from guppi.db.engine import session
@@ -108,7 +109,9 @@ class Bench:
         from guppi.db.engine import session
         from guppi.db.models import InferenceLog
         from guppi.llm import colibri
+        from guppi.llm.client import SchemaValidationFailed
         from guppi.llm.openrouter import OpenRouterError
+        from guppi.llm.schemas import ParsedItems
 
         with session() as s:
             before = s.query(InferenceLog.id).order_by(InferenceLog.id.desc()).limit(1).scalar() or 0
@@ -119,6 +122,12 @@ class Bench:
                 waited += 5
             try:
                 result = run()
+                break
+            except SchemaValidationFailed:
+                # A failed capture in the app; here a miss of its case, not the end of the run
+                # (qwen3-coder-30b's first failure stopped the whole bench, 2026-11-27).
+                self.failures += 1
+                result = ParsedItems(items=[], changes_existing=False, asks_question=False)
                 break
             except OpenRouterError as error:
                 if "HTTP 429" not in str(error) or attempt == 3:
@@ -303,6 +312,7 @@ def main() -> None:
         "writing_s_median": round(statistics.median(gen) / 1000, 1) if gen else None,
         "duration_s_median": round(statistics.median(c["ms"] for c in first) / 1000, 1) if first else None,
         "invented_titles": len(bench.inventions),
+        "failed_answers": bench.failures,
         "minutes": round((time.monotonic() - started) / 60, 1),
     }
     result["inventions"] = bench.inventions

@@ -167,7 +167,7 @@ class ColibriClient(OpenRouterClient):
             start, end = text.find("{"), text.rfind("}")
             if 0 <= start < end:
                 text = text[start:end + 1]
-        return unwrapped(repaired_quotes(text))
+        return unwrapped(reopened(repaired_quotes(text)))
 
 
 # What a JSON schema has at its top. An answer made only of these keys is the
@@ -234,6 +234,33 @@ def repaired_quotes(text: str) -> str:
     except ValueError:
         return text
     return repaired
+
+
+def reopened(text: str) -> str:
+    """The JSON with a root object closed too early opened again.
+
+    qwen3-coder-30b closed the root after its list: '{"items": […]},
+    "changes_existing": false, …}' — and the repair round wrote the same bytes
+    (2026-11-27). Only an object followed by a comma and a key is touched, and
+    only if the joined text parses as one object.
+    """
+    try:
+        json.loads(text)
+        return text
+    except ValueError:
+        pass
+    try:
+        _, end = json.JSONDecoder().raw_decode(text)
+    except ValueError:
+        return text
+    head, rest = text[:end], text[end:].lstrip()
+    if not head.endswith("}") or not rest.startswith(",") or not rest[1:].lstrip().startswith('"'):
+        return text
+    joined = head[:-1] + rest
+    try:
+        return joined if isinstance(json.loads(joined), dict) else text
+    except ValueError:
+        return text
 
 
 _LITERALS = ("true", "false", "null")

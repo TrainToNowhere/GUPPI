@@ -465,3 +465,39 @@ def test_the_header_names_the_loaded_model_when_none_is_set(monkeypatch):
     settings.set("model_standard", "")
 
     assert "colibri/qwen36-35b" in app._model_label()
+
+
+# --- an object closed too early (2026-11-27) ---------------------------------
+# qwen3-coder-30b closed the root after the list: '…]}, "changes_existing": false,
+# "asks_question": false}'. The repair round wrote the same bytes again.
+
+
+class Parsed(BaseModel):
+    items: list[dict] = []
+    changes_existing: bool = False
+    asks_question: bool = True
+
+
+def test_a_root_closed_too_early_is_reopened(answers):
+    raw = ('{"items": [{"type": "APPOINTMENT", "title": "Termin mit Jonas"}]}, '
+           '"changes_existing": false, "asks_question": false}')
+    answers.queue += [UNSUPPORTED, completion(raw)]
+
+    answer = colibri.client().structured("parse_items", "s", "u", Parsed, "colibri/qwen3-coder-30b-a3b-colibri")
+
+    assert answer.items[0]["title"] == "Termin mit Jonas"
+    assert answer.asks_question is False  # the keys after the early brace count
+    assert len(answers.calls) == 2  # no repair round needed
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"items": [], "asks_question": false}',  # valid: untouched
+        '{"items": []} Ich hoffe, das hilft.',  # a sentence after it is not a key
+        '{"items": [{"a": 1}]}, "x": }',  # reopened it still does not parse
+        '{"a": 1}, {"b": 2}',  # a second object, not keys of the first
+    ],
+)
+def test_only_an_early_brace_followed_by_keys_is_reopened(raw):
+    assert colibri.reopened(raw) == raw
