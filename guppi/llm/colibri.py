@@ -268,6 +268,25 @@ def served_model() -> str:
 
 def list_models() -> list[str]:
     """The models the running server offers, prefixed — or [] when it is off or not running."""
+    try:
+        return [f"{PREFIX}{entry['id']}" for entry in _served() if entry.get("id")]
+    except (KeyError, TypeError, AttributeError):
+        return []
+
+
+def served_context() -> int | None:
+    """The context window the running server holds (its `context_length`), or
+    None when it names none or does not answer. colibri sets it when it starts,
+    per model: qwen3.6 65536, qwen3-coder-30b 16384 (2026-11-27)."""
+    try:
+        windows = [int(entry["context_length"]) for entry in _served() if entry.get("context_length")]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    return min(windows) if windows else None
+
+
+def _served() -> list[dict]:
+    """The server's /models entries — [] when it is off or not running."""
     url = base_url()
     if not url:
         return []
@@ -275,6 +294,6 @@ def list_models() -> list[str]:
         response = requests.get(f"{url}/models", timeout=LIST_TIMEOUT)
         if response.status_code != 200:
             return []
-        return [f"{PREFIX}{entry['id']}" for entry in response.json().get("data") or [] if entry.get("id")]
-    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+        return list(response.json().get("data") or [])
+    except (requests.RequestException, ValueError, TypeError, AttributeError):
         return []

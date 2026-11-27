@@ -201,6 +201,7 @@ class OpenRouterClient(LlmClient):
             "cost_usd": _cost(usage),
             "prompt_ms": None,
             "generation_ms": None,
+            "cut": (body["choices"][0] or {}).get("finish_reason") == "length",
         }
 
     # --- the two calls the interface asks for -----------------------------
@@ -245,6 +246,13 @@ class OpenRouterClient(LlmClient):
             cost_usd=stats["cost_usd"],
             **_phases(stats),
         )
+        if stats.get("cut"):
+            # The context (or a token limit) was full: the server ends such a
+            # stream normally, [DONE] and all. A meeting page cut there would
+            # be saved as if whole (qwen3-coder-30b served 16384, 2026-11-27).
+            raise OpenRouterError(
+                f"the answer was cut off at the model's length limit after {len(text)} characters"
+            )
         return text
 
     def label(self) -> str:
@@ -287,7 +295,7 @@ class OpenRouterClient(LlmClient):
             raise _status_failed(response)
         parts: list[str] = []
         stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None, "prompt_ms": None,
-                 "generation_ms": None}
+                 "generation_ms": None, "cut": False}
         first = last = None
         done = False
         try:
@@ -308,6 +316,8 @@ class OpenRouterClient(LlmClient):
                     except ValueError:
                         continue
                     choices = event.get("choices") or [dict()]
+                    if (choices[0] or dict()).get("finish_reason") == "length":
+                        stats["cut"] = True
                     delta = (choices[0] or dict()).get("delta") or dict()
                     piece = delta.get("content") or ""
                     if piece or delta.get("reasoning_content") or delta.get("reasoning"):

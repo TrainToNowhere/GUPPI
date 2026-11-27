@@ -174,6 +174,30 @@ def test_a_stream_cut_off_mid_answer_is_not_kept_as_a_shorter_answer(posted):
         colibri.client().generate("ask_answer", "s", "u", "colibri/qwen36-35b", on_token=lambda _: None)
 
 
+def test_an_answer_the_window_cut_off_is_not_kept_as_a_whole_one(posted):
+    """colibri ends a stream normally when the context is full — with [DONE] and
+    finish_reason "length". A meeting page cut there would be saved as if whole."""
+    posted.state["response"] = FakeResponse(lines=[
+        "data: " + json.dumps({"choices": [{"delta": {"content": "## Budget\nDas Budget"}}]}),
+        "data: " + json.dumps({"choices": [{"delta": {}, "finish_reason": "length"}]}),
+        "data: [DONE]",
+    ])
+
+    with pytest.raises(openrouter.OpenRouterError, match="cut off"):
+        colibri.client().generate("meeting_notes", "s", "u", "colibri/qwen36-35b", on_token=lambda _: None)
+    assert _last_log().feature == "meeting_notes"  # it ran and was paid for: still in the log
+
+
+def test_an_answer_that_stopped_on_its_own_stands(posted):
+    posted.state["response"] = FakeResponse(lines=[
+        "data: " + json.dumps({"choices": [{"delta": {"content": "Fertig."}}]}),
+        "data: " + json.dumps({"choices": [{"delta": {}, "finish_reason": "stop"}]}),
+        "data: [DONE]",
+    ])
+
+    assert colibri.client().generate("ask_answer", "s", "u", "colibri/qwen36-35b") == "Fertig."
+
+
 def test_a_server_that_is_not_running_raises(posted):
     import requests
 
@@ -229,6 +253,27 @@ def test_no_server_means_no_models_and_no_error(monkeypatch):
     monkeypatch.setattr(colibri.requests, "get", refused)
 
     assert colibri.list_models() == []
+
+
+def test_the_server_s_window_is_read_from_its_model_list(monkeypatch):
+    """qwen3-coder-30b was served with 16384 (2026-11-27) — half of what a meeting call may take."""
+    body = {"data": [{"id": "qwen3-coder-30b-a3b-colibri", "context_length": 16384, "max_model_len": 16384}]}
+    monkeypatch.setattr(colibri.requests, "get", lambda url, timeout=None: FakeResponse(body))
+
+    assert colibri.served_context() == 16384
+
+
+def test_a_server_that_names_no_window_or_does_not_answer_has_none(monkeypatch):
+    import requests
+
+    monkeypatch.setattr(colibri.requests, "get", lambda url, timeout=None: FakeResponse({"data": [{"id": "x"}]}))
+    assert colibri.served_context() is None
+
+    def refused(url, timeout=None):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr(colibri.requests, "get", refused)
+    assert colibri.served_context() is None
 
 
 def test_an_empty_address_switches_colibri_off(monkeypatch):

@@ -416,10 +416,20 @@ page too. A part whose notes say nothing worth keeping contributes nothing.
 MAX_NUM_CTX = 32768
 
 
-def fits_one_window(transcript: str) -> bool:
-    """Whether the transcript and the room for its page fit the widest window
-    this app sends in one call — the line between one call and one call per part."""
-    return meeting_needed(transcript) <= MAX_NUM_CTX
+def meeting_window() -> int:
+    """The widest input-plus-answer one meeting call may take: the app's line,
+    or the server's window where that is smaller. qwen3-coder-30b was served
+    with 16384 (2026-11-27): a 47-minute meeting fit 32768 and not that."""
+    from guppi.llm import colibri
+
+    served = colibri.served_context()
+    return min(MAX_NUM_CTX, served) if served else MAX_NUM_CTX
+
+
+def fits_one_window(transcript: str, window: int = MAX_NUM_CTX) -> bool:
+    """Whether the transcript and the room for its page fit the window —
+    the line between one call and one call per part."""
+    return meeting_needed(transcript) <= window
 
 
 def meeting_needed(text: str) -> int:
@@ -1458,10 +1468,11 @@ class Pipeline:
         either way; the long path only takes more calls.
         """
         now = now or datetime.now()
-        if fits_one_window(raw_text):
+        window = meeting_window()
+        if fits_one_window(raw_text, window):
             text = self._page_in_one_call(raw_text, now)
         else:
-            text = self._page_in_parts(raw_text, now)
+            text = self._page_in_parts(raw_text, now, window)
         if not (text or "").strip():
             # An empty page is never saved (meeting.accept), so the meeting would
             # end without a word; the capture fails instead and can be retried.
@@ -1490,7 +1501,7 @@ class Pipeline:
             on_token=self.on_token,
         ).strip()
 
-    def _page_in_parts(self, transcript: str, now: datetime) -> str:
+    def _page_in_parts(self, transcript: str, now: datetime, window: int = MAX_NUM_CTX) -> str:
         """Map-reduce: notes per part, then one page from the notes.
 
         The map step keeps every piece of substance of its part and knows
@@ -1505,7 +1516,7 @@ class Pipeline:
             self._notes_of_part(part, index, len(parts), now)
             for index, part in enumerate(parts, start=1)
         ]
-        return self._merge_notes(notes, len(parts), now, round_=1)
+        return self._merge_notes(notes, len(parts), now, round_=1, window=window)
 
     def _notes_of_part(self, part: str, index: int, count: int, now: datetime) -> str:
         """One part's notes. Not streamed: it is not the answer anybody reads."""
@@ -1519,7 +1530,9 @@ class Pipeline:
             _quality_model(),
         ).strip()
 
-    def _merge_notes(self, notes: list[str], count: int, now: datetime, round_: int) -> str:
+    def _merge_notes(
+        self, notes: list[str], count: int, now: datetime, round_: int, window: int = MAX_NUM_CTX
+    ) -> str:
         """The page, from the notes — in batches when the notes need it too."""
         user = (
             f"{self._meeting_user(now)}The meeting was recorded in {count} parts. "
@@ -1529,7 +1542,7 @@ class Pipeline:
                 f"### Part {index}\n{note}" for index, note in enumerate(notes, start=1)
             )
         )
-        if fits_one_window(user) or len(notes) == 1 or round_ > MAX_MERGE_ROUNDS:
+        if fits_one_window(user, window) or len(notes) == 1 or round_ > MAX_MERGE_ROUNDS:
             return self.client.generate(
                 "meeting_merge",
                 prompts.load("meeting_notes") + MERGE_RULE,
@@ -1549,7 +1562,7 @@ class Pipeline:
             ).strip()
             for batch in group_notes(notes, CHUNK_CHARS)
         ]
-        return self._merge_notes(merged, count, now, round_ + 1)
+        return self._merge_notes(merged, count, now, round_ + 1, window)
 
     @staticmethod
     def _meeting_user(now: datetime) -> str:

@@ -118,6 +118,28 @@ def test_a_transcript_too_long_for_a_window_is_summarized_in_parts(monkeypatch):
     assert features == ["meeting_part"] * 3 + ["meeting_merge", "meeting_meta"]
 
 
+def test_a_server_with_a_smaller_window_gets_the_meeting_in_parts(monkeypatch):
+    """The 47-minute meeting of 2026-11-27 (~40k characters) fits the app's 32768 but not the
+    16384 that qwen3-coder-30b was served with: one call would be refused or cut off."""
+    from guppi.llm import colibri
+
+    monkeypatch.setattr(colibri, "served_context", lambda: 16384)
+    client = _chunked_client(parts=None)
+
+    Pipeline(client).process_meeting("wort " * 8000)  # 40k characters
+
+    features = [call[0] for call in client.calls]
+    assert features[0] == "meeting_part" and "meeting_merge" in features
+
+
+def test_a_larger_server_window_does_not_widen_the_app_s_line(monkeypatch):
+    from guppi.llm import colibri
+
+    monkeypatch.setattr(colibri, "served_context", lambda: 262144)
+
+    assert pipeline.meeting_window() == pipeline.MAX_NUM_CTX
+
+
 def test_no_part_of_the_transcript_is_left_out():
     """The whole point of the long path: every character of the transcript goes
     into exactly one part call."""
