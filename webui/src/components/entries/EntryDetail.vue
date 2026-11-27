@@ -5,7 +5,7 @@ import {notify} from '../../notify'
 import {clearEditorGuard, closeEditor, setEditorGuard} from '../../editor'
 import {loadCategories} from '../../categories'
 import {api} from '../../api'
-import {dateTime} from '../../format'
+import {dateTime, isAtlassian} from '../../format'
 import {hasTextSelection, isLinkClick} from '../../dom'
 import {isoDate, isoTime} from '../../dates'
 import {ICON_SIZE} from '../../icons'
@@ -264,6 +264,11 @@ async function convert() {
     </button>
 
     <div v-if="occurrence" class="muted editor-hint">{{ t('recurrence.edit.single') }}</div>
+    <!-- A mirror's title, time and text come from its source at every sync; an edit there
+         is overwritten within minutes, while category and tags stay (E116). -->
+    <div v-if="item.external_source" class="muted editor-hint">{{
+        isAtlassian(item) ? t('sync.mirror.atlassian') : t('sync.mirror.calendar')
+      }}</div>
     <textarea
         ref="titleField"
         v-model="form.title"
