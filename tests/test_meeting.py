@@ -385,3 +385,36 @@ def test_the_recording_is_written_as_a_playable_wav(monkeypatch, tmp_path):
         assert f.getnchannels() == 1
         assert f.getframerate() == voice.SAMPLE_RATE
         assert f.getnframes() == voice.SAMPLE_RATE  # one second, all of it
+
+
+def test_a_recorder_told_not_to_watch_the_screen_starts_no_watcher(monkeypatch):
+    """The browser takes the meeting's pictures; the native recorder only listens (spec 2026-11-27)."""
+    from guppi.services import screens, voice
+
+    monkeypatch.setattr(screens, "auto_interval", lambda: 60.0)
+    recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, screen_watch=False)
+    monkeypatch.setattr(recorder, "_require_audio_deps", lambda: None)
+    monkeypatch.setattr(recorder, "_begin", lambda: None)
+
+    recorder.begin_recording()
+
+    assert recorder._screen_watch is None
+
+
+def test_text_handed_over_at_the_stop_follows_the_transcript(monkeypatch, tmp_path):
+    """The browser's screen notes join the native transcript as they join the browser's."""
+    numpy = pytest.importorskip("numpy")
+    from guppi import paths
+    from guppi.services import voice
+
+    monkeypatch.setattr(paths, "recordings_dir", lambda: tmp_path)
+    recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, keep_audio=True)
+    monkeypatch.setattr(recorder, "_transcribe_live", lambda capture_id, sources, seconds: "also das budget")
+
+    recorder._transcribe_and_enqueue(
+        [numpy.zeros((voice.SAMPLE_RATE * 2, 1), dtype="float32")], extra_text="  Folie: Budget 2027 "
+    )
+
+    with session() as s:
+        stored = s.query(Capture).one()
+    assert stored.raw_text == "also das budget\n\nFolie: Budget 2027"

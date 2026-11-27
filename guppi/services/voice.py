@@ -140,6 +140,7 @@ class VoiceCapture:
         keep_audio: bool = False,
         system_audio: bool = False,
         on_started: Callable[[], None] | None = None,
+        screen_watch: bool = True,
     ):
         self.on_captured = on_captured
         self.on_error = on_error
@@ -151,6 +152,9 @@ class VoiceCapture:
         # Whether this recorder also picks up what the machine plays. Only a
         # meeting wants that; a dictation is one person talking into a mic.
         self.system_audio = system_audio
+        # Whether the recorder photographs the screen itself. Off when the
+        # browser takes the meeting's pictures and this recorder only listens.
+        self.screen_watch = screen_watch
         self._stream = None
         self._system_stream = None
         self._frames: list = []
@@ -293,15 +297,20 @@ class VoiceCapture:
         self._require_audio_deps()
         with self._lock:
             self._snapshots = []
-        self._start_screen_watch()
+        if self.screen_watch:
+            self._start_screen_watch()
         try:
             self._begin()
         except Exception as error:  # noqa: BLE001 — a busy/unsupported device must surface, not vanish
             raise VoiceUnavailable(f"{type(error).__name__}: {error}") from error
 
-    def finish_recording(self) -> None:
-        """Stop recording; transcription and enqueue run in the background."""
-        self._finish()
+    def finish_recording(self, extra_text: str = "") -> None:
+        """Stop recording; transcription and enqueue run in the background.
+
+        `extra_text` follows the transcript after a blank line — the screen
+        notes the browser read during the meeting, as its own path adds them.
+        """
+        self._finish(extra_text)
 
     @staticmethod
     def _require_audio_deps() -> None:
@@ -357,7 +366,7 @@ class VoiceCapture:
     def _fill_system(self, indata, frames, time_info, status) -> None:
         self._system_frames.append(indata.copy())
 
-    def _finish(self) -> None:
+    def _finish(self, extra_text: str = "") -> None:
         self._stop_screen_watch()
         with self._lock:
             stream, self._stream = self._stream, None
@@ -374,12 +383,16 @@ class VoiceCapture:
                 open_stream.close()
         threading.Thread(
             target=self._transcribe_and_enqueue,
-            args=(frames, system_frames, snapshots),
+            args=(frames, system_frames, snapshots, extra_text),
             daemon=True,
         ).start()
 
     def _transcribe_and_enqueue(
-        self, frames: list, system_frames: list | None = None, snapshots: list | None = None
+        self,
+        frames: list,
+        system_frames: list | None = None,
+        snapshots: list | None = None,
+        extra_text: str = "",
     ) -> None:
         capture = None
         try:
@@ -419,6 +432,8 @@ class VoiceCapture:
                 capture_service.discard_recording(capture.id)
                 self._report("voice.no_speech")
                 return
+            if extra_text.strip():
+                text = f"{text}\n\n{extra_text.strip()}"
             capture_service.finish_transcript(capture.id, text)
             if self.on_captured is not None:
                 self.on_captured()
