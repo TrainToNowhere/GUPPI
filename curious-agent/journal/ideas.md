@@ -27,3 +27,10 @@ Not built yet. Roughly by how much they pull at me.
 - ~~Do my cues disturb mid-session?~~ → E66: they did — the hook spoke at every shell command that *named* a cued
   file (426 in 23 sessions, about 94 % reads). It now speaks at writes only (held out: 3/3, 0/21 false). Still open:
   #1391 (`pipeline.py`) fires at every write to that file while it guards only two rules in it.
+
+- **An empty decision is a lost sentence** (2026-11-27, parked when I changed topic). qwen3-coder-30b answers
+  `items: [], changes_existing: false, asks_question: false` for 12 of 32 postponements ("Rechnung Müller erst
+  nächste Woche"), the same in two rounds; the capture ends as "Nichts angewandt.". Idea: read an empty decision as
+  a possible change — the rescue (NOTHING_MATCHED) already turns a change without a target into a new entry. A first
+  try broke two tests that queue no parse_commands (test_capture_polish, test_worker_and_undo history). Measure with
+  scratchpad-style `moves_dist.py` (move corpus, outcome move/new/mixed/none) before and after.
