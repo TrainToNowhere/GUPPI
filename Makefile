@@ -16,6 +16,20 @@ PIP           := $(BIN)/pip
 # colibri's gateway (llm/colibri.py, settings colibri_base_url): the local
 # engine. `make doctor` asks it which model it holds.
 COLIBRI_URL   ?= http://127.0.0.1:8000/v1
+# colibri itself (make colibri): checkout, setup state and models all live in
+# ./colibri (git-ignored), so a colibri set up elsewhere stays untouched.
+# COLIBRI_MODEL is an id from colibri's catalog (`coli setup --list`):
+# qwen36-35b (23 GB download) is the best at GUPPI's commands (E105: 160/176 vs
+# qwen3-coder-30b's 152, which is six times faster and 19 GB).
+# COLIBRI_MODEL_DIR reuses a model already on disk instead of downloading one.
+COLIBRI_REPO  ?= https://github.com/JustVugg/colibri
+COLIBRI_DIR   ?= $(CURDIR)/colibri
+COLIBRI_MODEL ?= qwen36-35b
+COLIBRI_MODEL_DIR ?=
+COLI          := $(COLIBRI_DIR)/c/coli
+# COLI_PREFIX_STORE=0: a reused prompt prefix lost the Vulkan device (E76, E104);
+# the dense part stays on the card (no COLI_VK_CHAIN=0 / COLI_VK_DENSE=0, E103).
+COLI_ENV      := COLI_SETUP_HOME="$(COLIBRI_DIR)/setup" COLI_PREFIX_STORE=0
 # Speech recognition for voice input and meeting transcripts — must match
 # settings.DEFAULT_WHISPER_MODEL / voice.DEFAULT_WHISPER_MODEL, so a fresh
 # install has the model ready instead of downloading it at the first dictation.
@@ -41,7 +55,7 @@ STAMP := $(VENV)/.install-stamp
 all: setup run   ## Set everything up and start the app
 
 .PHONY: setup
-setup: $(STAMP) voice whisper npu  ## Fully prepare the app (venv, dependencies, speech, voice, NPU)
+setup: $(STAMP) colibri voice whisper npu  ## Fully prepare the app (venv, dependencies, colibri + model, speech, voice, NPU)
 
 .PHONY: venv
 venv: $(VENV)/pyvenv.cfg   ## Create the virtual environment
@@ -91,9 +105,39 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 		$(PY) -m piper.download_voices $(VOICE) --download-dir "$(DATA_DIR)/piper"; \
 	fi
 
+# colibri: the language model's server (README "colibri"). Cloned, built for
+# this machine (Vulkan/CUDA when a GPU pays, else the CPU) and the model
+# downloaded by colibri's own setup - resumable: run it again after a break.
+.PHONY: colibri
+colibri:   ## Get colibri and its model into ./colibri (COLIBRI_MODEL=..., COLIBRI_MODEL_DIR=... to reuse one)
+	@if [ ! -x "$(COLI)" ]; then \
+		echo ">> cloning colibri into $(COLIBRI_DIR) ..."; \
+		git clone --depth 1 "$(COLIBRI_REPO)" "$(COLIBRI_DIR)" || exit 1; \
+	fi
+	@mkdir -p "$(COLIBRI_DIR)/models" "$(COLIBRI_DIR)/setup"
+	$(COLI_ENV) "$(COLI)" setup --yes --no-start --no-browser \
+		$(if $(COLIBRI_MODEL_DIR),--model-dir "$(COLIBRI_MODEL_DIR)",--model $(COLIBRI_MODEL) --dir "$(COLIBRI_DIR)/models")
+
+# Starts the server in the background unless one already answers at
+# COLIBRI_URL (a colibri started by hand, or by an earlier `make run`).
+.PHONY: colibri-start
+colibri-start:   ## Start colibri in the background (skipped when one already answers)
+	@if curl -s --max-time 2 "$(COLIBRI_URL)/models" >/dev/null; then \
+		echo ">> colibri already answers at $(COLIBRI_URL)"; \
+	elif [ -x "$(COLI)" ]; then \
+		echo ">> starting colibri in the background ..."; \
+		$(COLI_ENV) "$(COLI)" start --background --no-browser; \
+	else \
+		echo ">> no colibri at $(COLIBRI_URL) and none in $(COLIBRI_DIR) - run make colibri (captures wait until one answers)"; \
+	fi
+
+.PHONY: colibri-stop
+colibri-stop:   ## Stop the colibri this repo started
+	@if [ -x "$(COLI)" ]; then $(COLI_ENV) "$(COLI)" stop; else echo ">> no colibri in $(COLIBRI_DIR)"; fi
+
 # --- Operation ---------------------------------------------------------------
 .PHONY: run
-run: $(STAMP) build-webui   ## Build the Vue frontend and start the app
+run: $(STAMP) build-webui colibri-start   ## Build the Vue frontend, start colibri when none runs, start the app
 	$(PY) -m guppi.web.main
 
 .PHONY: build-webui
@@ -135,6 +179,7 @@ benchmark-plan: $(STAMP)   ## Plan draft benchmark against the standard model (M
 .PHONY: doctor
 doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- python      : $$($(PY) -V)"
+	@echo "-- colibri dir : $$(if [ -x '$(COLI)' ]; then $(COLI_ENV) '$(COLI)' status 2>/dev/null | sed -n 's/^model *//p' | head -1; else echo 'none - make colibri installs it into $(COLIBRI_DIR)'; fi)"
 	@echo "-- colibri     : $$(curl -s --max-time 2 '$(COLIBRI_URL)/models' | $(PY) -c "import json,sys; print(', '.join(m['id'] for m in json.load(sys.stdin).get('data') or []) or 'answers, holds no model')" 2>/dev/null || echo 'not reachable at $(COLIBRI_URL) — start it with coli web --model …')"
 	@echo "-- data dir    : $(DATA_DIR)"
 	@echo "-- gpu         : $$(nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader 2>/dev/null || echo 'no NVIDIA GPU found')"

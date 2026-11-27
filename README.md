@@ -59,9 +59,14 @@ and what the app uses, `make help` lists every target.
 - Runs the language model locally: large mixture-of-experts models (e.g. Qwen3.6 35B) from RAM, ~16 tokens/s on a
   laptop CPU. It also loads other published GGUF files of the architectures it has an engine for (Qwen3, DeepSeek,
   GLM, Kimi, …; not Gemma, Llama or Phi) — see its README.
-- Install and build it as its [README](https://github.com/JustVugg/colibri) says, then `coli web --model …`. GUPPI
-  asks it at `http://127.0.0.1:8000/v1` (Settings → Local models); `make doctor` shows whether it answers and which
-  model it holds.
+- `make colibri` (part of `make setup`) clones it into `./colibri`, builds it for this machine and downloads the
+  model there — checkout, setup and model stay in the repo folder (git-ignored), a colibri set up elsewhere is left
+  alone. The model is `qwen36-35b` (23 GB); `COLIBRI_MODEL=qwen3-coder-30b` is smaller and faster but weaker at
+  commands, `COLIBRI_MODEL_DIR=…` reuses a model already on disk. The download resumes when run again.
+- `make run` starts it in the background unless one already answers; `make colibri-stop` stops it. By hand it is
+  `coli web --model …` as its [README](https://github.com/JustVugg/colibri) says. GUPPI asks it at
+  `http://127.0.0.1:8000/v1` (Settings → Local models); `make doctor` shows whether it answers and which model it
+  holds.
 - A colibri server holds one model and every job uses it; there is no model to choose in the settings. While it is
   not running, captures wait and are processed as soon as it answers.
 - Its context window (set per model when it starts; e.g. Qwen3-Coder 30B 16 384 tokens) bounds a meeting: a
