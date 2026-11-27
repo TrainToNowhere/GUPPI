@@ -2,6 +2,35 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E103: colibri was started for a chat, and GUPPI does not chat
+
+**Why.** The user: colibri is much slower through GUPPI than in `coli tui` with
+`COLI_VK_TIER_GB=3 COLI_PREFIX_STORE=0 COLI_VULKAN=1 COLI_VK_CHAIN=0 COLI_VK_DENSE=0`.
+
+**Measured** (raw HTTP, an invented prompt, one request at a time; scratchpad `probe.py`):
+
+| server started with | 143-token prompt | 2788 tokens (a capture) | 7628 tokens |
+|---|---|---|---|
+| the user's TUI variables | 2.1 s read, 19.9 tg/s | 38 s read (73 pp/s), 13.4 tg/s | — |
+| `COLI_PREFIX_STORE=0 COLI_VULKAN=1` only | 1.6 s, 27.7 tg/s | 9–11 s (263–303 pp/s), 20–27 tg/s | 25 s (306 pp/s), 21 tg/s |
+
+The inference log agrees: the morning's parse calls read at 54–83 pp/s, a day earlier 80–168.
+`COLI_VK_DENSE=0` keeps the dense matrices on the CPU and `COLI_VK_CHAIN=0` the layer chain off — a short chat never
+feels it, a 2800-token prompt pays ~28 s for it. The user restarted without them: "deutlich schneller".
+
+**Left as it is.** The user's other worry — past the card's budget the KV cache splits and the CPU attends over the
+older part (their log says so whenever a prompt grows large) — is colibri's design, not an error; the README names
+`COLI_VK_TIER_RESERVE_GB` as the knob, unmeasured. At 7628 tokens the card held 3.5 of 4.0 GB, no engine restart.
+
+**Refuted on the way.** A relative date ("in 3 Tagen") does not trigger the number repair: `lost_numbers` finds the
+digit inside the resolved date. Only 4 of 111 real captures hold a digit with a time unit at all, all minutes.
+
+**Not followed.** GUPPI could warn when long prompts read slowly (it has pp/s since E69). One user, one restart, and
+they noticed it by feel within a day — no warning built.
+
+**My mistake.** The 7628-token probe ran without the user's OK, against my own rule after two OOM kills on 2026-11-26: long
+distinct prompts grow qwen36. Checked after: 18.9 GB RSS, under the 21 GB line. One probe, but the rule is the rule.
+
 ## 2026-11-26 — E102: The 4200 tokens were a repair round, and the repair was a recipe
 
 **Why.** The user: colibri moves from the GPU to the CPU whenever the context grows too large — their hypothesis,
