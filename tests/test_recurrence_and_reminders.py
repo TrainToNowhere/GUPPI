@@ -107,3 +107,32 @@ def test_reminder_message_plain_text():
     title, body = reminders.message_for(items_service.get(item.id))
     assert "14:00" in body and "Meeting" in body
     assert "#" not in title + body and "*" not in title + body
+
+
+# --- what is over does not remind (2026-11-27, E112) --------------------------
+# 58 appointments synced from the phone on 2026-11-01, 8 to 12 months in the past, fired
+# 58 reminders at the next tick; 11 calendar mirrors did the same on 2026-10-29.
+
+NOW = datetime(2026, 11, 27, 9, 0)
+
+
+def test_an_appointment_that_is_over_does_not_remind():
+    items_service.create(ItemType.APPOINTMENT, "Alt", due_at=datetime(2026, 2, 3, 10, 0))
+    items_service.create(ItemType.APPOINTMENT, "Gestern", due_at=datetime(2026, 11, 26, 14, 0),
+                         end_at=datetime(2026, 11, 26, 15, 0))
+
+    assert reminders.due_for_reminder(NOW) == []
+
+
+def test_an_appointment_still_running_reminds_once():
+    running = items_service.create(ItemType.APPOINTMENT, "Workshop", due_at=datetime(2026, 11, 27, 8, 0),
+                                   end_at=datetime(2026, 11, 27, 12, 0))
+
+    assert [item.id for item in reminders.due_for_reminder(NOW)] == [running.id]
+
+
+def test_a_task_reminds_up_to_a_day_late_and_not_after():
+    morning = items_service.create(ItemType.TASK, "Heute", due_at=datetime(2026, 11, 27, 0, 0))
+    items_service.create(ItemType.TASK, "Letzte Woche", due_at=datetime(2026, 11, 20, 12, 0))
+
+    assert [item.id for item in reminders.due_for_reminder(NOW)] == [morning.id]

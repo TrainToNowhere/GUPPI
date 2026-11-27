@@ -68,12 +68,40 @@ def leads() -> list[int]:
     return parse_leads(settings.get("reminder_leads"))
 
 
+# How late a task's reminder may still come: the app was closed over night, the
+# morning start announces what fell due. Older than this, the overdue tile says it.
+TASK_LATE = timedelta(days=1)
+
+
+def _over(item: Item, now: datetime) -> bool:
+    """Whether the moment to remind has gone for good.
+
+    An appointment that has ended announces nothing any more, and a task stops
+    after a day. Without this every past entry that arrived later — 58
+    appointments synced from the phone on 2026-11-01, 8 to 12 months old, and
+    11 calendar mirrors on 2026-10-29 — fired a reminder at the next tick (E112).
+    """
+    if item.type is ItemType.APPOINTMENT:
+        from guppi.services.agenda import APPOINTMENT_MINUTES
+
+        if item.all_day:
+            end = item.due_at + timedelta(days=1)
+        elif item.end_at is not None and item.end_at > item.due_at:
+            end = item.end_at
+        else:
+            end = item.due_at + timedelta(minutes=APPOINTMENT_MINUTES)
+        return end <= now
+    return item.due_at + TASK_LATE <= now
+
+
 def _due_lead(item: Item, now: datetime, minutes: list[int]) -> int | None:
     """The lead this item is due for now, or None.
 
     The earliest passed threshold that the last reminder predates — several
     passed thresholds are one notification, not one each.
     """
+    if _over(item, now):
+        return None
     for lead in sorted(minutes):  # latest threshold first: report the newest one
         threshold = item.due_at - timedelta(minutes=lead)
         if threshold <= now and (item.reminded_at is None or item.reminded_at < threshold):
