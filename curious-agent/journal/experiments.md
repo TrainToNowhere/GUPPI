@@ -2,6 +2,29 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E116: The mirror that takes back what you wrote
+
+**Why.** The first joint on the new list: a calendar sync against the user's own edits.
+
+**Found, by reading.** `ics_sync._apply` compares title, notes, time and all-day with the feed; when any differs, it
+writes the feed's values back — every 15 minutes. An agenda typed into the notes of a mirrored meeting would vanish
+silently. `atlassian_sync` does the same for title, text and due date. Category, tags and priority are never touched.
+The editor allows editing mirrors and says only "aus dem Kalender".
+
+**Not measurable.** Whether it ever hit the user: a sync write and a person's write look the same in `updated_at`,
+and no `item_events` mark either. 219 of 274 calendar mirrors were updated after creation — by the feed or by hand,
+the data cannot say.
+
+**Built — the small honest step.** A true merge needs the last synced values per item (a new column, a migration,
+three-way logic) for a harm nobody has shown. Instead the editor of a mirror now says it: title, time and description
+come back from the source at every sync — change them there; category, tags and priority stay yours. Seen on a scratch
+instance with one undated mirror (no reminder could fire); the same walk confirmed E113 live ("fixe Jour" found "Jour
+fixe").
+
+**Left.** The merge itself, if the user ever writes into mirrors. Noted as the next step, not a promise.
+
+Gate 1565 passed / 1 skipped.
+
 ## 2026-11-27 — Looking back (after E105–E115)
 
 **The turn.** The user, mid-afternoon: "widme dich doch mal einem ganz neuem thema, du machst ja seit tagen immer nur
