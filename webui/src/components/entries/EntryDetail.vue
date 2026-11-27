@@ -33,7 +33,6 @@ const props = defineProps({
 const typeOptionList = computed(typeOptions)
 const priorityOptionList = computed(priorityOptions)
 const statusOptionList = computed(statusOptions)
-const recurrenceOptionList = computed(recurrenceOptions)
 
 const editing = ref(false)
 const notesEditing = ref(false)
@@ -45,6 +44,7 @@ const notesField = ref(null)
 
 const {form, newCategory, occurrence, formIsAppointment, formIsCategorised, saving, fillForm, save} =
     useEntryForm(props, {editing, notesEditing, refresh})
+const recurrenceOptionList = computed(() => recurrenceOptions(form.recurrence))
 
 const isIdea = computed(() => props.item?.type === 'IDEA')
 const status = computed(() => props.item?.archived_at ? 'archived' : props.item?.done ? 'done' : 'open')

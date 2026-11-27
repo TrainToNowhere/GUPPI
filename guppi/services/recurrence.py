@@ -7,6 +7,11 @@ Rules:
                       e.g. the 31st becomes the 28th/30th where it doesn't exist)
   - "monthly_weekday" the same nth weekday of the month, e.g. every 2nd Tuesday
 
+The Android app (MindUnload, data/Recurrence.kt) writes the same family with an
+interval: "daily[:n]", "weekly[:n]", "monthly[:n]", "monthly_weekday[:n]",
+"yearly[:n]". Series synced or imported from the phone carry it, so it is read
+here too ("monthly" is "monthly_date"); what this app writes is unchanged (E111).
+
 The roller — run at app start and daily — completes past occurrences (done +
 done_at, rule removed) and clones exactly one follow-up item with the next
 FUTURE occurrence and a fresh reminder.
@@ -24,8 +29,8 @@ from sqlalchemy import select
 from guppi.db.engine import session
 from guppi.db.models import Item
 
-DAILY_RE = re.compile(r"^daily:(\d+)$")
-WEEKLY_RE = re.compile(r"^weekly:(\d+)$")
+# kind[:interval] — both dialects (see the module docstring).
+RULE_RE = re.compile(r"^(daily|weekly|monthly|monthly_date|monthly_weekday|yearly)(?::(\d+))?$")
 
 # The calendar shows recurring series one year ahead. The window moves with the
 # clock: a series that has run for a year is immediately visible for the next
@@ -192,33 +197,33 @@ def next_occurrence(due: datetime, rule: str, now: datetime | None = None) -> da
     """First occurrence strictly after max(due, now). None for unknown rules."""
     now = now or datetime.now()
     threshold = max(due, now)
-    rule = rule.strip()
+    match = RULE_RE.match((rule or "").strip().lower())
+    if not match:
+        return None
+    kind, step = match.group(1), max(1, int(match.group(2) or 1))
 
-    daily = DAILY_RE.match(rule)
-    if daily:
-        return _step_past(due, timedelta(days=max(1, int(daily.group(1)))), threshold)
-
-    weekly = WEEKLY_RE.match(rule)
-    if weekly:
-        return _step_past(due, timedelta(weeks=max(1, int(weekly.group(1)))), threshold)
-
-    if rule == "monthly_date":
+    if kind == "daily":
+        return _step_past(due, timedelta(days=step), threshold)
+    if kind == "weekly":
+        return _step_past(due, timedelta(weeks=step), threshold)
+    if kind in ("monthly", "monthly_date", "yearly"):
+        months = step * 12 if kind == "yearly" else step
         value = due
         while True:
-            value = _add_month(value, due.day)
+            for _ in range(months):
+                value = _add_month(value, due.day)
             if value > threshold:
                 return value
-
-    if rule == "monthly_weekday":
-        nth = (due.day - 1) // 7 + 1  # e.g. 2nd Tuesday
-        value = due
-        while True:
+    # monthly_weekday
+    nth = (due.day - 1) // 7 + 1  # e.g. 2nd Tuesday
+    value = due
+    while True:
+        for _ in range(step):
             year, month = (value.year + 1, 1) if value.month == 12 else (value.year, value.month + 1)
-            value = _nth_weekday(year, month, due.weekday(), nth, due)
-            if value > threshold:
-                return value
-
-    return None
+            value = value.replace(year=year, month=month, day=1)
+        value = _nth_weekday(value.year, value.month, due.weekday(), nth, due)
+        if value > threshold:
+            return value
 
 
 def _step_past(due: datetime, step: timedelta, threshold: datetime) -> datetime:

@@ -1,5 +1,6 @@
 import {t} from './store'
 import {typeIcon} from './nav'
+import {ruleLabel} from './recurrenceRule'
 
 // The option tables of the entry fields (type, priority, status, recurrence).
 // Each builder returns [{value, label, icon?}] for DropdownSelect; call it
@@ -39,8 +40,16 @@ export const priorityOptions = () => PRIORITIES.map((value) => ({
 
 export const statusOptions = () => STATUSES.map((value) => ({value, label: t(`item.status.${value}`)}))
 
-export const recurrenceOptions = () => RECURRENCES.map(([value, key]) => ({
-    value,
-    icon: RECURRENCE_ICONS[value] || 'refresh',
-    label: t(key)
-}))
+// `current`: the entry's own rule. One the list does not offer — a series from
+// the phone, "monthly_weekday:3" — is shown as an option of its own, so the field
+// says what the entry does instead of standing empty (E111).
+export const recurrenceOptions = (current = '') => {
+    const options = RECURRENCES.map(([value, key]) => ({
+        value,
+        icon: RECURRENCE_ICONS[value] || 'refresh',
+        label: t(key)
+    }))
+    const label = current && !options.some((option) => option.value === current) ? ruleLabel(current) : null
+    if (label) options.push({value: current, icon: 'appointments', label: t(label.key, label.params)})
+    return options
+}

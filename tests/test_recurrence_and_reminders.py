@@ -46,7 +46,8 @@ def test_next_occurrence_monthly_weekday():
 
 
 def test_next_occurrence_unknown_rule():
-    assert recurrence.next_occurrence(datetime(2026, 7, 14), "yearly", datetime(2026, 7, 15)) is None
+    # "yearly" was the example once — the phone writes it, so it is known now (E111).
+    assert recurrence.next_occurrence(datetime(2026, 7, 14), "fortnightly", datetime(2026, 7, 15)) is None
 
 
 def test_roll_completes_and_clones_once():
