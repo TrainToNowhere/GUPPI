@@ -71,8 +71,10 @@ def database(since: str) -> list[str]:
     out += [f"  {feature:<28} {model[:34]:<34} n={n:<4} avg {avg / 1000:.1f}s" for feature, model, n, avg in rows]
     # My category: the user puts wishes there. Two waited unseen for an afternoon (E107) because the pulse did not
     # name them. Ids only — read them with guppi_category("Lot").
+    # My own cues (tag "wenn-…") are left out: sixteen of them drowned the one line this is for.
     lot = [row[0] for row in db.execute(
         "select id from items where category = 'Lot' and done = 0 and archived_at is null and created_at >= ? "
+        "and coalesce(tags, '') not like '%\"wenn-%' and plan_kind is null and type != 'GOAL' "
         "order by id", (since,)).fetchall()]
     out.append(f"new open in Lot: {len(lot)}" + (f" — #{', #'.join(map(str, lot))} → guppi_category('Lot')" if lot else ""))
     return out
