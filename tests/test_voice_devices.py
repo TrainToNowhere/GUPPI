@@ -12,6 +12,7 @@ other.
 from __future__ import annotations
 
 import sys
+import time
 import types
 
 import numpy as np
@@ -237,3 +238,69 @@ def test_a_host_without_sound_still_lets_the_settings_render(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", module)
 
     assert voice.list_input_devices() == []
+
+
+# --- review 2026-11-27: the device paths the web endpoints made reachable ----
+
+
+def test_a_microphone_that_will_not_start_leaves_no_stream_running(sounddevice, configured, monkeypatch):
+    """Finding 5: the system sound was already running when the microphone failed."""
+    configured["system_audio_device"] = "Monitor of Speakers"
+    made: list[FakeStream] = []
+
+    class MicFails(FakeStream):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            made.append(self)
+
+        def start(self) -> None:
+            if self.kwargs["device"] != "Monitor of Speakers":
+                raise OSError("device busy")
+            super().start()
+
+    monkeypatch.setattr(sounddevice, "InputStream", MicFails)
+    capture = VoiceCapture(system_audio=True)
+
+    with pytest.raises(voice.VoiceUnavailable, match="device busy"):
+        capture.begin_recording()
+
+    assert not capture.recording
+    assert _streams(capture) == (None, None)
+    assert all(stream.closed and not stream.started for stream in made)
+
+
+def test_the_system_sound_reports_whether_it_is_heard(sounddevice, configured):
+    configured["system_audio_device"] = "Monitor of Speakers"
+    capture = VoiceCapture(system_audio=True)
+
+    capture.begin_recording()
+
+    assert capture.system_audio_open is True
+
+
+def test_a_stream_that_fails_to_stop_still_hands_the_recording_over(sounddevice, configured, monkeypatch):
+    """Finding 3: the transcription must start even when a device misbehaves at the end."""
+    handed: list = []
+    monkeypatch.setattr(
+        VoiceCapture,
+        "_transcribe_and_enqueue",
+        lambda self, frames, system_frames=None, snapshots=None, extra_text="": handed.append(frames),
+    )
+    capture = VoiceCapture()
+    capture.begin_recording()
+    stream = capture._stream
+    stream.feed([0.1, 0.2])
+
+    def broken_stop() -> None:
+        raise OSError("device vanished")
+
+    stream.stop = broken_stop
+    capture.finish_recording()
+    capture.saved.wait(2)
+    for _ in range(50):
+        if handed:
+            break
+        time.sleep(0.01)
+
+    assert handed and stream.closed
+    assert not capture.recording

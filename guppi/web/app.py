@@ -67,12 +67,14 @@ COUNTED = {
 
 
 class MeetingStopIn(BaseModel):
-    screen_text: str = ""
+    # An hour of screen notes is a few hundred kB at most; a ceiling keeps a
+    # stray local caller from appending megabytes to a transcript.
+    screen_text: str = Field("", max_length=200_000)
 
 
-# Who may use this machine's microphone through the app: a page opened on this
-# machine. The app listens on 127.0.0.1 only, but a forwarded port would hand
-# the laptop's microphone to someone elsewhere (spec 2026-11-27).
+# Who may use this machine's microphone through the app. Defence in depth only:
+# the real boundary is the 127.0.0.1 bind plus LocalOnlyMiddleware (Host and
+# Origin) — an ssh tunnel or a local proxy also arrives from 127.0.0.1.
 LOCAL_CLIENTS = frozenset({"127.0.0.1", "::1"})
 
 
@@ -450,6 +452,12 @@ def create_app(
 ) -> FastAPI:
     client = client or default_client()
     runtime_holder: dict[str, Runtime | None] = {"runtime": None}
+    # One meeting at a time, recorded here and not in the browser. Held by the
+    # app, so a reloaded page finds the recording that runs and can stop it.
+    # The lock spans check, start and store: the device opens in a thread, and
+    # a second start must not slip into that gap (review finding 1).
+    meeting: dict[str, voice.VoiceCapture | None] = {"recorder": None}
+    meeting_lock = asyncio.Lock()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -459,6 +467,14 @@ def create_app(
             runtime_holder["runtime"] = runtime
             app.state.runtime = runtime
         yield
+        # A meeting still running when the app closes is finished, so its audio
+        # is written and its bubble exists; the transcription, cut short, is
+        # marked interrupted at the next start (worker.reset_stale).
+        recorder = meeting["recorder"]
+        if recorder is not None and recorder.recording:
+            meeting["recorder"] = None
+            await asyncio.to_thread(recorder.finish_recording, "")
+            await asyncio.to_thread(recorder.saved.wait, 30)
         runtime = runtime_holder.get("runtime")
         if runtime is not None:
             await runtime.stop()
@@ -1125,10 +1141,6 @@ def create_app(
             raise HTTPException(422, "the draft has no text")
         return {"item": serializers.item(item)}
 
-    # One meeting at a time, recorded here and not in the browser. Held by the
-    # app, so a reloaded page finds the recording that runs and can stop it.
-    meeting: dict[str, voice.VoiceCapture | None] = {"recorder": None}
-
     @app.get("/api/voice/meeting")
     def meeting_status(request: Request):
         recorder = meeting["recorder"]
@@ -1137,33 +1149,41 @@ def create_app(
             "native": _local(request) and voice.audio_available(),
             "recording": running,
             "seconds": float(recorder.elapsed_seconds) if running else 0.0,
+            "system_audio": bool(running and recorder.system_audio_open),
         }
 
     @app.post("/api/voice/meeting/start")
     async def meeting_start(request: Request):
         if not _local(request):
             raise HTTPException(403, "native recording only for a page opened on this machine")
-        current = meeting["recorder"]
-        if current is not None and current.recording:
-            raise HTTPException(409, "a meeting is already being recorded")
-        recorder = _meeting_recorder()
-        try:
-            await asyncio.to_thread(recorder.begin_recording)
-        except voice.VoiceUnavailable as error:
-            raise HTTPException(503, str(error)) from error
-        meeting["recorder"] = recorder
-        return {"recording": True}
+        async with meeting_lock:
+            current = meeting["recorder"]
+            if current is not None and current.recording:
+                raise HTTPException(409, "a meeting is already being recorded")
+            recorder = _meeting_recorder()
+            try:
+                await asyncio.to_thread(recorder.begin_recording)
+            except voice.VoiceUnavailable as error:
+                raise HTTPException(503, str(error)) from error
+            meeting["recorder"] = recorder
+        # Whether the other side is heard: without the loopback the page must
+        # not promise two speakers (review finding 7).
+        return {"recording": True, "system_audio": bool(recorder.system_audio_open)}
 
     @app.post("/api/voice/meeting/stop")
     async def meeting_stop(payload: MeetingStopIn | None = None):
-        recorder = meeting["recorder"]
-        if recorder is None or not recorder.recording:
-            raise HTTPException(409, "no meeting is being recorded")
-        meeting["recorder"] = None
+        async with meeting_lock:
+            recorder = meeting["recorder"]
+            if recorder is None or not recorder.recording:
+                raise HTTPException(409, "no meeting is being recorded")
+            meeting["recorder"] = None
+        # Shorter than a recording counts: no bubble will come, and the page
+        # must not announce a transcription (review finding 7).
+        too_short = recorder.elapsed_seconds < voice.MIN_RECORDING_SECONDS
         # The transcription runs on the recorder's own thread; the bubble
         # appears as soon as the audio is on disk.
         await asyncio.to_thread(recorder.finish_recording, payload.screen_text if payload else "")
-        return {"recording": False}
+        return {"recording": False, "too_short": too_short}
 
     @app.post("/api/chat/record")
     async def record_audio(request: Request, mode: str = CaptureMode.CAPTURE.value):

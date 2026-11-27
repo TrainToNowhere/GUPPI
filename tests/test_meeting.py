@@ -418,3 +418,22 @@ def test_text_handed_over_at_the_stop_follows_the_transcript(monkeypatch, tmp_pa
     with session() as s:
         stored = s.query(Capture).one()
     assert stored.raw_text == "also das budget\n\nFolie: Budget 2027"
+
+
+def test_a_meeting_with_no_speech_stays_in_the_chat_as_failed(monkeypatch, tmp_path):
+    """Review finding 7: the page said "transcribing", so something has to follow."""
+    numpy = pytest.importorskip("numpy")
+    from guppi import paths
+    from guppi.services import voice
+
+    monkeypatch.setattr(paths, "recordings_dir", lambda: tmp_path)
+    recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, keep_audio=True)
+    monkeypatch.setattr(recorder, "_transcribe_live", lambda capture_id, sources, seconds: "  ")
+
+    recorder._transcribe_and_enqueue([numpy.zeros((voice.SAMPLE_RATE * 2, 1), dtype="float32")])
+
+    with session() as s:
+        stored = s.query(Capture).one()
+    assert stored.status is CaptureStatus.FAILED
+    assert stored.audio_path  # the recording still plays
+    assert recorder.saved.is_set()

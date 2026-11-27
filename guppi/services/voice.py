@@ -43,6 +43,7 @@ microphone *before* transcription (without_echo), and the text-level net
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 import threading
@@ -125,12 +126,15 @@ def _clear_progress(capture_id: int) -> None:
         _progress.pop(capture_id, None)
 
 
+@functools.cache
 def audio_available() -> bool:
-    """Whether this machine can record natively: the audio extras import."""
+    """Whether this machine can record natively: the audio extras import.
+
+    Asked once per run — the chat polls the status, and extras installed later
+    need a restart anyway."""
     try:
-        import sounddevice  # noqa: F401
-        from faster_whisper import WhisperModel  # noqa: F401
-    except Exception:  # noqa: BLE001 — missing extras or no PortAudio library
+        VoiceCapture._require_audio_deps()
+    except VoiceUnavailable:
         return False
     return True
 
@@ -179,10 +183,19 @@ class VoiceCapture:
         # (see _watch_screen), and the flag that stops it.
         self._screen_watch: threading.Thread | None = None
         self._screen_stop = threading.Event()
+        # Set once the recording has left memory — its capture written, or the
+        # recording given up. The app waits for it when it closes mid-meeting.
+        self.saved = threading.Event()
 
     @property
     def recording(self) -> bool:
         return self._stream is not None
+
+    @property
+    def system_audio_open(self) -> bool:
+        """Whether what the machine plays is being recorded too — without it a
+        meeting transcript cannot tell the speakers apart."""
+        return self._system_stream is not None
 
     @property
     def elapsed_seconds(self) -> float:
@@ -327,7 +340,7 @@ class VoiceCapture:
         try:
             import sounddevice  # noqa: F401
             from faster_whisper import WhisperModel  # noqa: F401
-        except ImportError as error:
+        except (ImportError, OSError) as error:  # OSError: sounddevice without PortAudio
             raise VoiceUnavailable(str(error)) from error
 
     # --- recording --------------------------------------------------------
@@ -367,7 +380,15 @@ class VoiceCapture:
                     self._report(
                         "voice.system_audio.failed", error=f"{type(error).__name__}: {error}"
                     )
-            self._stream.start()
+            try:
+                self._stream.start()
+            except Exception:
+                # Nothing may keep recording behind a start that failed: the
+                # system sound is already running (review finding 5).
+                for opened in (self._system_stream, self._stream):
+                    _close_quietly(opened)
+                self._stream = self._system_stream = None
+                raise
             self._started_at = datetime.now()
 
     def _fill(self, indata, frames, time_info, status) -> None:
@@ -387,10 +408,10 @@ class VoiceCapture:
             system_frames, self._system_frames = self._system_frames, []
             snapshots, self._snapshots = self._snapshots, []
             self._started_at = None
+        # A device that fails to stop must not cost the recording: the frames
+        # are already taken, and the transcription starts regardless.
         for open_stream in (stream, system_stream):
-            if open_stream is not None:
-                open_stream.stop()
-                open_stream.close()
+            _close_quietly(open_stream)
         threading.Thread(
             target=self._transcribe_and_enqueue,
             args=(frames, system_frames, snapshots, extra_text),
@@ -435,11 +456,18 @@ class VoiceCapture:
                 audio_seconds=seconds,
                 snapshots=snapshots or [],
             )
+            # The audio and its bubble exist: what the app waits for at closing.
+            self.saved.set()
             if self.on_started is not None:
                 self.on_started()
             text = self._transcribe_live(capture.id, sources, seconds).strip()
             if not text:
-                capture_service.discard_recording(capture.id)
+                if self.keep_audio:
+                    # A meeting the chat announced stays there, failed, with its
+                    # recording to play (review finding 7).
+                    capture_service.fail_recording(capture.id, t("voice.no_speech"))
+                else:
+                    capture_service.discard_recording(capture.id)
                 self._report("voice.no_speech")
                 return
             if extra_text.strip():
@@ -454,6 +482,8 @@ class VoiceCapture:
                 # would wait for a thread that has died.
                 capture_service.fail_recording(capture.id, f"{type(error).__name__}: {error}")
             self._report("voice.failed", error=f"{type(error).__name__}: {error}")
+        finally:
+            self.saved.set()
 
     def _report(self, key: str, **kwargs: object) -> None:
         """Surface a transcription outcome to the UI, if a handler is wired."""
@@ -574,6 +604,21 @@ class VoiceCapture:
         if not labelled:
             return " ".join(text for _, _, _, text in turns)
         return _render_turns(_drop_echoes(turns))
+
+
+def _close_quietly(stream) -> None:
+    """Stop and close one input stream; a device that fails is logged, not raised."""
+    if stream is None:
+        return
+    try:
+        stream.stop()
+    except Exception as error:  # noqa: BLE001
+        log.warning("audio stream would not stop: %s", error)
+    finally:
+        try:
+            stream.close()
+        except Exception as error:  # noqa: BLE001
+            log.warning("audio stream would not close: %s", error)
 
 
 def _device_setting(key: str):
