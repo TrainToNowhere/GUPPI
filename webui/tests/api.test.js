@@ -48,3 +48,8 @@ test('api returns null for 204', async () => {
     answer(204, undefined)
     assert.equal(await api('/x'), null)
 })
+
+test('api errors carry the HTTP status, so a caller can tell a conflict from a failure', async () => {
+    answer(409, {detail: 'a meeting is already being recorded'})
+    await assert.rejects(api('/x'), {status: 409, message: 'a meeting is already being recorded'})
+})
