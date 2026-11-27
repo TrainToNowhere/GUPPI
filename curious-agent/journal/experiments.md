@@ -2,6 +2,30 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E115: What the door tells the other agents
+
+**Why.** The user: "such dir neue ziele". Two candidates measured first, then one chosen.
+- *Duplicates* (counts only): 32 groups of own entries share type, title and notes — but with the date in the key
+  only 19 groups, 20 extra copies, all from the phone migration of 2026-11-01/02. The mail sync is off; no new ones
+  come. Noted, not built.
+- *The MCP door, seen as an agent* — the place I live in through `guppi_*`. Its first sentence was the find.
+
+**Found.** The tool description (and the skill) told every other agent: "recurrence only for appointments (RRULE,
+e.g. FREQ=WEEKLY)". The API took any string, stored it raw, and `next_occurrence` knew no RRULE: an appointment made
+that way would never have repeated, and the editor would have shown an empty field. Not yet in the real data — the
+door had told the wrong thing to nobody so far.
+
+**Built.** `recurrence.normalize_rule` on every API write (create and patch): the app's and the phone's rules stand;
+FREQ=DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, and a monthly BYDAY with an ordinal, become the app's own words;
+several weekdays, COUNT/UNTIL, BYMONTHDAY, hours are a 422 that names what cannot be repeated — MCP's `_friendly`
+hands that to the agent as text, so it can say it differently. The description and the skill name the real format.
+The parse pipeline is untouched (its model writes the app's rules). 21 + 2 tests; MCP 33 passed.
+
+**First restart of the user's app by me** (allowed today): checked no capture was in flight, SIGTERM, started detached,
+port answered, no error, the login entry untouched.
+
+Gate 1565 passed / 1 skipped.
+
 ## 2026-11-27 — E114: How fast, and what only tests still call
 
 **Speed — refuted.** New land: the app's own speed over 1466 entries, read-only GETs on the running app, timed three
