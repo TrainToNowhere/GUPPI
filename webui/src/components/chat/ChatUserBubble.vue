@@ -21,8 +21,10 @@ function clock(seconds) {
     <div class="bubble">
       <!-- A recording says what it is and how long it ran. A dictation shows
            what was said, like typed text; a meeting's transcript is long and
-           folds away, and unfolded it scrolls inside the bubble (GUPPI entry 1409). -->
-      <div v-if="capture.audio_path" class="bubble-recording">
+           folds away, and unfolded it scrolls inside the bubble (GUPPI entry 1409).
+           The length marks a recording, not the file: the daily sweep deletes
+           the file, and a dictation never keeps one. -->
+      <div v-if="capture.audio_path || capture.audio_seconds != null" class="bubble-recording">
         <div class="bubble-recording-head">
           <Icon :size="ICON_SIZE.row" name="mic"/>
           {{ t(capture.mode === 'MEETING' ? 'meeting.note' : 'voice.note') }} · {{ clock(capture.audio_seconds || 0) }}

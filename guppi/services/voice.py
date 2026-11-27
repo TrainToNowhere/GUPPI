@@ -407,7 +407,9 @@ class VoiceCapture:
             capture = capture_service.start_recording(
                 self.mode,
                 audio_path=audio_path,
-                audio_seconds=seconds if audio_path else None,
+                # The length is a fact about the recording, kept or not: it is
+                # what marks the bubble as spoken once the file is gone (1409).
+                audio_seconds=seconds,
                 snapshots=snapshots or [],
             )
             if self.on_started is not None:

@@ -367,6 +367,7 @@ def test_a_dictation_still_leaves_no_audio_behind(monkeypatch, tmp_path):
         stored = s.query(Capture).one()
     assert stored.mode is CaptureMode.CAPTURE
     assert stored.audio_path is None
+    assert stored.audio_seconds == pytest.approx(1.0)  # the bubble still says it was spoken
     assert list(recordings.iterdir()) == []
 
 
