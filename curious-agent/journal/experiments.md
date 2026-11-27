@@ -2,6 +2,32 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E109: How readable is nacht-sand?
+
+**Why.** New land: nobody ever measured whether the text can be read. The roles of E31–E35 had a keyboard user, not
+a pair of tired eyes.
+
+**Built first: the measurement.** `tools/contrast.py` reads `tokens.css` (hex and oklch, comments stripped — the first
+run read a token out of a comment), converts oklch to sRGB, and prints the WCAG ratio of each text colour on each
+surface it sits on.
+
+**Found.**
+- Body text is excellent: `--ui-text` 8.6–13.6:1 on every light surface, `--bg-text` 9.6–12.7 on the dark window.
+- `--ui-muted` passes on the panel (4.76) and drops to 3.35–4.33 on hover/focus/raise/chip.
+- `--ui-faint` is 2.96:1 on the panel and 2.08 on focus — below even the 3:1 for large text. It is used 26 times:
+  placeholders, empty states, done entries, weekends (fair: inactive or decorative) — and the column heads of
+  tables in notes, at the smallest size, uppercase. 22 of the user's notes have tables.
+- Accent, warning and the tile hues sit at 3.7–3.9: fine for counts, icons and large text, not for small text.
+
+**Wall.** The palette is the user's approved Fundus design (`--ui-faint: #80858e` is exactly nacht-sand's). Not
+touched. But the design itself sets uppercase column heads in `--ui-muted`; GUPPI's markdown tables had chosen faint.
+Now muted, like the design: 4.76:1.
+
+**Left for the user.** `--ui-muted` on hover/focus (3.35) and `--ui-faint` as such are design decisions; the numbers
+are in the tool for whenever the palette is revisited.
+
+Gate 1535 passed / 1 skipped.
+
 ## 2026-11-27 — E108: A backup that restores a different calendar
 
 **Why.** New land: export and import, never touched in 107 experiments. The daily automatic export is the user's
