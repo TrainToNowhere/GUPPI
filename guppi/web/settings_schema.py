@@ -143,7 +143,7 @@ def build() -> dict:
             "select",
             t("settings.audio_input_device"),
             values.get("audio_input_device") or "",
-            t("settings.audio.none") if not input_devices else "",
+            t("settings.audio.none") if not input_devices else t("settings.audio_input_device.hint"),
             section=t("settings.section.audio"),
             options=[_option("", t("settings.audio_input_device.empty"))]
             + [_option(name, name) for name in input_devices],
