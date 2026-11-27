@@ -2,6 +2,30 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E112: 58 reminders for last winter
+
+**Why.** New land next to E111: the reminders. Suspicion: a date-only task or an all-day entry sits at 00:00, so its
+leads fall at 23:45 and midnight.
+
+**Refuted first.** No reminder ever fired at 23 or 0 o'clock in the real data (the app does not run at night; the
+morning start collapses the backlog into one).
+
+**Found instead** (`reminded_at` by hour, counts only): 58 reminders in one minute, 2026-11-01 21:47, for
+appointments 6 175 to 8 626 hours in the past. They had arrived at 20:31–20:33 through the mail sync from the phone;
+the next reminder tick saw passed thresholds and an empty `reminded_at` and announced every one. 11 calendar mirrors
+did the same on 2026-10-29. In all, 83 reminders came more than a day late. Every import, every new calendar
+subscription with a past, every phone sync does it again.
+
+**Built.** `reminders._over`: an appointment that has ended (end_at, or the default hour, or the end of an all-day
+day) reminds no more; a task stops a day after it fell due — the morning after a closed night still announces it, the
+overdue tile carries the rest. Three tests.
+
+**Real data informs.** A copy of the database with every `reminded_at` cleared — as if all of it had just been
+imported: the old rule would have fired 144 reminders (139 more than a day late), the new one 0. As it stands today,
+neither fires anything (it is evening).
+
+Gate 1551 passed / 1 skipped.
+
 ## 2026-11-27 — E111: Time, and two dialects of one rule
 
 **Why.** New land: time. The user's calendar comes from Outlook, which names zones the Windows way ("W. Europe
