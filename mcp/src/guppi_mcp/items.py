@@ -258,12 +258,24 @@ def _turn(client: GuppiClient, capture_id) -> dict | None:
 def _finished(cap_id, turn: dict) -> str:
     summary = (turn.get("message") or {}).get("summary") or {}
     if turn["capture"].get("status") == "FAILED":
-        return f"Capture #{cap_id} failed."
+        reason = turn["capture"].get("error_message")
+        return f"Capture #{cap_id} failed" + (f": {reason}" if reason else ".")
     out = [f"#{c['id']} [{c.get('type', '?')}] {c.get('title', '')}" for c in summary.get("created", [])]
     out += [f"changed: {a.get('reason') or a.get('action')}" for a in summary.get("applied", [])]
     if summary.get("answer"):
         out.append(summary["answer"])
     return f"Capture #{cap_id} done. " + ("Created:\n" + "\n".join(out) if out else "Nothing created.")
+
+
+def _still_running(cap_id, turn: dict | None) -> str:
+    """Why it is not done yet, as far as the app knows: the agent decides on retry or report from this."""
+    cap = (turn or {}).get("capture") or {}
+    why = ""
+    if cap.get("status") == "PENDING" and cap.get("error_message"):
+        why = f" It waits for its model server ({cap['error_message']})."
+    elif cap.get("status") == "PENDING" and cap.get("ahead"):
+        why = f" There are {cap['ahead']} captures ahead of it."
+    return f"Capture #{cap_id} still running.{why} The result will appear in the app chat."
 
 
 def capture(client: GuppiClient, text: str, wait: bool = False) -> str:
@@ -272,12 +284,13 @@ def capture(client: GuppiClient, text: str, wait: bool = False) -> str:
     data = client.request("POST", "/api/chat", json={"text": text, "mode": "CAPTURE"})
     cap = data.get("capture") or {}
     if wait and cap.get("id") is not None:
+        turn = None
         for _ in range(CAPTURE_WAIT_SECONDS // CAPTURE_POLL_SECONDS):
             _sleep(CAPTURE_POLL_SECONDS)
-            turn = _turn(client, cap["id"])
+            turn = _turn(client, cap["id"]) or turn
             if turn and turn["capture"].get("status") in ("DONE", "FAILED"):
                 return _finished(cap["id"], turn)
-        return f"Capture #{cap['id']} still running; the result will appear in the app chat."
+        return _still_running(cap["id"], turn)
     return (
         f"Passed to GUPPI (capture #{cap.get('id', '?')}, status {cap.get('status', '?')}). "
         "GUPPI creates the entries in the background; result in the app chat."

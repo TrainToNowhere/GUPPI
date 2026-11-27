@@ -2,6 +2,25 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E117: What an agent hears when the capture does not finish
+
+**Why.** The next unwalked joint on my list: what an MCP agent sees when the app or its model is down. I live behind
+that door myself (`guppi_capture`).
+
+**Found.** App down: already honest — "GUPPI is not reachable at … is the app running?". The gap was one step
+further in: app up, model server down. The chat bubble shows the waiting reason and the queue (`error_message`,
+`ahead`), but the MCP threw both away: `wait=true` ended in "Capture #5 still running" or "Capture #8 failed." — no
+reason. An agent cannot tell a lost sentence from one that waits, so the natural move is to send it again: a twin
+entry once the server returns.
+
+**Built.** `guppi_capture(wait=true)` now names why: the failure reason, "waits for its model server (…)", or "N
+captures ahead of it". The skill tells agents that a waiting capture is not lost and must not be resent. Three tests
+first (red), then the code. Seen live on a scratch instance (port 8799, colibri URL on a dead port, autostart entry
+untouched): the waiting sentence came back with the connection error.
+
+**Left.** The reason text is the raw exception — long, but exact. Not trimmed: an agent reads it, and a shortened
+reason is a less honest one.
+
 ## 2026-11-27 — E116: The mirror that takes back what you wrote
 
 **Why.** The first joint on the new list: a calendar sync against the user's own edits.

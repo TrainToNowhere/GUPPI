@@ -278,3 +278,43 @@ def test_capture_that_runs_too_long_says_where_to_look(server, monkeypatch):
     out = _call(server, "guppi_capture", text="Etwas", wait=True)
 
     assert out.startswith("Capture #5 still running")
+
+
+@respx.mock
+def test_failed_capture_names_its_reason(server, monkeypatch):
+    from guppi_mcp import items
+    monkeypatch.setattr(items, "_sleep", lambda seconds: None)
+    respx.post(f"{BASE}/api/chat").respond(200, json={"capture": {"id": 8, "status": "PENDING"}})
+    respx.get(f"{BASE}/api/chat").respond(200, json={"turns": [
+        {"capture": {"id": 8, "status": "FAILED", "error_message": "AnswerCut: the answer hit the window"}}]})
+
+    out = _call(server, "guppi_capture", text="Etwas", wait=True)
+
+    assert out == "Capture #8 failed: AnswerCut: the answer hit the window"
+
+
+@respx.mock
+def test_capture_waiting_for_its_model_server_says_so(server, monkeypatch):
+    from guppi_mcp import items
+    monkeypatch.setattr(items, "_sleep", lambda seconds: None)
+    respx.post(f"{BASE}/api/chat").respond(200, json={"capture": {"id": 5, "status": "PENDING"}})
+    respx.get(f"{BASE}/api/chat").respond(200, json={"turns": [
+        {"capture": {"id": 5, "status": "PENDING", "error_message": "ConnectError: refused"}}]})
+
+    out = _call(server, "guppi_capture", text="Etwas", wait=True)
+
+    assert out.startswith("Capture #5 still running")
+    assert "waits for its model server (ConnectError: refused)" in out
+
+
+@respx.mock
+def test_capture_behind_others_says_how_many(server, monkeypatch):
+    from guppi_mcp import items
+    monkeypatch.setattr(items, "_sleep", lambda seconds: None)
+    respx.post(f"{BASE}/api/chat").respond(200, json={"capture": {"id": 5, "status": "PENDING"}})
+    respx.get(f"{BASE}/api/chat").respond(200, json={"turns": [
+        {"capture": {"id": 5, "status": "PENDING", "ahead": 2}}]})
+
+    out = _call(server, "guppi_capture", text="Etwas", wait=True)
+
+    assert "2 captures ahead of it" in out

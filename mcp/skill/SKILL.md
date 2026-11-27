@@ -43,4 +43,5 @@ is not possible** – only archiving (`guppi_archive`, undone with `guppi_restor
 6. **IDs:** entries are shown as `#123`; tools expect the number only.
 7. `guppi_create` for clearly defined entries; `guppi_capture` only when the user wants to hand free text "to GUPPI" –
    the result then appears asynchronously in the app's chat; with `wait=true` the tool names it itself (up to 3
-   minutes).
+   minutes), or why not: the failure reason, a model server it waits for, or the captures ahead of it. A capture that
+   waits for its model server is not lost – do not send it again.
