@@ -218,3 +218,32 @@ def test_the_tags_of_the_page_are_not_touched_by_the_calendar():
     item = meeting_service.accept(message_id)
 
     assert "budget" in item.tags
+
+
+# --- a meeting in an appointment is work (user wish #1461, 2026-11-27) -----------
+
+
+def test_a_recording_in_an_appointment_is_filed_under_work():
+    _appointment("Refinement", START)
+    message_id = _draft(START, minutes=60, category="Gesundheit")
+
+    item = meeting_service.accept(message_id)
+
+    assert item.category == "Arbeit"
+    assert item.tags[0] == "refinement"
+
+
+def test_without_an_appointment_the_model_s_pick_stays():
+    message_id = _draft(START, minutes=60, category="Gesundheit")
+
+    assert meeting_service.accept(message_id).category == "Gesundheit"
+
+
+def test_a_list_without_work_keeps_the_model_s_pick(monkeypatch):
+    from guppi.services import settings
+
+    settings.set("categories", "Gesundheit\nFreizeit")
+    _appointment("Refinement", START)
+    message_id = _draft(START, minutes=60, category="Gesundheit")
+
+    assert meeting_service.accept(message_id).category == "Gesundheit"

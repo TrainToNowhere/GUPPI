@@ -134,7 +134,8 @@ def apply_filing(summary: dict, capture: Capture | None = None) -> None:
     """Decide where the draft belongs, once, when it is made.
 
     Settled here rather than at accept time so that the editor can show it.
-    The category is the model's pick from the category list, or none. The
+    The category is "Arbeit" when the recording fell into an appointment, else
+    the model's pick from the category list, or none. The
     appointment the recording fell into names the meeting ("Refinement",
     "Code-Review") — that is a topic, so it is the first tag, where filtering
     by it finds every Refinement. What the editor shows is then what the page
@@ -151,7 +152,10 @@ def apply_filing(summary: dict, capture: Capture | None = None) -> None:
         taxonomy.topics_from_markdown(meeting.get("text") or ""),
         known=agenda.known_tags(),
     )
-    meeting["category"] = taxonomy.resolve_category(meeting.get("category"))
+    # A meeting in a calendar appointment is work (user wish #1461) — as long as
+    # "Arbeit" is on the list; otherwise the model's pick stands.
+    work = taxonomy.resolve_category(taxonomy.WORK_CATEGORY) if appointment else None
+    meeting["category"] = work or taxonomy.resolve_category(meeting.get("category"))
     meeting["tags"] = tags
     summary["meeting"] = meeting
 

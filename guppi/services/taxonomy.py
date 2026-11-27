@@ -38,6 +38,9 @@ MAX_CATEGORIES = 50
 # customised" and yields the default list, so "no categories" needs a value of
 # its own. No real name can collide with it — its slug is empty.
 NO_CATEGORIES = "-"
+# Where work that the app recognises without a model goes: imported Jira and
+# Confluence tasks, and a meeting recorded in a calendar appointment (#1461).
+WORK_CATEGORY = "Arbeit"
 
 # An entry with twenty tags is a tag soup, not an entry.
 MAX_TAGS = 6
