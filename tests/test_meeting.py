@@ -140,6 +140,40 @@ def test_a_larger_server_window_does_not_widen_the_app_s_line(monkeypatch):
     assert pipeline.meeting_window() == pipeline.MAX_NUM_CTX
 
 
+def test_the_prompt_counts_toward_the_window():
+    """meeting_notes.txt is ~3100 characters: a transcript that alone just fits must not fill the window."""
+    window = 16384
+    just_fits_alone = "w" * ((window - pipeline.MEETING_ANSWER_TOKENS) * pipeline.CHARS_PER_TOKEN)
+
+    assert not pipeline.fits_one_window(just_fits_alone, window)
+
+
+def test_a_page_cut_at_the_window_is_written_in_parts_instead(monkeypatch):
+    from guppi.llm.openrouter import AnswerCut
+
+    client = _chunked_client(parts=None)
+    original = client.generate
+
+    def generate(feature, system, user, model, think=False, on_token=None):
+        if feature == "meeting_notes":
+            raise AnswerCut("cut off")
+        return original(feature, system, user, model, think=think, on_token=on_token)
+
+    client.generate = generate
+
+    Pipeline(client).process_meeting(TRANSCRIPT)
+
+    assert [call[0] for call in client.calls][:2] == ["meeting_part", "meeting_merge"]
+
+
+def test_an_implausible_server_window_is_ignored(monkeypatch):
+    from guppi.llm import colibri
+
+    for bogus in (-1, 0, 512):
+        monkeypatch.setattr(colibri, "served_context", lambda bogus=bogus: bogus)
+        assert pipeline.meeting_window() == pipeline.MAX_NUM_CTX
+
+
 def test_no_part_of_the_transcript_is_left_out():
     """The whole point of the long path: every character of the transcript goes
     into exactly one part call."""

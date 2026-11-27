@@ -21,6 +21,7 @@ from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
 from guppi.llm import prompts
 from guppi.llm.client import LlmClient
+from guppi.llm.openrouter import AnswerCut
 from guppi.i18n import t
 from guppi.llm.schemas import (
     AskQuery,
@@ -416,6 +417,9 @@ page too. A part whose notes say nothing worth keeping contributes nothing.
 MAX_NUM_CTX = 32768
 
 
+MIN_WINDOW = 4096
+
+
 def meeting_window() -> int:
     """The widest input-plus-answer one meeting call may take: the app's line,
     or the server's window where that is smaller. qwen3-coder-30b was served
@@ -423,7 +427,8 @@ def meeting_window() -> int:
     from guppi.llm import colibri
 
     served = colibri.served_context()
-    return min(MAX_NUM_CTX, served) if served else MAX_NUM_CTX
+    # Below this no meeting fits at all; a value like that is a misreading, not a window.
+    return min(MAX_NUM_CTX, served) if served and served >= MIN_WINDOW else MAX_NUM_CTX
 
 
 def fits_one_window(transcript: str, window: int = MAX_NUM_CTX) -> bool:
@@ -433,7 +438,10 @@ def fits_one_window(transcript: str, window: int = MAX_NUM_CTX) -> bool:
 
 
 def meeting_needed(text: str) -> int:
-    return len(text) // CHARS_PER_TOKEN + MEETING_ANSWER_TOKENS
+    """Tokens one meeting call takes at most: the prompt with its merge rule
+    (the longer of the two system prompts), the text, the room for the page."""
+    system = len(prompts.load("meeting_notes")) + len(MERGE_RULE)
+    return (system + len(text)) // CHARS_PER_TOKEN + MEETING_ANSWER_TOKENS
 
 
 # A part is sized so that the part plus the notes written from it fit a window
@@ -1470,7 +1478,13 @@ class Pipeline:
         now = now or datetime.now()
         window = meeting_window()
         if fits_one_window(raw_text, window):
-            text = self._page_in_one_call(raw_text, now)
+            try:
+                text = self._page_in_one_call(raw_text, now)
+            except AnswerCut:
+                # The estimate was too kind for this text: a retry would be cut
+                # the same way, parts are not.
+                logging.getLogger(__name__).warning("meeting page cut at the window — written in parts")
+                text = self._page_in_parts(raw_text, now, window)
         else:
             text = self._page_in_parts(raw_text, now, window)
         if not (text or "").strip():

@@ -53,6 +53,10 @@ class OpenRouterError(RuntimeError):
     unreadable body. The caller falls back to the local model on this."""
 
 
+class AnswerCut(OpenRouterError):
+    """The answer stopped at the model's length limit (finish_reason "length")."""
+
+
 class EngineUnreachable(OpenRouterError):
     """The server is not there for now: nothing listens, the connection broke
     off mid-answer, or it said it is busy (429) or cannot reach its engine
@@ -250,7 +254,7 @@ class OpenRouterClient(LlmClient):
             # The context (or a token limit) was full: the server ends such a
             # stream normally, [DONE] and all. A meeting page cut there would
             # be saved as if whole (qwen3-coder-30b served 16384, 2026-11-27).
-            raise OpenRouterError(
+            raise AnswerCut(
                 f"the answer was cut off at the model's length limit after {len(text)} characters"
             )
         return text
