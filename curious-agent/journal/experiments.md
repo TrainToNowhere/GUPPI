@@ -2,6 +2,29 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E114: How fast, and what only tests still call
+
+**Speed — refuted.** New land: the app's own speed over 1466 entries, read-only GETs on the running app, timed three
+times each: everything answers in 2–90 ms (the search for "a" ships 1.8 MB in 45 ms); only `/api/stats` takes 0.5 s
+on its first, cold call. Nothing to build.
+
+**#1462, my own leftover.** Ten functions only tests called — re-counted first (the code had changed since noon), all
+still test-only, `mcp/` and `scripts/` included. Each looked at once: where a test used one as a door to real
+behaviour, it now goes through the production path (`planner.update_item` for spans, `sync_done` for the plan above
+a step, `screens.stored`, `transfer.import_data`, `due_with_leads`); where a test checked nothing but the removed
+function, it went with it (7 tests). Orphans swept: `MAX_TAG_LENGTH`, two test imports.
+
+**The one that was not dead but unplugged.** `tasklist.empty_line` had a better sentence than the chat ever showed:
+asked about a topic with no open task, the bubble said "Keine offenen Aufgaben"; the app had "Keine offene Aufgabe
+passt zu „…“" and never used it. I had already deleted its i18n key as orphaned before seeing that — put back, and the
+bubble now picks it when the list was narrowed. *Lesson: code only tests call is sometimes code nobody plugged in;
+read what it would have said before throwing it away.*
+
+**My mistake on the way.** The removal script stopped half-way (a function at the end of a file did not match my
+pattern) and left five files edited; made idempotent and run again rather than patched by hand.
+
+Gate 1548 passed / 1 skipped (7 tests fewer, all of removed functions).
+
 ## 2026-11-27 — E113: The search that wanted the words in order
 
 **Why.** New land: the search field itself (not the Ask path's retrieval — that wall stands). `items.matches` is the
