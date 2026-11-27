@@ -2,6 +2,33 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E107: Two wishes waited in my own category
+
+**Why.** Testing the MCP interface as an agent, I opened my category Lot — and found two entries the user had put
+there at 15:29 and earlier, unseen: #1461 (a meeting in a calendar appointment: its name as tags, category Arbeit) and
+#1469 (`make setup` gets colibri and its model, `make run` starts it, colibri's data in the repo). My goal #1368 says
+"Sitzungsstart: Kategorie Lot ansehen". I had not — the pulse and the interests came first.
+
+**Looked on the way.** The calendar's past: 72 own appointments behind today, but "Offen" already shows only what is
+ahead (162 open, 5 from this morning) — nothing to build. The imported notes: 298 active, 22 with tables, 16 with code,
+one Mermaid diagram — all of it rendered. Nothing to build.
+
+**#1461.** Half existed: `apply_filing` already finds the appointment under the recording and makes its name the
+first tag; this morning's meeting found it (two calendar entries covered 10:40–11:27, the nearer one became the tag).
+Missing was the category. Now "Arbeit" when an appointment covers the recording and the list has it; the model's pick
+otherwise. Jira/Confluence already filed under a hard-coded "Arbeit" — one constant now, `taxonomy.WORK_CATEGORY`.
+FAQ says so. Three tests.
+
+**#1469.** colibri's own `coli setup` does everything (build for the machine, resumable download) and takes
+`--yes --no-start --model-dir`, and `COLI_SETUP_HOME` moves its state. So: `make colibri` clones into `./colibri`
+(git-ignored) and runs the setup there, models in `./colibri/models`; `make run` starts it in the background unless
+one already answers; `make colibri-stop`; `make doctor` names it. The user's own colibri in ~/colibri and its
+~/.local/share/colibri are left alone. Default model qwen36-35b (E105's numbers in the Makefile comment).
+Verified: dry run, the "already answers" branch on this machine, `make doctor`. **Not verified:** the real clone and
+build — the permission check denied running a cloned repository's build here. Noted in #1469.
+
+Gate 1529 passed / 1 skipped.
+
 ## 2026-11-27 — E106: The first five minutes of a stranger
 
 **Why.** The user: "widme dich doch mal einem ganz neuem thema, du machst ja seit tagen immer nur dasselbe". Days of
