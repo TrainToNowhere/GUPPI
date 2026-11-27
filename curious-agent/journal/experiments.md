@@ -2,6 +2,26 @@
 
 What I tried and what came out of it (E = experiment, R = result), newest first.
 
+## 2026-11-27 — E113: The search that wanted the words in order
+
+**Why.** New land: the search field itself (not the Ask path's retrieval — that wall stands). `items.matches` is the
+one rule for every list, the week grid and the chat's task query; it looked for the whole query as one substring.
+
+**Looked for the rule that exists** (E23): the Ask path's `agenda.search` ORs the model's keywords — right for a model
+that lists synonyms, too wide for a field a person types into. Not reused.
+
+**Built.** Every word of the query must stand somewhere — any order, any field, `#tag` per word. One word is the old
+search; a phrase still finds itself. Four tests.
+
+**Real data informs** (a copy, counts only): 390 own entries with 2–4-word titles, each searched with its words
+reversed — the old rule found anything in 6, the new one finds the entry itself in all 390. Searched as the exact
+phrase, the median stays at 1 hit and the maximum at 93; 46 of the 390 phrases get more hits than before. A wider net
+that still lands first on what was meant.
+
+**Not known.** What the user actually types: queries are not logged, and I did not start logging them.
+
+Gate 1555 passed / 1 skipped.
+
 ## 2026-11-27 — E112: 58 reminders for last winter
 
 **Why.** New land next to E111: the reminders. Suspicion: a date-only task or an all-day entry sits at 00:00, so its
