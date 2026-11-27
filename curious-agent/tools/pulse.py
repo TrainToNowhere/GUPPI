@@ -20,6 +20,11 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
+# The app's closable types (stats_period.CLOSABLE, user decision 2026-11-19); plan roots are no entries to close.
+OPEN_CLOSABLE = ("select count(*) from items where done = 0 and archived_at is null and plan_kind is null "
+                 "and type in ('TASK', 'GOAL', 'SHOPPING_ITEM', 'IDEA')")
+APPOINTMENTS_AHEAD = ("select count(*) from items where type = 'APPOINTMENT' and done = 0 and archived_at is null "
+                      "and due_at >= datetime('now', 'localtime')")
 DATA = Path(os.environ.get("GUPPI_DATA_DIR") or Path.home() / ".local/share/GUPPI")
 
 # Log lines worth counting, each reduced to its kind and its numbers. Anything else is counted by logger and level.
@@ -55,7 +60,10 @@ def database(since: str) -> list[str]:
                f" own (+ mirrored: {', '.join(f'{src} {n}' for src, n in mirrors) or 'none'}), "
                f"done {one('select count(*) from items where done_at >= ?', since)}, "
                f"archived {one('select count(*) from items where archived_at >= ?', since)}, "
-               f"open now {one('select count(*) from items where done = 0 and archived_at is null')}")
+               # "Open" as the app counts it (stats_period): closable types only — a past appointment is no
+               # open entry. The first pulses said 719, 142 of them appointments in the past (2026-11-27).
+               f"open now {one(OPEN_CLOSABLE)} closable + "
+               f"{one(APPOINTMENTS_AHEAD)} appointments ahead")
     rows = db.execute(
         "select feature, model, count(*), avg(duration_ms) from inference_log where created_at >= ? "
         "group by feature, model order by sum(duration_ms) desc limit 8", (since,)).fetchall()

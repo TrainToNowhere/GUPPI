@@ -1313,6 +1313,9 @@ def create_app(
         """
         if not autostart.is_supported():
             raise HTTPException(501, "automatic start is available on Linux desktops only")
+        if not autostart.owns_login_entry():
+            raise HTTPException(409, "this instance runs on another data folder (GUPPI_DATA_DIR) — "
+                                     "the login entry belongs to the app on the default one")
         settings_service.set(autostart.SETTING_KEY, "1" if payload.enabled else "0")
         if payload.enabled:
             path = autostart.enable()

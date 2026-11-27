@@ -32,6 +32,26 @@ def is_supported() -> bool:
     return sys.platform.startswith("linux")
 
 
+def owns_login_entry() -> bool:
+    """Whether this instance is the app the login entry starts.
+
+    The entry runs the app on its default data folder; an instance on another
+    one (GUPPI_DATA_DIR: a probe, a smoke test, a second clone) is not that
+    app. A fresh clone started that way rewrote the user's entry to its own
+    throwaway interpreter (2026-11-27) — the next login would have started
+    the copy.
+    """
+    override = (os.environ.get("GUPPI_DATA_DIR") or "").strip()
+    if not override:
+        return True
+    from platformdirs import user_data_dir
+
+    from guppi.paths import APP_NAME
+
+    default = Path(user_data_dir(APP_NAME, appauthor=False))
+    return Path(override).expanduser().resolve() == default.resolve()
+
+
 def config_home() -> Path:
     """``$XDG_CONFIG_HOME`` or its documented fallback, ``~/.config``."""
     configured = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
@@ -77,8 +97,9 @@ def is_enabled() -> bool:
 
 
 def enable() -> Path | None:
-    """Write (or refresh) the login entry. Returns the file, or None off Linux."""
-    if not is_supported():
+    """Write (or refresh) the login entry. Returns the file, or None off Linux
+    and in an instance that is not the app the entry starts."""
+    if not is_supported() or not owns_login_entry():
         return None
     path = desktop_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,8 +114,9 @@ def enable() -> Path | None:
 
 
 def disable() -> None:
-    """Remove the entry — but only the one this app wrote."""
-    if not is_supported():
+    """Remove the entry — but only the one this app wrote, and only from the
+    app the entry starts."""
+    if not is_supported() or not owns_login_entry():
         return
     path = desktop_path()
     try:

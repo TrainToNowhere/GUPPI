@@ -67,3 +67,15 @@ def test_a_desktop_without_autostart_says_so(monkeypatch):
         assert state["supported"] is False
         response = client.post("/api/autostart", json={"enabled": True})
         assert response.status_code == 501
+
+
+def test_an_instance_on_another_data_folder_says_why_it_will_not_write(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("GUPPI_DATA_DIR", str(tmp_path / "scratch"))
+
+    with _client() as client:
+        response = client.post("/api/autostart", json={"enabled": True})
+
+    assert response.status_code == 409
+    assert "GUPPI_DATA_DIR" in response.json()["detail"]
+    assert not autostart.desktop_path().exists()
