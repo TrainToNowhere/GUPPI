@@ -66,6 +66,33 @@ COUNTED = {
 }
 
 
+class MeetingStopIn(BaseModel):
+    screen_text: str = ""
+
+
+# Who may use this machine's microphone through the app: a page opened on this
+# machine. The app listens on 127.0.0.1 only, but a forwarded port would hand
+# the laptop's microphone to someone elsewhere (spec 2026-11-27).
+LOCAL_CLIENTS = frozenset({"127.0.0.1", "::1"})
+
+
+def _meeting_recorder() -> voice.VoiceCapture:
+    """The native meeting recorder: microphone and system sound as two tracks,
+    which is what lets the transcript tell "Ich" from "Andere". The browser
+    takes the meeting's pictures, so this one only listens."""
+    return voice.VoiceCapture(
+        mode=CaptureMode.MEETING,
+        keep_audio=True,
+        system_audio=True,
+        screen_watch=False,
+        on_error=lambda message: logging.getLogger(__name__).info("meeting recorder: %s", message),
+    )
+
+
+def _local(request: Request) -> bool:
+    return request.client is not None and request.client.host in LOCAL_CLIENTS
+
+
 class ChatIn(BaseModel):
     text: str
     mode: str = CaptureMode.CAPTURE.value
@@ -1097,6 +1124,46 @@ def create_app(
         if item is None:
             raise HTTPException(422, "the draft has no text")
         return {"item": serializers.item(item)}
+
+    # One meeting at a time, recorded here and not in the browser. Held by the
+    # app, so a reloaded page finds the recording that runs and can stop it.
+    meeting: dict[str, voice.VoiceCapture | None] = {"recorder": None}
+
+    @app.get("/api/voice/meeting")
+    def meeting_status(request: Request):
+        recorder = meeting["recorder"]
+        running = recorder is not None and recorder.recording
+        return {
+            "native": _local(request) and voice.audio_available(),
+            "recording": running,
+            "seconds": float(recorder.elapsed_seconds) if running else 0.0,
+        }
+
+    @app.post("/api/voice/meeting/start")
+    async def meeting_start(request: Request):
+        if not _local(request):
+            raise HTTPException(403, "native recording only for a page opened on this machine")
+        current = meeting["recorder"]
+        if current is not None and current.recording:
+            raise HTTPException(409, "a meeting is already being recorded")
+        recorder = _meeting_recorder()
+        try:
+            await asyncio.to_thread(recorder.begin_recording)
+        except voice.VoiceUnavailable as error:
+            raise HTTPException(503, str(error)) from error
+        meeting["recorder"] = recorder
+        return {"recording": True}
+
+    @app.post("/api/voice/meeting/stop")
+    async def meeting_stop(payload: MeetingStopIn | None = None):
+        recorder = meeting["recorder"]
+        if recorder is None or not recorder.recording:
+            raise HTTPException(409, "no meeting is being recorded")
+        meeting["recorder"] = None
+        # The transcription runs on the recorder's own thread; the bubble
+        # appears as soon as the audio is on disk.
+        await asyncio.to_thread(recorder.finish_recording, payload.screen_text if payload else "")
+        return {"recording": False}
 
     @app.post("/api/chat/record")
     async def record_audio(request: Request, mode: str = CaptureMode.CAPTURE.value):

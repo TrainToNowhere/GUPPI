@@ -197,7 +197,7 @@ def test_finishing_a_meeting_hands_both_tracks_to_the_transcription(
     monkeypatch.setattr(
         VoiceCapture,
         "_transcribe_and_enqueue",
-        lambda self, frames, system_frames=None, snapshots=None: handed.append(
+        lambda self, frames, system_frames=None, snapshots=None, extra_text="": handed.append(
             (frames, system_frames, snapshots)
         ),
     )

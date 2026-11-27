@@ -125,6 +125,16 @@ def _clear_progress(capture_id: int) -> None:
         _progress.pop(capture_id, None)
 
 
+def audio_available() -> bool:
+    """Whether this machine can record natively: the audio extras import."""
+    try:
+        import sounddevice  # noqa: F401
+        from faster_whisper import WhisperModel  # noqa: F401
+    except Exception:  # noqa: BLE001 — missing extras or no PortAudio library
+        return False
+    return True
+
+
 class VoiceUnavailable(RuntimeError):
     """The optional voice dependencies are missing or the input device won't open."""
 
