@@ -35,6 +35,7 @@ const composer = ref(null)
 const messagesEl = ref(null)
 const promptText = ref('')
 const signature = ref('')
+const names = ref('')
 let poll = null
 // The window may be closed while a recording runs or an upload is under way:
 // the recording is then stopped and uploaded without the component's state.
@@ -64,11 +65,22 @@ function chatSignature(data) {
   return (data.turns || []).map(turn => [
     turn.capture.id,
     turn.capture.status,
+    // A pending capture with a reason waits for its model server (chat.waiting).
+    turn.capture.error_message ? 'reason' : '',
+    turn.capture.ahead || 0,
     turn.message?.id || '',
     turn.capture.processed_at || '',
     turn.message?.summary?.undone ? 'undone' : '',
     turn.message?.summary?.accepted_item_id || '',
   ].join(':')).join('|')
+}
+
+// The names of the created entries, apart from the signature above: a rename
+// (in the editor, or in a bubble) updates the bubbles but is no reason to
+// scroll to the end.
+function namesSignature(data) {
+  return (data.turns || []).flatMap(turn => (turn.message?.summary?.created || [])
+      .map(entry => `${entry.id}=${entry.title_now || ''}`)).join('|')
 }
 
 // Only the newest load counts: a slower answer for the mode the user has left
@@ -87,6 +99,7 @@ async function load() {
   store.autoScreenSeconds = store.screenAuto || store.autoScreenSeconds || DEFAULT_SCREEN_SECONDS
   turns.value = data.turns
   signature.value = chatSignature(data)
+  names.value = namesSignature(data)
   seenResearch.clear()
   for (const id of researchIds(data.turns)) seenResearch.add(id)
   await openMeetingEditor(data)
@@ -117,7 +130,10 @@ async function refreshTurns() {
     await updateCounts()
     await nextTick()
     scrollBottom()
+  } else if (namesSignature(data) !== names.value) {
+    turns.value = data.turns
   }
+  names.value = namesSignature(data)
 }
 
 async function openMeetingEditor(data) {
@@ -251,6 +267,26 @@ async function removeEntry({messageId, itemId}) {
   await updateCounts()
 }
 
+// A created entry renamed in its bubble: the same save as the editor's. The
+// bubble takes the new name in place — a reload would scroll to the end, and
+// one renames upwards through the chat. The next poll brings the same name.
+async function renameEntry({itemId, title}) {
+  try {
+    await api(`/api/items/${itemId}`, {method: 'PATCH', body: JSON.stringify({title})})
+  } catch (error) {
+    notify(error.message, 'error')
+    return
+  }
+  for (const turn of turns.value) {
+    for (const entry of turn.message?.summary?.created || []) {
+      if (entry.id === itemId) entry.title_now = title === entry.title ? '' : title
+    }
+  }
+  names.value = namesSignature({turns: turns.value})
+  notify(t('chat.entry.renamed'), 'ok')
+  refreshData()
+}
+
 const confirm = useConfirm()
 
 async function clearChat() {
@@ -298,7 +334,7 @@ onUnmounted(() => {
         </div>
         <ChatTurn :turn="turn" @copy="copy"
                   @open="openEntryFromChat" @prompt="showPrompt" @retry="retry" @undo="undo"
-                  @remove-entry="removeEntry" @open-context="openAttached"/>
+                  @rename="renameEntry" @remove-entry="removeEntry" @open-context="openAttached"/>
       </template>
     </div>
     <ChatComposer ref="composer" v-model="inputText" :attachments="attachments" :drop-active="dropActive"

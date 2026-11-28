@@ -103,8 +103,8 @@ def test_a_pull_brings_the_series_the_moved_occurrence_and_the_all_day_event(fee
     assert report.ok
     assert report.created == 6  # 5 series occurrences + the all-day event
     titles = [item.title for item in _appointments()]
-    # 27.10., 10., 17. und 24.11. tragen den Serientitel; der 3.11. wurde im
-    # Kalender verschoben und hat einen eigenen.
+    # 27.10., 10., 17. and 24.11. carry the series title; 3.11. was moved in
+    # the calendar and has its own.
     assert titles.count("Wochenmeeting") == 4
     assert "Wochenmeeting (verschoben)" in titles
     assert "Urlaub" in titles
@@ -339,3 +339,45 @@ def test_an_event_the_user_archived_stays_hidden_even_after_the_sync_archived_it
     ics_sync.sync(feed(), NOW)
 
     assert "Urlaub" not in [item.title for item in _appointments()]
+
+
+def test_a_failing_calendar_logs_its_host_not_its_private_address(monkeypatch, caplog):
+    """A subscribed calendar's address is a key: whoever has it can read the
+    calendar. It stood in full in the log, token and all (2026-11-24)."""
+    import logging
+
+    import requests
+
+    address = "https://outlook.example.com/owa/calendar/0123abcd@example.com/deadbeefcafe0123456789/calendar.ics"
+
+    def refuse(url, **kwargs):
+        raise requests.ConnectionError(
+            "HTTPSConnectionPool(host='outlook.example.com', port=443): Max retries exceeded with url: "
+            "/owa/calendar/0123abcd@example.com/deadbeefcafe0123456789/calendar.ics"
+        )
+
+    monkeypatch.setattr(ics_sync.requests, "get", refuse)
+    caplog.set_level(logging.WARNING, logger="guppi.services.ics_sync")
+
+    report = ics_sync.sync(address)
+
+    assert "outlook.example.com" in caplog.text
+    assert "deadbeefcafe0123456789" not in caplog.text
+    assert "0123abcd@example.com" not in caplog.text
+    assert "deadbeefcafe0123456789" not in report.error
+
+
+def test_a_reencoded_address_is_taken_out_too():
+    """Review of 2026-11-24: requests re-encodes the URL, so the stored query no
+    longer matched ("x=a b" came back as "x=a%20b")."""
+    text = ics_sync._redacted(
+        "ConnectionError: Max retries exceeded with url: /p/tok%40en/c.ics?x=a%20b (Caused by X)",
+        "https://h.example/p/tok@en/c.ics?x=a b",
+    )
+
+    assert "tok" not in text and "a%20b" not in text
+    assert "Caused by X" in text
+
+
+def test_a_short_source_does_not_shred_the_message():
+    assert ics_sync._redacted("Exception x happened", "x") == "Exception x happened"

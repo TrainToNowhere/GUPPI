@@ -102,3 +102,14 @@
 .search-row.is-focused, .cal-event.is-focused {
     background: var(--ui-focus);
 }
+
+
+.search-area-row {
+    display: flex;
+    padding: 0 var(--sp-4) var(--sp-2);
+}
+
+.search-area-select {
+    flex: 1;
+    min-width: 0;
+}

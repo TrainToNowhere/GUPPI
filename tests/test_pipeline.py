@@ -29,12 +29,16 @@ def route(new_items=False, commands=False, question=False):
     return RouterResult(new_items=new_items, commands=commands, question=question)
 
 
+def decided(commands=False, question=False, items=()):
+    """What the parse call says when there is no router (journal E55)."""
+    return ParsedItems(items=list(items), changes_existing=commands, asks_question=question)
+
+
 def test_capture_creates_items_with_category_and_tags():
     # Must stay in the future: list_active hides appointments 24 h after due_at.
     meeting_at = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -66,10 +70,10 @@ def test_implausible_date_triggers_repair_retry():
     good = ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="X",
                                          due_date=repaired_at.strftime("%Y-%m-%d"))])
     client = FakeLlmClient(
-        {"router": [route(new_items=True)], "parse_items": [bad], "parse_items_repair": [good]}
+        {"parse_items": [bad], "parse_items_repair_dates": [good]}
     )
     summary = Pipeline(client).process("Morgen X")
-    assert any(feature == "parse_items_repair" for feature, _ in client.calls)
+    assert any(feature == "parse_items_repair_dates" for feature, _ in client.calls)
     assert summary["created"][0]["title"] == "X"
     assert items_service.list_active(ItemType.APPOINTMENT)[0].due_at == repaired_at
 
@@ -86,7 +90,6 @@ def test_a_date_the_input_never_mentioned_is_not_stored():
     )
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -118,7 +121,6 @@ def test_an_explicit_date_is_still_applied():
     )
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -143,7 +145,7 @@ def test_command_unique_hit_applies_without_selection_call():
     items_service.create(ItemType.TASK, "Deployment-Doku lesen")
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -164,7 +166,7 @@ def test_ambiguous_command_uses_selection_call():
     second = items_service.create(ItemType.APPOINTMENT, "Meeting mit Weber")
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -194,7 +196,7 @@ def test_command_against_a_nonexistent_entry_is_captured_as_a_new_one():
     due = (datetime.now() + timedelta(days=1)).replace(hour=14, minute=35, second=0, microsecond=0)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -233,13 +235,13 @@ def test_a_delete_that_matches_nothing_never_becomes_a_new_entry():
     """The one guess that is never right: "weg damit" must not create an entry."""
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[ParsedCommand(action="DELETE", search_terms=["Backup"], reason="Weg damit.")]
                 )
             ],
-            # no "parse_items" queued: reaching extraction would fail the test
+            # one "parse_items" queued: a second extraction would fail the test
         }
     )
     summary = Pipeline(client).process("...")
@@ -249,12 +251,53 @@ def test_a_delete_that_matches_nothing_never_becomes_a_new_entry():
     assert items_service.list_active() == []
 
 
+def test_a_new_entry_misread_as_a_change_is_still_recorded():
+    """Review of E55: without a router, the parse call itself can misread
+    "termin: heute 14:35, GUPPI testen" as moving an entry that does not exist.
+    Asking it again with the same words gets the same answer (the local models
+    are deterministic, E50) — so the second ask says that nothing matched."""
+    client = FakeLlmClient(
+        {
+            "parse_items": [
+                decided(commands=True),
+                ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="GUPPI testen",
+                                              due_date=datetime.now().strftime("%Y-%m-%d"), due_time="14:35")]),
+            ],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[ParsedCommand(action="SET_DUE", search_terms=["GUPPI"], due_time="14:35",
+                                            reason="Verschoben.")]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("termin: heute 14:35, GUPPI testen")
+
+    assert [entry["title"] for entry in summary["created"]] == ["GUPPI testen"]
+    assert summary["unresolved"] == []
+    second = [user for feature, user in client.calls if feature == "parse_items"][1]
+    assert "No existing entry matches" in second
+
+
+def test_a_repair_round_keeps_what_the_first_call_decided():
+    """Review of E55: the repair prompts are about dates and figures; the
+    repaired answer must not drop the question the first call saw."""
+    bad = ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen", due_date="1999-01-01")], asks_question=True)
+    good = ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")])
+    client = FakeLlmClient({"parse_items": [bad], "parse_items_repair_dates": [good]})
+
+    parsed = Pipeline(client)._parse_items("Doku lesen, und was habe ich sonst zur Doku?", datetime.now())
+
+    assert parsed.asks_question is True
+
+
 def test_unmatched_command_reported_not_guessed():
     items_service.create(ItemType.TASK, "A")
     items_service.create(ItemType.TASK, "A B")
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[ParsedCommand(action="DELETE", search_terms=["A"], reason="Weg damit.")]
@@ -272,7 +315,7 @@ def test_unmatched_command_reported_not_guessed():
 def test_router_nothing_matched_defaults_to_items():
     client = FakeLlmClient(
         {
-            "router": [route()],
+            "parse_items": [decided()],
             "parse_items": [ParsedItems(items=[ParsedItem(type="NOTE", title="N")])],
         }
     )
@@ -284,7 +327,7 @@ def test_delete_archives_and_priority_change_keeps_before_value():
     target = items_service.create(ItemType.TASK, "Alte Aufgabe", priority=Priority.LOW)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -308,7 +351,7 @@ def test_question_is_answered_from_fetched_data():
     items_service.create(ItemType.APPOINTMENT, "Review mit Weber", due_at=datetime(2026, 8, 12, 10, 0))
     client = FakeLlmClient(
         {
-            "router": [route(question=True)],
+            "parse_items": [decided(question=True)],
             "ask_query": [AskQuery(period_start="2026-08-01", period_end="2026-08-31")],
             "ask_answer": ["Am 12.08. steht das Review mit Weber an."],
         }
@@ -390,8 +433,7 @@ def test_research_without_results_reports_it_and_skips_the_answer_call(monkeypat
 def test_question_alongside_new_items_does_both():
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True, question=True)],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")])],
+            "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")], asks_question=True)],
             "ask_query": [AskQuery(keywords=["Doku"])],
             "ask_answer": ["Sonst nichts zur Doku."],
         }
@@ -427,7 +469,7 @@ def test_interactive_answers_do_not_think_but_reviews_do():
     quality generations may pay it."""
     client = FakeLlmClient(
         {
-            "router": [route(question=True)],
+            "parse_items": [decided(question=True)],
             "ask_query": [AskQuery(keywords=["x"])],
             "ask_answer": ["Antwort."],
         }
@@ -448,7 +490,6 @@ def test_series_split_into_occurrences_is_collapsed_to_one_entry():
     second = first + timedelta(days=14)  # the next occurrence of weekly:2
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(
                     items=[
@@ -473,7 +514,6 @@ def test_series_split_into_occurrences_is_collapsed_to_one_entry():
 def test_same_title_without_recurrence_is_not_deduped():
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [
                 ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen"),
                                    ParsedItem(type="TASK", title="Doku lesen")])
@@ -490,8 +530,9 @@ def test_command_cannot_target_an_entry_created_by_the_same_capture():
     existing = items_service.create(ItemType.TASK, "Standup-Notizen vom Montag")
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True, commands=True)],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="NOTE", title="Standup-Notizen")])],
+            "parse_items": [
+                ParsedItems(items=[ParsedItem(type="NOTE", title="Standup-Notizen")], changes_existing=True)
+            ],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -510,9 +551,21 @@ def test_command_cannot_target_an_entry_created_by_the_same_capture():
     assert summary["applied"][0]["item_id"] == existing.id
 
 
+def test_without_attached_entries_no_router_is_asked():
+    """The parse call decides (journal E55): one call for a new entry, not two."""
+    client = FakeLlmClient({"parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Paket abholen")])]})
+
+    Pipeline(client).process("Paket bei der Post abholen")
+
+    assert [feature for feature, _ in client.calls] == ["parse_items"]
+
+
 def test_router_uses_its_own_model_only_when_configured():
-    """Stage 1 may run on a small model; empty setting must not change behaviour."""
+    """The router runs only with attached entries now (journal E55), and may run
+    on a small model there; an empty setting must not change behaviour."""
     from guppi.services import settings
+
+    attached = items_service.create(ItemType.TASK, "Angehängt")
 
     class ModelRecordingClient(FakeLlmClient):
         def __init__(self, responses):
@@ -530,7 +583,7 @@ def test_router_uses_its_own_model_only_when_configured():
                 "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="T")])],
             }
         )
-        Pipeline(client).process("...")
+        Pipeline(client).process("...", context=[attached])
         return client.models
 
     settings.set("model_standard", "qwen3:8b")
@@ -548,7 +601,7 @@ def test_set_due_without_a_date_is_reported_not_a_silent_clear():
     target = items_service.create(ItemType.TASK, "Quartalsbericht", due_at=datetime(2026, 8, 1, 9, 0))
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -602,7 +655,7 @@ def test_an_every_second_weekday_keeps_its_step():
             "parse_items": [
                 ParsedItems(items=[ParsedItem(type="APPOINTMENT", title="Retro")])
             ],
-            "parse_items_repair": [
+            "parse_items_repair_numbers": [
                 ParsedItems(
                     items=[ParsedItem(type="APPOINTMENT", title="Retro", due_time="15:30")]
                 )
@@ -620,13 +673,64 @@ def test_an_every_second_weekday_keeps_its_step():
     assert item.due_time == "15:30"
 
 
+def test_a_daily_series_at_a_bare_hour_starts_at_its_next_occurrence():
+    """Measured (E77): "Täglich um 8 Tabletten nehmen" came back as daily:1 without time or date — "um 8" without
+    "Uhr" was no time, and a daily series without a date has no first day."""
+    plain = ParsedItems(items=[ParsedItem(type="TASK", title="Tabletten nehmen", recurrence="daily:1")])
+    client = FakeLlmClient({"parse_items": [plain], "parse_items_repair_numbers": [plain]})
+
+    item = Pipeline(client)._parse_items("Täglich um 8 Tabletten nehmen", MONDAY_AFTERNOON).items[0]
+
+    assert (item.recurrence, item.due_date, item.due_time) == ("daily:1", "2026-11-03", "08:00")
+
+
+def test_a_daily_series_starts_today_when_its_hour_is_still_ahead():
+    plain = ParsedItems(items=[ParsedItem(type="TASK", title="Blumen gießen", recurrence="daily:1")])
+    client = FakeLlmClient({"parse_items": [plain], "parse_items_repair_numbers": [plain]})
+
+    item = Pipeline(client)._parse_items("Jeden Tag um 18 Blumen gießen", MONDAY_AFTERNOON).items[0]
+
+    assert (item.due_date, item.due_time) == ("2026-11-02", "18:00")
+
+
+# --- a date counted from today ----------------------------------------------
+
+
+@pytest.mark.parametrize("text, due", [
+    ("In drei Tagen Bericht fertig machen", "2026-11-05"),
+    ("In 3 Tagen Bericht fertig machen", "2026-11-05"),
+    ("in einer Woche Zahnreinigung", "2026-11-09"),
+    ("In zwei Wochen Zahnreinigung", "2026-11-16"),
+    ("in einem Monat Vertrag kündigen", "2026-12-02"),
+])
+def test_a_date_counted_from_today_is_counted_by_the_app(text, due):
+    """Measured (E77): "In drei Tagen …" lost its date — the guard against invented dates knew "in 3 Tagen" but not
+    the number as a word, and dropped whatever the model resolved. The app counts it itself."""
+    client = FakeLlmClient({"parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="x")])],
+                            "parse_items_repair_numbers": [ParsedItems(items=[ParsedItem(type="TASK", title="x")])]})
+
+    item = Pipeline(client)._parse_items(text, MONDAY_AFTERNOON).items[0]
+
+    assert item.due_date == due
+
+
+def test_a_counted_date_is_left_to_the_model_when_several_entries_share_the_sentence():
+    """Which of two entries "in drei Tagen" belongs to is the model's call, not a rule's."""
+    both = ParsedItems(items=[ParsedItem(type="TASK", title="Bericht", due_date="2026-11-05"),
+                              ParsedItem(type="SHOPPING_ITEM", title="Milch")])
+    client = FakeLlmClient({"parse_items": [both]})
+
+    items = Pipeline(client)._parse_items("In drei Tagen Bericht fertig, Milch kaufen", MONDAY_AFTERNOON).items
+
+    assert [item.due_date for item in items] == ["2026-11-05", None]
+
+
 # --- the fixed category list ------------------------------------------------
 
 
 def _capture(parsed_item):
     client = FakeLlmClient(
         {
-            "router": [route(new_items=True)],
             "parse_items": [ParsedItems(items=[parsed_item])],
         }
     )
@@ -671,7 +775,7 @@ def test_the_schema_restricts_the_category_to_the_list():
 def _capture_through_schema(item: dict):
     """The parsed result as the real, restricted schema validates it."""
     parsed = schemas.parsed_items_schema(taxonomy.categories()).model_validate({"items": [item]})
-    client = FakeLlmClient({"router": [route(new_items=True)], "parse_items": [parsed]})
+    client = FakeLlmClient({"parse_items": [parsed]})
     return Pipeline(client).process("x", now=datetime(2026, 11, 10, 9, 0))
 
 
@@ -699,7 +803,7 @@ def test_an_appointment_does_not_take_a_general_category():
 def _set_due_summary(term: str, due: str):
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -751,7 +855,7 @@ def test_deleting_the_last_open_step_completes_the_plan():
     items_service.set_done(first.id, True)
     client = FakeLlmClient(
         {
-            "router": [route(commands=True)],
+            "parse_items": [decided(commands=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[ParsedCommand(action="DELETE", search_terms=["Zweiter Schritt"], reason="Weg.")]
@@ -763,3 +867,475 @@ def test_deleting_the_last_open_step_completes_the_plan():
     Pipeline(client).process("...")
 
     assert items_service.get(plan.id).done is True
+
+
+# --- found by using the app (2026-11-23): "Verschieb den Zahnarzt auf 10 Uhr" --
+# A move to a new time names no day. SET_DUE without a date was dropped as
+# invalid, and the chat still read "Zahnarzttermin auf 10:00 verschoben."
+
+
+def test_a_time_alone_moves_the_entry_on_its_own_day():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+    client = FakeLlmClient(
+        {
+            "parse_items": [decided(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], due_time="10:00",
+                                      reason="Zahnarzttermin auf 10:00 verschoben.")
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Verschieb den Zahnarzt auf 10 Uhr")
+
+    assert summary["unresolved"] == []
+    assert items_service.get(target.id).due_at == tomorrow.replace(hour=10, minute=0)
+
+
+def test_a_time_alone_on_an_undated_entry_stays_unresolved():
+    items_service.create(ItemType.TASK, "Zahnarzt anrufen")
+    client = FakeLlmClient(
+        {
+            "parse_items": [decided(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], due_time="10:00", reason="x")
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Zahnarzt auf 10 Uhr")
+
+    assert summary["unresolved"]
+
+
+def test_a_time_the_model_dropped_is_read_from_the_sentence():
+    """Replayed with qwen3.5:4b: SET_DUE came back with neither date nor time,
+    while its own reason said "auf 10:00 verschoben"."""
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+    client = FakeLlmClient(
+        {
+            "parse_items": [decided(commands=True)],
+            "parse_commands": [
+                ParsedCommands(
+                    commands=[
+                        ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"],
+                                      reason="Zahnarzttermin auf 10:00 verschoben.")
+                    ]
+                )
+            ],
+        }
+    )
+
+    summary = Pipeline(client).process("Verschieb den Zahnarzt auf 10 Uhr")
+
+    assert summary["unresolved"] == []
+    assert items_service.get(target.id).due_at == tomorrow.replace(hour=10, minute=0)
+
+
+# --- review 2026-11-23: the time fallback only when the sentence is unambiguous
+
+
+def _move(sentence: str, *commands: ParsedCommand) -> dict:
+    client = FakeLlmClient({"parse_items": [decided(commands=True)], "parse_commands": [ParsedCommands(commands=list(commands))]})
+    return Pipeline(client).process(sentence)
+
+
+def test_from_one_time_to_another_takes_the_target():
+    """Live check after the review: "von 9 Uhr auf 10 Uhr" stayed unresolved,
+    while "auf" plainly names where it goes."""
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+
+    summary = _move("Verschieb den Zahnarzt von 9 Uhr auf 10 Uhr",
+                    ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="verschoben"))
+
+    assert summary["applied"] and not summary["unresolved"]
+    assert items_service.get(target.id).due_at == tomorrow.replace(hour=10)
+
+
+def test_two_targets_in_one_sentence_leave_the_move_unresolved():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+
+    summary = _move("Zahnarzt auf 10 Uhr und Friseur auf 11 Uhr",
+                    ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="verschoben"))
+
+    assert summary["unresolved"] and not summary["applied"]
+    assert items_service.get(target.id).due_at == tomorrow
+
+
+def test_a_move_to_the_time_it_already_has_is_no_move():
+    tomorrow = (datetime.now() + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+    items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=tomorrow)
+
+    summary = _move("Zahnarzt auf 10 Uhr", ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="x"))
+
+    assert summary["unresolved"] and not summary["applied"]
+
+
+# --- E41: the corpus run — the small model names the command, not its content --
+# Replayed with qwen3.5:4b on freshly seeded entries: 6 of 12 commands failed,
+# four of them with the content in the sentence and missing from the command.
+
+
+def test_a_priority_dropped_by_the_model_is_read_from_the_sentence():
+    target = items_service.create(ItemType.TASK, "Rechnung Müller prüfen")
+    summary = _move("Die Rechnung Müller hat hohe Priorität",
+                    ParsedCommand(action="SET_PRIORITY", search_terms=["Rechnung", "Müller"], reason="x"))
+    assert summary["applied"]
+    assert items_service.get(target.id).priority.value == "HIGH"
+
+
+def test_two_priorities_in_the_sentence_stay_unresolved():
+    items_service.create(ItemType.TASK, "Rechnung Müller prüfen")
+    summary = _move("Rechnung Müller nicht mehr hoch, eher niedrig",
+                    ParsedCommand(action="SET_PRIORITY", search_terms=["Rechnung", "Müller"], reason="x"))
+    assert summary["unresolved"] and not summary["applied"]
+
+
+def test_a_new_title_dropped_by_the_model_is_read_from_the_sentence():
+    target = items_service.create(ItemType.TASK, "Präsentation für den Kickoff bauen")
+    summary = _move("Benenn die Präsentation um in Kickoff-Folien",
+                    ParsedCommand(action="RENAME", search_terms=["Präsentation"], reason="x"))
+    assert summary["applied"]
+    assert items_service.get(target.id).title == "Kickoff-Folien"
+
+
+def test_a_weekday_dropped_by_the_model_moves_the_entry_and_keeps_its_time():
+    start = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
+    if start.weekday() == 3:  # already on the Thursday it is moved to: nothing would change (failed on a Wednesday)
+        start += timedelta(days=1)
+    target = items_service.create(ItemType.APPOINTMENT, "Zahnarzttermin", due_at=start)
+    summary = _move("Zahnarzt ist auf Donnerstag verlegt",
+                    ParsedCommand(action="SET_DUE", search_terms=["Zahnarzt"], reason="x"))
+    moved = items_service.get(target.id).due_at
+    assert summary["applied"]
+    assert moved.weekday() == 3 and (moved.hour, moved.minute) == (9, 30) and moved > datetime.now()
+
+
+def test_a_compound_search_term_finds_the_entry_by_its_part():
+    target = items_service.create(ItemType.IDEA, "Podcast über lokale KI starten")
+    summary = _move("Podcast-Idee kann weg",
+                    ParsedCommand(action="DELETE", search_terms=["Podcast-Idee"], reason="x"))
+    assert summary["applied"]
+    assert items_service.get(target.id).archived_at is not None
+
+
+def test_a_compound_with_two_real_parts_matching_different_entries_stays_open():
+    items_service.create(ItemType.TASK, "Steuer Unterlagen sammeln")
+    items_service.create(ItemType.TASK, "Erklärung zum Umzug schreiben")
+    summary = _move("Steuer-Erklärung kann weg",
+                    ParsedCommand(action="DELETE", search_terms=["Steuer-Erklärung"], reason="x"))
+    # Two real parts: which entry is meant is not ours to guess.
+    assert summary["unresolved"] and not summary["applied"]
+
+
+# --- E41: "Druckerpapier hab ich gekauft" — done, not a second item --------
+
+
+def _route_new(sentence: str, *items: ParsedItem) -> dict:
+    client = FakeLlmClient({"parse_items": [ParsedItems(items=list(items))]})
+    return Pipeline(client).process(sentence)
+
+
+def test_saying_an_open_item_is_bought_ticks_it_off_instead_of_adding_it():
+    paper = items_service.create(ItemType.SHOPPING_ITEM, "Druckerpapier")
+
+    summary = _route_new("Druckerpapier hab ich gekauft", ParsedItem(type="SHOPPING_ITEM", title="Druckerpapier"))
+
+    assert items_service.get(paper.id).done is True
+    assert [entry["action"] for entry in summary["applied"]] == ["COMPLETE"]
+    assert summary["created"] == []
+    # The twin was not kept: one "Druckerpapier" in the whole database.
+    assert [item.id for item in items_service.search_filtered("Druckerpapier", "done")] == [paper.id]
+    assert items_service.search_filtered("Druckerpapier", "open") == []
+
+
+def test_without_a_done_word_a_twin_is_still_created():
+    items_service.create(ItemType.SHOPPING_ITEM, "Druckerpapier")
+
+    summary = _route_new("Druckerpapier", ParsedItem(type="SHOPPING_ITEM", title="Druckerpapier"))
+
+    assert len(summary["created"]) == 1
+
+
+def test_a_done_word_without_a_twin_creates_the_entry():
+    summary = _route_new("Neue Lampe gekauft", ParsedItem(type="NOTE", title="Neue Lampe gekauft"))
+
+    assert len(summary["created"]) == 1 and not summary["applied"]
+
+
+# --- E48: "Rechnung Müller erst nächste Woche" — a move, not a second entry --
+
+
+def test_postponing_an_open_entry_by_its_name_moves_it_instead_of_adding_it():
+    bill = items_service.create(ItemType.TASK, "Rechnung Müller", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Rechnung Müller erst nächste Woche",
+                         ParsedItem(type="TASK", title="Rechnung Müller bezahlen", due_date="2026-11-30"))
+
+    # A new day keeps the entry's time, as a SET_DUE command does.
+    assert items_service.get(bill.id).due_at == datetime(2026, 11, 30, 10, 0)
+    assert summary["created"] == []
+    assert summary["applied"][0]["action"] == "SET_DUE"
+    assert summary["applied"][0]["before"] == {"due_at": "2026-11-24T10:00:00"}
+    assert [item.id for item in items_service.search_filtered("Rechnung", "all")] == [bill.id]
+
+
+def test_a_postponement_moves_the_entry_its_words_name_even_when_the_model_changes_the_verb():
+    """Lived in (E64): the open entry was "Rechnung Müller schreiben", the model
+    made "Rechnung Müller bezahlen" — the old title's words were no longer all in
+    the new one, and a twin stood next to the overdue entry. The sentence itself
+    names the entry: "Rechnung Müller" is in exactly one open title."""
+    bill = items_service.create(ItemType.TASK, "Rechnung Müller schreiben", due_at=datetime(2026, 11, 23, 0, 0))
+    items_service.create(ItemType.TASK, "Rechnung Weber prüfen", due_at=datetime(2026, 11, 25, 0, 0))
+
+    summary = _route_new("Rechnung Müller erst nächste Woche Montag",
+                         ParsedItem(type="TASK", title="Rechnung Müller bezahlen", due_date="2026-11-30"))
+
+    assert items_service.get(bill.id).due_at == datetime(2026, 11, 30, 0, 0)
+    assert summary["created"] == []
+    assert summary["applied"][0]["action"] == "SET_DUE"
+
+
+def test_a_postponement_the_model_wrote_down_as_a_dated_note_still_moves_the_entry():
+    """E48 corpus after E55: "Bericht an Jonas kommt erst Donnerstag" came back as
+    a NOTE with the new date — still a postponement of the one open entry."""
+    report = items_service.create(ItemType.TASK, "Bericht an Jonas", due_at=datetime(2026, 11, 25, 10, 0))
+
+    summary = _route_new("Bericht an Jonas kommt erst Donnerstag",
+                         ParsedItem(type="NOTE", title="Bericht an Jonas", due_date="2026-11-26"))
+
+    assert items_service.get(report.id).due_at == datetime(2026, 11, 26, 10, 0)
+    assert summary["created"] == []
+
+
+def test_a_postponement_with_another_verb_moves_the_entry_its_nouns_name():
+    """Lived in (E64): "Herrn Weber erst morgen anrufen" — "anrufen" is not in
+    "Herrn Weber zurückrufen". In German the nouns and names are capitalised;
+    they name the entry, the verb says what to do with it."""
+    weber = items_service.create(ItemType.TASK, "Herrn Weber zurückrufen")
+
+    summary = _route_new("Herrn Weber erst morgen anrufen",
+                         ParsedItem(type="TASK", title="Herrn Weber anrufen", due_date="2026-11-25"))
+
+    assert items_service.get(weber.id).due_at == datetime(2026, 11, 25, 0, 0)
+    assert summary["created"] == []
+
+
+def test_a_twin_that_is_not_kept_is_not_reported_as_uncategorised():
+    """Lived in (E64): the chat said "Für ‚Herrn Weber anrufen‘ passt keine
+    Kategorie" about the twin the move had just removed."""
+    items_service.create(ItemType.TASK, "Herrn Weber zurückrufen")
+
+    summary = _route_new("Herrn Weber erst morgen anrufen",
+                         ParsedItem(type="TASK", title="Herrn Weber anrufen", due_date="2026-11-25"))
+
+    assert summary["created"] == []
+    assert summary["uncategorised"] == []
+
+
+def test_a_ticked_off_purchase_twin_is_not_reported_as_uncategorised():
+    items_service.create(ItemType.TASK, "Druckerpapier")
+
+    summary = _route_new("Druckerpapier hab ich gekauft", ParsedItem(type="TASK", title="Druckerpapier"))
+
+    assert summary["created"] == []
+    assert summary["uncategorised"] == []
+
+
+def test_a_postponement_typed_in_lower_case_still_names_its_entry():
+    bill = items_service.create(ItemType.TASK, "Rechnung Müller schreiben", due_at=datetime(2026, 11, 23, 0, 0))
+
+    summary = _route_new("rechnung müller erst montag",
+                         ParsedItem(type="TASK", title="Rechnung Müller", due_date="2026-11-30"))
+
+    assert items_service.get(bill.id).due_at == datetime(2026, 11, 30, 0, 0)
+    assert summary["created"] == []
+
+
+def test_a_postponement_whose_words_name_two_entries_moves_neither():
+    one = items_service.create(ItemType.TASK, "Rechnung Müller schreiben", due_at=datetime(2026, 11, 23, 0, 0))
+    two = items_service.create(ItemType.TASK, "Rechnung Müller prüfen", due_at=datetime(2026, 11, 24, 0, 0))
+
+    summary = _route_new("Rechnung Müller erst nächste Woche",
+                         ParsedItem(type="TASK", title="Rechnung Müller bezahlen", due_date="2026-11-30"))
+
+    assert len(summary["created"]) == 1
+    assert items_service.get(one.id).due_at == datetime(2026, 11, 23, 0, 0)
+    assert items_service.get(two.id).due_at == datetime(2026, 11, 24, 0, 0)
+
+
+def test_a_postponement_with_its_own_time_takes_that_time():
+    tyres = items_service.create(ItemType.TASK, "Reifen wechseln", due_at=datetime(2026, 11, 24, 10, 0))
+
+    _route_new("Reifen wechseln lieber am Samstag um 9",
+               ParsedItem(type="TASK", title="Reifen wechseln", due_date="2026-11-28", due_time="09:00"))
+
+    assert items_service.get(tyres.id).due_at == datetime(2026, 11, 28, 9, 0)
+
+
+def test_a_postponement_naming_someone_else_stays_a_new_entry():
+    jonas = items_service.create(ItemType.TASK, "Bericht an Jonas", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Bericht an Lisa erst Donnerstag",
+                         ParsedItem(type="TASK", title="Bericht an Lisa", due_date="2026-11-26"))
+
+    assert len(summary["created"]) == 1 and not summary["applied"]
+    assert items_service.get(jonas.id).due_at == datetime(2026, 11, 24, 10, 0)
+
+
+def test_without_a_postponing_word_a_dated_twin_is_still_created():
+    items_service.create(ItemType.TASK, "Präsentation vorbereiten", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Präsentation vorbereiten am Mittwoch",
+                         ParsedItem(type="TASK", title="Präsentation vorbereiten", due_date="2026-11-25"))
+
+    assert len(summary["created"]) == 1
+
+
+def test_a_postponement_without_a_new_date_moves_nothing():
+    window = items_service.create(ItemType.TASK, "Fenster putzen", due_at=datetime(2026, 11, 24, 10, 0))
+
+    summary = _route_new("Fenster putzen erst irgendwann", ParsedItem(type="TASK", title="Fenster putzen"))
+
+    assert len(summary["created"]) == 1
+    assert items_service.get(window.id).due_at == datetime(2026, 11, 24, 10, 0)
+
+
+def test_a_postponement_matching_two_open_entries_moves_neither():
+    first = items_service.create(ItemType.TASK, "Angebot Schulz", due_at=datetime(2026, 11, 24, 10, 0))
+    items_service.create(ItemType.TASK, "Angebot Schulz", due_at=datetime(2026, 11, 25, 10, 0))
+
+    summary = _route_new("Angebot Schulz erst Montag",
+                         ParsedItem(type="TASK", title="Angebot Schulz", due_date="2026-11-30"))
+
+    assert len(summary["created"]) == 1 and not summary["applied"]
+    assert items_service.get(first.id).due_at == datetime(2026, 11, 24, 10, 0)
+
+
+# --- E85: colibri writes a postponement down as a new appointment -----------
+
+
+def test_a_postponement_the_model_wrote_down_as_a_dateonly_appointment_moves_the_entry():
+    """E83 bench on colibri: "Reifen wechseln lieber am Samstag" came back as an
+    APPOINTMENT "Reifen wechseln" on Saturday, next to the open task."""
+    tyres = items_service.create(ItemType.TASK, "Reifen wechseln", due_at=datetime(2026, 11, 27, 10, 0))
+
+    summary = _route_new("Reifen wechseln lieber am Samstag",
+                         ParsedItem(type="APPOINTMENT", title="Reifen wechseln", due_date="2026-11-28"))
+
+    assert items_service.get(tyres.id).due_at == datetime(2026, 11, 28, 10, 0)
+    assert summary["created"] == []
+
+
+def test_an_appointment_with_a_time_is_a_new_appointment():
+    """"Termin beim Steuerberater erst am Freitag um 10" is a meeting with the
+    advisor, not the open "Steuerberater anrufen" moved."""
+    call = items_service.create(ItemType.TASK, "Steuerberater anrufen", due_at=datetime(2026, 11, 27, 10, 0))
+
+    summary = _route_new("Steuerberater erst am Freitag um 10",
+                         ParsedItem(type="APPOINTMENT", title="Steuerberater", due_date="2026-11-28", due_time="10:00"))
+
+    assert items_service.get(call.id).due_at == datetime(2026, 11, 27, 10, 0)
+    assert len(summary["created"]) == 1
+
+
+def test_a_sentence_that_says_termin_keeps_its_appointment():
+    call = items_service.create(ItemType.TASK, "Steuerberater anrufen", due_at=datetime(2026, 11, 27, 10, 0))
+
+    summary = _route_new("Termin beim Steuerberater erst am Freitag",
+                         ParsedItem(type="APPOINTMENT", title="Termin beim Steuerberater", due_date="2026-11-28"))
+
+    assert items_service.get(call.id).due_at == datetime(2026, 11, 27, 10, 0)
+    assert len(summary["created"]) == 1
+
+
+# --- an empty answer is no answer (2026-11-26, E89) -------------------------
+
+
+@pytest.mark.parametrize("empty", ["", "   \n"])
+def test_an_empty_answer_fails_the_question_instead_of_standing_as_its_answer(empty):
+    """Lived in: colibri streamed nothing for 5.6 minutes before it died; the
+    question was stored as DONE with a blank bubble and no retry button."""
+    from guppi.pipeline import EmptyAnswer
+
+    client = FakeLlmClient({"ask_query": [AskQuery(keywords=["Doku"])], "ask_answer": [empty]})
+    with pytest.raises(EmptyAnswer):
+        Pipeline(client).process_ask("Was habe ich zur Doku?")
+
+
+def test_an_empty_answer_leaves_the_capture_failed_and_retryable():
+    from guppi import worker
+    from guppi.db.engine import session
+    from guppi.db.models import Capture, CaptureMode, CaptureStatus
+    from guppi.services import capture as capture_service
+
+    capture = capture_service.enqueue("Was habe ich zur Doku?", CaptureMode.ASK)
+    client = FakeLlmClient({"ask_query": [AskQuery(keywords=["Doku"])], "ask_answer": [""]})
+    assert worker.process_one(client) is True
+    with session() as s:
+        row = s.get(Capture, capture.id)
+        assert row.status == CaptureStatus.FAILED
+        assert "EmptyAnswer" in row.error_message
+
+
+def test_an_empty_review_fails_too():
+    from guppi.pipeline import EmptyAnswer
+
+    client = FakeLlmClient({"ask_query": [AskQuery()], "review": [""]})
+    with pytest.raises(EmptyAnswer):
+        Pipeline(client).process_review("Wie war die Woche?")
+
+
+def test_an_empty_meeting_page_fails_too():
+    from guppi.pipeline import EmptyAnswer
+
+    client = FakeLlmClient({"meeting_notes": ["  "]})
+    with pytest.raises(EmptyAnswer):
+        Pipeline(client).process_meeting("Ich: Hallo. Andere: Hallo zurück.")
+
+
+# --- a period over notes means when they were written (E90) -----------------
+
+
+def test_a_period_in_a_question_about_notes_means_when_they_were_added():
+    """Real requests (2026-11-26): "type = NOTE and due >= today and due <= today"
+    found nothing — 0 of the user's 326 notes have a due date. Asked for notes,
+    a period is when they were written."""
+    note = items_service.create(ItemType.NOTE, "Gedanken zum Relaunch")
+    today = datetime.now().strftime("%Y-%m-%d")
+    client = FakeLlmClient({
+        "ask_query": [AskQuery(period_start=today, period_end=today, about="due")],
+        "ask_answer": ["Eine Notiz."],
+    })
+    pipeline = Pipeline(client)
+    summary = pipeline.process_ask("Welche Notizen habe ich heute geschrieben?")
+    data = client.calls[-1][1]
+    assert "Gedanken zum Relaunch" in data
+    assert "due >=" not in summary.get("query", "")
+    assert summary.get("query_count") == 1
+    assert note.id
+
+
+def test_a_period_over_tasks_still_means_their_due_date():
+    items_service.create(ItemType.TASK, "Heute angelegt, fällig nächstes Jahr", due_at=datetime(2027, 6, 1, 10, 0))
+    today = datetime.now().strftime("%Y-%m-%d")
+    client = FakeLlmClient({
+        "ask_query": [AskQuery(period_start=today, period_end=today, about="due")],
+        "ask_answer": ["Nichts."],
+    })
+    summary = Pipeline(client).process_ask("Welche Aufgaben sind heute fällig?")
+    # (An empty day is also read the other way — the existing fallback; the
+    # request itself stays about the due date.)
+    assert "due >=" in summary["query"]

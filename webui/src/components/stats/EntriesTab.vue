@@ -4,7 +4,7 @@ import {t} from '../../store'
 import {openEditor} from '../../editor'
 import {typeClass, typeIcon} from '../../nav'
 import {dateTimeShort} from '../../format'
-import {change, days, num} from '../../statsFormat'
+import {change, days, num, trend} from '../../statsFormat'
 import {ICON_SIZE} from '../../icons'
 import {useBucketChart} from '../../composables/useBucketChart'
 import Icon from '../ui/Icon.vue'
@@ -23,6 +23,13 @@ const LOG_KINDS = ['changed', 'sync_mail', 'sync_ics', 'sync_atlassian']
 
 const kpis = computed(() => props.entries.kpis)
 const {buckets, labels, grid, dense} = useBucketChart(props, 'entries')
+// The line in each tile: the same figure per bucket.
+const trends = computed(() => ({
+  created: trend(buckets.value, 'created', (value) => num(value)),
+  closed: trend(buckets.value, 'closed', (value) => num(value)),
+  lead: trend(buckets.value, 'lead_days', days),
+  overdue: trend(buckets.value, 'overdue', (value) => num(value)),
+}))
 
 const createdSub = computed(() => {
   if (props.period === 'year') return t('stats.entries.created.year')
@@ -35,6 +42,27 @@ const hasData = computed(() => props.entries.types.some((row) => row.total > 0)
 const peakFlow = computed(() => Math.max(1, ...buckets.value.flatMap((b) => [b.created, b.closed])))
 const peakOverdue = computed(() => Math.max(1, ...buckets.value.map((b) => b.overdue)))
 const hasOverdue = computed(() => buckets.value.some((b) => b.overdue > 0))
+// What became of what was meant: per bucket the closable entries captured
+// then, stacked by their fate since.
+const fate = computed(() => props.entries.fate || {buckets: [], kept: null})
+const peakFate = computed(() => Math.max(1, ...fate.value.buckets.map((b) => b.done + b.open + b.let_go)))
+const hasFate = computed(() => fate.value.buckets.some((b) => b.done + b.open + b.let_go > 0))
+const FATES = ['done', 'open', 'let_go']
+
+function fateTip(bucket) {
+  return t('stats.fate.tip', {done: bucket.done, open: bucket.open, let_go: bucket.let_go})
+}
+
+// Time bound in appointments per bucket (series expanded, all-day left out).
+const time = computed(() => props.entries.appointment_hours || [])
+const peakTime = computed(() => Math.max(1, ...time.value.map((b) => b.hours)))
+const hasTime = computed(() => time.value.some((b) => b.hours > 0))
+const totalTime = computed(() => time.value.reduce((sum, b) => sum + b.hours, 0))
+
+function hours(value) {
+  return t('stats.time.hours', {value: num(value, value % 1 ? 1 : 0)})
+}
+
 const typeRows = computed(() => props.entries.types.filter((row) => row.total > 0))
 const hasHeat = computed(() => props.entries.heatmap.some((day) => day.count > 0))
 
@@ -54,11 +82,14 @@ function repeatsLabel(row) {
 
 <template>
   <div class="stat-kpis">
-    <StatKpi :label="t('stats.entries.created')" :sub="createdSub" :value="num(kpis.created)"/>
-    <StatKpi :label="t('stats.entries.closed')" :sub="t('stats.entries.closed.sub')" :value="num(kpis.closed)"/>
-    <StatKpi :label="t('stats.entries.lead')" :sub="t('stats.entries.lead.sub')" :value="days(kpis.lead_days)"/>
+    <StatKpi :label="t('stats.entries.created')" :sub="createdSub" :trend="trends.created"
+             :value="num(kpis.created)"/>
+    <StatKpi :label="t('stats.entries.closed')" :sub="t('stats.entries.closed.sub')" :trend="trends.closed"
+             :value="num(kpis.closed)"/>
+    <StatKpi :label="t('stats.entries.lead')" :sub="t('stats.entries.lead.sub')" :trend="trends.lead"
+             :value="days(kpis.lead_days)"/>
     <StatKpi :label="t('stats.entries.overdue')" :sub="t('stats.entries.overdue.sub', {open: num(kpis.open)})"
-             :value="num(kpis.overdue)" danger/>
+             :trend="trends.overdue" :value="num(kpis.overdue)" danger/>
   </div>
 
   <div class="stat-grid">
@@ -92,6 +123,41 @@ function repeatsLabel(row) {
              :style="{'--p': bucket.overdue / peakOverdue}"
              :data-tip="t('stats.entries.overdue.tip', {count: bucket.overdue})"
              class="stat-bar stat-bar--overdue tip"/>
+        </div>
+      </StatBarChart>
+    </StatCard>
+
+    <StatCard :empty="hasFate ? '' : t('stats.empty.fate')" :title="t('stats.fate')" icon="checkbox" wide>
+      <template #head>
+        <span v-for="key in FATES" :key="key" class="stat-legend"><i :class="`stat-fate--${key}`"
+                                                                     class="stat-swatch"/>{{
+            t(`stats.fate.${key}`)
+          }}</span>
+        <span v-if="fate.kept !== null" class="stat-legend stat-strong">{{
+            t('stats.fate.kept', {percent: num(fate.kept * 100)})
+          }}</span>
+      </template>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="fate">
+        <div v-for="bucket in fate.buckets" :key="bucket.start" :data-tip="fateTip(bucket)" class="stat-fate tip">
+          <i v-for="key in FATES" :key="key" :class="`stat-fate--${key}`"
+             :style="{'--p': bucket[key] / peakFate}" class="stat-fate-part"/>
+        </div>
+      </StatBarChart>
+    </StatCard>
+
+    <StatCard :empty="hasTime ? '' : t('stats.empty.time')" :title="t('stats.time')" icon="calendar">
+      <template #head>
+        <span v-if="hasTime" class="stat-legend stat-strong">{{
+            t('stats.time.total', {value: hours(totalTime)})
+          }}</span>
+      </template>
+      <StatBarChart :dense="dense" :grid="grid" :labels="labels" variant="time">
+        <div v-for="(bucket, index) in time" :key="bucket.start" class="stat-bar-single">
+          <span class="stat-bar-value">{{
+              !dense || index === time.length - 1 ? (bucket.hours ? num(bucket.hours, 0) : '') : ''
+            }}</span>
+          <i :data-tip="hours(bucket.hours)" :style="{'--p': bucket.hours / peakTime}"
+             class="stat-bar stat-bar--time tip"/>
         </div>
       </StatBarChart>
     </StatCard>

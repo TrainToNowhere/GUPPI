@@ -12,23 +12,11 @@ def test_default_is_silent():
 
 
 def test_only_one_channel_can_be_on():
-    announce.set_enabled(announce.SPEECH, True)
+    announce.set_mode(announce.SPEECH)
     assert announce.mode() == announce.SPEECH
 
-    announce.set_enabled(announce.CHIME, True)
+    announce.set_mode(announce.CHIME)
     assert announce.mode() == announce.CHIME  # speech went off with it
-
-
-def test_switching_the_active_channel_off_means_silence():
-    announce.set_enabled(announce.CHIME, True)
-    announce.set_enabled(announce.CHIME, False)
-    assert announce.mode() == announce.OFF
-
-
-def test_switching_the_inactive_channel_off_leaves_the_other_alone():
-    announce.set_enabled(announce.SPEECH, True)
-    announce.set_enabled(announce.CHIME, False)
-    assert announce.mode() == announce.SPEECH
 
 
 def test_unknown_stored_value_is_treated_as_off():

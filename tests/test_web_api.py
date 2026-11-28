@@ -10,18 +10,14 @@ import pytest
 from guppi import paths
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
-from guppi.services import capture as capture_service, items as items_service, ollama_check, settings as settings_service, voice
+from guppi.services import capture as capture_service, items as items_service, settings as settings_service, voice
+from guppi.llm import colibri
 from guppi.web.app import create_app
 
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(
-        ollama_check,
-        "check",
-        lambda url, models: ollama_check.OllamaStatus(reachable=True),
-    )
-    monkeypatch.setattr(ollama_check, "list_models", lambda *a, **k: [])
+    monkeypatch.setattr(colibri, "list_models", lambda: [])  # no server asked from a test
     monkeypatch.setattr(voice, "list_input_devices", lambda: [])
     with TestClient(create_app()) as test_client:
         yield test_client
@@ -69,7 +65,7 @@ def test_the_settings_schema_carries_the_web_controls(client):
         for group in data["groups"]
         for field in group["fields"]
     }
-    assert {"language", "autostart", "model_standard", "openrouter_model", "research_model", "mail_sync_secret"} <= keys
+    assert {"language", "autostart", "colibri_base_url", "openrouter_model", "research_model", "mail_sync_secret"} <= keys
     assert [group["key"] for group in data["groups"]] == ["general", "models", "data", "mail"]
     sections = {
         field["section"]
@@ -77,7 +73,7 @@ def test_the_settings_schema_carries_the_web_controls(client):
         for field in group["fields"]
         if field.get("section")
     }
-    assert {"System & Sprache", "Lokale Modelle (Ollama)", "Lokale Sicherung"} <= sections
+    assert {"System & Sprache", "Lokale Modelle (colibri)", "Lokale Sicherung"} <= sections
 
 
 def test_item_crud_uses_the_normal_service(client):
@@ -305,6 +301,38 @@ def test_remove_one_created_entry_over_http(client):
     assert items_service.get(kept.id) is not None
 
 
+def test_a_created_entry_bubble_carries_the_name_the_entry_has_now(client):
+    renamed = items_service.create(ItemType.NOTE, "Gedanken zum Projektupdate am Montag")
+    kept = items_service.create(ItemType.NOTE, "Messeplanung")
+    with session() as s:
+        capture = Capture(raw_text="x", mode=CaptureMode.CAPTURE, status=CaptureStatus.DONE)
+        s.add(capture)
+        s.flush()
+        message = ChatMessage(
+            capture_id=capture.id,
+            summary_json={
+                "created": [
+                    {"id": renamed.id, "type": "NOTE", "title": "Gedanken zum Projektupdate am Montag"},
+                    {"id": kept.id, "type": "NOTE", "title": "Messeplanung"},
+                ]
+            },
+        )
+        s.add(message)
+        s.flush()
+        message_id = message.id
+    assert client.patch(f"/api/items/{renamed.id}", json={"title": "Projektupdate"}).status_code == 200
+
+    turn = client.get("/api/chat?mode=CAPTURE").json()["turns"][0]
+    created = {entry["id"]: entry for entry in turn["message"]["summary"]["created"]}
+    assert created[renamed.id]["title_now"] == "Projektupdate"
+    assert created[renamed.id]["title"] == "Gedanken zum Projektupdate am Montag"
+    assert "title_now" not in created[kept.id]
+    # The stored answer keeps what the model said: the user's rename is measured against it.
+    with session() as s:
+        stored = s.get(ChatMessage, message_id).summary_json["created"]
+        assert [entry["title"] for entry in stored] == ["Gedanken zum Projektupdate am Montag", "Messeplanung"]
+
+
 def test_mail_status_shows_the_last_sync_time(client):
     for key, value in {
         "mail_sync_enabled": "1",
@@ -339,6 +367,7 @@ def test_json_export_and_import_cross_the_web_boundary(client):
     payload = {"items": [{"type": "SHOPPING_ITEM", "title": "Importiert", "listName": "Baumarkt"}]}
     report = client.post("/api/import", json=payload).json()
     assert report["items"] == 1
+    assert report["skipped_existing"] == 0  # the settings toast names all three counts
     items = client.get("/api/items?type=SHOPPING_ITEM&filter=all").json()["items"]
     assert any(item["title"] == "Importiert" for item in items)
 
@@ -506,3 +535,20 @@ def test_an_occurrence_edit_refuses_fields_a_single_date_cannot_carry(client):
         "end_at": "2027-01-11T11:00", "type": "APPOINTMENT", "recurrence": None, "priority": "HIGH"})
     assert ok.status_code == 200
     assert ok.json()["title"] == "Nur dieses"
+
+
+def test_an_rrule_from_another_agent_is_stored_as_the_app_s_rule(client):
+    """E115: the MCP description asked for RRULE; FREQ=WEEKLY was stored raw and never repeated."""
+    created = client.post("/api/items", json={"type": "APPOINTMENT", "title": "Jour fixe",
+                                              "due_at": "2026-12-01T10:00", "recurrence": "FREQ=WEEKLY"}).json()
+    assert created["recurrence"] == "weekly:1"
+
+    patched = client.patch(f"/api/items/{created['id']}", json={"recurrence": "FREQ=MONTHLY;INTERVAL=3"}).json()
+    assert patched["recurrence"] == "monthly:3"
+
+
+def test_a_rule_the_app_cannot_repeat_is_refused_with_its_reason(client):
+    response = client.post("/api/items", json={"type": "APPOINTMENT", "title": "Kurs",
+                                               "due_at": "2026-12-01T10:00", "recurrence": "FREQ=WEEKLY;BYDAY=MO,WE"})
+    assert response.status_code == 422
+    assert "BYDAY" in response.json()["detail"]

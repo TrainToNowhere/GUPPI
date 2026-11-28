@@ -80,14 +80,14 @@ def test_detach_hands_children_to_former_parent():
 def test_span_end_before_start_is_repaired():
     plan = _plan()
     item = _step(plan.id, "x", start_at=D + timedelta(days=2), due_at=D + timedelta(days=4))
-    moved = planner.set_span(item.id, D + timedelta(days=2), D + timedelta(days=1))
+    moved = planner.update_item(item.id, start_at=D + timedelta(days=2), due_at=D + timedelta(days=1))
     assert moved.start_at <= moved.due_at
 
 
 def test_span_moves_both_ends():
     plan = _plan()
     item = _step(plan.id, "x", start_at=D, due_at=D + timedelta(days=1))
-    moved = planner.set_span(item.id, D + timedelta(days=2), D + timedelta(days=3))
+    moved = planner.update_item(item.id, start_at=D + timedelta(days=2), due_at=D + timedelta(days=3))
     assert (moved.start_at, moved.due_at) == (D + timedelta(days=2), D + timedelta(days=3))
 
 
@@ -130,14 +130,13 @@ def test_plan_needs_ordered_period():
         planner.create_plan("   ", PlanKind.DAY, D, D)
 
 
-def test_plan_root_walks_up():
+def test_the_plan_above_a_step_is_found_through_its_parents():
     plan = _plan()
     a = _step(plan.id, "a")
     b = _step(plan.id, "b", parent_id=a.id)
-    assert planner.plan_root(b.id).id == plan.id
-    assert planner.plan_root(plan.id).id == plan.id
+    assert planner.sync_done(b.id).id == plan.id
     loose = items_service.create(type=ItemType.TASK, title="t")
-    assert planner.plan_root(loose.id) is None
+    assert planner.sync_done(loose.id) is None
 
 
 def test_deleting_a_step_releases_its_children():

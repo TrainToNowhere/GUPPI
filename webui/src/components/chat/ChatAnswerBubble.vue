@@ -1,4 +1,12 @@
 <script setup>
+// A line of `unresolved` is either the model's sentence worded as done
+// ("Zahnarzttermin auf 10:00 verschoben.") — struck through, so it cannot read
+// as a confirmation — or a bare fallback (search words, a count), which stays
+// plain: a struck-through single word says nothing (review 2026-11-23).
+function isSentence(text) {
+  return String(text || '').trim().split(/\s+/).length >= 3
+}
+
 import {computed} from 'vue'
 import {store, t} from '../../store'
 import {dateTime, dueLabel, timeOnly} from '../../format'
@@ -7,6 +15,7 @@ import {isHttpUrl} from '../../markdown/linkify'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import MarkdownContent from '../ui/MarkdownContent.vue'
+import {openEditor} from '../../editor'
 
 // The answer side of a turn: what the assistant said, found, changed or could
 // not do. `created` are the entries it made (they stand as bubbles of their
@@ -78,7 +87,9 @@ function copyText() {
       </template>
       <template v-else-if="['PENDING','PROCESSING','TRANSCRIBING'].includes(capture.status)">
         <div class="bubble-status"><span class="spinner"></span><span class="muted">{{
-            capture.status === 'TRANSCRIBING' ? (capture.mode === 'MEETING' ? t('meeting.transcribing') : t('voice.transcribing')) : t('chat.processing')
+            capture.status === 'TRANSCRIBING' ? (capture.mode === 'MEETING' ? t('meeting.transcribing') : t('voice.transcribing'))
+                : capture.status === 'PENDING' && capture.error_message ? t('chat.waiting')
+                    : capture.status === 'PENDING' && capture.ahead > 0 ? t('chat.queued', {n: capture.ahead}) : t('chat.processing')
           }}</span></div>
         <div class="is-streaming">{{ store.liveText }}</div>
       </template>
@@ -116,7 +127,10 @@ function copyText() {
               }}
             </div>
           </div>
-          <div v-else class="muted">{{ t('tasks.empty') }}</div>
+          <div v-else class="muted">{{
+              summary.tasks.needle ? t('tasks.empty.topic', {needle: summary.tasks.needle}) : t('tasks.empty')
+            }}
+          </div>
           <button v-if="summary.tasks.prompt" class="btn btn--ghost" @click="emit('prompt', summary.tasks.prompt)">
             <Icon :size="ICON_SIZE.button" name="copy"/>
             {{ t('tasks.prompt') }}
@@ -124,6 +138,15 @@ function copyText() {
         </template>
         <!-- The entries themselves stand below as bubbles of their own; the
              answer keeps the heading that names them. -->
+        <!-- Entries that waited for a cue this sentence names ("Wenn ich Herrn
+             Kaya sehe, …"): the memory speaking up at the right moment. -->
+        <template v-if="summary.cues?.length">
+          <div class="kicker chat-cues">{{ t('chat.cues') }}</div>
+          <button v-for="cue in summary.cues" :key="cue.id" class="chat-cue-line" type="button"
+                  @click.stop="openEditor({id: cue.id})">
+            • <strong>{{ cue.title }}</strong> <span class="muted">{{ t('chat.cues.when', {cue: cue.cue}) }}</span>
+          </button>
+        </template>
         <div v-if="created.length" class="kicker">{{ t('chat.created') }}</div>
         <template v-if="summary.applied?.length">
           <div class="kicker">{{ t('chat.applied') }}</div>
@@ -152,10 +175,16 @@ function copyText() {
         </template>
         <template v-if="summary.unresolved?.length">
           <div class="kicker chat-unresolved">{{
-              t('chat.unresolved', {n: summary.unresolved.length})
+              t(`chat.unresolved.${summary.unresolved.length === 1 ? 'one' : 'other'}`, {n: summary.unresolved.length})
             }}
           </div>
-          <div v-for="(reason, index) in summary.unresolved" :key="index" class="muted">• {{ reason }}</div>
+          <!-- The model words each change as done ("auf 10:00 verschoben"); a
+               change that did not happen is struck through, so the sentence
+               cannot be read as a confirmation. -->
+          <div v-for="(reason, index) in summary.unresolved" :key="index" class="muted chat-unresolved-line">
+            • <s v-if="isSentence(reason)">{{ reason }}</s>
+            <template v-else>{{ reason }}</template>
+          </div>
         </template>
         <div v-if="summary.undone" class="muted">{{ t('chat.undone') }}</div>
         <div
@@ -170,6 +199,12 @@ function copyText() {
           {{ t('action.undo') }}
         </button>
         <div class="bubble-actions">
+          <!-- The bubble opens its entry on a click; this is the same for the keyboard and a
+               screen reader, as on an entry bubble (E110). -->
+          <button v-if="entryId" :aria-label="t('chat.context.open')" :data-tip="t('chat.context.open')"
+                  class="icon-btn tip" @click.stop="emit('open', entryId)">
+            <Icon :size="ICON_SIZE.toolbar" name="eye"/>
+          </button>
           <button v-if="copyText()" :aria-label="t('chat.copy')" :data-tip="t('chat.copy')" class="icon-btn tip"
                   @click="emit('copy', copyText())">
             <Icon :size="ICON_SIZE.toolbar" name="copy"/>

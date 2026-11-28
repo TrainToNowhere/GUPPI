@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -26,12 +27,14 @@ from pydantic import BaseModel, Field
 from guppi import i18n, paths
 from guppi.db.models import CaptureMode, ItemType, PlanKind, Priority
 from guppi.i18n import get_language, t
-from guppi.llm import openrouter
+from guppi.llm import colibri, openrouter
 from guppi.llm.client import LlmClient, default_client
-from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, ics_sync, items as items_service
-from guppi.services import mail_sync, meeting as meeting_service, ollama_check, plan_draft, planner, recurrence
+from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, focus as focus_service, ics_sync
+from guppi.services import items as items_service
+from guppi.services import mail_sync, meeting as meeting_service, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
-from guppi.services import stream, tasklist, taxonomy, transfer, voice
+from guppi.services import cues as cues_service
+from guppi.services import stream, tag_variants, tasklist, taxonomy, topics as topics_service, transfer, voice
 from guppi.web import serializers, settings_schema
 from guppi.web.faq import build_faq
 from guppi.web.guard import LocalOnlyMiddleware
@@ -63,6 +66,35 @@ COUNTED = {
 }
 
 
+class MeetingStopIn(BaseModel):
+    # An hour of screen notes is a few hundred kB at most; a ceiling keeps a
+    # stray local caller from appending megabytes to a transcript.
+    screen_text: str = Field("", max_length=200_000)
+
+
+# Who may use this machine's microphone through the app. Defence in depth only:
+# the real boundary is the 127.0.0.1 bind plus LocalOnlyMiddleware (Host and
+# Origin) — an ssh tunnel or a local proxy also arrives from 127.0.0.1.
+LOCAL_CLIENTS = frozenset({"127.0.0.1", "::1"})
+
+
+def _meeting_recorder() -> voice.VoiceCapture:
+    """The native meeting recorder: microphone and system sound as two tracks,
+    which is what lets the transcript tell "Ich" from "Andere". The browser
+    takes the meeting's pictures, so this one only listens."""
+    return voice.VoiceCapture(
+        mode=CaptureMode.MEETING,
+        keep_audio=True,
+        system_audio=True,
+        screen_watch=False,
+        on_error=lambda message: logging.getLogger(__name__).info("meeting recorder: %s", message),
+    )
+
+
+def _local(request: Request) -> bool:
+    return request.client is not None and request.client.host in LOCAL_CLIENTS
+
+
 class ChatIn(BaseModel):
     text: str
     mode: str = CaptureMode.CAPTURE.value
@@ -79,6 +111,45 @@ class ItemIn(BaseModel):
     end_at: str | None = None
     priority: str | None = None
     recurrence: str | None = None
+
+
+class TopicIn(BaseModel):
+    tag: str
+
+
+class IdsIn(BaseModel):
+    ids: list[int]
+
+
+class TagsIn(BaseModel):
+    tags: list[str]
+
+
+class TopicAnswerIn(BaseModel):
+    tag: str
+    action: str
+
+
+class AnswerStateIn(BaseModel):
+    """What one of the reminders' answers changed — its undo writes this back."""
+
+    model_config = {"extra": "forbid"}
+
+    done: bool
+    done_at: datetime | None = None
+    archived_at: datetime | None = None
+    snoozed_until: datetime | None = None
+    updated_at: datetime
+
+
+class AliasIn(BaseModel):
+    variant: str
+    target: str
+
+
+class TagMerge(BaseModel):
+    target: str
+    variants: list[str]
 
 
 class ItemPatch(BaseModel):
@@ -326,7 +397,9 @@ def _counts() -> dict[str, int]:
 
 
 def _model_label() -> str:
-    model = settings_service.get("model_standard") or settings_service.get("model_router")
+    # No model is chosen in the settings any more (a colibri server holds one):
+    # the label names the one the server has loaded.
+    model = settings_service.get("model_standard") or colibri.served_model()
     return t("shell.model.local", model=model) if model else t("shell.model.none")
 
 
@@ -344,6 +417,34 @@ def _chat_turn(capture, message) -> dict:
     return {"capture": serializers.capture(capture), "message": serializers.message(message)}
 
 
+def _with_current_titles(turns: list[dict]) -> None:
+    """Give each created-entry bubble the name its entry has now.
+
+    The stored answer keeps the title the model gave (`title`) — it is what was
+    understood, and the user's renames are measured against it. A bubble stands
+    for the entry itself, so it shows `title_now` when the user renamed it since.
+    """
+    def created(turn: dict) -> list:
+        summary = (turn.get("message") or {}).get("summary") or {}
+        return [entry for entry in summary.get("created") or [] if isinstance(entry, dict)]
+
+    now = items_service.titles({entry["id"] for turn in turns for entry in created(turn) if "id" in entry})
+    for turn in turns:
+        entries = created(turn)
+        if not any(now.get(entry.get("id"), entry.get("title")) != entry.get("title") for entry in entries):
+            continue
+        # Copies: the summary is the stored row's JSON, and a display field must never end up in it.
+        message = turn["message"]
+        message["summary"] = {
+            **message["summary"],
+            "created": [
+                {**entry, "title_now": now[entry["id"]]}
+                if now.get(entry.get("id"), entry.get("title")) != entry.get("title") else entry
+                for entry in entries
+            ],
+        }
+
+
 def create_app(
     client: LlmClient | None = None,
     start_runtime: bool = False,
@@ -351,6 +452,12 @@ def create_app(
 ) -> FastAPI:
     client = client or default_client()
     runtime_holder: dict[str, Runtime | None] = {"runtime": None}
+    # One meeting at a time, recorded here and not in the browser. Held by the
+    # app, so a reloaded page finds the recording that runs and can stop it.
+    # The lock spans check, start and store: the device opens in a thread, and
+    # a second start must not slip into that gap (review finding 1).
+    meeting: dict[str, voice.VoiceCapture | None] = {"recorder": None}
+    meeting_lock = asyncio.Lock()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -360,6 +467,14 @@ def create_app(
             runtime_holder["runtime"] = runtime
             app.state.runtime = runtime
         yield
+        # A meeting still running when the app closes is finished, so its audio
+        # is written and its bubble exists; the transcription, cut short, is
+        # marked interrupted at the next start (worker.reset_stale).
+        recorder = meeting["recorder"]
+        if recorder is not None and recorder.recording:
+            meeting["recorder"] = None
+            await asyncio.to_thread(recorder.finish_recording, "")
+            await asyncio.to_thread(recorder.saved.wait, 30)
         runtime = runtime_holder.get("runtime")
         if runtime is not None:
             await runtime.stop()
@@ -406,23 +521,6 @@ def create_app(
             ],
             "counts": _counts(),
             "screen_auto": settings_service.get("screen_auto") or "60",
-            "ollama": _ollama_state(),
-        }
-
-    def _ollama_state() -> dict:
-        base_url = settings_service.get("ollama_base_url") or "http://localhost:11434"
-        configured = (
-            settings_service.get("model_router"),
-            settings_service.get("model_standard"),
-            settings_service.get("model_quality"),
-        )
-        models = list(dict.fromkeys(model for model in configured if model))
-        status = ollama_check.check(base_url, models)
-        return {
-            "ok": status.ok,
-            "reachable": status.reachable,
-            "missing": status.missing_models,
-            "url": base_url,
         }
 
     @app.get("/api/counts")
@@ -461,6 +559,13 @@ def create_app(
             return {"categories": taxonomy.delete_category(name)}
         except KeyError as error:
             raise HTTPException(404, f"not on the category list: {name}") from error
+
+    def _rule(value: str | None) -> str | None:
+        """A repeat rule in the app's words; one it cannot repeat is a 422 with the reason (E115)."""
+        try:
+            return recurrence.normalize_rule(value)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.get("/api/items")
     def list_items(type: str, filter: str = "open", query: str = ""):
@@ -523,7 +628,7 @@ def create_app(
             due_at=due_at,
             end_at=end_at,
             priority=_priority(payload.priority),
-            recurrence=payload.recurrence,
+            recurrence=_rule(payload.recurrence),
         )
         return serializers.item(item)
 
@@ -536,6 +641,8 @@ def create_app(
             fields["end_at"] = _moment(fields["end_at"])
         if "priority" in fields:
             fields["priority"] = _priority(fields["priority"])
+        if "recurrence" in fields:
+            fields["recurrence"] = _rule(fields["recurrence"])
         if "done" in fields:
             fields["done_at"] = datetime.now() if fields["done"] else None
         if "type" in fields and fields["type"]:
@@ -773,6 +880,13 @@ def create_app(
             raise HTTPException(404, str(error)) from error
         return {"ok": True}
 
+    @app.post("/api/items/restore")
+    def restore_items(payload: IdsIn):
+        """Restore several archived entries at once (the undo of a bulk
+        archive); unknown ids are skipped and `updated_at` stays."""
+        # An undo is no edit: the entries keep the moment they last changed.
+        return {"restored": [i for i in payload.ids if items_service.set_archived_quietly(i, False)]}
+
     @app.post("/api/items/{item_id}/restore")
     def restore_item(item_id: int):
         item = items_service.update(item_id, archived_at=None)
@@ -813,17 +927,36 @@ def create_app(
             "created_today": [serializers.item(item) for item in created],
             "done_today": [serializers.item(item) for item in done],
             "open_closable": [serializers.item(item) for item in open_closable],
+            # Whether anything exists at all, archive included: the overview's
+            # first-start hint must not read empty tiles as an empty app.
+            "has_entries": items_service.any_entry(),
+            # Entries waiting for a cue that one of today's appointments names
+            # ("Wenn ich Herrn Kaya sehe, …" — services/cues.py).
+            "cues": cues_service.due_today(),
         }
 
     @app.get("/api/selection")
     def current_selection():
         """The reminders on the overview: old undated entries first, then the
-        day's pick of open tasks, ideas and goals, which turns once a day."""
+        day's pick of open tasks, ideas and goals, which turns once a day —
+        and at most one topic that fell asleep (`topic`, or null)."""
         rows = selection.current_with_age(limit=None)
         return {
             "items": [{**serializers.item(item), "open_weeks": weeks} for item, weeks in rows],
             "rotates_in": selection.ROTATION_MINUTES,
+            # One topic that fell asleep, turning daily (services/topics.py).
+            "topic": topics_service.dormant_of_the_day(),
         }
+
+    @app.post("/api/selection/{item_id}/undo")
+    def selection_undo(item_id: int, payload: AnswerStateIn):
+        """Take one of the three answers back — to the exact state before it.
+
+        Declared before the route below: "undo" would otherwise be read as an action.
+        """
+        if not items_service.restore_answer_state(item_id, payload.model_dump()):
+            raise HTTPException(404, "item not found")
+        return {"ok": True}
 
     @app.post("/api/selection/{item_id}/{action}")
     def selection_action(item_id: int, action: str):
@@ -836,22 +969,30 @@ def create_app(
         handler = handlers.get(action)
         if handler is None:
             raise HTTPException(400, "unknown action")
-        if items_service.get(item_id) is None:
+        item = items_service.get(item_id)
+        if item is None:
             raise HTTPException(404, "item not found")
+        # What the answer changes, so the notice can offer to take it back: the
+        # three buttons stand close together (lived in, E64).
+        before = {
+            key: (value.isoformat() if isinstance(value, datetime) else value)
+            for key, value in items_service.answer_state(item).items()
+        }
         handler(item_id)
-        return {"ok": True}
+        return {"ok": True, "before": before, "title": item.title}
+
 
     # --- appointments -----------------------------------------------------
 
     @app.get("/api/search")
-    def search_all_items(query: str = "", filter: str = "open"):
+    def search_all_items(query: str = "", filter: str = "open", category: str = ""):
         """The search over every entry, in one of the three states.
 
         The filter is the three chips of the search panel: open, closed and
         archived. The archive is hidden everywhere else, so it has to be
         reachable here.
         """
-        rows = items_service.search_filtered(query, filter)
+        rows = items_service.search_filtered(query, filter, category or None)
         return {"items": [serializers.item(item) for item in rows]}
 
     @app.get("/api/appointments/search")
@@ -864,19 +1005,15 @@ def create_app(
         start_at, end_at = _moment(start), _moment(end)
         if start_at is None or end_at is None:
             raise HTTPException(400, "start and end are required")
-        rows = [
-            item for item in agenda.list_between(start_at, end_at)
-            if item.type is ItemType.APPOINTMENT and not item.recurrence
-        ]
-        projected: list[dict] = [serializers.item(item) for item in rows]
-        for series in agenda.recurring_until(end_at, [ItemType.APPOINTMENT]):
-            for occurrence in recurrence.occurrences_between(series, start_at, end_at):
-                payload = serializers.item(occurrence.item)
-                payload["due_at"] = serializers._iso(occurrence.due_at)
-                payload["end_at"] = serializers._iso(occurrence.end_at)
-                payload["occurrence_id"] = f"{series.id}:{occurrence.due_at.isoformat()}"
-                payload["occurrence_at"] = serializers._iso(occurrence.due_at)
-                projected.append(payload)
+        projected: list[dict] = []
+        for item, due_at, end, is_occurrence in agenda.appointment_spans(start_at, end_at):
+            payload = serializers.item(item)
+            if is_occurrence:
+                payload["due_at"] = serializers._iso(due_at)
+                payload["end_at"] = serializers._iso(end)
+                payload["occurrence_id"] = f"{item.id}:{due_at.isoformat()}"
+                payload["occurrence_at"] = serializers._iso(due_at)
+            projected.append(payload)
         projected.sort(key=lambda item: item.get("due_at") or "")
         return {"items": projected}
 
@@ -894,6 +1031,7 @@ def create_app(
             _chat_turn(capture, message)
             for capture, message in capture_service.history(mode=parsed)
         ]
+        _with_current_titles(rows)
         # Only the first chat response after a meeting was saved carries the
         # target. The flag is persisted by claim_editor_jump(), so a refresh or
         # a later visit cannot jump a second time.
@@ -1012,6 +1150,50 @@ def create_app(
             raise HTTPException(422, "the draft has no text")
         return {"item": serializers.item(item)}
 
+    @app.get("/api/voice/meeting")
+    def meeting_status(request: Request):
+        recorder = meeting["recorder"]
+        running = recorder is not None and recorder.recording
+        return {
+            "native": _local(request) and voice.audio_available(),
+            "recording": running,
+            "seconds": float(recorder.elapsed_seconds) if running else 0.0,
+            "system_audio": bool(running and recorder.system_audio_open),
+        }
+
+    @app.post("/api/voice/meeting/start")
+    async def meeting_start(request: Request):
+        if not _local(request):
+            raise HTTPException(403, "native recording only for a page opened on this machine")
+        async with meeting_lock:
+            current = meeting["recorder"]
+            if current is not None and current.recording:
+                raise HTTPException(409, "a meeting is already being recorded")
+            recorder = _meeting_recorder()
+            try:
+                await asyncio.to_thread(recorder.begin_recording)
+            except voice.VoiceUnavailable as error:
+                raise HTTPException(503, str(error)) from error
+            meeting["recorder"] = recorder
+        # Whether the other side is heard: without the loopback the page must
+        # not promise two speakers (review finding 7).
+        return {"recording": True, "system_audio": bool(recorder.system_audio_open)}
+
+    @app.post("/api/voice/meeting/stop")
+    async def meeting_stop(payload: MeetingStopIn | None = None):
+        async with meeting_lock:
+            recorder = meeting["recorder"]
+            if recorder is None or not recorder.recording:
+                raise HTTPException(409, "no meeting is being recorded")
+            meeting["recorder"] = None
+        # Shorter than a recording counts: no bubble will come, and the page
+        # must not announce a transcription (review finding 7).
+        too_short = recorder.elapsed_seconds < voice.MIN_RECORDING_SECONDS
+        # The transcription runs on the recorder's own thread; the bubble
+        # appears as soon as the audio is on disk.
+        await asyncio.to_thread(recorder.finish_recording, payload.screen_text if payload else "")
+        return {"recording": False, "too_short": too_short}
+
     @app.post("/api/chat/record")
     async def record_audio(request: Request, mode: str = CaptureMode.CAPTURE.value):
         """A browser-recorded dictation/meeting, transcribed by the same Whisper.
@@ -1046,9 +1228,13 @@ def create_app(
         try:
             text, seconds = await asyncio.to_thread(voice.transcribe_file, str(target))
         except Exception as error:  # noqa: BLE001 — the UI gets the reason
+            # And the log keeps it: the UI's message vanishes, and "teilweise
+            # Fehlermeldungen" left nothing to follow (E58).
+            logging.getLogger(__name__).warning("browser recording failed (%s)", type(error).__name__, exc_info=True)
             capture_service.fail_recording(capture.id, f"{type(error).__name__}: {error}")
             raise HTTPException(503, f"{type(error).__name__}: {error}") from error
         if not text.strip():
+            logging.getLogger(__name__).info("browser recording had no speech (%d bytes %s)", len(body), suffix)
             capture_service.discard_recording(capture.id)
             raise HTTPException(422, t("voice.no_speech"))
         if screen_text:
@@ -1136,6 +1322,9 @@ def create_app(
         """
         if not autostart.is_supported():
             raise HTTPException(501, "automatic start is available on Linux desktops only")
+        if not autostart.owns_login_entry():
+            raise HTTPException(409, "this instance runs on another data folder (GUPPI_DATA_DIR) — "
+                                     "the login entry belongs to the app on the default one")
         settings_service.set(autostart.SETTING_KEY, "1" if payload.enabled else "0")
         if payload.enabled:
             path = autostart.enable()
@@ -1234,6 +1423,7 @@ def create_app(
             "items": report.items,
             "skipped_invalid": report.skipped_invalid,
             "skipped_shopping": report.skipped_shopping,
+            "skipped_existing": report.skipped_existing,
         }
 
     @app.post("/api/export")
@@ -1294,6 +1484,9 @@ def create_app(
           per model and bucket, purposes, the model table, the latest requests,
           every request with a known cost (`costs`) and the OpenRouter balance
           (`null` without a key).
+        * `topics` - the tags seen as topics: active ones with their trend
+          against the previous period and their neighbour tags, and dormant
+          ones (open entries, no activity for weeks) - services/topics.py.
         * `credits` - the OpenRouter balance as a state, never an error: a
           missing key returns `state: "no_key"`.
 
@@ -1320,8 +1513,88 @@ def create_app(
             "period": win.key,
             "entries": stats_period.entries(win),
             "ai": stats_period.ai(win, None if credits.state == "no_key" else credits_payload),
+            "topics": topics_service.topics(win),
             "credits": credits_payload,
         }
+
+    @app.get("/api/focus")
+    def focus_answer():
+        """"What am I busy with?" as the chat answers it (services/focus.py),
+        for the MCP server: markdown, counted from the tags, no model."""
+        return {"answer": focus_service.summary()["answer"]}
+
+    @app.get("/api/cues")
+    def waiting_cues(text: str = ""):
+        """Open entries that wait for a cue (services/cues.py): the ones a
+        text names, or all of them without a text. For the MCP server — a
+        reminder must also speak up to someone who works outside the chat."""
+        if text:
+            return {"cues": cues_service.triggered_by(text)}
+        return {
+            "cues": [
+                {"id": item.id, "title": item.title, "cue": " ".join(tokens)}
+                for item, tokens in cues_service.open_cues()
+            ]
+        }
+
+    @app.post("/api/topics/answer")
+    def answer_topic(payload: TopicAnswerIn):
+        """Done or later for every sleeping entry of a topic; each with the
+        state its undo (`/api/selection/{id}/undo`) writes back."""
+        try:
+            return {"answered": topics_service.answer(payload.tag, payload.action)}
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/topics/let-go")
+    def let_go_of_topic(payload: TopicIn):
+        """Archive the open entries of a topic (services/topics.py); the ids
+        come back so the undo can restore exactly these."""
+        return {"archived": topics_service.let_go(payload.tag)}
+
+    @app.post("/api/tags/aliases")
+    def remember_alias(payload: AliasIn):
+        """Put one remembered spelling back (the undo of forgetting it); no
+        entry is touched."""
+        try:
+            tag_variants.remember(payload.variant, payload.target)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        return {"ok": True}
+
+    @app.delete("/api/tags/aliases/{variant}")
+    def forget_alias(variant: str):
+        """Stop folding one remembered spelling; the entries stay as they are."""
+        if not tag_variants.forget(variant):
+            raise HTTPException(404, "no such alias")
+        return {"forgotten": True}
+
+    @app.post("/api/tags/variants/decline")
+    def decline_variants(payload: TagsIn):
+        """A suggested group of spellings is no group: not offered again."""
+        try:
+            tag_variants.decline(payload.tags)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        return {"ok": True}
+
+    @app.post("/api/tags/variants/undecline")
+    def undecline_variants(payload: TagsIn):
+        """The undo of declining a suggestion."""
+        try:
+            return {"ok": tag_variants.undecline(payload.tags)}
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/tags/merge")
+    def merge_tags(payload: TagMerge):
+        """Write `target` wherever one of `variants` stands, on every entry
+        (archive included), and fold the variants onto it from now on."""
+        try:
+            changed = tag_variants.merge(payload.target, payload.variants)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        return {"changed": changed}
 
     @app.post("/api/stats/credits")
     def refresh_credits():

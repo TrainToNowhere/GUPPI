@@ -20,8 +20,8 @@ BACKLOG_MIN_AGE_DAYS = 3
 
 # How much of an entry's own text travels with it, in characters. A question
 # narrowed to a few entries may quote them; a broad one gets the gist of each —
-# and the whole block stays inside what a model can hold, because Ollama drops
-# the overflow silently.
+# and the whole block stays inside what a model can hold, because a model's window
+# is finite and what does not fit is lost.
 NOTES_FEW = 2000
 NOTES_EACH = 400
 NOTES_BUDGET = 8000
@@ -52,6 +52,8 @@ SEARCH_CANDIDATES = 10
 
 
 def search(keywords: list[str], limit: int = 30) -> list[Item]:
+    from guppi.services.query import ESCAPE, contains_pattern
+
     keywords = [k for k in keywords if k.strip()]
     if not keywords:
         return []
@@ -60,16 +62,16 @@ def search(keywords: list[str], limit: int = 30) -> list[Item]:
         # "#kunde" is a tag and nothing else. Searching it as prose would find
         # every note that happens to mention the word, and as a JSON substring
         # it finds nothing at all — the tags are stored without the hash.
-        pattern = f"%{keyword.lstrip('#')}%"
+        pattern = contains_pattern(keyword.lstrip("#"))
         if keyword.startswith("#"):
-            clauses.append(cast(Item.tags, String).ilike(pattern))
+            clauses.append(cast(Item.tags, String).ilike(pattern, escape=ESCAPE))
             continue
         clauses.append(
             or_(
-                Item.title.ilike(pattern),
-                Item.notes.ilike(pattern),
-                Item.category.ilike(pattern),
-                cast(Item.tags, String).ilike(pattern),
+                Item.title.ilike(pattern, escape=ESCAPE),
+                Item.notes.ilike(pattern, escape=ESCAPE),
+                Item.category.ilike(pattern, escape=ESCAPE),
+                cast(Item.tags, String).ilike(pattern, escape=ESCAPE),
             )
         )
     with session() as s:
@@ -177,6 +179,21 @@ def filter_items(categories: list[str], tags: list[str], limit: int = 100) -> li
     return [item for item in items if matches_filters(item, categories, tags)][:limit]
 
 
+def appointment_spans(start: datetime, end: datetime) -> list[tuple[Item, datetime, datetime | None, bool]]:
+    """Every appointment in [start, end] as (item, start, end, is_occurrence),
+    series expanded — the one answer to "which appointments lie here" for the
+    calendar (`/api/appointments`) and the statistics' time in appointments."""
+    spans: list[tuple[Item, datetime, datetime | None, bool]] = [
+        (item, item.due_at, item.end_at, False)
+        for item in list_between(start, end)
+        if item.type is ItemType.APPOINTMENT and not item.recurrence
+    ]
+    for series in recurring_until(end, [ItemType.APPOINTMENT]):
+        for occurrence in recurrence.occurrences_between(series, start, end):
+            spans.append((occurrence.item, occurrence.due_at, occurrence.end_at, True))
+    return spans
+
+
 def recurring_until(end: datetime, types: list[ItemType] | None = None) -> list[Item]:
     """Unarchived recurring items whose series has started by `end`."""
     with session() as s:
@@ -281,7 +298,7 @@ def format_items(
     only ever be answered about titles — a wiki page *is* its notes, and "how
     high is the budget" lives in there, not in the heading. The excerpt is
     bounded on purpose: the whole text of thirty entries would fill the model's
-    context and Ollama drops whatever does not fit without saying so.
+    context, and what does not fit is lost.
     """
     if not items:
         return "(none)"

@@ -7,14 +7,14 @@ import pytest
 
 from guppi.db.models import ItemType
 from guppi.services import items as items_service
-from guppi.services import ollama_check, voice
+from guppi.services import voice
+from guppi.llm import colibri
 from guppi.web.app import create_app
 
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(ollama_check, "check", lambda url, models: ollama_check.OllamaStatus(reachable=True))
-    monkeypatch.setattr(ollama_check, "list_models", lambda *a, **k: [])
+    monkeypatch.setattr(colibri, "list_models", lambda: [])  # no server asked from a test
     monkeypatch.setattr(voice, "list_input_devices", lambda: [])
     with TestClient(create_app()) as test_client:
         yield test_client
@@ -60,3 +60,20 @@ def test_subscribed_appointments_do_not_count_as_new():
     from guppi.services import agenda
 
     assert agenda.today_entries()["created"] == []
+
+
+def test_today_says_whether_there_is_anything_at_all():
+    """Review 2026-11-23: the first-start hint read empty tiles as an empty
+    app — a database of notes alone has empty tiles too."""
+    from fastapi.testclient import TestClient
+
+    from guppi.db.models import ItemType
+    from guppi.services import items as items_service
+    from guppi.web.app import create_app
+
+    client = TestClient(create_app())
+    assert client.get("/api/today").json()["has_entries"] is False
+
+    items_service.create(ItemType.NOTE, "Eine alte Notiz")
+
+    assert client.get("/api/today").json()["has_entries"] is True

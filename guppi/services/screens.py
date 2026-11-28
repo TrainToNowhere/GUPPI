@@ -46,6 +46,8 @@ model still works, it just guesses the umlauts.
 
 from __future__ import annotations
 
+import hashlib
+
 import asyncio
 import json
 import logging
@@ -86,6 +88,12 @@ DICT_URL = (
 )
 MODEL_NAME = "latin_rec.onnx"
 DICT_NAME = "latin_dict.txt"
+# The model is code that ONNX Runtime runs; only these files are kept. Taken
+# from the copies the app had fetched on 2026-10-30 and used since (a new
+# download to compare was not made): a changed file upstream fails the check
+# and the bundled model is used, until these are updated on purpose.
+MODEL_SHA256 = "b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a"
+DICT_SHA256 = "3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff"
 DOWNLOAD_TIMEOUT = 120
 
 # One engine per process: loading the ONNX session costs a second, and a meeting
@@ -462,8 +470,97 @@ def ocr(png: bytes) -> tuple[str, bool]:
     geometry of the boxes (services/ocr_layout.py).
     """
     engine, degraded = _recognizer()
+    return structured_text(_read(engine, png)), degraded
+
+
+# Fewer lines than this is "almost nothing": what an upside-down page gives.
+ALMOST_NOTHING = 3
+# A reading this unsure is noise. Measured (E91, orientation_probe): pages read
+# the right way round score 0.89–0.90 on average, upside-down pages read as
+# they are 0.58–0.75 — on 1 to 3 lines, so "almost nothing" alone missed one.
+WEAK_SCORE = 0.8
+
+
+def _score(entry) -> float:
+    try:
+        return float(entry[2] or 0)
+    except (TypeError, ValueError, IndexError):
+        return 0.0
+
+
+def _lies_flat(entry) -> bool:
+    """A line read the right way round lies in a box wider than tall."""
+    try:
+        xs = [float(point[0]) for point in entry[0]]
+        ys = [float(point[1]) for point in entry[0]]
+    except (TypeError, ValueError, IndexError):
+        return True  # no box: nothing to judge by
+    return (max(xs) - min(xs)) >= (max(ys) - min(ys))
+
+
+def _sure_chars(result) -> float:
+    """How much was read, and how surely: the characters weighed by their score —
+    counted in flat boxes only, because a picture lying on its side reads in tall
+    ones (E92)."""
+    return sum(
+        len(str(entry[1])) * _score(entry)
+        for entry in (result or [])
+        if len(entry) > 1 and _lies_flat(entry)
+    )
+
+
+# The turns tried for a picture that does not read as upright, counterclockwise.
+TURNS = (90, 180, 270)
+
+
+def _read(engine, png: bytes):
+    """The recognizer's lines, from the picture as it is — or turned around.
+
+    The engine runs without its angle classifier (see `_recognizer`), so it
+    reads every line as upright. A screen always is: it reads surely, in flat
+    boxes, once. A picture that is not upright gives itself away (measured,
+    orientation_probe): upside down or turned by 90° it reads as a few stray,
+    unsure words (mean score 0.58–0.75); turned by 270° it reads surely but in
+    tall boxes — the recognizer turns tall crops itself — and loses up to a
+    third of the lines. Then the picture is read turned by 90°, 180° and 270°
+    too, and the reading with the most surely read characters in flat boxes is
+    kept (journal E51, E91, E92).
+    """
     result, _ = engine(png)
-    return structured_text(result), degraded
+    result = result or []
+    scores = [_score(entry) for entry in result]
+    flat = sum(1 for entry in result if _lies_flat(entry))
+    if (
+        len(result) >= ALMOST_NOTHING
+        and sum(scores) / len(scores) >= WEAK_SCORE
+        and flat * 2 > len(result)
+    ):
+        return result
+    best = result
+    for turn in TURNS:
+        try:
+            turned, _ = engine(_turned_png(png, turn))
+        except Exception:  # noqa: BLE001 — a picture that cannot be turned keeps the readings it has
+            log.debug("could not turn the picture by %d°", turn, exc_info=True)
+            continue
+        if _sure_chars(turned) > _sure_chars(best):
+            best = turned or []
+    return best
+
+
+def _shown_upright(data: bytes) -> bytes:
+    """The picture as it is shown: a phone stores "turned" as an EXIF
+    orientation and leaves the pixels as they were taken (E91). Pictures
+    without one — every screen — are returned untouched."""
+    from PIL import Image, ImageOps
+
+    try:
+        with Image.open(_buffer(data)) as image:
+            if image.getexif().get(0x0112, 1) in (0, 1):
+                return data
+            return _encoded(ImageOps.exif_transpose(image).convert("RGB"))
+    except Exception:  # noqa: BLE001 — what PIL cannot open goes on as it came
+        return data
 
 
 def structured_text(result) -> str:
@@ -490,39 +587,95 @@ def _recognizer():
         raise ScreenUnavailable(t("screen.no_ocr")) from error
 
     model, table = _fetch_model()
+    # No angle classifier: it guesses per line whether the text stands upside
+    # down, and on a screen it never does — the guess can only be wrong. It
+    # was: a plain line of a wide desktop came back as "e e n e een" (score
+    # 0.38) and was dropped; without it the line reads at 0.99, and a 6240 px
+    # desktop is read in 3.0 s instead of 5.7 s (#1361, journal E51).
+    # Upside-down photos are handled by `_read` turning the whole picture.
     if model is not None:
-        _engine = (RapidOCR(rec_model_path=str(model), rec_keys_path=str(table)), False)
+        _engine = (RapidOCR(use_angle_cls=False, rec_model_path=str(model), rec_keys_path=str(table)), False)
     else:
         # The bundled model does not know umlauts. Better than no text at all.
-        _engine = (RapidOCR(), True)
+        _engine = (RapidOCR(use_angle_cls=False), True)
+    # The same models on the NPU when there is one: ~5× faster and almost no
+    # CPU (E74); each shape compiles once in the background, the CPU reads
+    # until then.
+    from guppi.services import ocr_npu
+
+    if ocr_npu.npu_present():
+        import rapidocr_onnxruntime
+
+        bundled = Path(rapidocr_onnxruntime.__file__).parent / "models"
+        rec_path = model if model is not None else bundled / "ch_PP-OCRv3_rec_infer.onnx"
+        if ocr_npu.install(_engine[0], str(bundled / "ch_PP-OCRv3_det_infer.onnx"), str(rec_path)):
+            log.info("ocr: the NPU reads screens (the CPU until a shape is compiled)")
+    _engine = (_Detecting(_engine[0]), _engine[1])
     return _engine
+
+
+# How sure the text detector has to be that a box is a line. RapidOCR's default
+# is 0.5; on a photographed recipe the first line of a step — a large "2" in
+# front of it — fell under it and was never read, though at 0.3 it reads at
+# 0.98 (E94, the user's photo in #1430).
+BOX_THRESH = 0.3
+
+
+class _Detecting:
+    """The engine, with the detector's threshold set for every call."""
+
+    def __init__(self, engine):
+        self.engine = engine
+
+    def __call__(self, png, **kwargs):
+        kwargs.setdefault("box_thresh", BOX_THRESH)
+        return self.engine(png, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self.engine, name)  # its recognizer, its sessions
 
 
 def _fetch_model() -> tuple[Path | None, Path | None]:
     """The Latin recognition model, fetched once into the data dir."""
     model = paths.ocr_dir() / MODEL_NAME
     table = paths.ocr_dir() / DICT_NAME
-    if model.exists() and table.exists():
-        return model, table
+    wanted = ((MODEL_URL, model, MODEL_SHA256), (DICT_URL, table, DICT_SHA256))
     try:
-        for url, target in ((MODEL_URL, model), (DICT_URL, table)):
-            _download(url, target)
-    except Exception:  # noqa: BLE001 — offline is not a reason to have no OCR
+        for url, target, digest in wanted:
+            if not (target.exists() and _sha256(target) == digest):
+                _download(url, target, digest)
+    except Exception:  # noqa: BLE001 — offline (or a changed file) is not a reason to have no OCR
         log.warning("could not fetch the OCR model; falling back to the bundled one", exc_info=True)
+        for _, target, _ in wanted:
+            target.unlink(missing_ok=True)
         return None, None
     return model, table
 
 
-def _download(url: str, target: Path) -> None:
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _download(url: str, target: Path, digest: str) -> None:
     """Fetch to a sibling file and rename at the end, so an interrupted
-    download never leaves a half model that the next start would happily use."""
+    download never leaves a half model that the next start would happily use —
+    and only a file with the expected checksum is renamed at all."""
     part = target.with_suffix(target.suffix + ".part")
-    with requests.get(url, timeout=DOWNLOAD_TIMEOUT, stream=True) as response:
-        response.raise_for_status()
-        with part.open("wb") as handle:
-            for chunk in response.iter_content(chunk_size=1 << 16):
-                handle.write(chunk)
-    part.replace(target)
+    try:
+        with requests.get(url, timeout=DOWNLOAD_TIMEOUT, stream=True) as response:
+            response.raise_for_status()
+            with part.open("wb") as handle:
+                for chunk in response.iter_content(chunk_size=1 << 16):
+                    handle.write(chunk)
+        if _sha256(part) != digest:
+            raise ValueError(f"{target.name}: checksum differs from the pinned one")
+        part.replace(target)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def frame(interactive: bool = False) -> tuple[bytes, bytes]:
@@ -555,6 +708,7 @@ def frame(interactive: bool = False) -> tuple[bytes, bytes]:
 def snapshot_of(png: bytes) -> Snapshot:
     """The text on a picture, with the time it was read."""
     started = time.monotonic()
+    png = _shown_upright(png)
     text, degraded = ocr(png)
     if not text.strip():
         # Dark editors and dark slides are light text on a dark ground; the
@@ -570,6 +724,14 @@ def snapshot_of(png: bytes) -> Snapshot:
     log.info("screen snapshot: %d bytes, %d characters in %.1fs", len(png), len(text),
              time.monotonic() - started)
     return Snapshot(at=datetime.now(), text=text, png=png, degraded=degraded)
+
+
+def _turned_png(png: bytes, turn: int = 180) -> bytes:
+    """The picture turned counterclockwise by `turn` degrees, the canvas following."""
+    from PIL import Image
+
+    with Image.open(_buffer(png)) as image:
+        return _encoded(image.convert("RGB").rotate(turn, expand=True))
 
 
 def _inverted_png(png: bytes) -> bytes:
@@ -730,16 +892,6 @@ def stored(key: str) -> list[dict]:
 def sidecar_of(key: str) -> Path:
     """The file the snapshot texts are kept in — one per capture."""
     return _sidecar(key)
-
-
-def paths_of(key: str) -> list[Path]:
-    """The pictures that still exist for a capture."""
-    found = []
-    for entry in stored(key):
-        path = entry.get("path")
-        if path and Path(path).exists():
-            found.append(Path(path))
-    return found
 
 
 def count(key: str) -> int:

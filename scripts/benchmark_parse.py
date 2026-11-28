@@ -1,7 +1,7 @@
 """Model benchmark for the parse pipeline (DESKTOP_PLAN.md §4 / M2).
 
 Runs realistic German test inputs through router + parse calls (NO database
-writes) against several Ollama models and writes a Markdown report.
+writes) against several local models (colibri) and writes a Markdown report.
 
 Two modes:
   full  (default) — 14 inputs, report for MANUAL assessment. Minutes per model,
@@ -27,11 +27,13 @@ from pathlib import Path
 
 from guppi.db.engine import init_db
 from guppi.llm import prompts
-from guppi.llm.client import OllamaClient, SchemaValidationFailed
+from guppi.llm import colibri
+from guppi.llm.client import LlmClient, SchemaValidationFailed
 from guppi.llm.schemas import ParsedCommands, RouterResult, parsed_items_schema
 from guppi.services import settings
 
-DEFAULT_MODELS = ["qwen3:8b", "qwen3:14b", "gemma3:12b"]
+# colibri serves one model: the one it holds, unless named.
+DEFAULT_MODELS: list[str] = []
 
 # Mixed realistic inputs: plain items, appointments with relative dates,
 # recurrences, commands, combinations, and a question (router test).
@@ -174,7 +176,7 @@ BENCH_CATEGORIES = (
 )
 
 
-def _parse_items(client: OllamaClient, user: str, model: str):
+def _parse_items(client: LlmClient, user: str, model: str):
     """The parse call as the pipeline makes it: the category list in the
     message, the schema restricted to it (pipeline.Pipeline._parse_items)."""
     categories = list(BENCH_CATEGORIES)
@@ -184,7 +186,7 @@ def _parse_items(client: OllamaClient, user: str, model: str):
     )
 
 
-def run_quick(client: OllamaClient, model: str, report: list[str]) -> tuple[int, int, float]:
+def run_quick(client: LlmClient, model: str, report: list[str]) -> tuple[int, int, float]:
     report.append(f"\n## {model} (quick)\n")
     passed = total = 0
     elapsed_total = 0.0
@@ -223,7 +225,7 @@ def run_quick(client: OllamaClient, model: str, report: list[str]) -> tuple[int,
     return passed, total, elapsed_total
 
 
-def run_model(client: OllamaClient, model: str, report: list[str]) -> None:
+def run_model(client: LlmClient, model: str, report: list[str]) -> None:
     report.append(f"\n## {model}\n")
     totals = {"time": 0.0, "failures": 0}
     for i, text in enumerate(TEST_INPUTS, 1):
@@ -266,11 +268,11 @@ def main() -> None:
     parser.add_argument("--quick", action="store_true", help="21 inputs with automatic checks (~2 min per model)")
     parser.add_argument("--out", type=Path, help="report path (default: BENCHMARK.md / BENCHMARK-quick.md)")
     args = parser.parse_args()
-    models = args.models or DEFAULT_MODELS
+    models = [m for m in args.models if m] or DEFAULT_MODELS or [colibri.served_model()]
 
     # inference_log writes go to a throwaway DB, never the real one
     init_db(f"sqlite:///{tempfile.mkstemp(suffix='.db')[1]}")
-    client = OllamaClient(settings.get("ollama_base_url") or "http://localhost:11434")
+    client = colibri.client()
     root = Path(__file__).resolve().parent.parent
 
     if args.quick:

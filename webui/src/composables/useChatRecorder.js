@@ -4,6 +4,7 @@ import {notify} from '../notify'
 import {api, errorText} from '../api'
 import {locale} from '../format'
 import {DEFAULT_SCREEN_SECONDS} from '../timing'
+import {afterNativeStartFailed} from '../meetingStart'
 
 // Voice recording of the chat, with the optional screen share and its
 // periodic snapshots (meeting mode). `mode` is the chat mode ref; `load` and
@@ -12,7 +13,14 @@ import {DEFAULT_SCREEN_SECONDS} from '../timing'
 // The owner must call `release()` when it unmounts: it neither leaves the
 // microphone open nor throws the recording away.
 export function useChatRecorder({mode, load, refreshTurns, isUnmounted}) {
+    // A MediaRecorder while the browser records; {native: true} while the server
+    // records a meeting (mic and system sound as two tracks, spec 2026-11-27).
     const recording = ref(null)
+    // Whether this page may have the server record a meeting. Known before the
+    // click: the screen picker must open while the click still counts.
+    const nativeMeeting = ref(false)
+    // A start on its way to the server: further clicks wait for it (review finding 2).
+    let starting = false
     let recordingCleanup = null
     let stopSnapshots = null
     let recordChunks = []
@@ -40,13 +48,39 @@ export function useChatRecorder({mode, load, refreshTurns, isUnmounted}) {
         else notify(t('chat.auto_screen.on', {seconds}), 'ok')
     }
 
+    // The server's state: may it record, and does a meeting run there already —
+    // after a reload the page finds it and can stop it.
+    async function syncNative() {
+        try {
+            const status = await api('/api/voice/meeting')
+            nativeMeeting.value = !!status.native
+            if (status.recording && !recording.value && !isUnmounted()) {
+                recording.value = {native: true}
+                notify(t('voice.native.running', {clock: clock(status.seconds)}), 'info')
+            } else if (!status.recording && recording.value?.native) {
+                // Stopped elsewhere (another tab, the app closing): the button follows.
+                recording.value = null
+            }
+        } catch (_) {
+            nativeMeeting.value = false
+        }
+    }
+
+    function clock(seconds) {
+        const total = Math.max(0, Math.floor(Number(seconds) || 0))
+        return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+    }
+
+    syncNative()
+
     // getDisplayMedia must be called while the click gesture is still active.
     // This function starts the request immediately; the caller awaits it later.
-    function startDisplayRequest() {
+    // With the server recording the sound, the browser only takes pictures.
+    function startDisplayRequest(withAudio = true) {
         if (mode.value !== 'MEETING' || !Number(store.screenAuto)) return null
         if (!navigator.mediaDevices?.getDisplayMedia) return Promise.resolve({error: t('chat.screen.unavailable')})
         try {
-            return navigator.mediaDevices.getDisplayMedia({video: true, audio: true})
+            return navigator.mediaDevices.getDisplayMedia({video: true, audio: withAudio})
                 .then(display => ({display}))
                 .catch(error => ({error: error?.message || error?.name || String(error)}))
         } catch (error) {
@@ -146,9 +180,91 @@ export function useChatRecorder({mode, load, refreshTurns, isUnmounted}) {
         if (recorder && recorder.state !== 'inactive') recorder.stop()
     }
 
+    async function startNative(displayRequest) {
+        const started = await api('/api/voice/meeting/start', {method: 'POST'})
+        screenNotes = []
+        recording.value = {native: true}
+        const result = displayRequest ? await displayRequest : null
+        if (isUnmounted()) {
+            // The chat closed while the start was under way: a recording nobody
+            // can see must not keep running (review finding 6).
+            result?.display?.getTracks().forEach(track => track.stop())
+            await stopNative()
+            return
+        }
+        if (result?.display) {
+            recordingCleanup = () => result.display.getTracks().forEach(track => track.stop())
+            stopSnapshots = startSnapshots(result.display)
+            notify(t('chat.screen.shared', {seconds: Math.max(10, Number(store.screenAuto) || DEFAULT_SCREEN_SECONDS)}), 'ok')
+        } else if (result?.error) {
+            notify(t('chat.screen.failed', {error: result.error}), 'error')
+        }
+        // Only a heard system sound tells the speakers apart (review finding 7).
+        notify(t(started?.system_audio ? 'voice.native.recording' : 'voice.native.mic_only'), 'info')
+    }
+
+    // The server transcribes on its own; the chat's poll brings the bubble and
+    // the words as they come.
+    async function stopNative() {
+        stopSnapshots?.()
+        stopSnapshots = null
+        recordingCleanup?.()
+        recordingCleanup = null
+        recording.value = null
+        try {
+            const stopped = await api('/api/voice/meeting/stop', {
+                method: 'POST',
+                body: JSON.stringify({screen_text: screenNotes.join('\n\n')}),
+            })
+            // Kept until the server has them: a failed stop must not lose them (finding 3).
+            screenNotes = []
+            notify(t(stopped?.too_short ? 'voice.no_speech' : 'voice.transcribing.long'), 'info')
+            if (isUnmounted()) await updateCounts()
+            else await refreshTurns()
+        } catch (error) {
+            notify(t('voice.failed', {error: error.message}), 'error')
+            // The server may still be recording: the button shows what it says.
+            await syncNative()
+        }
+    }
+
     async function toggleRecording() {
+        if (recording.value?.native) {
+            await stopNative()
+            return
+        }
         if (recording.value) {
             stopRecorder()
+            return
+        }
+        if (starting) return
+        const native = mode.value === 'MEETING' && nativeMeeting.value
+        if (native) {
+            const displayRequest = startDisplayRequest(false)
+            starting = true
+            try {
+                await startNative(displayRequest)
+            } catch (error) {
+                displayRequest?.then(result => result.display?.getTracks().forEach(track => track.stop())).catch(() => {
+                })
+                recording.value = null
+                const next = afterNativeStartFailed(error)
+                if (next === 'running') {
+                    // A meeting already records here (another click, another tab).
+                    await syncNative()
+                } else if (next === 'browser') {
+                    // From the next click on the browser records, as before, without
+                    // telling the speakers apart. Not at once — the click no longer
+                    // counts after the wait, and the browser would refuse the picker.
+                    nativeMeeting.value = false
+                    notify(t('voice.native.fallback', {error: error.message}), 'error')
+                } else {
+                    notify(t('voice.failed', {error: error.message}), 'error')
+                    await syncNative()
+                }
+            } finally {
+                starting = false
+            }
             return
         }
         if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -247,7 +363,14 @@ export function useChatRecorder({mode, load, refreshTurns, isUnmounted}) {
     }
 
     function release() {
-        if (recording.value) {
+        if (recording.value?.native) {
+            // Closing the chat ends the meeting as closing it ends a browser
+            // recording: stopped, with its screen notes, and transcribed. Decided
+            // (spec, review finding 6): otherwise nothing on screen would show
+            // that the microphone is still open. A reload keeps it running — the
+            // page finds it again and can stop it.
+            stopNative()
+        } else if (recording.value) {
             // Closing the window must neither leave the microphone open nor throw the
             // recording away: stopping fires onstop, which releases the microphone and
             // the screen share and uploads what was recorded.

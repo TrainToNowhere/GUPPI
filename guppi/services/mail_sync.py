@@ -260,6 +260,21 @@ def _wire_item(item: Item) -> dict:
     }
 
 
+# Keys of a created entry in a summary that the desktop keeps for itself: the
+# wire format is shared with the Android app and stays exactly as it was.
+DESKTOP_ONLY_ENTRY_KEYS = ("due_at",)
+
+
+def _wire_summary(summary: dict | None) -> dict:
+    summary = dict(summary or {})
+    if isinstance(summary.get("created"), list):
+        summary["created"] = [
+            {k: v for k, v in entry.items() if k not in DESKTOP_ONLY_ENTRY_KEYS} if isinstance(entry, dict) else entry
+            for entry in summary["created"]
+        ]
+    return summary
+
+
 def payload(
     capture: Capture,
     message: ChatMessage | None,
@@ -273,10 +288,7 @@ def payload(
         "mode": capture.mode.value,
         "text": capture.raw_text or "",
         "createdAt": _millis(capture.created_at),
-        "summary": json.dumps(
-            (message.summary_json if message is not None else {}) or {},
-            ensure_ascii=False,
-        ),
+        "summary": json.dumps(_wire_summary(message.summary_json if message is not None else {}), ensure_ascii=False),
         "instance": instance,
         "items": [_wire_item(item) for item in (items or [])],
     }

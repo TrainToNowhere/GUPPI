@@ -277,7 +277,10 @@
 }
 
 .markdown .md-table th {
-    color: var(--ui-faint);
+    /* --ui-muted like the design's own column heads (Fundus v6): --ui-faint read
+       2.96:1 on the panel — below even the 3:1 for large text, at the smallest
+       size (E109). */
+    color: var(--ui-muted);
     font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
     text-transform: uppercase;

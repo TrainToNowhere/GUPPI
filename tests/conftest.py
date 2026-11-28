@@ -57,6 +57,27 @@ def no_provider_catalogue(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_colibri_server(fresh_db):
+    """colibri is off in a test: the settings form would otherwise ask
+    127.0.0.1:8000 for its models — and on a machine where `coli serve` runs,
+    the answer would depend on which model the developer started. A test that
+    is about colibri switches it on itself (tests/test_colibri.py)."""
+    from guppi.services import settings
+
+    settings.set("colibri_base_url", "")
+
+
+@pytest.fixture(autouse=True)
+def no_npu(monkeypatch):
+    """No test compiles a model on this machine's NPU (five minutes the first
+    time). A test that is about the NPU fakes one itself (test_whisper_npu.py)."""
+    from guppi.services import whisper_npu
+
+    monkeypatch.setattr(whisper_npu, "_npu_present", lambda: False)
+    whisper_npu.forget()
+
+
+@pytest.fixture(autouse=True)
 def clean_stream_buffers():
     """The live answer buffers are process-wide; a leftover from a test that
     stops mid-answer would show up as a running answer in the next one."""
@@ -75,12 +96,10 @@ class FakeLlmClient:
         self.responses = {k: list(v) for k, v in responses.items()}
         self.calls: list[tuple[str, str]] = []  # (feature, user message)
         self.thinking: dict[str, bool] = {}  # feature -> think flag it was called with
-        self.context: dict[str, int | None] = {}  # feature -> num_ctx it asked for
 
-    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+    def generate(self, feature, system, user, model, think=False, on_token=None):
         self.calls.append((feature, user))
         self.thinking[feature] = think
-        self.context[feature] = num_ctx
         response = self.responses[feature].pop(0)
         if on_token is not None:
             # Same contract as the real client: chunks out AND the full text

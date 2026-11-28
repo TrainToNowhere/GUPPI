@@ -75,6 +75,28 @@
     font-size: var(--fs-base);
 }
 
+/* A recording: what it is and how long it ran, above what was said. */
+.bubble-recording {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.bubble-recording-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+}
+
+/* A meeting's transcript, unfolded, scrolls inside the bubble. */
+.bubble-transcript {
+    max-height: 16rem;
+    overflow-y: auto;
+    margin-top: var(--sp-1);
+}
+
 /* Markdown in the chat bubble reads like the rest of the bubble text. */
 .bubble .markdown {
     font-size: var(--fs-base);
@@ -177,7 +199,7 @@
 
 .bubble-entry-body {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--sp-2);
     min-width: 0;
     overflow-wrap: anywhere;
@@ -189,9 +211,29 @@
     border-width: .0625rem;
 }
 
+.bubble-entry-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    min-width: 0;
+}
+
 .bubble-entry-title {
     min-width: 0;
     font-size: var(--fs-base);
+}
+
+/* Renaming in place: the field takes the title's room, not more. */
+.bubble-entry-field {
+    min-width: 16rem;
+    font-size: var(--fs-base);
+}
+
+/* When the entry was understood to be due — what one checks after a capture. */
+.bubble-entry-when {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-accent-text);
 }
 
 .bubble-entry .bubble-footer {
@@ -477,3 +519,23 @@ button.context-badge-name:hover {
     }
 }
 
+
+/* "Denk dran": entries that waited for a cue this sentence names. */
+.bubble .chat-cues {
+    color: var(--ui-accent-text);
+}
+
+.chat-cue-line {
+    display: block;
+    padding: var(--sp-0-5) 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.chat-cue-line:hover strong {
+    text-decoration: underline;
+}

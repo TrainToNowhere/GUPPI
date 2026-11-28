@@ -2,7 +2,7 @@
 
 Both are lookups, not generations, so both run without a model (lesson learned
 #2: the app fetches the data, the model never invents it): "what is still open"
-is answered exactly, instantly, and with Ollama switched off.
+is answered exactly, instantly, and with no model running.
 
 The second half is why this module exists at all. A list read in the chat is
 read once; the same list as a **prompt** leaves the app — pasted into whichever
@@ -79,6 +79,29 @@ _COMMAND = re.compile(
     re.IGNORECASE,
 )
 
+# A question that names a span ("What is due this week?", "Aufgaben für
+# morgen") asks for part of the list. The lookup knows no period and answered
+# with all of it, December included (found 2026-11-25); the Ask path reads the
+# period, so the question goes there (journal E80).
+_SPAN = re.compile(
+    r"""
+    \b(?:
+        heute|morgen|übermorgen|uebermorgen|gestern
+      | (?:diese[nrs]?|nächste[nrs]?|naechste[nrs]?|kommende[nrs]?|letzte[nrs]?)\s+(?:woche|monat|jahr|wochenende)
+      | (?:am|bis|ab|für|fuer|zum)\s+(?:wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monatsende|jahresende)
+      | (?:am|bis)\s+\d{1,2}\.
+      | montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag
+      | today|tonight|tomorrow|yesterday
+      | (?:this|next|last|coming)\s+(?:week|month|year|weekend)
+      | (?:on|by|until|for)\s+(?:the\s+)?(?:weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)
+      | monday|tuesday|wednesday|thursday|friday|saturday|sunday
+    )\b
+    # A day joined to a name is the name: "monday.com", "Montag-Sync".
+    (?![.\-]\w)
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
 # Long input is not a question about the list — it is a capture that mentions
 # one (a note, a dictated thought, a meeting transcript).
 MAX_WORDS = 14
@@ -102,7 +125,7 @@ def parse_request(text: str) -> Request | None:
     limit = MAX_PROMPT_WORDS if wants_prompt else MAX_WORDS
     if not cleaned or len(cleaned.split()) > limit:
         return None
-    if _COMMAND.search(cleaned):
+    if _COMMAND.search(cleaned) or _SPAN.search(cleaned):
         return None
     trigger = _LIST.search(cleaned)
     if trigger is None:
@@ -244,25 +267,3 @@ def _shorten(notes: str) -> str:
 
 def _stamp(now: datetime) -> str:
     return now.strftime("%d.%m.%Y %H:%M")
-
-
-def count_line(tasks: dict) -> str:
-    """How many tasks the answer lists, and out of how many.
-
-    Suppressed when nothing was filtered out: "7 von 7" is noise, and a count
-    line that is always there stops being read.
-    """
-    shown, total = tasks.get("shown", 0), tasks.get("total", 0)
-    if not shown:
-        return ""
-    if shown == total:
-        return t("tasks.count.all", n=total)
-    return t("tasks.count.filtered", shown=shown, total=total)
-
-
-def empty_line(tasks: dict) -> str:
-    """What to say when the list came back empty — with or without a topic."""
-    needle = tasks.get("needle") or ""
-    if needle:
-        return t("tasks.empty.topic", needle=needle)
-    return t("tasks.empty")

@@ -48,6 +48,16 @@ def test_the_parse_prompt_keeps_material_instead_of_condensing_it():
     assert "Changing the content is forbidden" in text  # …and what has to survive
 
 
+def test_a_statement_about_a_product_is_a_note_not_a_purchase():
+    """Measured (E45): "Meine Jackengröße bei Vaude ist L" became the shopping
+    item "Jacke kaufen". With the rule, 16/16 on a held-out corpus (was 14/16),
+    every real purchase still a purchase."""
+    text = prompts.load("parse_items", with_language_rule=False)
+
+    assert "A statement of what something IS" in text
+    assert "only when the input says it is needed or to be bought" in text
+
+
 def test_the_parse_prompt_does_not_talk_about_lists_that_are_not_in_the_message():
     """The category and tag bullets once pointed at an "Existing …" list that
     the message no longer carries — a rule about something the model cannot
@@ -67,3 +77,29 @@ def test_the_parse_prompt_asks_for_clean_language_and_forbids_changing_content()
     assert "filler words" in text
     assert "Changing the content is forbidden" in text
     assert "Rewriting a" in text  # "…sentence is allowed; losing a clause is not."
+
+
+# --- one form of address ----------------------------------------------------
+
+from guppi import i18n  # noqa: E402
+
+
+def test_german_answers_address_the_user_as_du():
+    """The app says "du" everywhere; live with qwen3.5:4b the answers switched
+    between "Deine Schuhgröße" and "Ihre Kundennummer" from one question to
+    the next (E44)."""
+    before = i18n.get_language()
+    i18n.set_language("de")
+    try:
+        assert '"du"' in prompts.language_rule()
+    finally:
+        i18n.set_language(before)
+
+
+def test_english_has_no_form_of_address_rule():
+    before = i18n.get_language()
+    i18n.set_language("en")
+    try:
+        assert '"du"' not in prompts.language_rule()
+    finally:
+        i18n.set_language(before)

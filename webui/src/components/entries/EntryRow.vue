@@ -1,9 +1,12 @@
 <script setup>
 import {t} from '../../store'
-import {dateTime, itemTags} from '../../format'
+import {dateTime, dueLabel, itemTags} from '../../format'
+import {isOverdue} from '../../dates'
 
-// One row of the entries list: checkbox, title, the stamp line (when it was
-// captured, then the tags) and the priority pill. Tasks, ideas, goals, notes
+// One row of the entries list: checkbox, title, the stamp line (when it is
+// due, when it was captured, then the tags) and the priority pill. The due
+// label is the one the search and the chat bubbles show — the list was the one
+// view of an entry that did not say when it is due (lived in, E64). Tasks, ideas, goals, notes
 // and shopping items all look the same; the view around it decides the groups
 // and handles the events.
 // An archived row shows its checkbox but does not act on it: ticking it off
@@ -53,6 +56,8 @@ function onKey(event) {
         <span v-else-if="item.parent_id != null" class="plan-badge">{{ t('planner.badge.planned') }}</span>
       </div>
       <div class="entry-row-meta truncate">
+        <span v-if="item.due_at && !item.done" :class="{ 'is-overdue': isOverdue(item.due_at, new Date()) }"
+              class="entry-row-due">{{ dueLabel(item.due_at) }}</span>
         <span class="entry-row-stamp">{{ dateTime(item.created_at) }}</span>
         <span v-if="item.tags?.length" class="entry-row-tags">{{ itemTags(item) }}</span>
       </div>

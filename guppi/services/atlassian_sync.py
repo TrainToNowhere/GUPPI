@@ -34,7 +34,7 @@ from sqlalchemy import select
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
 from guppi.i18n import t
-from guppi.services import activity, settings
+from guppi.services import activity, settings, taxonomy
 
 log = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ TITLE_LENGTH = 500
 
 # What an imported task is filed under. Set when it arrives (and on a task that
 # has none yet); a category changed here is the user's and is not overwritten.
-CATEGORY = "Arbeit"
+CATEGORY = taxonomy.WORK_CATEGORY
 
 
 @dataclass

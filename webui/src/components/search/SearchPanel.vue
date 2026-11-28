@@ -10,6 +10,8 @@ import {hasTextSelection, isLinkClick} from '../../dom'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import DropdownSelect from '../ui/DropdownSelect.vue'
+import {loadCategories} from '../../categories'
 
 const query = ref('')
 const results = ref([])
@@ -17,6 +19,17 @@ const loading = ref(false)
 const inputEl = ref(null)
 // The archive is hidden everywhere else, so it has to be reachable here.
 const filter = ref('open')
+// An area (category) the search is narrowed to, shown as a removable chip:
+// a category is a filter, not a word — searched as text, a category name
+// found up to 5.5 times its entries on a real database.
+const area = ref('')
+// The category list, plus whatever area a click handed over that is not on
+// it (Kalender, a shopping list), so the field can show it.
+const areaOptions = computed(() => {
+  const names = [...store.categories]
+  if (area.value && !names.includes(area.value)) names.push(area.value)
+  return [{value: '', label: t('search.area.all')}, ...names.map((name) => ({value: name, label: name}))]
+})
 let timer = null
 let requestId = 0
 
@@ -38,14 +51,15 @@ async function runSearch() {
   const needle = query.value.trim()
   const current = ++requestId
   clearTimeout(timer)
-  if (!needle) {
+  if (!needle && !area.value) {
     results.value = []
     loading.value = false
     return
   }
   loading.value = true
   try {
-    const data = await api(`/api/search?query=${encodeURIComponent(needle)}&filter=${filter.value}`)
+    const areaParam = area.value ? `&category=${encodeURIComponent(area.value)}` : ''
+    const data = await api(`/api/search?query=${encodeURIComponent(needle)}&filter=${filter.value}${areaParam}`)
     if (current === requestId) results.value = data.items || []
   } catch (_) {
     if (current === requestId) results.value = []
@@ -60,6 +74,25 @@ watch(query, () => {
 })
 
 watch(filter, runSearch)
+watch(area, runSearch)
+
+// A text handed over from elsewhere (openSearchFor) replaces the query.
+function takeSeed() {
+  const seed = store.searchSeed
+  if (!seed) return
+  store.searchSeed = ''
+  if (typeof seed === 'object') {
+    // An area: the chip carries it, the text field starts empty.
+    query.value = ''
+    area.value = seed.category || ''
+    runSearch()
+  } else {
+    area.value = ''
+    query.value = seed
+  }
+}
+
+watch(() => store.searchSeed, takeSeed)
 
 function clearQuery() {
   clearTimeout(timer)
@@ -82,6 +115,9 @@ function choose(item, event) {
 }
 
 onMounted(() => {
+  if (!store.categories.length) loadCategories().catch(() => {
+  })
+  takeSeed()
   inputEl.value?.focus()
 })
 
@@ -109,8 +145,14 @@ onUnmounted(() => clearTimeout(timer))
       </label>
       <span class="count-badge">{{ t('search.results', {n: total}) }}</span>
     </div>
+    <!-- The area filter: one control for the click from the statistics and
+         for choosing here (a category is a filter, not a word). -->
+    <div class="search-area-row">
+      <DropdownSelect v-model="area" :aria-label="t('search.area.label')" :options="areaOptions"
+                      class="search-area-select"/>
+    </div>
     <div class="search-rows">
-      <EmptyState v-if="!query.trim()" class="search-empty">{{ t('search.hint') }}</EmptyState>
+      <EmptyState v-if="!query.trim() && !area" class="search-empty">{{ t('search.hint') }}</EmptyState>
       <EmptyState v-else-if="loading" class="search-empty">{{ t('search.loading') }}</EmptyState>
       <EmptyState v-else-if="!results.length" class="search-empty">{{ t('list.empty.search', {query}) }}</EmptyState>
       <template v-for="group in groups" :key="group.type">

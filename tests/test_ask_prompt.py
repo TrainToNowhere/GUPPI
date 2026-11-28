@@ -59,12 +59,12 @@ LIVE = os.environ.get("GUPPI_LIVE_LLM") == "1"
 
 
 def _live_model() -> str | None:
-    """The configured model, if Ollama is up and has it."""
-    from guppi.services import ollama_check, settings
+    """The configured model, if colibri is up and holds it."""
+    from guppi.llm import colibri
+    from guppi.services import settings
 
-    base_url = settings.get("ollama_base_url") or "http://localhost:11434"
-    model = settings.get("model_standard") or settings.DEFAULT_MODEL
-    return model if model in ollama_check.list_models(base_url) else None
+    model = settings.get("model_standard") or colibri.served_model()
+    return model if model and model in colibri.list_models() else None
 
 
 @pytest.mark.skipif(not LIVE, reason="set GUPPI_LIVE_LLM=1 to ask a real model")

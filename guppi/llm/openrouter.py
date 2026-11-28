@@ -53,6 +53,42 @@ class OpenRouterError(RuntimeError):
     unreadable body. The caller falls back to the local model on this."""
 
 
+class AnswerCut(OpenRouterError):
+    """The answer stopped at the model's length limit (finish_reason "length")."""
+
+
+class EngineUnreachable(OpenRouterError):
+    """The server is not there for now: nothing listens, the connection broke
+    off mid-answer, or it said it is busy (429) or cannot reach its engine
+    (502, 503). Waiting may help — the worker keeps the capture for a later
+    run (worker.EngineWaiting). A wrong key, model or certificate is no such
+    case: those answers stay plain errors."""
+
+
+# 429: busy (colibri: "Timed out waiting for the inference engine", seen on the
+# user's log 2026-11-25); 502/503: a proxy or server whose engine is not up.
+_UNREACHABLE_STATUS = frozenset({429, 502, 503})
+
+
+def _request_failed(error: Exception) -> OpenRouterError:
+    """The client error for a failed request: unreachable where waiting may help."""
+    message = f"{type(error).__name__}: {error}"
+    if isinstance(error, (requests.exceptions.SSLError, requests.exceptions.ProxyError)):
+        return OpenRouterError(message)
+    if isinstance(error, (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)):
+        return EngineUnreachable(message)
+    return OpenRouterError(message)
+
+
+def _status_failed(response) -> OpenRouterError:
+    # The body says what is wrong (bad key, no credit, unknown model) — worth
+    # keeping, but short: it ends up in a log line.
+    message = f"HTTP {response.status_code}: {response.text[:300]}"
+    if response.status_code in _UNREACHABLE_STATUS:
+        return EngineUnreachable(message)
+    return OpenRouterError(message)
+
+
 def _cost(usage: dict) -> float | None:
     """What OpenRouter charged for the call (usage.cost, USD). Missing or not a
     number -> None: unknown is not free, and nothing is estimated."""
@@ -62,6 +98,10 @@ def _cost(usage: dict) -> float | None:
     return float(cost)
 
 
+def _phases(stats: dict) -> dict:
+    return {"prompt_ms": stats.get("prompt_ms"), "generation_ms": stats.get("generation_ms")}
+
+
 class OpenRouterClient(LlmClient):
     """Talks to OpenRouter's chat-completions endpoint.
 
@@ -69,6 +109,18 @@ class OpenRouterClient(LlmClient):
     name ("qwen3.5:4b") means nothing to a provider. Which remote model answers
     is the setting `openrouter_model`, so the two namespaces cannot be mixed up.
     """
+
+    # Where the calls go. A subclass that speaks the same protocol to another
+    # server (llm/colibri.py) sets its own.
+    url = BASE_URL
+    timeout = TIMEOUT
+    # Whether the schema goes out as `response_format`. An engine that cannot
+    # enforce one refuses the whole request (llm/colibri.py).
+    send_schema = True
+    # Whether a stream's timing is an engine's prompt and writing phase. Not
+    # here: the first byte from OpenRouter also carries the network and the
+    # provider's queue. colibri, on this machine, says yes.
+    measures_phases = False
 
     def __init__(self, api_key: str, model: str):
         if not api_key:
@@ -91,6 +143,7 @@ class OpenRouterClient(LlmClient):
         messages: list[dict],
         schema: dict | None = None,
         stream: bool = False,
+        think: bool = False,
     ) -> dict:
         payload: dict = {
             "model": self._model,
@@ -99,7 +152,7 @@ class OpenRouterClient(LlmClient):
             # says what the answer must look like (same rule as the local client).
             "temperature": TEMPERATURE,
         }
-        if schema is not None:
+        if schema is not None and self.send_schema:
             # A hint, not a guarantee: providers that support it enforce the
             # shape, the others at least see it. Validation happens here either
             # way, so a provider that ignores it cannot break a capture.
@@ -109,22 +162,31 @@ class OpenRouterClient(LlmClient):
             }
         if stream:
             payload["stream"] = True
+        payload.update(self._extra(stream=stream, think=think))
         return payload
+
+    def _json_of(self, content: str) -> str:
+        """The JSON in an answer. OpenRouter's answer is the JSON itself."""
+        return content
+
+    def _extra(self, stream: bool, think: bool) -> dict:
+        """Fields only one server understands. OpenRouter needs none: it sends
+        the usage of a stream unasked, and `think` is not passed on (reasoning
+        tokens are billed and buy nothing here)."""
+        return {}
 
     def _post(self, payload: dict) -> dict:
         try:
             response = requests.post(
-                BASE_URL, headers=self._headers(), json=payload, timeout=TIMEOUT
+                self.url, headers=self._headers(), json=payload, timeout=self.timeout
             )
         except requests.RequestException as error:
-            raise OpenRouterError(f"{type(error).__name__}: {error}") from error
+            raise _request_failed(error) from error
         return self._checked(response)
 
     def _checked(self, response) -> dict:
         if response.status_code != 200:
-            # The body says what is wrong (bad key, no credit, unknown model) —
-            # worth keeping, but short: it ends up in a log line.
-            raise OpenRouterError(f"HTTP {response.status_code}: {response.text[:300]}")
+            raise _status_failed(response)
         try:
             return response.json()
         except ValueError as error:
@@ -141,6 +203,9 @@ class OpenRouterClient(LlmClient):
             "prompt_tokens": usage.get("prompt_tokens"),
             "output_tokens": usage.get("completion_tokens"),
             "cost_usd": _cost(usage),
+            "prompt_ms": None,
+            "generation_ms": None,
+            "cut": (body["choices"][0] or {}).get("finish_reason") == "length",
         }
 
     # --- the two calls the interface asks for -----------------------------
@@ -153,13 +218,12 @@ class OpenRouterClient(LlmClient):
         model: str,  # ignored: a local model name means nothing to a provider
         think: bool = False,
         on_token: Callable[[str], None] | None = None,
-        num_ctx: int | None = None,
     ) -> str:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         started = time.monotonic()
         if on_token is not None:
             try:
-                text, stats = self._streamed(messages, on_token)
+                text, stats = self._streamed(messages, on_token, think)
             except Exception as error:
                 # A stream that broke after it started was still paid for: log
                 # what is known (no cost when the usage event never came).
@@ -172,10 +236,11 @@ class OpenRouterClient(LlmClient):
                         partial["prompt_tokens"],
                         partial["output_tokens"],
                         cost_usd=partial["cost_usd"],
+                        **_phases(partial),
                     )
                 raise
         else:
-            text, stats = self._completions(self._payload(messages))
+            text, stats = self._completions(self._payload(messages, think=think))
         log_inference(
             feature,
             self.label(),
@@ -183,7 +248,15 @@ class OpenRouterClient(LlmClient):
             stats["prompt_tokens"],
             stats["output_tokens"],
             cost_usd=stats["cost_usd"],
+            **_phases(stats),
         )
+        if stats.get("cut"):
+            # The context (or a token limit) was full: the server ends such a
+            # stream normally, [DONE] and all. A meeting page cut there would
+            # be saved as if whole (qwen3-coder-30b served 16384, 2026-11-27).
+            raise AnswerCut(
+                f"the answer was cut off at the model's length limit after {len(text)} characters"
+            )
         return text
 
     def label(self) -> str:
@@ -193,28 +266,42 @@ class OpenRouterClient(LlmClient):
 
 
     def _streamed(
-        self, messages: list[dict], on_token: Callable[[str], None]
+        self, messages: list[dict], on_token: Callable[[str], None], think: bool = False
     ) -> tuple[str, dict]:
         """Server-sent events, one JSON object per line.
 
         Only `content` is passed on: reasoning arrives in its own field and
         never belongs in a chat bubble. The last event carries the usage.
         """
-        payload = self._payload(messages, stream=True)
+        return self._read_stream(self._payload(messages, stream=True, think=think), on_token)
+
+    def _read_stream(
+        self, payload: dict, on_token: Callable[[str], None] | None
+    ) -> tuple[str, dict]:
+        """Post a streamed request and read it to the end.
+
+        Where the class measures phases, the time to the first delta (answer or
+        reasoning) is the prompt phase, and the time from there to the last
+        delta is the writing phase.
+        """
+        posted = time.monotonic()
         try:
             response = requests.post(
-                BASE_URL,
+                self.url,
                 headers=self._headers(),
                 json=payload,
-                timeout=TIMEOUT,
+                timeout=self.timeout,
                 stream=True,
             )
         except requests.RequestException as error:
-            raise OpenRouterError(f"{type(error).__name__}: {error}") from error
+            raise _request_failed(error) from error
         if response.status_code != 200:
-            raise OpenRouterError(f"HTTP {response.status_code}: {response.text[:300]}")
+            raise _status_failed(response)
         parts: list[str] = []
-        stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None}
+        stats = {"prompt_tokens": None, "output_tokens": None, "cost_usd": None, "prompt_ms": None,
+                 "generation_ms": None, "cut": False}
+        first = last = None
+        done = False
         try:
             with response:
                 for raw in response.iter_lines():
@@ -226,25 +313,53 @@ class OpenRouterClient(LlmClient):
                     if not line:
                         continue
                     if line == "[DONE]":
+                        done = True
                         break
                     try:
                         event = json.loads(line)
                     except ValueError:
                         continue
                     choices = event.get("choices") or [dict()]
+                    if (choices[0] or dict()).get("finish_reason") == "length":
+                        stats["cut"] = True
                     delta = (choices[0] or dict()).get("delta") or dict()
                     piece = delta.get("content") or ""
+                    if piece or delta.get("reasoning_content") or delta.get("reasoning"):
+                        last = time.monotonic()
+                        first = last if first is None else first
                     if piece:
                         parts.append(piece)
-                        on_token(piece)
+                        if on_token is not None:
+                            on_token(piece)
                     usage = event.get("usage")
                     if usage:
                         stats["prompt_tokens"] = usage.get("prompt_tokens")
                         stats["output_tokens"] = usage.get("completion_tokens")
                         stats["cost_usd"] = _cost(usage)
+        except requests.RequestException as error:
+            # The server went away mid-answer (colibri stopped, 2026-11-25).
+            failed = _request_failed(error)
+            failed.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
+            raise failed from error
         except Exception as error:
             error.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
             raise
+        if not done:
+            # A stream that stops without its [DONE] was cut off. colibri closes a
+            # committed stream silently when its engine fails (its `_fail`, #597):
+            # read as finished, that became a blank answer after minutes of
+            # waiting (capture 125, 2026-11-26) — or would keep half an answer as
+            # if it were whole. A plain error, not EngineUnreachable: an engine
+            # that fails on one request every time would hold the queue forever.
+            failed = OpenRouterError(
+                f"the stream ended without [DONE] after {len(''.join(parts))} characters"
+                " — the server stopped mid-answer"
+            )
+            failed.partial_stats = stats  # type: ignore[attr-defined]  # for generate's log line
+            raise failed
+        if self.measures_phases and first is not None:
+            stats["prompt_ms"] = int((first - posted) * 1000)
+            stats["generation_ms"] = int((last - first) * 1000)
         return "".join(parts), stats
 
     def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
@@ -261,7 +376,7 @@ class OpenRouterClient(LlmClient):
             self._payload(messages, schema=schema.model_json_schema())
         )
         try:
-            result = schema.model_validate_json(content)
+            result = schema.model_validate_json(self._json_of(content))
         except ValidationError as first_error:
             retries = 1
             messages += [
@@ -280,6 +395,7 @@ class OpenRouterClient(LlmClient):
                 log_inference(
                     feature, self.label(), int((time.monotonic() - started) * 1000),
                     stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
+                    **_phases(stats),
                 )
                 raise
             exact = stats["cost_usd"] is not None and again["cost_usd"] is not None
@@ -289,16 +405,18 @@ class OpenRouterClient(LlmClient):
             if not exact:
                 stats["cost_usd"] = None  # a partial sum would pass for the exact cost
             try:
-                result = schema.model_validate_json(content)
+                result = schema.model_validate_json(self._json_of(content))
             except ValidationError as second_error:
                 log_inference(
                     feature, self.label(), int((time.monotonic() - started) * 1000),
                     stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
+                    **_phases(stats),
                 )
                 raise SchemaValidationFailed(str(second_error)) from second_error
         log_inference(
             feature, self.label(), int((time.monotonic() - started) * 1000),
             stats["prompt_tokens"], stats["output_tokens"], retries, stats["cost_usd"],
+            **_phases(stats),
         )
         return result
 
@@ -364,15 +482,6 @@ def state() -> str:
     if not model:
         return "no model"
     return "in use"
-
-
-def why_not(text: str) -> str:
-    """The same for one concrete input, so the switch never lies about itself."""
-    lock = state()
-    if lock != "in use":
-        return lock
-    _, _, _, minimum = settings_state()
-    return "short input" if len(text) < minimum else "in use"
 
 
 # The provider's own model list — public, no key needed. Read once an hour: it

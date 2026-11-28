@@ -27,7 +27,7 @@ ran and run it again — the query in the chat is not a picture of the work, it
 Two things make it useful rather than decorative:
 
 * it runs against the database, not against a model — the result is exact, and
-  it is the same answer whether Ollama is switched on or off;
+  it is the same answer whether a model runs or not;
 * it is built from the question, so asking the same question twice asks the
   database the same thing.
 """
@@ -78,6 +78,12 @@ STATUS_WORDS = (
     (r"\b(?:archiviert(?:e|en)?|archivierte|archive)\b", "archived"),
     (r"\b(?:erledigt(?:e|en)?|abgehakt|geschlossene?n?|done|closed)\b", "done"),
     (r"\b(?:offen(?:e|en)?|un(?:erledigt|fertig)|offene?n?|open)\b", "open"),
+    # "Was steht diese Woche an?" asks for what is still to come — not for
+    # what was ticked off a minute ago (found by using the app, 2026-11-23).
+    # Only as the closing phrase ("Was steht diese Woche an?"), not any later
+    # "an" ("… über den Anruf an Frau Berger?"; review 2026-11-23).
+    (r"\bsteh(?:t|en)\b(?:\s+\S+){0,4}?\s+an\s*[?.!]?\s*$|\banstehende?[nrs]?\b|\bcoming\s+up\b|\bupcoming\b",
+     "open"),
 )
 
 # A topic after a preposition: "offene Aufgaben zu GUPPI".
@@ -163,34 +169,8 @@ class Query:
 
 # --- parsing ---------------------------------------------------------------
 
-_TOKEN = re.compile(
-    r"""\s*(?:
-        (?P<quoted>"[^"]*"|'[^']*')
-      | (?P<word>[^\s]+
-        (?:\s+(?!(?:and|AND|And)\b)[^\s]+)*
-      )
-    )""",
-    re.VERBOSE,
-)
-
 _SPLIT = re.compile(r"\s+(and|AND|And)\s+")
 _WHERE = re.compile(r"^\s*where\b\s*", re.IGNORECASE)
-
-
-def _tokenize(text: str) -> list[str]:
-    """The parts of a request: quoted texts stay one part."""
-    parts: list[str] = []
-    position = 0
-    while position < len(text):
-        match = _TOKEN.match(text, position)
-        if match is None:
-            break
-        position = match.end()
-        if match.group("quoted"):
-            parts.append(match.group("quoted"))
-        elif match.group("word"):
-            parts.append(match.group("word"))
-    return parts
 
 
 def _unquote(value: str) -> str:
@@ -278,6 +258,12 @@ ESCAPE = "\\"
 def _like(value: str) -> str:
     """The text with LIKE's wildcards and the escape character made literal."""
     return value.replace(ESCAPE, ESCAPE * 2).replace("%", ESCAPE + "%").replace("_", ESCAPE + "_")
+
+
+def contains_pattern(value: str) -> str:
+    """A LIKE pattern for "contains this text", literally — use with escape=ESCAPE.
+    The one rule for every LIKE search in the app (agenda.search, the command search)."""
+    return f"%{_like(value)}%"
 
 
 def _any_text_clause(value: str):

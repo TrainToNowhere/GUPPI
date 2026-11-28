@@ -8,6 +8,7 @@ import {
     isMonday,
     isoDate,
     isoTime,
+    isOverdue,
     isoWeek,
     isWeekend,
     parseLocal,
@@ -134,4 +135,25 @@ test('isoWeek follows the ISO rules around the year change', () => {
     assert.equal(isoWeek(new Date(2024, 11, 30)), 1)
     assert.equal(isoWeek(new Date(2021, 0, 3)), 53)
     assert.equal(isoWeek(new Date(2026, 10, 4)), 45)
+})
+
+test('isOverdue: a timed entry is overdue once its moment has passed', () => {
+    const now = new Date(2026, 10, 23, 9, 1)
+    assert.equal(isOverdue('2026-11-23T09:00', now), true)
+    assert.equal(isOverdue('2026-11-23T09:02', now), false)
+    assert.equal(isOverdue('2026-11-22T21:00', now), true)
+})
+
+test('isOverdue: an entry without a time is due all day and overdue the day after', () => {
+    const now = new Date(2026, 10, 23, 18, 0)
+    assert.equal(isOverdue('2026-11-23T00:00', now), false)
+    assert.equal(isOverdue('2026-11-23', now), false)
+    assert.equal(isOverdue('2026-11-22T00:00', now), true)
+    assert.equal(isOverdue('2026-11-24', now), false)
+})
+
+test('isOverdue: no or broken date is never overdue', () => {
+    const now = new Date(2026, 10, 23, 12, 0)
+    assert.equal(isOverdue(null, now), false)
+    assert.equal(isOverdue('kaputt', now), false)
 })

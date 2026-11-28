@@ -24,7 +24,9 @@ from sqlalchemy import (
     Text,
     text,
 )
+from sqlalchemy import event, inspect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm.attributes import flag_modified
 
 
 class Base(DeclarativeBase):
@@ -174,6 +176,28 @@ class Item(Base):
     )
 
 
+# Columns the app writes for its own bookkeeping: the hash the mail sync keeps
+# of what it last sent, and when a reminder last fired. Writing them is no
+# change to the entry, so `updated_at` must not move — otherwise the first
+# sync run makes every entry "changed today" and no topic can fall asleep.
+#
+# Deliberately not bookkeeping (review 2026-11-23): `snoozed_until` — "Später"
+# is a decision the user made about the entry, and an entry waiting until then
+# no longer counts as sleeping anyway (services/topics.py `_sleeps`);
+# `sync_archived_at` — written together with `archived_at`, a real change.
+BOOKKEEPING_COLUMNS = frozenset({"sync_hash", "reminded_at"})
+
+
+@event.listens_for(Item, "before_update")
+def _keep_updated_at_for_bookkeeping(mapper, connection, target: Item) -> None:
+    state = inspect(target)
+    changed = {attr.key for attr in state.attrs if attr.history.has_changes()}
+    if changed and changed <= BOOKKEEPING_COLUMNS:
+        # Unchanged values are left out of the UPDATE, and then `onupdate`
+        # fills in "now"; marked as modified, the old value is written back.
+        flag_modified(target, "updated_at")
+
+
 class PlanSuggestion(Base):
     """A step the model proposed for a plan, not yet an entry.
 
@@ -298,6 +322,11 @@ class InferenceLog(Base):
     # What the provider charged, in USD. None = unknown (local model, or a row
     # from before costs were recorded) - never an estimate.
     cost_usd: Mapped[float | None] = mapped_column(Float)
+    # The two phases of an answer (llm/client.py): reading the prompt and
+    # writing the answer, in milliseconds. None = not measured (OpenRouter, rows
+    # from before 0018) — never derived from duration_ms.
+    prompt_ms: Mapped[int | None] = mapped_column(Integer)
+    generation_ms: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 

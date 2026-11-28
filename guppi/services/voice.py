@@ -43,9 +43,11 @@ microphone *before* transcription (without_echo), and the text-level net
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 import threading
+import time
 import wave
 from datetime import datetime
 from typing import Callable
@@ -65,6 +67,15 @@ SAMPLE_RATE = 16000
 # large-v3 that still fits a 4 GB GPU. Runtime was the reason `small` was
 # picked, and a desktop transcription nobody waits for is worth the accuracy.
 DEFAULT_WHISPER_MODEL = "large-v3-turbo"
+
+# The user's own words as a hint for whisper (journal E58): names, brands and
+# loanwords it otherwise spells by ear — "Flyer" became "Flühe", "Müller"
+# "Miller", "Teammeeting" "Tiermetting". With the words of the user's entries
+# as hotwords the word errors on sentences about known things fell from 33 % to
+# 8 %; sentences about anything else stayed where they were (17 %). Short on
+# purpose: the hint shares whisper's small prompt window.
+VOCABULARY_MAX_CHARS = 400
+VOCABULARY_MIN_LETTERS = 4
 # What the settings offer. Every name is a faster-whisper model id, downloaded
 # on first use and cached afterwards — the choice costs disk and time, never
 # privacy. Ordered by size; the English-only distil models are left out because
@@ -115,6 +126,19 @@ def _clear_progress(capture_id: int) -> None:
         _progress.pop(capture_id, None)
 
 
+@functools.cache
+def audio_available() -> bool:
+    """Whether this machine can record natively: the audio extras import.
+
+    Asked once per run — the chat polls the status, and extras installed later
+    need a restart anyway."""
+    try:
+        VoiceCapture._require_audio_deps()
+    except VoiceUnavailable:
+        return False
+    return True
+
+
 class VoiceUnavailable(RuntimeError):
     """The optional voice dependencies are missing or the input device won't open."""
 
@@ -130,6 +154,7 @@ class VoiceCapture:
         keep_audio: bool = False,
         system_audio: bool = False,
         on_started: Callable[[], None] | None = None,
+        screen_watch: bool = True,
     ):
         self.on_captured = on_captured
         self.on_error = on_error
@@ -141,6 +166,9 @@ class VoiceCapture:
         # Whether this recorder also picks up what the machine plays. Only a
         # meeting wants that; a dictation is one person talking into a mic.
         self.system_audio = system_audio
+        # Whether the recorder photographs the screen itself. Off when the
+        # browser takes the meeting's pictures and this recorder only listens.
+        self.screen_watch = screen_watch
         self._stream = None
         self._system_stream = None
         self._frames: list = []
@@ -155,10 +183,19 @@ class VoiceCapture:
         # (see _watch_screen), and the flag that stops it.
         self._screen_watch: threading.Thread | None = None
         self._screen_stop = threading.Event()
+        # Set once the recording has left memory — its capture written, or the
+        # recording given up. The app waits for it when it closes mid-meeting.
+        self.saved = threading.Event()
 
     @property
     def recording(self) -> bool:
         return self._stream is not None
+
+    @property
+    def system_audio_open(self) -> bool:
+        """Whether what the machine plays is being recorded too — without it a
+        meeting transcript cannot tell the speakers apart."""
+        return self._system_stream is not None
 
     @property
     def elapsed_seconds(self) -> float:
@@ -283,22 +320,27 @@ class VoiceCapture:
         self._require_audio_deps()
         with self._lock:
             self._snapshots = []
-        self._start_screen_watch()
+        if self.screen_watch:
+            self._start_screen_watch()
         try:
             self._begin()
         except Exception as error:  # noqa: BLE001 — a busy/unsupported device must surface, not vanish
             raise VoiceUnavailable(f"{type(error).__name__}: {error}") from error
 
-    def finish_recording(self) -> None:
-        """Stop recording; transcription and enqueue run in the background."""
-        self._finish()
+    def finish_recording(self, extra_text: str = "") -> None:
+        """Stop recording; transcription and enqueue run in the background.
+
+        `extra_text` follows the transcript after a blank line — the screen
+        notes the browser read during the meeting, as its own path adds them.
+        """
+        self._finish(extra_text)
 
     @staticmethod
     def _require_audio_deps() -> None:
         try:
             import sounddevice  # noqa: F401
             from faster_whisper import WhisperModel  # noqa: F401
-        except ImportError as error:
+        except (ImportError, OSError) as error:  # OSError: sounddevice without PortAudio
             raise VoiceUnavailable(str(error)) from error
 
     # --- recording --------------------------------------------------------
@@ -338,7 +380,15 @@ class VoiceCapture:
                     self._report(
                         "voice.system_audio.failed", error=f"{type(error).__name__}: {error}"
                     )
-            self._stream.start()
+            try:
+                self._stream.start()
+            except Exception:
+                # Nothing may keep recording behind a start that failed: the
+                # system sound is already running (review finding 5).
+                for opened in (self._system_stream, self._stream):
+                    _close_quietly(opened)
+                self._stream = self._system_stream = None
+                raise
             self._started_at = datetime.now()
 
     def _fill(self, indata, frames, time_info, status) -> None:
@@ -347,7 +397,7 @@ class VoiceCapture:
     def _fill_system(self, indata, frames, time_info, status) -> None:
         self._system_frames.append(indata.copy())
 
-    def _finish(self) -> None:
+    def _finish(self, extra_text: str = "") -> None:
         self._stop_screen_watch()
         with self._lock:
             stream, self._stream = self._stream, None
@@ -358,18 +408,22 @@ class VoiceCapture:
             system_frames, self._system_frames = self._system_frames, []
             snapshots, self._snapshots = self._snapshots, []
             self._started_at = None
+        # A device that fails to stop must not cost the recording: the frames
+        # are already taken, and the transcription starts regardless.
         for open_stream in (stream, system_stream):
-            if open_stream is not None:
-                open_stream.stop()
-                open_stream.close()
+            _close_quietly(open_stream)
         threading.Thread(
             target=self._transcribe_and_enqueue,
-            args=(frames, system_frames, snapshots),
+            args=(frames, system_frames, snapshots, extra_text),
             daemon=True,
         ).start()
 
     def _transcribe_and_enqueue(
-        self, frames: list, system_frames: list | None = None, snapshots: list | None = None
+        self,
+        frames: list,
+        system_frames: list | None = None,
+        snapshots: list | None = None,
+        extra_text: str = "",
     ) -> None:
         capture = None
         try:
@@ -397,16 +451,27 @@ class VoiceCapture:
             capture = capture_service.start_recording(
                 self.mode,
                 audio_path=audio_path,
-                audio_seconds=seconds if audio_path else None,
+                # The length is a fact about the recording, kept or not: it is
+                # what marks the bubble as spoken once the file is gone (1409).
+                audio_seconds=seconds,
                 snapshots=snapshots or [],
             )
+            # The audio and its bubble exist: what the app waits for at closing.
+            self.saved.set()
             if self.on_started is not None:
                 self.on_started()
             text = self._transcribe_live(capture.id, sources, seconds).strip()
             if not text:
-                capture_service.discard_recording(capture.id)
+                if self.keep_audio:
+                    # A meeting the chat announced stays there, failed, with its
+                    # recording to play (review finding 7).
+                    capture_service.fail_recording(capture.id, t("voice.no_speech"))
+                else:
+                    capture_service.discard_recording(capture.id)
                 self._report("voice.no_speech")
                 return
+            if extra_text.strip():
+                text = f"{text}\n\n{extra_text.strip()}"
             capture_service.finish_transcript(capture.id, text)
             if self.on_captured is not None:
                 self.on_captured()
@@ -417,6 +482,8 @@ class VoiceCapture:
                 # would wait for a thread that has died.
                 capture_service.fail_recording(capture.id, f"{type(error).__name__}: {error}")
             self._report("voice.failed", error=f"{type(error).__name__}: {error}")
+        finally:
+            self.saved.set()
 
     def _report(self, key: str, **kwargs: object) -> None:
         """Surface a transcription outcome to the UI, if a handler is wired."""
@@ -451,6 +518,15 @@ class VoiceCapture:
 
     def _model(self):
         name = settings.get("whisper_model") or DEFAULT_WHISPER_MODEL
+        # The NPU when there is one (E73: as accurate, far faster under load,
+        # and the CPU stays free) — unless the settings say CPU. While the NPU
+        # compiles the first time (minutes), the CPU answers.
+        if (settings.get("whisper_device") or "auto") != "cpu":
+            from guppi.services import whisper_npu
+
+            npu = whisper_npu.ready_model(name)
+            if npu is not None:
+                return npu
         with _model_lock:
             if name not in _model_cache:
                 # A switch in the settings drops what is in RAM: the models are
@@ -479,6 +555,7 @@ class VoiceCapture:
             # into the recording can carry a start of zero — and the two
             # channels are ordered by exactly that number.
             word_timestamps=True,
+            hotwords=vocabulary() or None,
         )
         return list(_segments_of(segments))
 
@@ -491,6 +568,7 @@ class VoiceCapture:
             condition_on_previous_text=False,
             vad_parameters={"min_silence_duration_ms": 500},
             word_timestamps=True,
+            hotwords=vocabulary() or None,
         )
         yield from _segments_of(segments)
 
@@ -526,6 +604,21 @@ class VoiceCapture:
         if not labelled:
             return " ".join(text for _, _, _, text in turns)
         return _render_turns(_drop_echoes(turns))
+
+
+def _close_quietly(stream) -> None:
+    """Stop and close one input stream; a device that fails is logged, not raised."""
+    if stream is None:
+        return
+    try:
+        stream.stop()
+    except Exception as error:  # noqa: BLE001
+        log.warning("audio stream would not stop: %s", error)
+    finally:
+        try:
+            stream.close()
+        except Exception as error:  # noqa: BLE001
+            log.warning("audio stream would not close: %s", error)
 
 
 def _device_setting(key: str):
@@ -809,13 +902,59 @@ def _write_wav(audio) -> str:
     return str(path)
 
 
+def vocabulary() -> str:
+    """The words the user's open entries use, newest first, then their tags.
+
+    Local data only, handed to the local model: nothing leaves the machine.
+    Done and archived entries are left out — they are what the user talked
+    about, not what they are about to say.
+    """
+    from sqlalchemy import select
+
+    from guppi.db.engine import session
+    from guppi.db.models import Item
+
+    try:
+        with session() as s:
+            rows = s.execute(
+                select(Item.title, Item.tags)
+                .where(Item.archived_at.is_(None), Item.done.is_(False))
+                .order_by(Item.updated_at.desc())
+                .limit(200)
+            ).all()
+    except Exception:  # noqa: BLE001 — the hint is optional; a locked database must not cost the transcript
+        log.warning("no vocabulary for whisper: the entries could not be read", exc_info=True)
+        return ""
+    titles = [title or "" for title, _ in rows]
+    tags = [tag for _, row_tags in rows for tag in (row_tags or [])]
+    seen: set[str] = set()
+    words: list[str] = []
+    length = 0
+    for word in re.findall(r"[\wäöüÄÖÜß][\wäöüÄÖÜß-]*", " ".join(titles + tags)):
+        key = word.casefold()
+        # A word with a digit (a ticket key "WEB-101", "A5", a year) helps whisper
+        # nothing and would crowd out the words it mishears.
+        if len(word) < VOCABULARY_MIN_LETTERS or key in seen or any(ch.isdigit() for ch in word):
+            continue
+        if length + len(word) + 2 > VOCABULARY_MAX_CHARS:
+            break
+        seen.add(key)
+        words.append(word)
+        length += len(word) + 2
+    return ", ".join(words)
+
+
 def transcribe_file(path: str) -> tuple[str, float]:
     """Transcribe one uploaded audio file (the web frontend's microphone).
 
     The native recorder captures device streams into numpy frames; a browser
     hands over an encoded blob instead. This is the same Whisper model and the
-    same settings, applied to the file the browser produced.
+    same settings, applied to the file the browser produced — except the word
+    times: they order two speakers of a meeting, and this file is joined into
+    one text, so they would only cost time (~13 %, E58).
     """
+    started = time.monotonic()
+    hint = vocabulary()
     recorder = VoiceCapture()
     segments, info = recorder._model().transcribe(
         path,
@@ -823,7 +962,15 @@ def transcribe_file(path: str) -> tuple[str, float]:
         vad_filter=True,
         condition_on_previous_text=False,
         vad_parameters={"min_silence_duration_ms": 500},
-        word_timestamps=True,
+        word_timestamps=False,
+        hotwords=hint or None,
     )
     text = " ".join(segment.text.strip() for segment in segments if segment.text.strip())
-    return text, float(getattr(info, "duration", 0.0) or 0.0)
+    duration = float(getattr(info, "duration", 0.0) or 0.0)
+    # One line per dictation, counts only: until now the log said nothing about
+    # it, so "it did not work" left no trace to follow (E58).
+    log.info(
+        "transcribed %.1f s of audio in %.1f s: %d words (vocabulary %d chars)",
+        duration, time.monotonic() - started, len(text.split()), len(hint),
+    )
+    return text, duration

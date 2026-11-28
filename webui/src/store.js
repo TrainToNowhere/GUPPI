@@ -28,6 +28,9 @@ export const store = reactive({
     // one of them is open at a time.
     chatOpen: false,
     searchOpen: false,
+    // What the search takes over when it opens next (or at once, while it is
+    // open): a text (a topic searches "#tag") or {category} for an area.
+    searchSeed: '',
     // Entries dropped on the chat button, waiting for the chat to take them as
     // context (ChatPanel empties the queue).
     chatContext: [],
@@ -107,6 +110,20 @@ export function toggleChat() {
 export function toggleSearch() {
     store.chatOpen = false
     store.searchOpen = !store.searchOpen
+}
+
+// Open the search with a text already typed in.
+export function openSearchFor(text) {
+    store.chatOpen = false
+    store.searchSeed = text
+    store.searchOpen = true
+}
+
+// Open the search narrowed to one area (category), shown as a removable chip.
+export function openSearchInArea(category) {
+    store.chatOpen = false
+    store.searchSeed = {category}
+    store.searchOpen = true
 }
 
 // The modes whose messages take entries as context (the backend has the same

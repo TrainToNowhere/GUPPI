@@ -128,12 +128,6 @@ def _when_key(item: Item) -> tuple:
     return (when is None, when or datetime.min, item.id)
 
 
-def plan_root(item_id: int) -> Item | None:
-    """The plan an entry belongs to, or None. A plan is its own root."""
-    with session() as s:
-        return _root(s, s.get(Item, item_id))
-
-
 def _root(s, item: Item | None) -> Item | None:
     seen: set[int] = set()
     while item is not None and item.id not in seen:
@@ -385,18 +379,6 @@ def update_item(item_id: int, **fields) -> Item | None:
                 current = _root(s, item)
                 if current is not None and current is not previous_plan:
                     _sync_plan_done(s, current)
-        s.flush()
-        return item
-
-
-def set_span(item_id: int, start_at: datetime | None, due_at: datetime | None) -> Item:
-    with session() as s:
-        item = s.get(Item, item_id)
-        if item is None:
-            raise PlannerError("unknown entry")
-        item.start_at = start_at
-        item.due_at = due_at
-        normalize_span(item)
         s.flush()
         return item
 

@@ -9,7 +9,7 @@ import ChatEntryBubble from './ChatEntryBubble.vue'
 // said, the answer (unless the entries it created say it all) and one bubble
 // per entry the answer created.
 const props = defineProps({turn: {type: Object, required: true}})
-const emit = defineEmits(['copy', 'retry', 'undo', 'prompt', 'open', 'open-context', 'remove-entry'])
+const emit = defineEmits(['copy', 'retry', 'undo', 'prompt', 'open', 'open-context', 'remove-entry', 'rename'])
 const capture = computed(() => props.turn.capture)
 const message = computed(() => props.turn.message)
 const summary = computed(() => message.value?.summary || {})
@@ -39,14 +39,15 @@ const canRemoveCreated = computed(() => !summary.value.undone && !summary.value.
 const createdTime = computed(() => capture.value.processed_at || capture.value.created_at)
 // A capture that only created entries needs no answer bubble of its own: every
 // entry stands as its own bubble, and the undo sits with it. "Created" alone is
-// a heading without a text.
+// a heading without a text. A "Denk dran" (cues) is a text of its own: the
+// memory speaking up must not be hidden behind the created bubbles.
 const showAnswer = computed(() => {
   const s = summary.value
   if (capture.value.status !== 'DONE' || s.meeting || s.undone) return true
   if (!created.value.length) return true
   return Boolean(
       s.answer || s.query || s.tasks || s.applied?.length ||
-      s.research || s.unresolved?.length || uncategorizedText.value
+      s.research || s.unresolved?.length || s.cues?.length || uncategorizedText.value
   )
 })
 </script>
@@ -61,5 +62,5 @@ const showAnswer = computed(() => {
   <ChatEntryBubble v-for="entry in created" :key="`created-${entry.id}`" :entry="entry"
                    :message-id="message?.id" :removable="canRemoveCreated" :time="createdTime"
                    @copy="emit('copy', $event)" @open="emit('open', $event)"
-                   @remove-entry="emit('remove-entry', $event)"/>
+                   @rename="emit('rename', $event)" @remove-entry="emit('remove-entry', $event)"/>
 </template>

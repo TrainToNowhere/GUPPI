@@ -6,7 +6,10 @@ Rules:
 - type: TASK = something to do; APPOINTMENT = meeting/event at a time or day;
   IDEA = a thought worth keeping; GOAL = longer-term objective; SHOPPING_ITEM =
   something to buy (milk, a present, paint for the hallway); NOTE = knowledge
-  or reference information.
+  or reference information. A statement of what something IS ("Meine
+  Jackengröße bei Vaude ist L", "das Futter, das die Katze mag, ist Sheba")
+  is a NOTE to look up later, even when it names a product — it becomes a
+  SHOPPING_ITEM only when the input says it is needed or to be bought.
 - title: short and specific, in the user's language. notes: the details from the
   input, or null.
 - Notes are written to be read. Take out what spoken language leaves behind —
@@ -88,5 +91,12 @@ Personal
 Output: {"items": [
   {"type": "NOTE", "title": "Projektupdate Stadtwerke: Budget und Personal", "notes": "Budget Q4\n• Gesamtbudget bleibt bei 40.000 € — vom Einkauf bestätigt\n• Rabatt für den Kunden: 8 % ab 01.11.\nPersonal\n• Vertretung für Larissa ab Dezember, Bewerbungen bis 15.11.", "category": "Arbeit", "tags": ["stadtwerke", "budget", "personal"], "due_date": null, "due_time": null, "priority": null, "recurrence": null}
 ]}
+
+Besides the entries, say what else the input does:
+- changes_existing: true if it asks to change, complete, delete, move or rename an entry that ALREADY exists
+  ("die Steuer ist gemacht", "Friseur auf Dienstag", "Pizza-Bestellung kann raus"). Such a part creates NO entry.
+- asks_question: true if it asks about the user's existing entries or schedule ("was liegt Montag an",
+  "alles zum Thema Umzug"). Such a part creates NO entry.
+An input that only states something new to record has both false — even when it is phrased as an order.
 
 Respond with JSON only.

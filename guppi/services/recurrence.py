@@ -7,6 +7,11 @@ Rules:
                       e.g. the 31st becomes the 28th/30th where it doesn't exist)
   - "monthly_weekday" the same nth weekday of the month, e.g. every 2nd Tuesday
 
+The Android app (MindUnload, data/Recurrence.kt) writes the same family with an
+interval: "daily[:n]", "weekly[:n]", "monthly[:n]", "monthly_weekday[:n]",
+"yearly[:n]". Series synced or imported from the phone carry it, so it is read
+here too ("monthly" is "monthly_date"); what this app writes is unchanged (E111).
+
 The roller — run at app start and daily — completes past occurrences (done +
 done_at, rule removed) and clones exactly one follow-up item with the next
 FUTURE occurrence and a fresh reminder.
@@ -24,8 +29,8 @@ from sqlalchemy import select
 from guppi.db.engine import session
 from guppi.db.models import Item
 
-DAILY_RE = re.compile(r"^daily:(\d+)$")
-WEEKLY_RE = re.compile(r"^weekly:(\d+)$")
+# kind[:interval] — both dialects (see the module docstring).
+RULE_RE = re.compile(r"^(daily|weekly|monthly|monthly_date|monthly_weekday|yearly)(?::(\d+))?$")
 
 # The calendar shows recurring series one year ahead. The window moves with the
 # clock: a series that has run for a year is immediately visible for the next
@@ -188,37 +193,81 @@ def occurrences_between(
     return found
 
 
+_RRULE_KINDS = {"DAILY": "daily", "WEEKLY": "weekly", "MONTHLY": "monthly", "YEARLY": "yearly"}
+
+
+def normalize_rule(rule: str | None) -> str | None:
+    """A rule as written by a person or another agent, in the app's own words.
+
+    The app's and the phone's rules stand as they are. A plain iCalendar RRULE
+    — what the MCP description once asked for, "FREQ=WEEKLY" was stored raw and
+    never repeated (E115) — is translated: FREQ with INTERVAL, and a monthly
+    BYDAY with an ordinal ("2TU") as the same weekday of the month. What the
+    app cannot repeat (several weekdays, an end by COUNT/UNTIL, hours) raises
+    ValueError with the reason, so the writer can say it differently.
+    """
+    text = (rule or "").strip()
+    if not text:
+        return None
+    if RULE_RE.match(text.lower()):
+        return text.lower()
+    body = text[6:] if text.upper().startswith("RRULE:") else text
+    parts = dict(part.split("=", 1) for part in body.upper().split(";") if "=" in part)
+    kind = _RRULE_KINDS.get(parts.get("FREQ", ""))
+    if kind is None or not parts:
+        raise ValueError(
+            f"recurrence {text!r} is no rule this app repeats: use daily:N, weekly:N, monthly_date, "
+            "monthly_weekday, yearly, or an RRULE with FREQ=DAILY/WEEKLY/MONTHLY/YEARLY"
+        )
+    for unsupported in ("COUNT", "UNTIL", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "BYHOUR", "BYMINUTE"):
+        if unsupported in parts:
+            raise ValueError(f"recurrence {text!r}: {unsupported} cannot be repeated by this app")
+    interval = parts.get("INTERVAL", "1")
+    if not interval.isdigit() or int(interval) < 1:
+        raise ValueError(f"recurrence {text!r}: INTERVAL must be a positive number")
+    step = int(interval)
+    byday = [day for day in parts.get("BYDAY", "").split(",") if day]
+    if len(byday) > 1:
+        raise ValueError(f"recurrence {text!r}: BYDAY with several days cannot be repeated by this app "
+                         "(one entry per weekday instead)")
+    if kind == "monthly" and byday and byday[0][:-2]:
+        kind = "monthly_weekday"  # "2TU": the due date already says which Tuesday
+    if kind == "monthly" and step == 1:
+        return "monthly_date"
+    return f"{kind}:{step}" if step > 1 or kind in ("daily", "weekly") else kind
+
+
 def next_occurrence(due: datetime, rule: str, now: datetime | None = None) -> datetime | None:
     """First occurrence strictly after max(due, now). None for unknown rules."""
     now = now or datetime.now()
     threshold = max(due, now)
-    rule = rule.strip()
+    match = RULE_RE.match((rule or "").strip().lower())
+    if not match:
+        return None
+    kind, step = match.group(1), max(1, int(match.group(2) or 1))
 
-    daily = DAILY_RE.match(rule)
-    if daily:
-        return _step_past(due, timedelta(days=max(1, int(daily.group(1)))), threshold)
-
-    weekly = WEEKLY_RE.match(rule)
-    if weekly:
-        return _step_past(due, timedelta(weeks=max(1, int(weekly.group(1)))), threshold)
-
-    if rule == "monthly_date":
+    if kind == "daily":
+        return _step_past(due, timedelta(days=step), threshold)
+    if kind == "weekly":
+        return _step_past(due, timedelta(weeks=step), threshold)
+    if kind in ("monthly", "monthly_date", "yearly"):
+        months = step * 12 if kind == "yearly" else step
         value = due
         while True:
-            value = _add_month(value, due.day)
+            for _ in range(months):
+                value = _add_month(value, due.day)
             if value > threshold:
                 return value
-
-    if rule == "monthly_weekday":
-        nth = (due.day - 1) // 7 + 1  # e.g. 2nd Tuesday
-        value = due
-        while True:
+    # monthly_weekday
+    nth = (due.day - 1) // 7 + 1  # e.g. 2nd Tuesday
+    value = due
+    while True:
+        for _ in range(step):
             year, month = (value.year + 1, 1) if value.month == 12 else (value.year, value.month + 1)
-            value = _nth_weekday(year, month, due.weekday(), nth, due)
-            if value > threshold:
-                return value
-
-    return None
+            value = value.replace(year=year, month=month, day=1)
+        value = _nth_weekday(value.year, value.month, due.weekday(), nth, due)
+        if value > threshold:
+            return value
 
 
 def _step_past(due: datetime, step: timedelta, threshold: datetime) -> datetime:

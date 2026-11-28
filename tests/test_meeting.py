@@ -62,23 +62,19 @@ def _chunked_client(parts: int | None):
     counter = {"n": 0}
 
     class Chunked(FakeLlmClient):
-        def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+        def generate(self, feature, system, user, model, think=False, on_token=None):
             if feature == "meeting_part":
                 counter["n"] += 1
                 if on_token is not None:
                     on_token("")
                 self.calls.append((feature, user))
-                self.context[feature] = num_ctx
                 return f"Notiz zu Teil {counter['n']}"
             if feature == "meeting_merge":
                 self.calls.append((feature, user))
-                self.context[feature] = num_ctx
                 if on_token is not None:
                     on_token("# Zusammengeführtes Meeting\n\n## Budget\n40k")
                 return "# Zusammengeführtes Meeting\n\n## Budget\n40k"
-            return super().generate(
-                feature, system, user, model, think=think, on_token=on_token, num_ctx=num_ctx
-            )
+            return super().generate(feature, system, user, model, think=think, on_token=on_token)
 
     return Chunked(
         {
@@ -100,19 +96,13 @@ def test_the_whole_transcript_goes_into_one_call_with_the_date():
     assert "2026-07-29" in user
 
 
-def test_a_transcript_that_fits_gets_a_window_that_holds_it():
-    """Ollama drops silently what does not fit — which is what the prompt forbids."""
-    long_meeting = "wort " * 12000  # ~60k characters: an hour of talking, still one call
+def test_an_hour_of_talking_is_still_one_call():
+    long_meeting = "wort " * 12000  # ~60k characters
     client = _client()
 
     Pipeline(client).process_meeting(long_meeting)
 
     assert [call[0] for call in client.calls] == ["meeting_notes", "meeting_meta"]
-    assert client.context["meeting_notes"] > 8192
-
-    short = _client()
-    Pipeline(short).process_meeting("kurz")
-    assert short.context["meeting_notes"] == 8192  # no window bought for nothing
 
 
 def test_a_transcript_too_long_for_a_window_is_summarized_in_parts(monkeypatch):
@@ -126,6 +116,62 @@ def test_a_transcript_too_long_for_a_window_is_summarized_in_parts(monkeypatch):
 
     features = [call[0] for call in client.calls]
     assert features == ["meeting_part"] * 3 + ["meeting_merge", "meeting_meta"]
+
+
+def test_a_server_with_a_smaller_window_gets_the_meeting_in_parts(monkeypatch):
+    """The 47-minute meeting of 2026-11-27 (~40k characters) fits the app's 32768 but not the
+    16384 that qwen3-coder-30b was served with: one call would be refused or cut off."""
+    from guppi.llm import colibri
+
+    monkeypatch.setattr(colibri, "served_context", lambda: 16384)
+    client = _chunked_client(parts=None)
+
+    Pipeline(client).process_meeting("wort " * 8000)  # 40k characters
+
+    features = [call[0] for call in client.calls]
+    assert features[0] == "meeting_part" and "meeting_merge" in features
+
+
+def test_a_larger_server_window_does_not_widen_the_app_s_line(monkeypatch):
+    from guppi.llm import colibri
+
+    monkeypatch.setattr(colibri, "served_context", lambda: 262144)
+
+    assert pipeline.meeting_window() == pipeline.MAX_NUM_CTX
+
+
+def test_the_prompt_counts_toward_the_window():
+    """meeting_notes.txt is ~3100 characters: a transcript that alone just fits must not fill the window."""
+    window = 16384
+    just_fits_alone = "w" * ((window - pipeline.MEETING_ANSWER_TOKENS) * pipeline.CHARS_PER_TOKEN)
+
+    assert not pipeline.fits_one_window(just_fits_alone, window)
+
+
+def test_a_page_cut_at_the_window_is_written_in_parts_instead(monkeypatch):
+    from guppi.llm.openrouter import AnswerCut
+
+    client = _chunked_client(parts=None)
+    original = client.generate
+
+    def generate(feature, system, user, model, think=False, on_token=None):
+        if feature == "meeting_notes":
+            raise AnswerCut("cut off")
+        return original(feature, system, user, model, think=think, on_token=on_token)
+
+    client.generate = generate
+
+    Pipeline(client).process_meeting(TRANSCRIPT)
+
+    assert [call[0] for call in client.calls][:2] == ["meeting_part", "meeting_merge"]
+
+
+def test_an_implausible_server_window_is_ignored(monkeypatch):
+    from guppi.llm import colibri
+
+    for bogus in (-1, 0, 512):
+        monkeypatch.setattr(colibri, "served_context", lambda bogus=bogus: bogus)
+        assert pipeline.meeting_window() == pipeline.MAX_NUM_CTX
 
 
 def test_no_part_of_the_transcript_is_left_out():
@@ -152,17 +198,6 @@ def test_the_merge_sees_the_notes_of_every_part(monkeypatch):
     for index in range(1, 5):
         assert f"### Part {index}" in merge_user
         assert f"Notiz zu Teil {index}" in merge_user
-
-
-def test_each_part_gets_a_window_that_holds_it_not_the_whole_meeting(monkeypatch):
-    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 60_000)
-    client = _chunked_client(parts=3)
-
-    Pipeline(client).process_meeting("wort " * 40000)
-
-    part_windows = [client.context[feature] for feature, _ in client.calls if feature == "meeting_part"]
-    assert part_windows and max(part_windows) <= pipeline.MAX_NUM_CTX
-    assert max(part_windows) < client.context["meeting_merge"] + 10**6  # sanity, not a wall
 
 
 def test_the_merged_page_is_what_the_draft_carries(monkeypatch):
@@ -388,6 +423,7 @@ def test_a_dictation_still_leaves_no_audio_behind(monkeypatch, tmp_path):
         stored = s.query(Capture).one()
     assert stored.mode is CaptureMode.CAPTURE
     assert stored.audio_path is None
+    assert stored.audio_seconds == pytest.approx(1.0)  # the bubble still says it was spoken
     assert list(recordings.iterdir()) == []
 
 
@@ -405,3 +441,55 @@ def test_the_recording_is_written_as_a_playable_wav(monkeypatch, tmp_path):
         assert f.getnchannels() == 1
         assert f.getframerate() == voice.SAMPLE_RATE
         assert f.getnframes() == voice.SAMPLE_RATE  # one second, all of it
+
+
+def test_a_recorder_told_not_to_watch_the_screen_starts_no_watcher(monkeypatch):
+    """The browser takes the meeting's pictures; the native recorder only listens (spec 2026-11-27)."""
+    from guppi.services import screens, voice
+
+    monkeypatch.setattr(screens, "auto_interval", lambda: 60.0)
+    recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, screen_watch=False)
+    monkeypatch.setattr(recorder, "_require_audio_deps", lambda: None)
+    monkeypatch.setattr(recorder, "_begin", lambda: None)
+
+    recorder.begin_recording()
+
+    assert recorder._screen_watch is None
+
+
+def test_text_handed_over_at_the_stop_follows_the_transcript(monkeypatch, tmp_path):
+    """The browser's screen notes join the native transcript as they join the browser's."""
+    numpy = pytest.importorskip("numpy")
+    from guppi import paths
+    from guppi.services import voice
+
+    monkeypatch.setattr(paths, "recordings_dir", lambda: tmp_path)
+    recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, keep_audio=True)
+    monkeypatch.setattr(recorder, "_transcribe_live", lambda capture_id, sources, seconds: "also das budget")
+
+    recorder._transcribe_and_enqueue(
+        [numpy.zeros((voice.SAMPLE_RATE * 2, 1), dtype="float32")], extra_text="  Folie: Budget 2027 "
+    )
+
+    with session() as s:
+        stored = s.query(Capture).one()
+    assert stored.raw_text == "also das budget\n\nFolie: Budget 2027"
+
+
+def test_a_meeting_with_no_speech_stays_in_the_chat_as_failed(monkeypatch, tmp_path):
+    """Review finding 7: the page said "transcribing", so something has to follow."""
+    numpy = pytest.importorskip("numpy")
+    from guppi import paths
+    from guppi.services import voice
+
+    monkeypatch.setattr(paths, "recordings_dir", lambda: tmp_path)
+    recorder = voice.VoiceCapture(mode=CaptureMode.MEETING, keep_audio=True)
+    monkeypatch.setattr(recorder, "_transcribe_live", lambda capture_id, sources, seconds: "  ")
+
+    recorder._transcribe_and_enqueue([numpy.zeros((voice.SAMPLE_RATE * 2, 1), dtype="float32")])
+
+    with session() as s:
+        stored = s.query(Capture).one()
+    assert stored.status is CaptureStatus.FAILED
+    assert stored.audio_path  # the recording still plays
+    assert recorder.saved.is_set()

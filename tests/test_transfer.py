@@ -29,7 +29,7 @@ def test_export_import_roundtrip_through_file(tmp_path):
     transfer.export_to_file(path)
 
     # Import into a DB that already holds the originals: ids must be reassigned.
-    report = transfer.import_from_file(path)
+    report = transfer.import_data(json.loads(path.read_text(encoding="utf-8")))
 
     assert report.items == 2
     titles = [i.title for i in items_service.list_active()]
@@ -83,18 +83,90 @@ def test_android_import_keeps_shopping_items_and_maps_camel_case():
     assert shopping.notes == "2 l"
 
 
-def test_import_rejects_non_object_payload(tmp_path):
-    path = tmp_path / "bad.json"
-    path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
-    try:
-        transfer.import_from_file(path)
-    except ValueError:
-        return
-    raise AssertionError("expected ValueError for a non-object payload")
-
-
 def test_import_of_unknown_type_is_skipped_not_crashed():
     report = transfer.import_data({"items": [{"type": "RECIPE", "title": "Pasta"}]})
     assert report.items == 0 and report.skipped_invalid == 1
     with session() as s:
         assert s.query(Item).count() == 0
+
+
+# --- what a backup must bring back (2026-11-27, E108) -------------------------
+# The export left out all_day and the mirrors' origin: restored, an all-day entry
+# became a midnight appointment, and the 220 calendar/Jira mirrors became own
+# entries that the next sync would have created a second time.
+
+
+def _restore(data: dict) -> None:
+    """Into an empty database, as after a reinstall."""
+    with session() as s:
+        s.query(Item).delete()
+    transfer.import_data(json.loads(json.dumps(data)))
+
+
+def test_an_all_day_entry_comes_back_all_day():
+    item = items_service.create(ItemType.APPOINTMENT, "Urlaub", due_at=datetime(2026, 12, 24))
+    items_service.update(item.id, all_day=True)
+
+    _restore(transfer.export_data())
+
+    assert items_service.list_active(ItemType.APPOINTMENT)[0].all_day is True
+
+
+def test_a_mirror_comes_back_as_a_mirror():
+    with session() as s:
+        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=datetime(2026, 12, 1, 10, 0),
+                   external_source="ics", external_id="uid-1@20261201T100000"))
+
+    _restore(transfer.export_data())
+
+    restored = items_service.list_active(ItemType.APPOINTMENT)[0]
+    assert (restored.external_source, restored.external_id) == ("ics", "uid-1@20261201T100000")
+
+
+def test_a_mirror_already_here_is_skipped_not_doubled():
+    with session() as s:
+        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=datetime(2026, 12, 1, 10, 0),
+                   external_source="ics", external_id="uid-1@20261201T100000"))
+    data = transfer.export_data()
+
+    report = transfer.import_data(data)
+
+    assert report.items == 0 and report.skipped_existing == 1
+    assert len(items_service.list_active(ItemType.APPOINTMENT)) == 1
+
+
+def test_a_backup_brings_back_the_category_list_and_the_aliases():
+    """The user's own structure: 16 categories (Lot, Rezepte, Pläne …) and remembered spellings.
+    Restored without them, the editor and the model only knew the defaults."""
+    from guppi.services import settings, tag_variants, taxonomy
+
+    taxonomy.add_category("Rezepte")
+    tag_variants.remember("kunden", "kunde")
+    data = json.loads(json.dumps(transfer.export_data()))
+    settings.set("categories", "")
+    settings.set("tag_aliases", "{}")
+
+    transfer.import_data(data)
+
+    assert "Rezepte" in taxonomy.categories()
+    assert tag_variants.aliases()["kunden"] == "kunde"
+
+
+def test_a_restore_adds_to_the_list_and_never_overwrites_a_spelling():
+    from guppi.services import tag_variants, taxonomy
+
+    tag_variants.remember("meetings", "meeting")
+    payload = {"items": [], "settings": {"categories": ["Garten"], "tag_aliases": {"meetings": "besprechung"}}}
+
+    transfer.import_data(payload)
+
+    assert taxonomy.categories()[-1] == "Garten"
+    assert tag_variants.aliases()["meetings"] == "meeting"
+
+
+def test_secrets_never_go_into_a_backup():
+    from guppi.services import settings
+
+    settings.set("mail_sync_password", "geheim")
+
+    assert set(transfer.export_data()["settings"]) == {"categories", "tag_aliases"}

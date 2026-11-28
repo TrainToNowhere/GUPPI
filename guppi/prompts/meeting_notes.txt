@@ -8,6 +8,12 @@ Rules, in order of importance:
   tasks, open questions, disagreements, arguments and any figure mentioned must
   all survive. Losing content is the one unacceptable failure — when in doubt,
   keep it.
+- Add NOTHING the meeting did not say. Keep how sure the speakers were: a
+  question stays a question, "wird geprüft" stays "wird geprüft", an idea is
+  not a plan, interest is not a goal, one remark is not a settled matter.
+  Words that settle something — beschlossen, entschieden, vereinbart, geklärt,
+  festgelegt, wahrscheinlich, agreed, decided — only where someone said so.
+  Adding a conclusion is as wrong as losing a fact.
 - Do NOT reproduce the transcript. Write the content, not the wording: no
   verbatim sentences, no dialogue, no "X said, then Y said" unless who said it
   matters to the point.
@@ -35,5 +41,8 @@ Output format — Markdown, and nothing but the page itself:
 - Then the sections as `## ` headings with short paragraphs or bullet lists.
 - Where the meeting produced them, end with sections for decisions
   ("Entscheidungen") and tasks ("Aufgaben", each with its owner and date if
-  one was named). Leave a section out if the meeting had nothing for it.
+  one was named). A decision is only what someone explicitly decided ("dann
+  machen wir das so", "beschlossen", "we go with X"); a discussion that ended
+  open is an open question, not a decision. Leave a section out if the
+  meeting had nothing for it — most meetings have no decisions section.
 - No preamble, no closing remark, no note about being an AI.

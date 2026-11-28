@@ -8,15 +8,15 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-from guppi.services import documents, ollama_check, voice
+from guppi.services import documents, voice
 from guppi.services.screens import Snapshot
+from guppi.llm import colibri
 from guppi.web.app import create_app
 
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(ollama_check, "check", lambda url, models: ollama_check.OllamaStatus(reachable=True))
-    monkeypatch.setattr(ollama_check, "list_models", lambda *a, **k: [])
+    monkeypatch.setattr(colibri, "list_models", lambda: [])  # no server asked from a test
     monkeypatch.setattr(voice, "list_input_devices", lambda: [])
     with TestClient(create_app()) as test_client:
         yield test_client

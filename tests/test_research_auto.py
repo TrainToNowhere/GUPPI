@@ -221,3 +221,23 @@ def test_the_runtime_pushes_a_notice_for_a_research():
     # It is said once, not with every capture.
     asyncio.run(runtime._announce_research())
     assert len([event for event in runtime.events.events if "Drucker" in event["message"]]) == 1
+
+
+def test_the_raw_sentence_is_never_sent_as_the_query(monkeypatch):
+    """A privacy review (2026-11-23): without a query from the model, the
+    dictated sentence itself went to the web search. A dictation is private;
+    no query, no search."""
+    calls: list = []
+    monkeypatch.setattr(research, "search", lambda query, max_results=6: calls.append(query) or [])
+    client = FakeLlmClient(
+        {
+            "router": [_route()],
+            "parse_items": [_parsed()],
+            "research_need": [ResearchNeed(needed=True, query="")],
+        }
+    )
+
+    summary = Pipeline(client).process("Was kostet der Drucker für Frau Berger aktuell?")
+
+    assert calls == []
+    assert summary["created"]

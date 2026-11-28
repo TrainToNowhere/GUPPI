@@ -208,20 +208,16 @@ function modelBusy(key) {
 }
 
 async function reloadModels(key) {
+  // Only the cloud models are chosen from a list; the local server holds one.
   await runBusy(`model:${key}`, async () => {
-    if (key === 'openrouter_model' || key === 'research_model') {
-      const result = await api('/api/openrouter/models?refresh=true')
-      if (key === 'openrouter_model') {
-        const field = fieldByKey('openrouter_model')
-        if (field) field.options = result.options
-      } else {
-        schema.value = await api('/api/settings')
-      }
-      notify(t('settings.cloud.model.reloaded', {n: result.options.length}), 'ok')
-      return
+    const result = await api('/api/openrouter/models?refresh=true')
+    if (key === 'openrouter_model') {
+      const field = fieldByKey('openrouter_model')
+      if (field) field.options = result.options
+    } else {
+      schema.value = await api('/api/settings')
     }
-    schema.value = await api('/api/settings')
-    notify(t('settings.models.reloaded'), 'ok')
+    notify(t('settings.cloud.model.reloaded', {n: result.options.length}), 'ok')
   })
 }
 
@@ -272,7 +268,7 @@ async function importFile(event) {
   try {
     await runBusy('import', async () => {
       const result = await api('/api/import', {method: 'POST', body: await file.text()})
-      notify(`${result.items} ${t('settings.import')}`, 'ok')
+      notify(t('settings.import.report', result), 'ok')
       await updateCounts()
       await load()
     })

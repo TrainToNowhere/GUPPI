@@ -5,7 +5,7 @@ import {notify} from '../../notify'
 import {clearEditorGuard, closeEditor, setEditorGuard} from '../../editor'
 import {loadCategories} from '../../categories'
 import {api} from '../../api'
-import {dateTime} from '../../format'
+import {dateTime, isAtlassian} from '../../format'
 import {hasTextSelection, isLinkClick} from '../../dom'
 import {isoDate, isoTime} from '../../dates'
 import {ICON_SIZE} from '../../icons'
@@ -33,7 +33,6 @@ const props = defineProps({
 const typeOptionList = computed(typeOptions)
 const priorityOptionList = computed(priorityOptions)
 const statusOptionList = computed(statusOptions)
-const recurrenceOptionList = computed(recurrenceOptions)
 
 const editing = ref(false)
 const notesEditing = ref(false)
@@ -45,6 +44,7 @@ const notesField = ref(null)
 
 const {form, newCategory, occurrence, formIsAppointment, formIsCategorised, saving, fillForm, save} =
     useEntryForm(props, {editing, notesEditing, refresh})
+const recurrenceOptionList = computed(() => recurrenceOptions(form.recurrence))
 
 const isIdea = computed(() => props.item?.type === 'IDEA')
 const status = computed(() => props.item?.archived_at ? 'archived' : props.item?.done ? 'done' : 'open')
@@ -62,6 +62,20 @@ function fitTitle() {
     if (!field) return
     field.style.height = 'auto'
     field.style.height = `${field.scrollHeight}px`
+  })
+}
+
+// The notes grow with their text too, and never below the height the rendered
+// view had: clicked into, the dialog kept collapsing to a few rows (GUPPI entry 1429).
+const notesView = ref(null)
+let notesViewHeight = 0
+
+function fitNotes() {
+  nextTick(() => {
+    const field = notesField.value
+    if (!field) return
+    field.style.height = 'auto'
+    field.style.height = `${Math.max(field.scrollHeight, notesViewHeight)}px`
   })
 }
 
@@ -141,8 +155,13 @@ function startEdit() {
 function startEditFromText(event) {
   if (hasTextSelection(event) || isLinkClick(event)) return
   if (!editing.value) fillForm(props.item)
+  // The text area inside the box: the view's height less the box's padding.
+  const view = notesView.value
+  notesViewHeight = view ? view.clientHeight - parseFloat(getComputedStyle(view).paddingTop)
+      - parseFloat(getComputedStyle(view).paddingBottom) : 0
   editing.value = true
   notesEditing.value = true
+  fitNotes()
   nextTick(() => notesField.value?.focus())
 }
 
@@ -245,6 +264,12 @@ async function convert() {
     </button>
 
     <div v-if="occurrence" class="muted editor-hint">{{ t('recurrence.edit.single') }}</div>
+    <!-- A mirror's title, time and text come from its source at every sync; an edit there
+         is overwritten within minutes, while category and tags stay (E116). -->
+    <div v-if="item.external_source" class="muted editor-hint">{{
+        isAtlassian(item) ? t('sync.mirror.atlassian') : t('sync.mirror.calendar')
+      }}
+    </div>
     <textarea
         ref="titleField"
         v-model="form.title"
@@ -272,9 +297,11 @@ async function convert() {
       </div>
       <CategoryField v-model="form.category" v-model:new-name="newCategory" :categorized="formIsCategorised"
                      :current="item?.category || ''"/>
+      <!-- An appointment begins and ends; a task is due (lived in, E64: "Fällig" next to "Ende"). -->
       <div class="field">
-        <span class="field-label">{{ t('item.due') }}</span>
-        <DateSelect v-model="form.due_date" :aria-label="t('item.due')" placeholder="—"/>
+        <span class="field-label">{{ t(formIsAppointment ? 'item.start' : 'item.due') }}</span>
+        <DateSelect v-model="form.due_date" :aria-label="t(formIsAppointment ? 'item.start' : 'item.due')"
+                    placeholder="—"/>
       </div>
       <div class="field">
         <span class="field-label">{{ t('item.time') }}</span>
@@ -304,9 +331,9 @@ async function convert() {
     </div>
 
     <div v-if="notesEditing" class="entry-detail-notes">
-      <textarea ref="notesField" v-model="form.notes" spellcheck="false"></textarea>
+      <textarea ref="notesField" v-model="form.notes" spellcheck="false" @input="fitNotes"></textarea>
     </div>
-    <div v-else class="entry-detail-notes entry-detail-notes-view" @click="startEditFromText">
+    <div v-else ref="notesView" class="entry-detail-notes entry-detail-notes-view" @click="startEditFromText">
       <MarkdownContent v-if="item.notes" :source="item.notes"/>
       <div v-else class="entry-detail-empty-text">
         {{ item.type === 'NOTE' ? t('wiki.empty_note') : t('item.no_notes') }}

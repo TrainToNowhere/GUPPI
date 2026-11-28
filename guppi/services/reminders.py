@@ -63,13 +63,35 @@ def parse_leads(raw: str | None) -> list[int]:
     return sorted(set(minutes), reverse=True)  # earliest warning first
 
 
-def format_leads(minutes: list[int]) -> str:
-    return ", ".join(str(value) for value in minutes)
-
-
 def leads() -> list[int]:
     """The configured reminder times, earliest first."""
     return parse_leads(settings.get("reminder_leads"))
+
+
+# How late a task's reminder may still come: the app was closed over night, the
+# morning start announces what fell due. Older than this, the overdue tile says it.
+TASK_LATE = timedelta(days=1)
+
+
+def _over(item: Item, now: datetime) -> bool:
+    """Whether the moment to remind has gone for good.
+
+    An appointment that has ended announces nothing any more, and a task stops
+    after a day. Without this every past entry that arrived later — 58
+    appointments synced from the phone on 2026-11-01, 8 to 12 months old, and
+    11 calendar mirrors on 2026-10-29 — fired a reminder at the next tick (E112).
+    """
+    if item.type is ItemType.APPOINTMENT:
+        from guppi.services.agenda import APPOINTMENT_MINUTES
+
+        if item.all_day:
+            end = item.due_at + timedelta(days=1)
+        elif item.end_at is not None and item.end_at > item.due_at:
+            end = item.end_at
+        else:
+            end = item.due_at + timedelta(minutes=APPOINTMENT_MINUTES)
+        return end <= now
+    return item.due_at + TASK_LATE <= now
 
 
 def _due_lead(item: Item, now: datetime, minutes: list[int]) -> int | None:
@@ -78,6 +100,8 @@ def _due_lead(item: Item, now: datetime, minutes: list[int]) -> int | None:
     The earliest passed threshold that the last reminder predates — several
     passed thresholds are one notification, not one each.
     """
+    if _over(item, now):
+        return None
     for lead in sorted(minutes):  # latest threshold first: report the newest one
         threshold = item.due_at - timedelta(minutes=lead)
         if threshold <= now and (item.reminded_at is None or item.reminded_at < threshold):
@@ -103,11 +127,6 @@ def due_with_leads(now: datetime | None = None) -> list[tuple[Item, int]]:
         )
     due = [(item, _due_lead(item, now, minutes)) for item in rows if not recurrence.is_exception(item)]
     return [(item, lead) for item, lead in due if lead is not None]
-
-
-def due_for_reminder(now: datetime | None = None) -> list[Item]:
-    """Items whose reminder should fire now."""
-    return [item for item, _lead in due_with_leads(now)]
 
 
 def due_for_start(now: datetime | None = None) -> list[Item]:
@@ -197,13 +216,27 @@ async def notify(title: str, body: str) -> bool:
         return False
 
 
-def fired_notice(count: int) -> str:
-    """The short in-app notice after `count` reminders went out, in the UI language."""
-    return t("reminder.fired.one") if count == 1 else t("reminder.fired.other", n=count)
+# How many titles the in-app notice names before it trails off.
+NOTICE_TITLES = 3
 
 
-async def fire_due(now: datetime | None = None) -> int:
-    """Send all due reminders and mark them. Returns how many fired."""
+def fired_notice(fired: int | list[str]) -> str:
+    """The short in-app notice after reminders went out, in the UI language.
+
+    Given the titles, it says what it reminded of: the desktop banner is easy to
+    miss, and "1 Erinnerung" alone left the user asking "of what?" (lived in,
+    E64). A bare count still gives the old short form.
+    """
+    if isinstance(fired, int):
+        return t("reminder.fired.one") if fired == 1 else t("reminder.fired.other", n=fired)
+    if len(fired) == 1:
+        return t("reminder.fired.named.one", title=fired[0])
+    names = ", ".join(fired[:NOTICE_TITLES]) + (" …" if len(fired) > NOTICE_TITLES else "")
+    return t("reminder.fired.named.other", n=len(fired), titles=names)
+
+
+async def fire_due(now: datetime | None = None) -> list[str]:
+    """Send all due reminders and mark them. Returns the titles of what fired."""
     now = now or datetime.now()
     due = due_with_leads(now)
     for item, lead in due:
@@ -220,4 +253,4 @@ async def fire_due(now: datetime | None = None) -> int:
         await notify(title, body)
     if starting:
         mark_reminded([item.id for item in starting], now)
-    return len(due) + len(starting)
+    return [item.title for item, _lead in due] + [item.title for item in starting]

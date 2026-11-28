@@ -19,12 +19,21 @@ function clock(seconds) {
 <template>
   <div class="turn turn--user">
     <div class="bubble">
-      <div v-if="capture.audio_path">
-        <div class="muted">{{ t('meeting.note') }} · {{ clock(capture.audio_seconds || 0) }}</div>
-        <details>
+      <!-- A recording says what it is and how long it ran. A dictation shows
+           what was said, like typed text; a meeting's transcript is long and
+           folds away, and unfolded it scrolls inside the bubble (GUPPI entry 1409).
+           The length marks a recording, not the file: the daily sweep deletes
+           the file, and a dictation never keeps one. -->
+      <div v-if="capture.audio_path || capture.audio_seconds != null" class="bubble-recording">
+        <div class="bubble-recording-head">
+          <Icon :size="ICON_SIZE.row" name="mic"/>
+          {{ t(capture.mode === 'MEETING' ? 'meeting.note' : 'voice.note') }} · {{ clock(capture.audio_seconds || 0) }}
+        </div>
+        <details v-if="capture.mode === 'MEETING'">
           <summary class="muted">{{ t('meeting.transcript') }}</summary>
-          <div class="bubble-copy" v-html="richText(capture.raw_text)"></div>
+          <div class="bubble-copy bubble-transcript" v-html="richText(capture.raw_text)"></div>
         </details>
+        <div v-else-if="capture.raw_text.trim()" class="bubble-copy" v-html="richText(capture.raw_text)"></div>
       </div>
       <div v-else class="bubble-copy" v-html="richText(capture.raw_text)"></div>
       <div v-if="capture.context?.length" class="context-badges">

@@ -23,6 +23,29 @@ export function seconds(ms) {
     return t('stats.value.seconds', {value: num(ms / 1000, 1)})
 }
 
+// Output tokens per second with one decimal: "16,2 t/s".
+export function perSecond(value) {
+    if (value === null || value === undefined) return DASH
+    return t('stats.value.tps', {value: num(value, 1)})
+}
+
+// A phase speed (pp/s, tg/s): reading runs in the hundreds, writing in the
+// tens — whole numbers from 100 on, one decimal below.
+export function rate(value) {
+    if (value === null || value === undefined) return DASH
+    return num(value, value >= 100 ? 0 : 1)
+}
+
+// The line in a key-figure tile: one figure per bucket, oldest first, each
+// with a tooltip that names the bucket by its full label (the axes below the
+// charts leave some out). A bucket without the figure is a gap, not a zero.
+export function trend(buckets, key, format) {
+    return (buckets || []).map((bucket) => ({
+        value: bucket[key] ?? null,
+        tip: t('stats.trend.tip', {label: bucket.label, value: format(bucket[key] ?? null)}),
+    }))
+}
+
 // A US dollar amount the way the language writes it: "1,50 $" or "$1.50".
 function money(text) {
     return store.language === 'de' ? `${text} $` : `$${text}`

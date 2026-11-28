@@ -88,9 +88,36 @@ def test_a_topic_narrows_the_list():
     )
 
 
-def test_a_date_is_not_a_topic():
-    """Filtering by the literal word "morgen" would find nothing at all."""
-    assert tasklist.parse_request("Welche offenen Aufgaben habe ich für morgen?").needle == ""
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Welche offenen Aufgaben habe ich für morgen?",
+        "What is due this week?",
+        "What's due today?",
+        "Which tasks are open for tomorrow?",
+        "Welche Aufgaben sind diese Woche offen?",
+        "offene Aufgaben bis Freitag",
+        "Meine Aufgaben am Montag?",
+    ],
+)
+def test_a_question_with_a_span_goes_to_the_ask_path(text: str):
+    """The lookup knows no period: it answered "this week" with the whole list,
+    December included (E80). The Ask path reads the period."""
+    assert tasklist.parse_request(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Welche Aufgaben zum Wochenbericht sind offen?",
+        "Welche Aufgaben zum Montagsmeeting sind offen?",
+        # Names, not days (review of E79/E80).
+        "open tasks monday.com",
+        "offene Aufgaben Montag-Sync",
+    ],
+)
+def test_a_day_inside_a_word_is_no_span(text: str):
+    assert tasklist.parse_request(text) is not None
 
 
 def test_an_article_is_dropped_from_the_topic():
@@ -212,7 +239,6 @@ def test_an_empty_list_makes_no_prompt():
     assert summary["tasks"]["shown"] == 0
     assert summary["tasks"]["items"] == []
     assert summary["tasks"]["prompt"] == ""
-    assert tasklist.empty_line(summary["tasks"]) == tasklist.t("tasks.empty")
 
 
 def test_a_narrowed_list_counts_what_it_shows():
@@ -223,9 +249,6 @@ def test_a_narrowed_list_counts_what_it_shows():
 
     assert summary["tasks"]["shown"] == 1
     assert summary["tasks"]["total"] == 2
-    assert tasklist.count_line(summary["tasks"]) == tasklist.t(
-        "tasks.count.filtered", shown=1, total=2
-    )
 
 
 def test_a_full_list_is_counted_as_a_whole():
@@ -235,7 +258,7 @@ def test_a_full_list_is_counted_as_a_whole():
 
     summary = tasklist.summary(tasklist.Request(), now=NOW)
 
-    assert tasklist.count_line(summary["tasks"]) == tasklist.t("tasks.count.all", n=2)
+    assert summary["tasks"]["shown"] == summary["tasks"]["total"] == 2
 
 
 # --- the prompt request -------------------------------------------------------

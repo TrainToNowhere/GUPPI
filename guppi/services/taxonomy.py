@@ -38,11 +38,12 @@ MAX_CATEGORIES = 50
 # customised" and yields the default list, so "no categories" needs a value of
 # its own. No real name can collide with it — its slug is empty.
 NO_CATEGORIES = "-"
+# Where work that the app recognises without a model goes: imported Jira and
+# Confluence tasks, and a meeting recorded in a calendar appointment (#1461).
+WORK_CATEGORY = "Arbeit"
 
 # An entry with twenty tags is a tag soup, not an entry.
 MAX_TAGS = 6
-# A tag is a label, not a sentence.
-MAX_TAG_LENGTH = 40
 
 # Words that name no topic. English and German, because the tags live in the
 # user's language while this list is written once.
@@ -57,8 +58,11 @@ STOPWORDS = frozenset(
     the a an and or but not no with without for from to at on in of by about
     is are was were be been has have had can could must should will would
     today tomorrow yesterday note task tasks topic issue
+    herr herrn frau dr prof mr mrs ms
     """.split()
 )
+# The last line: salutations and titles name a person's form of address, never a
+# topic — "Abstimmung mit Frau Hofmann" was tagged "frau" (lived in, E64).
 
 _CLEAN = re.compile(r"[^\w\s+-]")
 
@@ -196,9 +200,15 @@ def ensure_tags(
     is left to name it.
     """
     spelling = {slug(tag): tag for tag in known}
+    # Spellings the user merged (services/tag_variants.py) fold onto the one
+    # they kept.
+    from guppi.services.tag_variants import aliases
+
+    alias = aliases()
     tags: list[str] = []
     for candidate in [*given, *extra]:
         tag = slug(candidate)
+        tag = alias.get(tag, tag)
         if tag and tag not in tags:
             tags.append(spelling.get(tag, tag))
     if not tags:
@@ -215,22 +225,6 @@ def _from_title(title: str) -> list[str]:
     words = [slug(word) for word in (title or "").split()]
     meaningful = [word for word in words if word and word not in STOPWORDS and len(word) > 2]
     return meaningful[:3] or ([slug(title)] if slug(title) else [t("taxonomy.tag.default")])
-
-
-def parse_tag_list(text: str | None) -> list[str]:
-    """Tags as they are typed: "kunde, #Budget ; angebot" → ["kunde", "Budget", "angebot"].
-
-    Commas and semicolons both work because both get typed, a leading "#" is
-    what people write when they mean a tag, and the spelling of the first
-    occurrence wins — the same tag written twice is one tag.
-    """
-    seen: dict[str, str] = {}
-    for part in (text or "").replace(";", ",").split(","):
-        name = part.strip().lstrip("#").strip()
-        if not name:
-            continue
-        seen.setdefault(slug(name), name[:MAX_TAG_LENGTH])
-    return list(seen.values())[:MAX_TAGS]
 
 
 def topics_from_markdown(text: str) -> list[str]:
@@ -255,5 +249,12 @@ def default_category() -> str:
     return t("taxonomy.category.default")
 
 
-def default_tag() -> str:
-    return t("taxonomy.tag.default")
+def placeholder_tags() -> frozenset[str]:
+    """The placeholder tag in every language, as slugs: it says "no topic"."""
+    from guppi.i18n import TRANSLATIONS
+
+    return frozenset(
+        slug(strings["taxonomy.tag.default"])
+        for strings in TRANSLATIONS.values()
+        if "taxonomy.tag.default" in strings
+    )

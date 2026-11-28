@@ -23,7 +23,10 @@ export async function api(path, options = {}) {
             detail = errorText((await response.json()).detail, detail)
         } catch (_) { /* plain */
         }
-        throw new Error(detail)
+        const error = new Error(detail)
+        // A conflict (409) is not a failure (503): callers tell them apart.
+        error.status = response.status
+        throw error
     }
     if (response.status === 204) return null
     return response.json()

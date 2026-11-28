@@ -1,9 +1,9 @@
-"""LLM provider abstraction (§5): thin interface + Ollama implementation.
+"""LLM provider abstraction (§5): a thin interface, colibri on this machine.
 
-structured() enforces the schema twice: constrained decoding via Ollama's
-`format` parameter AND pydantic validation afterwards, with exactly ONE repair
-retry that feeds the validation error back to the model. Every call is written
-to inference_log (lesson learned #9).
+The local engine is colibri (llm/colibri.py); Ollama was removed on the user's
+decision (2026-11-26, journal E101). structured() validates every answer with
+pydantic and allows exactly ONE repair retry that feeds the validation error
+back to the model. Every call is written to inference_log (lesson learned #9).
 
 Reasoning models (qwen3) think before answering unless told not to. Measured on
 the target-class CPU, that costs ~3x the wall clock and buys nothing where a
@@ -27,27 +27,6 @@ T = TypeVar("T", bound=BaseModel)
 
 log = logging.getLogger(__name__)
 
-DEFAULT_NUM_CTX = 8192
-# What the user picked in the settings. Every call asks for the same window on
-# purpose: Ollama keeps one runner per (model, options) pair, so mixing widths
-# would reload the model between two calls of the same capture.
-CONTEXT_CHOICES = (2048, 4096, 8192, 16384, 32768)
-
-
-def default_num_ctx() -> int:
-    """The configured context window — the knob that decides how much of a
-    model fits on the graphics card. A smaller window means less KV cache and
-    therefore more layers in VRAM, which is the usual reason a local answer
-    crawls (see the README)."""
-    from guppi.services import settings
-
-    try:
-        value = int(settings.get("num_ctx") or DEFAULT_NUM_CTX)
-    except ValueError:
-        return DEFAULT_NUM_CTX
-    return value if value in CONTEXT_CHOICES else DEFAULT_NUM_CTX
-
-
 class SchemaValidationFailed(Exception):
     """Raised when the model output still fails validation after the repair retry."""
 
@@ -62,17 +41,12 @@ class LlmClient(ABC):
         model: str,
         think: bool = False,
         on_token: Callable[[str], None] | None = None,
-        num_ctx: int | None = None,
     ) -> str:
         """Free-text completion. think=True only for rare quality tasks (§4).
 
         With on_token the answer is streamed: every chunk is handed over as it
         arrives AND the full text is still returned, so callers that ignore the
         stream behave exactly as before.
-
-        num_ctx widens the context window for the one input that can exceed it:
-        a meeting transcript. Ollama silently drops what does not fit, so a
-        caller with a long input has to ask for the room it needs.
         """
 
     @abstractmethod
@@ -88,6 +62,8 @@ def log_inference(
     output_tokens: int | None,
     validation_retries: int = 0,
     cost_usd: float | None = None,
+    prompt_ms: int | None = None,
+    generation_ms: int | None = None,
 ) -> None:
     with session() as s:
         s.add(
@@ -99,165 +75,10 @@ def log_inference(
                 output_tokens=output_tokens,
                 validation_retries=validation_retries,
                 cost_usd=cost_usd,
+                prompt_ms=prompt_ms,
+                generation_ms=generation_ms,
             )
         )
-
-
-class OllamaClient(LlmClient):
-    def __init__(self, base_url: str):
-        import ollama
-
-        self._client = ollama.Client(host=base_url)
-        self._thinking_capable: dict[str, bool] = {}
-
-    def _supports_thinking(self, model: str) -> bool:
-        """Passing `think: true` to a model without the capability is an error,
-        so that direction asks first. `think: false` is accepted by every model
-        (thinking or not) and is always sent as-is — see _chat."""
-        if model not in self._thinking_capable:
-            try:
-                capabilities = self._client.show(model).get("capabilities") or []
-            except Exception:  # noqa: BLE001 — an unreachable/unknown model fails in _chat with a better message
-                return False
-            self._thinking_capable[model] = "thinking" in capabilities
-        return self._thinking_capable[model]
-
-    def _chat(
-        self,
-        messages: list[dict],
-        model: str,
-        format: dict | None = None,
-        think: bool = False,
-        on_token: Callable[[str], None] | None = None,
-        num_ctx: int | None = None,
-    ) -> tuple[str, dict]:
-        # think=False is accepted by every model, capable or not, so it is
-        # always sent explicitly — the API is only probed for capability when
-        # thinking is actually being requested.
-        extra = {} if think and not self._supports_thinking(model) else {"think": think}
-        if on_token is not None:
-            return self._stream_chat(messages, model, extra, on_token, num_ctx)
-        response = self._client.chat(
-            model=model,
-            messages=messages,
-            format=format,
-            options=(
-                # num_predict=-1 is Ollama's "until the context is full":
-                # nowhere in the app is a model's answer cut to a token count.
-                {"temperature": 0, "num_ctx": num_ctx or default_num_ctx(), "num_predict": -1}
-                if format
-                else {"num_ctx": num_ctx or default_num_ctx(), "num_predict": -1}
-            ),
-            **extra,
-        )
-        stats = {
-            "prompt_tokens": response.get("prompt_eval_count"),
-            "output_tokens": response.get("eval_count"),
-        }
-        return response["message"]["content"], stats
-
-    def _stream_chat(
-        self,
-        messages: list[dict],
-        model: str,
-        extra: dict,
-        on_token: Callable[[str], None],
-        num_ctx: int | None = None,
-    ) -> tuple[str, dict]:
-        """Chunked variant of _chat, for free text only.
-
-        Streamed here means *displayed while it is written* — the caller still
-        gets the whole answer, and the inference log still gets one row with the
-        totals from the final chunk. Only `content` is passed on: a thinking
-        model streams its reasoning in `thinking`, which never belongs in a chat
-        bubble. Schema-constrained calls are deliberately not streamable —
-        partial JSON cannot be validated or shown.
-        """
-        parts: list[str] = []
-        stats = {"prompt_tokens": None, "output_tokens": None}
-        for chunk in self._client.chat(
-            model=model,
-            messages=messages,
-            options={"num_ctx": num_ctx or default_num_ctx(), "num_predict": -1},
-            stream=True,
-            **extra,
-        ):
-            piece = chunk["message"]["content"] or ""
-            if piece:
-                parts.append(piece)
-                on_token(piece)
-            if chunk.get("done"):
-                stats = {
-                    "prompt_tokens": chunk.get("prompt_eval_count"),
-                    "output_tokens": chunk.get("eval_count"),
-                }
-        return "".join(parts), stats
-
-    def generate(
-        self,
-        feature: str,
-        system: str,
-        user: str,
-        model: str,
-        think: bool = False,
-        on_token: Callable[[str], None] | None = None,
-        num_ctx: int | None = None,
-    ) -> str:
-        started = time.monotonic()
-        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-        content, stats = self._chat(
-            messages, model, think=think, on_token=on_token, num_ctx=num_ctx
-        )
-        if think and not (content or "").strip():
-            # A thinking model can spend the whole window on its reasoning and
-            # hand back an empty answer — measured on qwen3.5:4b with a
-            # long prompt: 493 s, then nothing. Asking again without
-            # thinking is the cheap way out; thinking is a bonus, not the task.
-            log.warning("%s: empty answer with think=True — asking again without", feature)
-            content, second = self._chat(
-                messages, model, think=False, on_token=on_token, num_ctx=num_ctx
-            )
-            if on_token is None:  # a stream was already shown; do not double the totals
-                for key in ("prompt_tokens", "output_tokens"):
-                    if stats.get(key) is None:
-                        stats[key] = second.get(key)
-        log_inference(feature, model, int((time.monotonic() - started) * 1000), **stats)
-        return content
-
-    def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
-        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-        json_schema = schema.model_json_schema()
-        started = time.monotonic()
-        retries = 0
-        content, stats = self._chat(messages, model, format=json_schema)
-        try:
-            result = schema.model_validate_json(content)
-        except ValidationError as first_error:
-            retries = 1
-            messages += [
-                {"role": "assistant", "content": content},
-                {
-                    "role": "user",
-                    "content": f"Your JSON failed validation:\n{first_error}\nReturn corrected JSON only.",
-                },
-            ]
-            content, stats2 = self._chat(messages, model, format=json_schema)
-            for key in stats:
-                if stats.get(key) is not None or stats2.get(key) is not None:
-                    stats[key] = (stats.get(key) or 0) + (stats2.get(key) or 0)
-            try:
-                result = schema.model_validate_json(content)
-            except ValidationError as second_error:
-                log_inference(
-                    feature, model, int((time.monotonic() - started) * 1000),
-                    stats["prompt_tokens"], stats["output_tokens"], retries,
-                )
-                raise SchemaValidationFailed(str(second_error)) from second_error
-        log_inference(
-            feature, model, int((time.monotonic() - started) * 1000),
-            stats["prompt_tokens"], stats["output_tokens"], retries,
-        )
-        return result
 
 
 class Routed(LlmClient):
@@ -269,7 +90,9 @@ class Routed(LlmClient):
     started.
     """
 
-    def __init__(self, local: LlmClient):
+    def __init__(self, local: LlmClient | None = None):
+        # None: colibri at the address the settings name, read at every call so
+        # a changed address counts at once. Tests pass a fake.
         self.local = local
         # True when the last answer came from the cloud — the settings show it.
         self.last_remote = False
@@ -319,23 +142,18 @@ class Routed(LlmClient):
         model: str,
         think: bool = False,
         on_token: Callable[[str], None] | None = None,
-        num_ctx: int | None = None,
     ) -> str:
         remote = self._remote(system, user)
         if remote is not None:
             try:
-                answer = remote.generate(
-                    feature, system, user, model, think=think, on_token=on_token, num_ctx=num_ctx
-                )
+                answer = remote.generate(feature, system, user, model, think=think, on_token=on_token)
             except Exception as error:  # noqa: BLE001 — see the class docstring
                 self._fallback(feature, error)
             else:
                 self.last_remote = True
                 self._last_reason = None
                 return answer
-        return self.local.generate(
-            feature, system, user, model, think=think, on_token=on_token, num_ctx=num_ctx
-        )
+        return self._local().generate(feature, system, user, model, think=think, on_token=on_token)
 
     def structured(self, feature: str, system: str, user: str, schema: type[T], model: str) -> T:
         remote = self._remote(system, user)
@@ -348,12 +166,17 @@ class Routed(LlmClient):
                 self.last_remote = True
                 self._last_reason = None
                 return answer
-        return self.local.structured(feature, system, user, schema, model)
+        return self._local().structured(feature, system, user, schema, model)
+
+    def _local(self) -> LlmClient:
+        """colibri (llm/colibri.py). A server that is not running fails the call;
+        the worker keeps the capture waiting for it (worker.EngineWaiting)."""
+        if self.local is not None:
+            return self.local
+        from guppi.llm import colibri
+
+        return colibri.client()
 
 
 def default_client() -> LlmClient:
-    from guppi.services import settings
-
-    return Routed(
-        OllamaClient(settings.get("ollama_base_url") or "http://localhost:11434")
-    )
+    return Routed()

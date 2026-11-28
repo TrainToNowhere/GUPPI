@@ -10,103 +10,10 @@ from conftest import FakeLlmClient
 
 from guppi import worker
 from guppi.db.engine import session
-from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, InferenceLog
-from guppi.llm.client import OllamaClient
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage
 from guppi.llm.schemas import AskQuery
 from guppi.services import capture as capture_service
 from guppi.services import stream
-
-
-class FakeOllama:
-    """Stand-in for ollama.Client: records the call, replays fixed chunks."""
-
-    def __init__(self, chunks: list[dict]):
-        self.chunks = chunks
-        self.kwargs: dict = {}
-
-    def show(self, model):
-        return {"capabilities": []}
-
-    def chat(self, **kwargs):
-        self.kwargs = kwargs
-        return iter(self.chunks)
-
-
-def ollama_client(chunks: list[dict]) -> tuple[OllamaClient, FakeOllama]:
-    client = OllamaClient("http://localhost:11434")
-    fake = FakeOllama(chunks)
-    client._client = fake
-    return client, fake
-
-
-# --- client ---------------------------------------------------------------
-
-
-def test_generate_streams_chunks_and_still_returns_the_full_text():
-    tokens: list[str] = []
-    client, fake = ollama_client(
-        [
-            {"message": {"content": "Am 12.08. "}},
-            {"message": {"content": "steht das Review an."}},
-            {"message": {"content": ""}, "done": True, "prompt_eval_count": 120, "eval_count": 9},
-        ]
-    )
-
-    answer = client.generate("ask_answer", "sys", "user", "qwen3:4b", on_token=tokens.append)
-
-    assert answer == "Am 12.08. steht das Review an."
-    assert tokens == ["Am 12.08. ", "steht das Review an."]
-    assert fake.kwargs["stream"] is True
-
-
-def test_streamed_call_logs_one_row_with_the_totals_of_the_final_chunk():
-    client, _ = ollama_client(
-        [
-            {"message": {"content": "Antwort"}},
-            {"message": {"content": ""}, "done": True, "prompt_eval_count": 120, "eval_count": 9},
-        ]
-    )
-    client.generate("ask_answer", "sys", "user", "qwen3:4b", on_token=lambda chunk: None)
-
-    with session() as s:
-        rows = s.query(InferenceLog).all()
-        assert len(rows) == 1
-        assert (rows[0].feature, rows[0].prompt_tokens, rows[0].output_tokens) == ("ask_answer", 120, 9)
-
-
-def test_thinking_is_not_streamed_into_the_answer():
-    """A reasoning model emits its reasoning in `thinking` — that never belongs
-    in a chat bubble, and must not end up in the stored answer either."""
-    tokens: list[str] = []
-    client, _ = ollama_client(
-        [
-            {"message": {"content": "", "thinking": "Der Nutzer fragt nach August …"}},
-            {"message": {"content": "Nichts steht an."}},
-            {"message": {"content": ""}, "done": True},
-        ]
-    )
-
-    answer = client.generate("review", "sys", "user", "qwen3:14b", think=True, on_token=tokens.append)
-
-    assert answer == "Nichts steht an."
-    assert tokens == ["Nichts steht an."]
-
-
-def test_without_on_token_the_call_is_not_streamed():
-    """Structured calls and background generations must keep the single-shot
-    path: partial JSON can neither be validated nor shown."""
-    client = OllamaClient("http://localhost:11434")
-
-    class SingleShot(FakeOllama):
-        def chat(self, **kwargs):
-            self.kwargs = kwargs
-            return {"message": {"content": "Antwort"}, "prompt_eval_count": 5, "eval_count": 2}
-
-    fake = SingleShot([])
-    client._client = fake
-
-    assert client.generate("ask_answer", "sys", "user", "qwen3:4b") == "Antwort"
-    assert "stream" not in fake.kwargs
 
 
 # --- buffer + worker ------------------------------------------------------
@@ -120,13 +27,13 @@ class StreamingSpy(FakeLlmClient):
         self.capture_id = capture_id
         self.seen: list[str] = []
 
-    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+    def generate(self, feature, system, user, model, think=False, on_token=None):
         def spy(chunk: str) -> None:
             on_token(chunk)
             self.seen.append(stream.get(self.capture_id))
 
         return super().generate(
-            feature, system, user, model, think, spy if on_token else None, num_ctx
+            feature, system, user, model, think, spy if on_token else None
         )
 
 
@@ -153,7 +60,7 @@ def test_worker_fills_the_live_buffer_before_the_capture_is_done():
 
 def test_failed_capture_leaves_no_buffer_behind():
     capture = capture_service.enqueue("kaputt", CaptureMode.ASK)
-    client = FakeLlmClient({"ask_query": [RuntimeError("ollama down")]})
+    client = FakeLlmClient({"ask_query": [RuntimeError("server down")]})
 
     assert worker.process_one(client) is True
 

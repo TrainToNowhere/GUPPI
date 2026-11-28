@@ -2,7 +2,7 @@
 
 A pool of open entries (the candidates) and one appointment per plan period
 are seeded into a throwaway database; for each plan kind the real draft path
-— prompt, schema, clamping — runs against a local Ollama model. The model's
+— prompt, schema, clamping — runs against the local model (colibri). The model's
 raw answer is checked automatically: does every step point at an offered
 entry, are the dates valid and inside the plan period, does a day plan have
 time blocks, does no timed step overlap an appointment. Like the quick parse
@@ -24,11 +24,13 @@ from pathlib import Path
 
 from guppi.db.engine import init_db
 from guppi.db.models import ItemType, PlanKind, Priority
-from guppi.llm.client import OllamaClient
+from guppi.llm import colibri
+from guppi.llm.client import LlmClient
 from guppi.services import items as items_service
 from guppi.services import plan_draft, planner, settings
 
-DEFAULT_MODELS = ["qwen3:8b"]
+# colibri serves one model: the one it holds, unless named.
+DEFAULT_MODELS: list[str] = []
 MIN_STEPS = 1
 MAX_STEPS = 30
 
@@ -194,11 +196,11 @@ def main() -> None:
     parser.add_argument("models", nargs="*", default=[], help=f"default: {' '.join(DEFAULT_MODELS)}")
     parser.add_argument("--out", type=Path, help="report path (default: BENCHMARK-plan.md)")
     args = parser.parse_args()
-    models = args.models or DEFAULT_MODELS
+    models = [m for m in args.models if m] or DEFAULT_MODELS or [colibri.served_model()]
 
     # Plans, drafts and the inference log go to a throwaway DB, never the real one.
     init_db(f"sqlite:///{tempfile.mkstemp(suffix='.db')[1]}")
-    client = OllamaClient(settings.get("ollama_base_url") or "http://localhost:11434")
+    client = colibri.client()
     now = datetime.now().replace(second=0, microsecond=0)
 
     report = [

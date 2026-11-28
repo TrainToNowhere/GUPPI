@@ -161,3 +161,126 @@ def test_a_recognizer_without_boxes_still_returns_text():
 
     assert "Erster Punkt" in text
     assert "Zweiter Punkt" in text
+
+
+# --- windows, lists and code (#1361, journal E52) --------------------------
+
+
+def test_a_sidebar_next_to_an_article_is_no_table():
+    """Two windows side by side are read one after the other, not row by row:
+    lines that only happen to stand at the same height are no table."""
+    page = [
+        # A sidebar's entries stand further apart than the lines of text next to it.
+        _line("Übersicht", 40, 200, 110, 220),
+        _line("Im Oktober haben wir die Produktion der Visitenkarten auf das neue", 300, 204, 780, 224),
+        _line("Papier umgestellt. Die Rückmeldungen der Kunden waren durchweg gut,", 300, 226, 790, 246),
+        _line("Projekte", 40, 236, 100, 256),
+        _line("nur bei sehr dunklen Motiven gab es Beschwerden.", 300, 248, 640, 268),
+        _line("Kalender", 40, 272, 106, 292),
+    ]
+
+    text = ocr_layout.from_result(page)
+
+    assert "|" not in text
+    assert text.index("Kalender") < text.index("Im Oktober")
+    assert "auf das neue Papier umgestellt." in text
+
+
+def test_a_bar_across_the_top_is_read_before_the_columns_below_it():
+    page = [
+        _line("Startseite / Projekte / Relaunch", 40, 40, 640, 60),
+        _line("Übersicht", 40, 200, 110, 220),
+        _line("Projekte", 40, 222, 100, 242),
+        _line("Der Relaunch startet im Januar mit der neuen Startseite.", 300, 200, 760, 220),
+    ]
+
+    text = ocr_layout.from_result(page)
+
+    order = [text.index(part) for part in ("Startseite /", "Übersicht", "\nProjekte", "Der Relaunch")]
+    assert order == sorted(order)
+
+
+def test_list_items_keep_a_line_of_their_own():
+    page = [
+        _line("• Briefing an die Agentur schicken", 40, 100, 300, 120),
+        _line("• Termin mit der Druckerei bestätigen", 40, 122, 320, 142),
+        _line("– Papierstärke klären", 60, 144, 220, 164),
+        _line("• Budget: 12.500 € netto", 40, 166, 230, 186),
+    ]
+
+    lines = ocr_layout.from_result(page).splitlines()
+
+    assert [line.strip() for line in lines if line.strip()] == [
+        "• Briefing an die Agentur schicken",
+        "• Termin mit der Druckerei bestätigen",
+        "– Papierstärke klären",
+        "• Budget: 12.500 € netto",
+    ]
+
+
+def test_a_short_line_ends_where_it_was_broken():
+    """The next line's first word would have fit on this one: the break was
+    meant (a list without marks, an address, code) — it is kept."""
+    page = [
+        _line("Druckerei Becker", 40, 100, 160, 120),
+        _line("Hauptstraße 12", 40, 122, 150, 142),
+        _line("97080 Würzburg", 40, 144, 150, 164),
+    ]
+
+    lines = [line for line in ocr_layout.from_result(page).splitlines() if line.strip()]
+
+    assert lines == ["Druckerei Becker", "Hauptstraße 12", "97080 Würzburg"]
+
+
+def test_lines_in_a_wider_font_one_after_another_are_no_headings():
+    """Code in a monospace font has wider letters than the body text. One such
+    line could be a heading; three in a row are a block in another font."""
+    body = [
+        _line("Der Bericht fasst den Stand des Projekts zusammen und nennt die Zahlen.", 40, 40, 460, 60),
+        _line("Der Anhang erklaert die Aufteilung der Kosten und die Schritte danach.", 40, 62, 460, 82),
+    ]
+    code = [
+        _line("def total(items):", 40, 120, 162, 140),
+        _line("return sum(i.price for i in items)", 70, 142, 315, 162),
+        _line("# TODO: Rabatt ab 10 Stück", 40, 164, 227, 184),
+    ]
+
+    text = ocr_layout.from_result(body + code)
+
+    assert "## def total" not in text
+    assert "def total(items):" in text
+    assert "return sum(i.price for i in items)" in text
+
+
+def test_a_wide_table_stays_a_table():
+    """Columns far apart are still one table when their rows stand at the same
+    heights — that is what a table is, and what two windows are not."""
+    page = []
+    for row, (key, title, who) in enumerate([
+        ("Schlüssel", "Zusammenfassung", "Bearbeiter"),
+        ("WEB-101", "Checkout prüfen", "Jonas"),
+        ("WEB-102", "Preisliste", "Lisa"),
+        ("WEB-103", "Versandkosten", "Mehmet"),
+    ]):
+        top = 100 + row * 30
+        page += [
+            _line(key, 40, top, 120, top + 20),
+            _line(title, 400, top, 560, top + 20),
+            _line(who, 900, top, 990, top + 20),
+        ]
+
+    text = ocr_layout.from_result(page)
+
+    assert "| WEB-101 | Checkout prüfen | Jonas |" in text
+
+
+def test_a_recognised_line_starting_with_a_hash_is_no_heading():
+    """"# TODO" read off a screen is text: the next line still joins its block."""
+    page = [
+        _line("# TODO: Rabatt ab 10 Stück", 40, 100, 227, 120),
+        _line("return total", 40, 122, 130, 142),
+    ]
+
+    text = ocr_layout.from_result(page)
+
+    assert text == "# TODO: Rabatt ab 10 Stück\nreturn total"

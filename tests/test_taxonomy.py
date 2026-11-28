@@ -275,3 +275,10 @@ def test_the_meeting_schema_restricts_the_category_to_the_list():
     assert schema.model_validate({"category": None, "tags": []})
     with pytest.raises(ValidationError):
         schema.model_validate({"category": "Polaris", "tags": []})
+
+
+def test_a_salutation_is_no_topic():
+    """Lived in (E64): "Abstimmung mit Frau Hofmann" was tagged "frau" — a word
+    that would soon stand in the topic map as if it were a subject."""
+    assert taxonomy.ensure_tags("Abstimmung mit Frau Hofmann") == ["abstimmung", "hofmann"]
+    assert taxonomy.ensure_tags("Herrn Dr. Weber zurückrufen") == ["weber", "zurückrufen"]
