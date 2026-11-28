@@ -1,0 +1,313 @@
+/* Settings page (bare page, no header): the section cards on the left, the
+   group navigation on the right. The FAQ is one more group and shows
+   its groups as cards of the same kind. */
+.settings-page {
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    gap: var(--sp-3);
+}
+
+.settings-scroll {
+    min-height: 0;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    /* The dock never covers the last card. */
+    padding-bottom: var(--content-pad-bottom);
+}
+
+.settings-card {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    padding: var(--sp-1) var(--sp-5) var(--sp-1-5);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+}
+
+.settings-card-title {
+    margin: 0 calc(-1 * var(--sp-5));
+    padding: var(--sp-3) var(--sp-5);
+    border-bottom: var(--border) solid var(--ui-line2);
+    color: var(--ui-text);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0;
+}
+
+/* --- Rows: label and description left, control right --- */
+.setting {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--sp-2) var(--sp-8);
+    align-items: start;
+    padding: var(--sp-4) 0;
+    border-top: var(--border) solid var(--ui-line);
+}
+
+.settings-card-title + .setting {
+    border-top: 0;
+}
+
+.setting-context {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    min-width: 0;
+    padding-top: var(--sp-1-5);
+}
+
+.setting-label {
+    color: var(--ui-text);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-medium);
+}
+
+.setting-hint, .setting-note {
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-snug);
+}
+
+.setting-note {
+    overflow-wrap: anywhere;
+}
+
+.setting-control {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1-5);
+    min-width: 0;
+}
+
+/* A control with a small icon button beside it (reload, show, folder). */
+.field-line {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    min-width: 0;
+}
+
+.field-line > .field-input, .field-line > .dropdown {
+    flex: 1;
+    min-width: 0;
+}
+
+.field-line > .icon-btn {
+    flex: none;
+}
+
+.setting .toggle-switch {
+    align-self: flex-start;
+    height: var(--ctl-mdl);
+    font-size: var(--fs-sm);
+}
+
+/* The backup folder row opens the file manager. */
+.setting-openable {
+    cursor: pointer;
+}
+
+/* Host, port and security in one row. */
+.server-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, .7fr) minmax(0, 1.1fr);
+    gap: var(--sp-3);
+    align-items: center;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1-5);
+}
+
+.settings-actions .btn {
+    white-space: nowrap;
+}
+
+/* --- Group navigation --- */
+.settings-nav {
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    padding: var(--sp-3);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+}
+
+.settings-nav-head {
+    padding: var(--sp-1) var(--sp-2-5) var(--sp-2);
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+.settings-nav-item {
+    display: flex;
+    align-items: center;
+    min-height: var(--ctl-lg);
+    padding: var(--sp-1-5) var(--sp-2-5);
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.settings-nav-item:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.settings-nav-item.is-active {
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+}
+
+.settings-nav-divider {
+    height: var(--border);
+    margin: var(--sp-1-5) var(--sp-2-5);
+    background: var(--ui-line2);
+}
+
+/* --- FAQ: groups and questions are native <details>, collapsed at first --- */
+.faq-lead {
+    margin: 0;
+    color: var(--ui-muted);
+}
+
+.faq-group {
+    padding-bottom: 0;
+    /* The heads and items reach the card's edges; the card clips their hover and
+       open backgrounds to its rounded corners. */
+    overflow: hidden;
+}
+
+.faq-group-head,
+.faq-question {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    cursor: pointer;
+    list-style: none;
+}
+
+.faq-group-head::-webkit-details-marker,
+.faq-question::-webkit-details-marker {
+    display: none;
+}
+
+.faq-group-head {
+    margin: 0 calc(-1 * var(--sp-5));
+    padding: var(--sp-3) var(--sp-5);
+    color: var(--ui-text);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+}
+
+.faq-group-head:hover,
+.faq-question:hover {
+    background: var(--ui-hover);
+}
+
+.faq-group[open] > .faq-group-head {
+    background: var(--ui-head);
+    border-bottom: var(--border) solid var(--ui-line2);
+}
+
+.faq-group-title,
+.faq-question-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.faq-chevron {
+    flex: none;
+    color: var(--ui-muted);
+    transition: transform var(--dur-slow) var(--ease);
+}
+
+details[open] > summary > .faq-chevron {
+    transform: rotate(180deg);
+}
+
+.faq-item {
+    margin: 0 calc(-1 * var(--sp-5));
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.faq-item:last-child {
+    border-bottom: 0;
+}
+
+.faq-question {
+    padding: var(--sp-2-5) var(--sp-5);
+    color: var(--ui-text);
+}
+
+.faq-item[open] {
+    background: var(--ui-head);
+}
+
+.faq-item[open] > .faq-question {
+    background: var(--ui-open-head);
+    font-weight: var(--fw-semibold);
+}
+
+.faq-answer {
+    padding: var(--sp-1) var(--sp-5) var(--sp-4);
+    font-size: var(--fs-base);
+}
+
+/* The settings adapt to the width of the page, not that of the window —
+   otherwise the grid breaks when the chat opens. */
+@container page (max-width: 1100px) {
+    /* bp-page-wide */
+    .setting {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@container page (max-width: 900px) {
+    /* bp-page-narrow */
+    .settings-page {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        align-content: start;
+        overflow-y: auto;
+        padding-bottom: var(--content-pad-bottom);
+    }
+
+    .settings-scroll {
+        overflow: visible;
+        padding-bottom: 0;
+    }
+
+    .settings-nav {
+        order: -1;
+        max-height: none;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .settings-nav-head, .settings-nav-divider {
+        display: none;
+    }
+}

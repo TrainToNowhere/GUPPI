@@ -1,0 +1,364 @@
+/* ============================================================================
+   GUPPI — design tokens
+   ----------------------------------------------------------------------------
+   The app is a grid: sidebars, page tile, lists and tiles sit in columns
+   and rows. All widths are fractions (%) so the layout fits any window
+   size; fixed values only where a surface needs a minimum width
+   (the rail, the floating windows).
+
+   SIZES ARE IN rem: they follow --root-size, which shrinks from 16px on
+   wide windows to 14px on small laptop windows. Hairlines (<= 2px),
+   shadows and container/media query breakpoints stay in px.
+
+   ALL RECURRING VALUES LIVE IN THE ":root" BLOCKS — colors, grid,
+   spacing, radii, borders, typography, controls, motion and layers.
+   Everything else only references these variables.
+
+   The look is "Fundus v6", one fixed theme (nacht-sand): a dark blue window
+   background (--ui-bg), light sand panels (--ui-panel). Token names follow
+   design/fundus-tokens.css. Elements that sit directly on the dark window
+   background use the --bg-* colors, everything on a panel uses --ui-*.
+
+   Sections live in separate files; see style.css for the import order.
+   ========================================================================= */
+
+/* --- Breakpoints ------------------------------------------------------
+   CSS does not allow custom properties in @media/@container conditions, so
+   the breakpoints cannot be variables. This is the one list of them; every
+   query carries its name as a comment (grep for "bp-"). Change a value
+   here and in all queries of that name.
+
+   Containers: "page" is the page area (layout.css). Container queries follow
+   the width of the area, not of the window, so an open chat panel counts.
+
+   name               query                                   used for
+   bp-page-wide       @container page (max-width: 1100px)     settings: one column per setting
+   bp-page-narrow     @container page (max-width: 900px)      views stack: calendar, overview, lists,
+                                                              settings, stats, page header, editor dialog
+   bp-window-narrow   @media (max-width: 760px)               workspace columns stack
+   bp-overview-two    @container page (min-width: 580px)      overview: two columns
+   bp-overview-three  @container page (min-width: 1000px)     overview: three columns, rows fill the height
+   bp-calendar-grid   1500px (CalendarView.vue, WIDE_MIN)     calendar: month grid from this width, else agenda
+   bp-stats-kpi-four  @container page (min-width: 760px)      statistics: four key figures per row, else two
+   bp-stats-two       @container page (min-width: 640px)      statistics: cards in two columns
+   bp-stats-three     @container page (min-width: 1000px)     statistics: cards in three columns
+   ------------------------------------------------------------------------- */
+
+/* --- Colors: tile hues (overview, calendar) ---------------------------
+   Hue angles for oklch(). Consumers combine them with the lightness/chroma
+   pair --tile-lc:
+     solid: oklch(var(--tile-lc) var(--hue-due))
+     soft:  oklch(var(--tile-lc) var(--hue-due) / var(--tile-soft-a))
+   "Done" has no hue; it uses --ui-muted. */
+
+:root {
+    /* --- Root size: the whole UI scales with it --------------------------
+       16px from a 1600px wide window up, 14px at 1066px and below, linear
+       in between. rem inside clamp() refers to the browser default (16px). */
+    --root-size: clamp(.875rem, .625rem + .375vw, 1rem);
+
+    /* --- Typography: font family ----------------------------------------- */
+    --ui-font: 'Geist', system-ui, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+    /* --- Typography: weights --------------------------------------------- */
+    --fw-regular: 400;
+    --fw-medium: 500;
+    --fw-semibold: 600;
+    --fw-bold: 700;
+
+    /* --- Typography: line heights ------------------------------------------ */
+    --lh-tight: 1.15;
+    --lh-snug: 1.35;
+    --lh-body: 1.55;
+    --lh-prose: 1.6; /* multi-line text fields */
+
+    /* --- Typography: letter spacing ----------------------------------- */
+    --tracking-caps: .08em; /* caps labels */
+    --tracking-title: -0.02em; /* large titles and figures */
+
+    /* --- Typography: font sizes -----------------------------------------
+       One scale for all sizes that occur in several components. */
+    --fs-2xs: 0.6875rem; /* caps labels, short tile titles, timestamps */
+    --fs-xs: 0.75rem; /* meta, badges, chips, field labels */
+    --fs-sm: 0.8125rem; /* buttons, segments, compact rows */
+    --fs-base: 0.875rem; /* body text, inputs, list rows */
+    --fs-md: 1rem; /* section and panel titles */
+    --fs-lg: 1.25rem; /* date figure in the calendar */
+    --fs-xl: 1.5rem; /* dialog title */
+    --fs-2xl: 1.875rem; /* title in the detail view */
+    --fs-3xl: 2.125rem; /* key figures */
+
+    /* --- Typography: headings ----------------------------------------
+     h1 is the largest heading; h2 and h3 step down one level each. Every
+     component uses these variables — own font-size values for h1/h2/h3
+     are therefore unnecessary. */
+    --h1-size: 1.4rem;
+    --h2-size: 1.2rem;
+    --h3-size: 1rem;
+    --heading-weight: 600;
+    --heading-line: 1.3;
+    --heading-letter: -.01em;
+    /* The space above a heading: h1 the widest, h3 the narrowest.
+     The preceding text gets room without the paragraphs being torn
+     apart. */
+    --h1-space: 2.5rem;
+    --h2-space: var(--sp-8);
+    --h3-space: var(--sp-6);
+    /* Between the separator line above an h2 and the heading itself. */
+    --h2-rule-space: var(--sp-4);
+    --heading-space-bottom: var(--sp-2);
+
+    /* --- Spacing: the app scale (step x 0.25rem) -------------------------- */
+    --sp-0-5: 0.125rem;
+    --sp-1: 0.25rem;
+    --sp-1-5: 0.375rem;
+    --sp-2: 0.5rem;
+    --sp-2-5: 0.625rem;
+    --sp-3: 0.75rem; /* default gap between tiles */
+    --sp-3-5: 0.875rem;
+    --sp-4: 1rem;
+    --sp-5: 1.25rem;
+    --sp-6: 1.5rem;
+    --sp-8: 2rem;
+    --sp-12: 3rem;
+
+    /* --- Radii: the corners of the surfaces ------------------------------------ */
+    --r-2xs: 0.1875rem; /* marks, code spans */
+    --r-xs: 0.25rem; /* small bars */
+    --r-snug: 0.3125rem; /* step bars, small icon squares */
+    --r-sm: 0.375rem; /* segment parts, chips */
+    --r-md: 0.5rem; /* buttons, inputs, calendar date */
+    --r-lg: 0.75rem; /* tiles, panels, chat, dialog */
+    --r-full: 9999em; /* badges, counters */
+
+    /* --- Controls: heights and sizes ---------------------------------- */
+    --ctl-sm: 1.75rem; /* icon buttons in rows */
+    --ctl-md: 2rem; /* standard buttons, navigation, inputs */
+    --ctl-mdl: 2.125rem; /* inputs and pickers in forms and settings */
+    --ctl-lg: 2.25rem; /* primary and dialog buttons, rail */
+    --fab: 3.25rem;
+    --rail-w: 2.5rem;
+    --tile-side-w: 4.25rem; /* color bar of the overview tiles */
+    --cal-side-w: 2.75rem; /* date bar of the calendar */
+    --cal-agenda-date-w: 3.25rem; /* date bar of the calendar agenda */
+    --btn-pad-y: .4375rem;
+    --btn-pad-x: .8125rem;
+    --checkbox-size: 1.0625rem;
+    --type-dot-size: .4375rem;
+    --scrollbar-w: .5rem;
+    --blur: 2px; /* backdrop blur behind dialogs and floating windows */
+
+    /* --- Borders and lines ------------------------------------------------ */
+    --border: 0.0625rem;
+    --border-w-strong: 2px;
+    --border-w-check: 1.5px;
+    --ring-w: 3px; /* focus halo around fields */
+    --focus-w: 2px;
+    --focus-offset: 1px;
+    --row-line: 1.25rem; /* height of a row in the lists (text and badges) */
+
+    /* --- Shadows: depth of the layers --- */
+    --shadow-float: 0 1.5rem 4.375rem rgba(0, 0, 0, .45); /* dropdown panel */
+    --shadow-dialog: 0 1.5rem 3.75rem rgba(0, 0, 0, .35); /* menus, toasts, dialogs */
+    --shadow-fab: 0 0.625rem 1.75rem rgba(0, 0, 0, .35); /* tooltips, tiles, floating buttons */
+
+    /* --- Colors: nacht-sand, panels (everything on a light panel) --- */
+    --ui-bg: #1b2435; /* window background */
+    --ui-panel: #ebe5da;
+    --ui-head: #ebe5da;
+    --ui-raise: #e2dbcd;
+    --ui-hover: #ddd4c3; /* weaker than focus */
+    --ui-focus: #cdc1aa; /* selected / focus */
+    --ui-open: #e4ddcf; /* opened group: rows */
+    --ui-open-head: #ddd5c6; /* opened group: head */
+    --ui-chip: #ddd5c6;
+    --ui-pill-open: var(--ui-seg); /* count pill on an opened group head (--ui-chip would vanish there) */
+    --ui-seg: #f6f2eb;
+    --ui-line: rgba(27, 36, 53, .08);
+    --ui-line2: rgba(27, 36, 53, .15);
+    --ui-text: #1e2633;
+    --ui-muted: #5d6470;
+    --ui-faint: #80858e;
+    --ui-bar: #d6cebf;
+    --ui-bar-fill: #4a5568;
+
+    /* Accent = today / next / primary action */
+    --ui-accent: oklch(0.56 0.09 35);
+    --ui-accent-text: oklch(0.48 0.09 35);
+    --ui-accent-soft: oklch(0.56 0.09 35 / .12);
+    --ui-on-accent: #ffffff;
+
+    /* Red = overdue / error only */
+    --ui-danger: oklch(0.52 0.14 25);
+    --ui-danger-soft: color-mix(in oklab, var(--ui-danger) 13%, transparent);
+    --ui-danger-line: color-mix(in oklab, var(--ui-danger) 25%, transparent);
+    --ui-danger-border: color-mix(in oklab, var(--ui-danger) 35%, transparent);
+    --ui-danger-chat: color-mix(in oklab, var(--ui-danger) 14%, var(--ui-panel)); /* error bubble */
+
+    /* Amber = warning / medium, green = success (tile hues) */
+    --ui-warning: oklch(var(--tile-lc) var(--hue-medium));
+    --ui-warning-soft: oklch(var(--tile-lc) var(--hue-medium) / var(--tile-soft-a));
+
+    /* Dimmed window behind dialogs; badge on the accent surface */
+    --backdrop: color-mix(in srgb, var(--ui-bg) 66%, transparent);
+
+    /* --- Colors: elements directly on the dark window background --- */
+    --bg-text: #e4e8ef;
+    --bg-muted: #97a2b5;
+    --bg-line: rgba(255, 255, 255, .14);
+    --bg-raise: #253049;
+    --bg-hover: #2b3753;
+    --bg-focus: #38466a;
+    --bg-chip: #222c40;
+    --bg-seg: #3a4762;
+    --toast-bg: #ebe5da;
+    --toast-fg: #1e2633;
+
+    /* --- Colors: tile colors (see the note at the top of the file) --- */
+    --tile-lc: 0.56 0.08;
+    --tile-soft-a: .16;
+    --hue-appointments: 250;
+    --hue-due: 58;
+    --hue-overdue: 25;
+    --hue-high: 335;
+    --hue-medium: 95;
+    --hue-low: 150;
+    --hue-resurface: 285;
+    --hue-new: 195;
+
+    /* Overview tiles: solid hue and soft background per tile */
+    --tile-appointments: oklch(var(--tile-lc) var(--hue-appointments));
+    --tile-appointments-soft: oklch(var(--tile-lc) var(--hue-appointments) / var(--tile-soft-a));
+    --tile-due: oklch(var(--tile-lc) var(--hue-due));
+    --tile-due-soft: oklch(var(--tile-lc) var(--hue-due) / var(--tile-soft-a));
+    --tile-overdue: oklch(var(--tile-lc) var(--hue-overdue));
+    --tile-overdue-soft: oklch(var(--tile-lc) var(--hue-overdue) / var(--tile-soft-a));
+    --tile-high: oklch(var(--tile-lc) var(--hue-high));
+    --tile-high-soft: oklch(var(--tile-lc) var(--hue-high) / var(--tile-soft-a));
+    --tile-medium: oklch(var(--tile-lc) var(--hue-medium));
+    --tile-medium-soft: oklch(var(--tile-lc) var(--hue-medium) / var(--tile-soft-a));
+    --tile-low: oklch(var(--tile-lc) var(--hue-low));
+    --tile-low-soft: oklch(var(--tile-lc) var(--hue-low) / var(--tile-soft-a));
+    --tile-resurface: oklch(var(--tile-lc) var(--hue-resurface));
+    --tile-resurface-soft: oklch(var(--tile-lc) var(--hue-resurface) / var(--tile-soft-a));
+    --tile-new: oklch(var(--tile-lc) var(--hue-new));
+    --tile-new-soft: oklch(var(--tile-lc) var(--hue-new) / var(--tile-soft-a));
+
+    /* High priority pill: tinted with the "high" hue */
+    --pill-high-bg: oklch(var(--tile-lc) var(--hue-high) / var(--tile-soft-a));
+    --pill-high-fg: oklch(var(--tile-lc) var(--hue-high));
+
+    /* --- Colors: data colors: the chart palette -------------------
+     Categorical series colors without a Fundus equivalent. Order = order of
+     assignment, so a type keeps the same color everywhere. All are tuned
+     to the tile lightness/chroma, so they read on --ui-panel. */
+    --data-1: oklch(var(--tile-lc) 150); /* green */
+    --data-2: oklch(var(--tile-lc) 250); /* blue */
+    --data-3: oklch(var(--tile-lc) 75); /* amber */
+    --data-4: oklch(var(--tile-lc) 305); /* violet */
+    --data-5: oklch(var(--tile-lc) 20); /* coral */
+    --data-6: oklch(var(--tile-lc) 195); /* turquoise */
+    --data-7: oklch(var(--tile-lc) 350); /* pink */
+    --data-8: oklch(var(--tile-lc) 275); /* lavender blue */
+    --data-9: oklch(var(--tile-lc) 320); /* dark violet */
+    --data-10: oklch(var(--tile-lc) 335); /* dark pink */
+    --data-11: oklch(var(--tile-lc) 55); /* light orange */
+
+    /* --- Colors: type dots in the lists --- */
+    --type-task: oklch(var(--tile-lc) var(--hue-due));
+    --type-appointment: var(--data-9);
+    --type-shopping: oklch(var(--tile-lc) 130);
+    --type-idea: oklch(var(--tile-lc) 85);
+    --type-goal: oklch(var(--tile-lc) 10);
+    --type-note: var(--ui-faint);
+
+    /* --- Colors: activity heat map (statistics): empty cell, then the accent
+       at 25 / 50 / 75 / 100 % --- */
+    --heat-0: var(--ui-raise);
+    --heat-1: color-mix(in srgb, var(--ui-accent) 25%, transparent);
+    --heat-2: color-mix(in srgb, var(--ui-accent) 50%, transparent);
+    --heat-3: color-mix(in srgb, var(--ui-accent) 75%, transparent);
+    --heat-4: var(--ui-accent);
+
+    /* --- Colors: gradient of the window --- */
+    --app-glow: oklch(0.38 0.045 55 / .28); /* warm glow top right */
+
+    /* --- Grid: size scale --------------------------------------------
+     Only the 90 % step is used: the maximum width and height of a modal
+     or a chat bubble within its container. */
+    --size-90: 90%;
+
+    /* --- Grid: app proportions -------------------------------------
+     Columns are fractions, rows are fractions or free space. Fixed
+     values only where a surface needs a minimum width. */
+    --grid-gap-xs: var(--sp-2); /* gap between two values */
+    --grid-gap-sm: var(--sp-4); /* gap within a row */
+    --entries-w: 25rem; /* entries panel on the left (draggable) */
+
+    /* --- Grid: surface padding ------------------------------ */
+    --content-pad-x: 1.75rem;
+    --content-pad-y: 1rem;
+    --content-pad-bottom: calc(var(--fab) + 2 * var(--sp-6)); /* the dock never covers the last row */
+    --toolbar-h: var(--ctl-lg); /* page toolbar on the window background (calendar, planner, statistics) */
+    --edge-y: var(--toolbar-h); /* free strip above and below the workspace, as high as a page toolbar (no top strip on toolbar pages) */
+    --gutter: var(--sp-3); /* compact spacing within a surface */
+    --row-pad-y: var(--sp-4); /* vertical padding of a list row */
+
+    /* --- Tiles: the shared toolkit -------------------------------
+     Every tile reads surface, border, radius, padding and title
+     from these variables. Variants only override variables, never the
+     properties themselves. This keeps a tile fully controllable. */
+    --tile-bg: var(--ui-panel);
+    --tile-border-w: var(--border);
+    --tile-border-color: var(--ui-line);
+    --tile-radius: var(--r-md);
+    --tile-shadow: var(--shadow-fab);
+    --tile-pad-x: var(--sp-6);
+    --tile-pad-y: var(--sp-4);
+    --tile-gap: var(--sp-4); /* gap between two tiles */
+
+    /* The title of a tile. */
+    --tile-title-size: var(--fs-md);
+    --tile-title-weight: var(--fw-semibold);
+
+    /* Tiles that carry the window (page, editor, chat, search):
+     own background, larger radius, shadow. */
+    --shell-bg: var(--ui-panel);
+    --shell-radius: var(--r-lg);
+    --shell-shadow: var(--shadow-fab);
+
+    --modal-width: 75rem;
+    --modal-pad-x: 1.75rem;
+    --modal-pad-y: 1.5rem;
+
+    /* --- Planner: the plan cards ------------------------------------------
+       One column of --gantt-left (sticky, the names) and the timeline; every
+       card has a head, a plan row and step rows of these heights. */
+    --gantt-left: 22rem;
+    --gantt-head: 3.25rem;
+    --gantt-plan-row: 3.125rem;
+    --gantt-row: 2.375rem;
+    --gantt-bar: 1.25rem; /* height of a step bar */
+    --gantt-handle: .625rem; /* hit area of the duration handle */
+    --gantt-diamond: .8125rem; /* milestone */
+    --gantt-weekend: color-mix(in srgb, var(--ui-text) 4%, transparent);
+
+    /* --- Motion ------------------------------------------------------------ */
+    --dur-fast: .12s;
+    --dur-mid: .15s;
+    --dur-slow: .18s;
+    --dur-spin: .8s; /* one turn of a spinner */
+    --dur-pulse: 1.8s; /* recording pulse */
+    --ease: ease;
+    --ease-out: ease-out;
+
+    /* --- Layers -------------------------------------------------------------- */
+    --z-float: 45; /* floating chat and search windows */
+    --z-dock: 46; /* the two round buttons */
+    --z-modal: 50;
+    --z-toast: 70;
+    --z-menu: 90;
+    --z-dropdown: 120;
+    --z-tooltip: 800;
+}

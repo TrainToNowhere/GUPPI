@@ -1,0 +1,514 @@
+/* ============================================================================
+   GUPPI — plan cards (PlanCard.vue)
+   ----------------------------------------------------------------------------
+   One card per plan: the plan's row, and when it is open a head row (weeks,
+   days; PlanTimeline.vue) and one row per step. Every row is a --gantt-left wide sticky cell (.gt-left) and the
+   timeline (.gt-time) of --len days of --dw each; things on the timeline sit at
+   --x days from the range start (--n days long). The card sets --dw and --len.
+   ========================================================================= */
+
+.plan-card {
+    --gt-width: calc(var(--len) * var(--dw));
+}
+
+.plan-card {
+    position: relative;
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+    overflow: clip;
+    color: var(--ui-text);
+}
+
+.plan-card.is-drop-target {
+    outline: var(--border-w-strong) solid var(--ui-accent);
+    outline-offset: calc(-1 * var(--border-w-strong));
+}
+
+/* --- Rows ------------------------------------------------------------------- */
+.gt-row {
+    position: relative;
+    display: flex;
+    height: var(--gantt-row);
+    border-bottom: var(--border) solid var(--ui-line);
+    background: var(--ui-open);
+}
+
+.plan-card > .gt-row:last-of-type,
+.plan-card > .gt-row:last-child {
+    border-bottom-color: transparent;
+}
+
+.gt-left {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    flex: none;
+    box-sizing: border-box;
+    width: var(--gantt-left);
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 0 var(--sp-2-5) 0 calc(var(--sp-6) + var(--depth, 0) * var(--sp-3));
+    background: var(--ui-open);
+    border-right: var(--border) solid var(--ui-line);
+}
+
+.gt-time {
+    position: relative;
+    flex: none;
+    width: var(--gt-width);
+    overflow: hidden;
+}
+
+/* --- Head: the time header row at the top of an open card -------------------------
+   It covers the underlay (no weekend shading or today line behind it) and sticks
+   to the top of the scroll region while its card scrolls by. */
+.gt-row--head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: var(--gantt-head);
+    background: var(--ui-head);
+    border-bottom-color: var(--ui-line2);
+}
+
+.gt-row--head .gt-left {
+    background: var(--ui-head);
+}
+
+.gt-row--head .gt-time {
+    height: 100%;
+}
+
+.gt-week {
+    position: absolute;
+    top: 0;
+    left: calc(var(--x) * var(--dw));
+    width: calc(var(--n) * var(--dw));
+    height: 1.5rem;
+    box-sizing: border-box;
+    padding: var(--sp-1) var(--sp-2);
+    border-left: var(--border) solid var(--ui-line2);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.gt-week span {
+    color: var(--ui-muted);
+}
+
+.gt-day {
+    position: absolute;
+    top: 1.625rem;
+    left: calc(var(--x) * var(--dw));
+    width: calc(var(--n, 1) * var(--dw));
+    height: 1.375rem;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--sp-1-5);
+    font-size: var(--fs-2xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-muted);
+}
+
+.gt-day--wide {
+    justify-content: flex-start;
+}
+
+.gt-day--weekend {
+    color: var(--ui-faint);
+}
+
+.gt-day span {
+    padding: .0625rem var(--sp-1);
+    border-radius: var(--r-full);
+    white-space: nowrap;
+}
+
+.gt-day span.is-today {
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+    font-weight: var(--fw-bold);
+}
+
+/* --- Behind the rows: weekends, day lines, today ------------------------------- */
+.gt-underlay {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--gantt-left);
+    width: var(--gt-width);
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.gt-weekend,
+.gt-vline {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--x) * var(--dw));
+}
+
+.gt-weekend {
+    width: var(--dw);
+    background: var(--gantt-weekend);
+}
+
+.gt-vline {
+    border-left: var(--border) solid var(--ui-line2);
+}
+
+.gt-vline--head {
+    top: 1.5rem;
+}
+
+.gt-today {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--gantt-left) + var(--x) * var(--dw));
+    z-index: 1;
+    width: .125rem;
+    background: var(--ui-accent);
+    pointer-events: none;
+}
+
+/* --- The plan's row ------------------------------------------------------------ */
+.gt-row--plan {
+    height: var(--gantt-plan-row);
+    background: var(--ui-head);
+    border-bottom-color: var(--ui-line2);
+    cursor: pointer;
+}
+
+.gt-row--plan .gt-left {
+    padding-left: var(--sp-2-5);
+    background: var(--ui-head);
+}
+
+.gt-row--plan.is-open,
+.gt-row--plan.is-open .gt-left {
+    background: var(--ui-open-head);
+}
+
+.gt-chevron {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease);
+}
+
+.gt-row--plan:not(.is-open) .gt-chevron {
+    transform: rotate(-90deg);
+}
+
+.gt-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.gt-title {
+    max-width: 100%;
+    font-size: var(--fs-base);
+    line-height: var(--lh-snug);
+}
+
+.gt-row--plan .gt-title {
+    font-weight: var(--fw-semibold);
+}
+
+.gt-meta {
+    max-width: 100%;
+    font-size: var(--fs-2xs);
+    color: var(--ui-muted);
+}
+
+.gt-meta--error {
+    color: var(--ui-danger);
+}
+
+.gt-btn {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--ctl-sm);
+    height: var(--ctl-sm);
+    padding: 0;
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+}
+
+.gt-btn:hover,
+.gt-btn.is-active {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.gt-btn:disabled {
+    cursor: default;
+}
+
+.gt-btn--accept {
+    color: var(--ui-accent-text);
+}
+
+/* The span of the steps: a thin line under the plan's row. */
+.gt-summary {
+    position: absolute;
+    z-index: 2;
+    top: 1.375rem;
+    height: .375rem;
+    left: calc(var(--x) * var(--dw));
+    width: calc(var(--n) * var(--dw));
+    background: var(--plan-color, var(--ui-text));
+    opacity: .8;
+}
+
+/* --- Step rows ------------------------------------------------------------------ */
+.gt-row--step {
+    cursor: pointer;
+}
+
+.gt-row--step.is-selected {
+    background: var(--ui-accent-soft);
+}
+
+.gt-row--step.is-selected .gt-left {
+    background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-open));
+}
+
+.gt-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ui-muted);
+}
+
+.gt-icon--toggle {
+    cursor: pointer;
+}
+
+.gt-icon--toggle:hover {
+    color: var(--ui-accent-text);
+}
+
+.gt-icon--event,
+.gt-icon--ghost {
+    color: var(--ui-accent-text);
+}
+
+.gt-row--step.is-done .gt-title {
+    color: var(--ui-muted);
+}
+
+.gt-row--step.is-done .gt-icon {
+    color: var(--ui-accent-text);
+}
+
+.gt-bar {
+    position: absolute;
+    z-index: 2;
+    top: calc((var(--gantt-row) - var(--gantt-bar)) / 2);
+    height: var(--gantt-bar);
+    left: calc(var(--x) * var(--dw) + .0625rem);
+    width: calc(var(--n) * var(--dw) - .125rem);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    padding-left: var(--sp-1-5);
+    background: var(--ui-bar);
+    border-radius: var(--r-snug);
+    color: var(--ui-text);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.gt-bar.is-dragging,
+.gt-milestone.is-dragging {
+    cursor: grabbing;
+}
+
+.gt-row--step.is-selected .gt-bar {
+    outline: var(--focus-w) solid var(--ui-accent);
+    outline-offset: var(--focus-offset);
+}
+
+.gt-row--step.is-selected .gt-milestone {
+    outline: var(--focus-w) solid var(--ui-accent);
+    outline-offset: var(--sp-0-5);
+}
+
+.gt-bar:focus-visible,
+.gt-milestone:focus-visible {
+    outline: var(--focus-w) solid var(--ui-accent-text);
+    outline-offset: var(--focus-offset);
+}
+
+.gt-row--step.is-done .gt-bar {
+    opacity: .55;
+}
+
+.gt-bar-check {
+    flex: none;
+    color: var(--ui-text);
+}
+
+/* The duration handle sticks out of the bar's right edge. */
+.gt-handle {
+    position: absolute;
+    top: 0;
+    right: -.25rem;
+    width: var(--gantt-handle);
+    height: 100%;
+    display: grid;
+    place-items: center;
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.gt-handle i {
+    width: .125rem;
+    height: .75rem;
+    background: var(--ui-accent);
+}
+
+.gt-milestone {
+    position: absolute;
+    z-index: 2;
+    top: calc((var(--gantt-row) - var(--gantt-diamond)) / 2);
+    left: calc(var(--x) * var(--dw) + var(--dw) / 2 - var(--gantt-diamond) / 2);
+    width: var(--gantt-diamond);
+    height: var(--gantt-diamond);
+    background: var(--ui-accent);
+    transform: rotate(45deg);
+    cursor: grab;
+    touch-action: none;
+}
+
+.gt-row--step.is-done .gt-milestone {
+    opacity: .55;
+}
+
+/* A label right of a bar: the dates while dragging, the title of a milestone. */
+.gt-side {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    left: calc(var(--x) * var(--dw) + var(--sp-1-5));
+    transform: translateY(-50%);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.gt-side.is-dragging {
+    color: var(--ui-accent-text);
+}
+
+.gt-side--milestone {
+    left: calc(var(--x) * var(--dw) + var(--sp-3));
+}
+
+.gt-side--muted {
+    font-weight: var(--fw-regular);
+    color: var(--ui-muted);
+}
+
+/* --- Appointments ------------------------------------------------------------------ */
+.gt-row--event {
+    cursor: pointer;
+}
+
+.gt-event {
+    position: absolute;
+    z-index: 2;
+    top: calc((var(--gantt-row) - 1.125rem) / 2);
+    height: 1.125rem;
+    left: calc(var(--x) * var(--dw));
+    width: max(calc(var(--n, 0) * var(--dw)), .5rem);
+    background: var(--ui-accent);
+    border-radius: var(--r-xs);
+    cursor: pointer;
+}
+
+.gt-event:focus-visible {
+    outline: var(--focus-w) solid var(--ui-accent-text);
+    outline-offset: var(--focus-offset);
+}
+
+.gt-row--more .gt-meta {
+    font-style: italic;
+}
+
+/* --- Suggestions: ghosts ---------------------------------------------------------- */
+.gt-row--ghost,
+.gt-row--ghost .gt-left {
+    background: var(--ui-focus);
+}
+
+.gt-row--ghost {
+    border-bottom-style: dashed;
+    border-bottom-color: var(--ui-line2);
+}
+
+.gt-row--ghost .gt-title {
+    color: var(--ui-muted);
+}
+
+.gt-bar--ghost,
+.gt-milestone--ghost {
+    background: var(--ui-accent-soft);
+    border: var(--border-w-strong) dashed var(--ui-accent);
+    cursor: default;
+}
+
+.gt-milestone--ghost {
+    box-sizing: border-box;
+}
+
+.gt-empty {
+    position: sticky;
+    left: 0;
+    width: max-content;
+    max-width: var(--gantt-left);
+    box-sizing: border-box;
+    padding: var(--sp-3) var(--sp-4);
+    color: var(--ui-faint);
+    font-size: var(--fs-sm);
+    z-index: 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gt-chevron {
+        transition: none;
+    }
+}

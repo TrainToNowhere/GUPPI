@@ -1,26 +1,36 @@
 [project]
-name = "mindunload"
+name = "guppi"
 version = "0.1.0"
-description = "Local-first AI work organizer (desktop port of the AI Planner Android app)"
+description = "GUPPI (General Unit Primary Peripheral Interface) — local-first AI work organizer"
 requires-python = ">=3.12"
 dependencies = [
-    # Pinned to the classic (pre-1.0) API line; migrating to flet 1.x is a
-    # separate task once the app is feature-complete.
-    "flet[all]>=0.28.3,<0.29",
     "SQLAlchemy>=2.0",
     "alembic>=1.13",
     "pydantic>=2.7",
     "platformdirs>=4.0",
-    "ollama>=0.4",
+    # AES-256-GCM for the encrypted chat sync (services/mail_sync.py). SMTP
+    # and IMAP themselves come from the standard library.
+    "cryptography>=42",
+    # The local API behind the Vue frontend, opened in the system browser.
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+    # Web research (Recherche) needs a search backend and an HTTP client.
+    "requests>=2.31",
+    "ddgs>=9.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27"]
 # Phase 2+ features (voice capture, notifications, scheduling)
 extras = [
     "APScheduler>=3.10",
     "desktop-notifier>=5.0",
     "faster-whisper>=1.0",
+    # faster-whisper 1.2.1 opens audio with av.open(metadata_errors=...), which
+    # PyAV 19 removed: every transcription fails. Lift the cap once a newer
+    # faster-whisper drops the argument.
+    "av>=11,<19",
     "sounddevice>=0.4",
     # Spoken notifications. Piper is the neural voice — the only one that does
     # not sound like a machine; it needs a voice model in <data dir>/piper.
@@ -28,22 +38,41 @@ extras = [
     "piper-tts>=1.6",
     "pyttsx3>=2.90",
     "pynput>=1.7",
-    # Web research mode (Recherche): DuckDuckGo search, no API key.
-    "ddgs>=9.0",
+    # Calendar subscription (services/ics_sync.py): one .ics URL, series
+    # expanded here instead of re-implemented.
+    "icalendar>=7.0",
+    "recurring-ical-events>=3.0",
+    # Screen snapshots during a meeting (services/screens.py): text recognition
+    # on the CPU, models fetched on first use. Pulls opencv in — heavy, but it
+    # is the only OCR that installs without a system package and reads German.
+    "rapidocr-onnxruntime>=1.2",
+    # Whisper on the Intel NPU (services/whisper_npu.py, `make npu`): OpenVINO
+    # runs the same model there, the CPU stays free. Unused without an NPU.
+    "openvino-genai>=2026.4",
+    # Files picked in the chat (services/documents.py): PDF, Word, Excel and
+    # PowerPoint converted to text for the input.
+    "markitdown[pdf,docx,xlsx,pptx]>=0.1.9",
 ]
-# Terminal frontend (mindunload-tui); the Flet GUI does not need it.
-tui = ["textual>=1.0"]
 
 [project.scripts]
-mindunload = "mindunload.main:run"
-mindunload-tui = "mindunload.tui.main:run"
+guppi = "guppi.web.main:main"
+guppi-web = "guppi.web.main:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["mindunload*"]
+include = ["guppi*"]
 
 [tool.setuptools.package-data]
-mindunload = ["prompts/*.txt", "tui/*.tcss"]
+guppi = [
+    "prompts/*.txt",
+    "web/assets/fonts/*",
+    "web/vue_dist/*",
+    "web/vue_dist/assets/*",
+]
+
+[tool.pytest.ini_options]
+# mcp/ is a project of its own with its own venv and tests (cd mcp && make test).
+testpaths = ["tests"]

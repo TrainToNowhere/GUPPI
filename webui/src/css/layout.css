@@ -1,0 +1,458 @@
+/* Layout: window frame, rail, workspace grid, page tile, page header, floating windows and dock. */
+.app-shell {
+    height: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    background: radial-gradient(75rem 45rem at 78% -10%, var(--app-glow), transparent 60%), var(--ui-bg);
+    overflow: hidden;
+}
+
+.loading {
+    margin: auto;
+    color: var(--ui-muted);
+    font-family: var(--ui-font);
+}
+
+/* The rail on the left, the workspace right of it. The chat and the search are
+   not part of this grid: they float above it (see "Floating windows"). */
+.app-body {
+    display: grid;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--sp-3);
+    padding: var(--sp-3);
+    min-height: 0;
+    background: var(--ui-bg);
+    overflow-x: hidden;
+}
+
+/* The workspace is a grid of columns: the list (or the page) and the detail
+   pane. The panels are tiles and use the same steps of the size scale as the
+   tiles in the views.
+
+   The entries page always brings the detail pane; elsewhere an entry opens in
+   the editor dialog, not in the grid.
+
+   The grid alone spaces the tiles (the tile gap between two tiles); the tiles
+   carry no margin, so every combination of columns gets the same distances. */
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--tile-gap);
+    min-width: 0;
+    min-height: 0;
+    /* Above and below the workspace a free strip as high as a page toolbar
+       (--edge-y), counted from the window edge; .app-body already pads by
+       --sp-3. */
+    padding-block: calc(var(--edge-y) - var(--sp-3));
+    background: var(--ui-bg);
+}
+
+/* A page with a toolbar (calendar, planner, statistics): the toolbar keeps its
+   place at the top, so only the strip below the page remains. */
+.workspace:has(.cal-toolbar, .planner-toolbar, .stats-toolbar) {
+    padding-top: 0;
+}
+
+/* Entries page: the list column (draggable, shared with the planner), the
+   detail pane takes the rest; both panels stand straight on the page
+   background. */
+.workspace--entries {
+    grid-template-columns: var(--entries-w) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--sp-3);
+}
+
+/* --- Rail ---
+   The icon rail on the left sits directly on the window background, so it
+   reads the --bg-* colors (.on-bg). */
+.on-bg {
+    --ui-text: var(--bg-text);
+    --ui-muted: var(--bg-muted);
+    --ui-faint: var(--bg-muted);
+    --ui-line2: var(--bg-line);
+    --ui-raise: var(--bg-raise);
+    --ui-hover: var(--bg-hover);
+    --ui-focus: var(--bg-focus);
+    --ui-chip: var(--bg-chip);
+    --ui-seg: var(--bg-seg);
+    color: var(--ui-text);
+}
+
+.rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-1-5);
+    min-height: 0;
+}
+
+/* The logo tile: the mark on the accent color, not a button. */
+.rail-logo {
+    width: var(--ctl-lg);
+    height: var(--ctl-lg);
+    display: grid;
+    place-items: center;
+    margin-bottom: var(--sp-2);
+    border-radius: var(--r-md);
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+}
+
+.rail-btn {
+    width: var(--ctl-lg);
+    height: var(--ctl-lg);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.rail-btn:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.rail-btn.is-active {
+    background: var(--ui-focus);
+    color: var(--ui-text);
+}
+
+.rail-divider {
+    width: 1.25rem;
+    height: var(--border);
+    margin: var(--sp-1-5) 0;
+    background: var(--ui-line2);
+}
+
+.count-badge {
+    background: var(--ui-accent-text);
+    color: var(--ui-on-accent);
+    border-radius: var(--r-full);
+    padding: 0 .4375rem;
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Overview and calendar: no page tile and no page header. The tiles stand on
+   the workspace itself; the container is the same "page" the queries use. */
+.page-bare {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    container: page / inline-size;
+    overflow: hidden;
+}
+
+.page-bare > .content-scroll--bare {
+    padding: 0;
+}
+
+/* Root of a bare page (calendar, planner, statistics): toolbar and content as a
+   column that fills the page. */
+.page-stack {
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+/* --- Floating windows and dock ---
+   The chat and the search float bottom right above the page, over the dock:
+   a header with icon, title, an optional slot and the close button, a body
+   that scrolls inside, resize handles on the left edge, the top edge and the
+   top-left corner. The size is set inline by FloatingWindow.vue. */
+.float-window {
+    position: fixed;
+    right: var(--sp-6);
+    bottom: calc(var(--fab) + 2 * var(--sp-6));
+    z-index: var(--z-float);
+    display: flex;
+    flex-direction: column;
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+}
+
+.float-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    height: var(--sp-12);
+    padding: 0 var(--sp-2) 0 var(--sp-4);
+    background: var(--ui-head);
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.float-head-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    color: var(--ui-muted);
+}
+
+.float-title {
+    margin: 0;
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+}
+
+.float-head-slot {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--sp-1);
+}
+
+.float-head .icon-btn {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.float-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.float-resize {
+    position: absolute;
+    z-index: 3;
+    touch-action: none;
+}
+
+.float-resize--left {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: .375rem;
+    cursor: ew-resize;
+}
+
+.float-resize--top {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: .375rem;
+    cursor: ns-resize;
+}
+
+.float-resize--corner {
+    z-index: 4;
+    top: 0;
+    left: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    display: grid;
+    place-items: center;
+    cursor: nwse-resize;
+}
+
+.float-resize-grip {
+    width: .4375rem;
+    height: .4375rem;
+    border-left: var(--border-w-strong) solid var(--ui-faint);
+    border-top: var(--border-w-strong) solid var(--ui-faint);
+    border-top-left-radius: var(--r-2xs);
+}
+
+body.is-resizing-window {
+    user-select: none;
+}
+
+/* The segmented control: a container with the active segment raised. */
+.segmented {
+    display: flex;
+    gap: var(--sp-0-5);
+    padding: var(--sp-0-5);
+    border-radius: var(--r-md);
+    background: var(--ui-chip);
+}
+
+.segment {
+    width: var(--ctl-sm);
+    height: var(--ctl-sm);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+}
+
+.segment:hover {
+    color: var(--ui-text);
+}
+
+.segment.is-active {
+    background: var(--ui-seg);
+    color: var(--ui-text);
+}
+
+/* Segments with a word instead of an icon. */
+.segmented--text .segment {
+    width: auto;
+    padding: 0 var(--sp-3);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+}
+
+/* While an entry is dragged, the open chat window says where to drop it. */
+.drop-overlay {
+    position: absolute;
+    inset: var(--sp-2);
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    border: var(--border-w-strong) dashed var(--ui-accent);
+    border-radius: var(--r-lg);
+    background: var(--ui-accent-soft);
+    backdrop-filter: blur(var(--blur));
+}
+
+.drop-overlay-label {
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-md);
+    background: var(--ui-panel);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-semibold);
+    box-shadow: var(--shadow-fab);
+}
+
+/* The dock: search left, chat right. */
+.float-dock {
+    position: fixed;
+    right: var(--sp-6);
+    bottom: var(--sp-6);
+    z-index: var(--z-dock);
+    display: flex;
+    gap: var(--sp-3);
+}
+
+.dock-btn {
+    width: var(--fab);
+    height: var(--fab);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-full);
+    cursor: pointer;
+    box-shadow: var(--shadow-fab);
+    transition: box-shadow var(--dur-slow) var(--ease), filter var(--dur-fast) var(--ease);
+}
+
+.dock-btn:hover {
+    filter: brightness(1.08);
+}
+
+.dock-btn--search {
+    background: var(--bg-raise);
+    color: var(--bg-text);
+}
+
+.dock-btn--chat {
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+}
+
+/* An entry is being dragged: the chat button shows the ring it can be dropped on. */
+.dock-btn--chat.is-drop-ready {
+    box-shadow: var(--shadow-fab), 0 0 0 .5rem var(--ui-accent-soft);
+}
+
+/* Drag handle on the right edge of the entries panel. */
+.panel-resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: .375rem;
+    cursor: col-resize;
+    z-index: 5;
+}
+
+.panel-resizer--right {
+    right: 0;
+}
+
+.panel-resizer:hover {
+    background: var(--ui-accent-text);
+    opacity: .5;
+}
+
+body.is-resizing-panel {
+    cursor: col-resize;
+    user-select: none;
+}
+
+body.is-resizing-panel * {
+    cursor: col-resize !important;
+}
+
+.float-window .chat-messages {
+    padding: var(--sp-1-5) var(--sp-4) var(--sp-3);
+}
+
+.float-window .chat-composer {
+    margin: 0 var(--sp-4) var(--sp-4);
+}
+
+.float-window .bubble {
+    max-width: var(--size-90);
+}
+
+.float-window .chat-input {
+    font-size: var(--fs-base);
+}
+
+/* The content area scrolls — the pages themselves are grids. */
+.content-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: grid;
+    /* One column, never wider than the area: a page with a wide child (the
+       week calendar in a narrow column) shrinks instead of running under
+       the right edge. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-content: start;
+    padding: var(--content-pad-y) var(--content-pad-x) var(--content-pad-bottom);
+}
+
+@media (max-width: 760px) { /* bp-window-narrow */
+    /* On narrow windows the workspace columns stack:
+       list and detail pane go below each other. */
+    .workspace,
+    .workspace--entries {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        grid-auto-rows: min-content;
+        overflow-y: auto;
+    }
+}
+
+#app {
+    height: 100%;
+    overflow: hidden;
+}

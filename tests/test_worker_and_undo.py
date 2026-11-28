@@ -1,19 +1,18 @@
 from conftest import FakeLlmClient
 
-from mindunload import worker
-from mindunload.db.engine import session
-from mindunload.db.models import Capture, CaptureStatus, ChatMessage, ItemLink, ItemType
-from mindunload.llm.client import SchemaValidationFailed
-from mindunload.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems, RouterResult
-from mindunload.services import capture as capture_service
-from mindunload.services import items as items_service
+from guppi import worker
+from guppi.db.engine import session
+from guppi.db.models import Capture, CaptureStatus, ChatMessage, ItemType
+from guppi.llm.client import SchemaValidationFailed
+from guppi.llm.schemas import ParsedCommand, ParsedCommands, ParsedItem, ParsedItems
+from guppi.services import capture as capture_service
+from guppi.services import items as items_service
 
 
 def test_worker_processes_capture_end_to_end():
     capture = capture_service.enqueue("Aufgabe: Doku lesen")
     client = FakeLlmClient(
         {
-            "router": [RouterResult(new_items=True, commands=False, question=False)],
             "parse_items": [ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")])],
         }
     )
@@ -33,11 +32,10 @@ def test_failed_capture_does_not_block_queue_and_can_be_retried():
     good = capture_service.enqueue("Notiz: X")
     client = FakeLlmClient(
         {
-            "router": [
+            "parse_items": [
                 SchemaValidationFailed("invalid"),
-                RouterResult(new_items=True, commands=False, question=False),
+                ParsedItems(items=[ParsedItem(type="NOTE", title="X")]),
             ],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="NOTE", title="X")])],
         }
     )
     assert worker.process_one(client) is True
@@ -68,8 +66,7 @@ def test_undo_deletes_created_items_and_reverts_commands():
     capture = capture_service.enqueue("...")
     client = FakeLlmClient(
         {
-            "router": [RouterResult(new_items=True, commands=True, question=False)],
-            "parse_items": [ParsedItems(items=[ParsedItem(type="IDEA", title="Neue Idee")])],
+            "parse_items": [ParsedItems(items=[ParsedItem(type="IDEA", title="Neue Idee")], changes_existing=True)],
             "parse_commands": [
                 ParsedCommands(
                     commands=[
@@ -91,15 +88,45 @@ def test_undo_deletes_created_items_and_reverts_commands():
     reverted = items_service.get(existing.id)
     assert reverted.done is False and reverted.done_at is None
     assert capture_service.undo(message_id) is False  # idempotent
+
+
+def test_undo_entry_removes_one_created_item_and_keeps_the_rest():
+    capture = capture_service.enqueue("zwei ideen")
+    client = FakeLlmClient(
+        {
+            "parse_items": [
+                ParsedItems(
+                    items=[
+                        ParsedItem(type="IDEA", title="Erste Idee"),
+                        ParsedItem(type="IDEA", title="Zweite Idee"),
+                    ]
+                )
+            ],
+        }
+    )
+    worker.process_one(client)
     with session() as s:
-        assert s.query(ItemLink).count() == 0
+        message = s.query(ChatMessage).filter_by(capture_id=capture.id).one()
+        message_id = message.id
+        first, second = (entry["id"] for entry in message.summary_json["created"])
+
+    assert capture_service.undo_entry(message_id, first) is True
+    assert items_service.get(first) is None
+    assert items_service.get(second) is not None
+    with session() as s:
+        message = s.get(ChatMessage, message_id)
+        assert [entry["id"] for entry in message.summary_json["created"]] == [second]
+
+    # An entry that is not (or no longer) part of the message is refused, so a
+    # stale bubble cannot delete something else.
+    assert capture_service.undo_entry(message_id, first) is False
+    assert capture_service.undo_entry(4711, second) is False
 
 
 def test_history_pairs_captures_with_messages():
     first = capture_service.enqueue("a")
     client = FakeLlmClient(
         {
-            "router": [RouterResult(new_items=True, commands=False, question=False)],
             "parse_items": [ParsedItems(items=[])],
         }
     )

@@ -12,9 +12,9 @@ import pathlib
 
 import pytest
 
-from mindunload import i18n
+from guppi import i18n
 
-UI_ROOT = pathlib.Path(__file__).resolve().parent.parent / "mindunload"
+UI_ROOT = pathlib.Path(__file__).resolve().parent.parent / "guppi"
 
 
 def _literal_keys() -> set[str]:

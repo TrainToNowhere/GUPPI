@@ -1,0 +1,115 @@
+/* The search window: a toolbar (state filters, field, count) above the results. */
+.search-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.search-toolbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+}
+
+/* The state filters: a segmented control whose three states are icons — an
+   empty box (open), a ticked box (done) and the archive. */
+.search-toolbar .search-filters {
+    flex: 0 0 auto;
+}
+
+.search-toolbar .count-badge {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.search-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: .3125rem var(--sp-3);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    color: var(--ui-faint);
+}
+
+.search-field:focus-within {
+    border-color: var(--ui-line2);
+    box-shadow: 0 0 0 var(--ring-w) var(--ui-accent-soft);
+}
+
+.search-field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ui-text);
+    font-size: var(--fs-base);
+}
+
+.search-field input::placeholder {
+    color: var(--ui-faint);
+}
+
+.search-field input::-webkit-search-decoration, .search-field input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.search-field .search-clear {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: 0 0 1.5rem;
+    border-radius: 50%;
+}
+
+.search-rows {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--sp-0-5);
+}
+
+.search-group-label {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--sp-2) var(--sp-4) .3125rem;
+    background: var(--ui-panel);
+    color: var(--ui-faint);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+.search-row .type-dot {
+    margin-top: var(--sp-1-5);
+}
+
+.search-empty {
+    padding: var(--sp-4);
+}
+
+/* A search result jumps here: mark the row without opening the editor.
+   It has its own tone — independent of the hover color.
+   No frame around it: the tone alone marks the row. */
+.search-row.is-focused, .cal-event.is-focused {
+    background: var(--ui-focus);
+}
+
+
+.search-area-row {
+    display: flex;
+    padding: 0 var(--sp-4) var(--sp-2);
+}
+
+.search-area-select {
+    flex: 1;
+    min-width: 0;
+}

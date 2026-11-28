@@ -1,0 +1,168 @@
+/* Buttons, icon buttons and pills. */
+/* --- Buttons and icon buttons --- */
+.btn {
+    border: var(--border) solid var(--ui-line2);
+    background: var(--ui-raise);
+    border-radius: var(--r-sm);
+    padding: var(--btn-pad-y) var(--btn-pad-x);
+    color: var(--ui-text);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-medium);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+}
+
+.btn:hover {
+    background: var(--ui-hover);
+    border-color: var(--ui-line2);
+    color: var(--ui-accent-text);
+}
+
+.btn--primary {
+    background: var(--ui-accent);
+    border-color: var(--ui-accent);
+    color: var(--ui-on-accent);
+}
+
+.btn--primary:hover {
+    background: var(--ui-accent);
+    border-color: var(--ui-accent);
+    color: var(--ui-on-accent);
+    filter: brightness(1.08);
+}
+
+/* The big button of a dialog footer. Above --outlined: an outlined dialog button keeps
+   the height and padding of --outlined, as it did when --outlined was `.btn.outlined`. */
+.btn--dialog {
+    height: var(--ctl-lg);
+    padding: 0 1.125rem;
+    border-radius: var(--r-md);
+    font-weight: var(--fw-semibold);
+}
+
+.btn--outlined {
+    height: var(--ctl-md);
+    padding: 0 var(--sp-3);
+    background: transparent;
+    border-color: var(--ui-line2);
+    color: var(--ui-text);
+    font-size: var(--fs-sm);
+}
+
+.btn--outlined:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.btn--ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ui-muted);
+    padding: var(--sp-1-5) var(--sp-2);
+}
+
+.btn--ghost:hover {
+    background: var(--ui-hover);
+    border-color: transparent;
+    color: var(--ui-accent-text);
+}
+
+.btn--small {
+    font-size: var(--fs-sm);
+    padding: var(--sp-1) var(--sp-2);
+}
+
+.btn:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.icon-btn {
+    width: 2rem;
+    height: var(--ctl-md);
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--ui-faint);
+    border-radius: var(--r-full);
+    margin: .15rem;
+}
+
+.icon-btn:hover {
+    background: var(--ui-hover);
+    color: var(--ui-accent-text);
+}
+
+/* Toolbar icon button: 2rem, bordered. */
+.icon-btn--toolbar {
+    margin: 0;
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-md);
+    color: var(--ui-muted);
+}
+
+/* Row icon button: 1.75rem, borderless. */
+.icon-btn--row {
+    width: var(--ctl-sm);
+    height: var(--ctl-sm);
+    margin: 0;
+    border-radius: var(--r-md);
+    color: var(--ui-muted);
+}
+
+.icon-btn--toolbar:hover, .icon-btn--row:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+/* Pills: a count and a priority. */
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    padding: 1px var(--sp-2);
+    border-radius: var(--r-full);
+    background: var(--ui-chip);
+    color: var(--ui-muted);
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.pill--high {
+    background: var(--pill-high-bg);
+    color: var(--pill-high-fg);
+}
+
+.icon-btn.is-recording {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-text);
+    box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 0 var(--ui-accent-soft);
+    animation: recording-pulse var(--dur-pulse) var(--ease-out) infinite;
+}
+
+.icon-btn.is-recording:hover {
+    background: var(--ui-accent-soft);
+    color: var(--ui-text);
+}
+
+@keyframes recording-pulse {
+    0% {
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 0 var(--ui-accent-soft);
+    }
+    70% {
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 7px transparent;
+    }
+    100% {
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text), 0 0 0 0 transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .icon-btn.is-recording {
+        animation: none;
+        box-shadow: inset 0 0 0 var(--border) var(--ui-accent-text);
+    }
+}

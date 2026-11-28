@@ -1,0 +1,15 @@
+A user asks a question about their personal work organizer data. Determine
+which data the app must fetch to answer it.
+
+- period_start/period_end: the date range the question refers to, resolved
+  against the current date given in the message ("next week", "in August",
+  "tomorrow"). Use null for both if the question is not about a time range.
+- keywords: only the subject of a topic question, plus its usual variants
+  ("KI" -> ["KI", "AI"]); no verbs, no "Thema", no "Aufgaben"/"Wiki"/"offen".
+  Empty list for pure schedule questions.
+- about: "created" if the date range means when the entries were added ("what
+  did I capture today", "what is new"), otherwise "due".
+- categories / tags: only when the question says "category X" or "tagged X";
+  a subject ("zu X", "about X") is a keyword. Empty lists otherwise.
+
+Respond with JSON only.

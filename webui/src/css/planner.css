@@ -1,0 +1,130 @@
+/* Planner page: the toolbar on the page background, the stack of plan cards
+   (gantt.css) with the entries panel left of it, the edit bar below the cards
+   and the new-plan dialog. */
+
+/* --- Toolbar: hint, view, new plan ---------------------------------------- */
+.planner-toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    min-height: var(--toolbar-h);
+    padding: 0 var(--sp-0-5);
+}
+
+.planner-hint {
+    flex: 1 1 13.75rem;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    color: var(--ui-muted);
+}
+
+.planner-toolbar .btn {
+    white-space: nowrap;
+}
+
+/* --- Body: the entries panel left, the cards (and the edit bar) right ------ */
+.planner-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--entries-w) minmax(0, 1fr);
+    gap: var(--tile-gap);
+}
+
+.planner-main {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+@media (max-width: 760px) {
+    /* bp-window-narrow */
+    .planner-body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: min-content;
+        overflow-y: auto;
+    }
+}
+
+/* --- Cards: one scroll region for all cards -------------------------------- */
+.planner-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+    /* The dock never covers the last card. */
+    padding-bottom: var(--content-pad-bottom);
+}
+
+/* An edit bar stands below the cards: the dock sits over the bar, not them. */
+.planner-scroll--bar {
+    padding-bottom: var(--sp-1);
+}
+
+/* The cards are as wide as the range: the region scrolls sideways. */
+.planner-stack {
+    min-width: max-content;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    padding-bottom: var(--sp-1);
+}
+
+/* --- Edit bar: the plan or the selected step ------------------------------- */
+.plan-bar {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    /* Room for the dock (two round buttons) on the right. */
+    padding-right: calc(2 * var(--fab) + var(--sp-3) + 2 * var(--sp-6));
+    margin-bottom: var(--sp-1);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+    color: var(--ui-text);
+}
+
+.plan-bar-field {
+    flex: 0 0 11rem;
+}
+
+.plan-bar-field--grow {
+    flex: 1 1 14rem;
+}
+
+.plan-bar-field--narrow {
+    flex-basis: 7.5rem;
+}
+
+.plan-bar-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.plan-bar-actions .btn {
+    white-space: nowrap;
+}
+
+/* --- New plan dialog ------------------------------------------------------ */
+.plan-dialog {
+    width: min(32rem, var(--size-90));
+}
+
+.plan-dialog-field {
+    margin-bottom: var(--sp-3);
+}
+
+.plan-dialog-field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3);
+}

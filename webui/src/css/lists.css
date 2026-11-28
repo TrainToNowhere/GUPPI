@@ -1,0 +1,505 @@
+/* Lists: the entries panel (search, type chooser, status segments, category
+   groups, rows), the search result rows and checkboxes. */
+
+/* --- Search result rows --- */
+/* Borderless rows — spacing alone separates them. The title sits on top, the
+   meta line underneath; a list is a stack of readable paragraphs, not a
+   lined-up table. */
+
+.search-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-2-5);
+    padding: var(--row-pad-y) var(--sp-4);
+    border-radius: var(--r-md);
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+    min-width: 0;
+}
+
+.search-row:hover,
+.search-row:focus-within {
+    background: var(--ui-hover);
+}
+
+.search-row .checkbox {
+    margin-top: var(--sp-1);
+    flex: 0 0 auto;
+}
+
+.search-row-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1-5);
+}
+
+/* The title line of a search result row. */
+.search-row-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-width: 0;
+}
+
+.search-row-title {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--h3-size);
+    font-weight: var(--fw-medium);
+    line-height: var(--lh-snug);
+}
+
+.search-row-title.is-done {
+    color: var(--ui-faint);
+    text-decoration: line-through;
+    font-weight: var(--fw-regular);
+}
+
+/* The meta line sits directly below the title, aligned, with its own line
+   spacing so the list has room to breathe between rows. */
+.search-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1) var(--grid-gap-sm);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-body);
+}
+
+.search-row-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: .3125rem;
+    min-width: 0;
+}
+
+.type-dot {
+    width: var(--type-dot-size);
+    height: var(--type-dot-size);
+    border-radius: var(--r-full);
+    flex: 0 0 auto;
+}
+
+.type--task {
+    background: var(--type-task);
+}
+
+.type--appointment {
+    background: var(--type-appointment);
+}
+
+.type--shopping-item {
+    background: var(--type-shopping);
+}
+
+.type--idea {
+    background: var(--type-idea);
+}
+
+.type--goal {
+    background: var(--type-goal);
+}
+
+.type--note {
+    background: var(--type-note);
+}
+
+/* --- Checkboxes and day cards --- */
+.checkbox {
+    appearance: none;
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
+    border: var(--border-w-check) solid var(--ui-faint);
+    border-radius: var(--r-sm);
+    background: transparent;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    cursor: pointer;
+    margin: 0;
+    padding: 0;
+}
+
+.checkbox:hover {
+    border-color: var(--ui-line2);
+}
+
+.checkbox:checked {
+    background: var(--ui-accent-text);
+    border-color: var(--ui-line2);
+}
+
+.checkbox:checked::after {
+    content: '';
+    width: .75rem;
+    height: .75rem;
+    background: var(--ui-on-accent);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* --- Entries panel --- */
+/* The list of the entries page and the planner's side list: a light panel
+   with the search, the type chooser and the status segments on top, and the
+   category groups scrolling below. */
+.entries-panel {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--shell-bg);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--shell-radius);
+    box-shadow: var(--shell-shadow);
+}
+
+.entries-head {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.entries-search {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin: var(--sp-2-5) var(--sp-3) 0;
+    padding: 0 var(--sp-2-5);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-md);
+    color: var(--ui-muted);
+}
+
+.entries-search:focus-within {
+    border-color: var(--ui-accent);
+}
+
+.entries-search-input {
+    flex: 1;
+    min-width: 0;
+    padding: var(--sp-2) 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ui-text);
+    font-size: var(--fs-base);
+    appearance: none;
+}
+
+.entries-search-input::placeholder {
+    color: var(--ui-muted);
+}
+
+.entries-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.entries-search-hits {
+    flex: none;
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+}
+
+.entries-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+}
+
+.entries-types {
+    position: relative;
+    flex: none;
+    margin-left: calc(-1 * var(--sp-1-5));
+}
+
+.entries-type-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    height: var(--ctl-md);
+    padding: 0 var(--sp-2) 0 var(--sp-1-5);
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+}
+
+.entries-type-btn:hover,
+.entries-type-btn.is-open {
+    background: var(--ui-hover);
+}
+
+.entries-type-name {
+    color: var(--ui-text);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+}
+
+.entries-type-chevron {
+    transition: transform var(--dur-slow) var(--ease);
+}
+
+.entries-type-btn.is-open .entries-type-chevron {
+    transform: rotate(180deg);
+}
+
+.entries-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-menu);
+}
+
+.entries-menu {
+    position: absolute;
+    top: calc(100% + var(--sp-1-5));
+    left: calc(-1 * var(--sp-1-5));
+    z-index: calc(var(--z-menu) + 1);
+    min-width: 13rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    padding: var(--sp-1-5);
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-dialog);
+}
+
+.entries-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2-5);
+    height: var(--ctl-lg);
+    padding: 0 var(--sp-2-5);
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--ui-muted);
+    font-size: var(--fs-base);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.entries-menu-item:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.entries-menu-item.is-active {
+    background: var(--ui-focus);
+    color: var(--ui-text);
+}
+
+.entries-menu-label {
+    flex: 1;
+}
+
+.entries-menu-count {
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.entries-menu-check {
+    flex: none;
+    width: .875rem;
+    display: grid;
+    place-items: center;
+    color: var(--ui-accent-text);
+}
+
+/* The status segments: a chip-colored track, the active one lifted. */
+.entries-segments {
+    display: flex;
+    gap: var(--sp-0-5);
+    padding: var(--sp-1);
+    background: var(--ui-chip);
+    border-radius: var(--r-md);
+}
+
+.entries-segment {
+    padding: var(--sp-1) var(--sp-2);
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.entries-segment.is-active {
+    background: var(--ui-seg);
+    color: var(--ui-text);
+}
+
+.entries-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.entries-empty {
+    padding: var(--sp-4);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+}
+
+/* --- Groups and rows --- */
+/* The head sticks to the top of the scrolling list while its group is in
+   view. An opened group has a darker head and tinted rows. */
+.entry-group-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2-5) var(--sp-3-5);
+    background: var(--ui-head);
+    border-bottom: var(--border) solid var(--ui-line2);
+    cursor: pointer;
+}
+
+.entry-group-head:hover {
+    background: var(--ui-hover);
+}
+
+.entry-group-head.is-open {
+    background: var(--ui-open-head);
+}
+
+.entry-group-head h3 {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-base);
+}
+
+.entry-group-head .pill {
+    flex: none;
+}
+
+.entry-group-head.is-open .pill {
+    background: var(--ui-pill-open);
+}
+
+.entry-group-chevron {
+    flex: none;
+    color: var(--ui-muted);
+    transition: transform var(--dur-slow) var(--ease);
+}
+
+.entry-group-head.is-open .entry-group-chevron {
+    transform: rotate(180deg);
+}
+
+/* The group a dragged row would land in (groupDrag.js): its head carries the
+   accent outline, so the target is clear even when the group is folded. */
+.entry-group.is-drop-target .entry-group-head {
+    background: var(--ui-hover);
+    box-shadow: inset 0 0 0 var(--focus-w) var(--ui-accent-text);
+}
+
+.entry-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-2-5);
+    padding: var(--sp-2-5) var(--sp-3-5);
+    background: var(--ui-open);
+    border-bottom: var(--border) solid var(--ui-line);
+    cursor: pointer;
+    user-select: text;
+    -webkit-user-select: text;
+    transition: background-color var(--dur-fast) var(--ease);
+}
+
+.entry-row:hover {
+    background: var(--ui-hover);
+}
+
+.entry-row.is-selected,
+.entry-row.is-focused {
+    background: var(--ui-focus);
+}
+
+.entry-row.is-selected {
+    box-shadow: inset .1875rem 0 0 var(--ui-accent);
+}
+
+.entry-row .checkbox {
+    margin-top: .1875rem;
+}
+
+.entry-row .checkbox:disabled {
+    cursor: default;
+    opacity: .6;
+}
+
+.entry-row-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.entry-row-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.entry-row-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--ui-text);
+    font-size: var(--fs-base);
+    line-height: var(--lh-snug);
+}
+
+.entry-row-title.is-done {
+    color: var(--ui-muted);
+    text-decoration: line-through;
+}
+
+.entry-row-meta {
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+}
+
+.entry-row-stamp {
+    font-variant-numeric: tabular-nums;
+}
+
+/* When it is due — before the capture time, as in the search and the chat. */
+.entry-row-due {
+    margin-right: var(--sp-1-5);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-accent-text);
+}
+
+.entry-row-due.is-overdue {
+    color: var(--ui-danger);
+}
+
+.entry-row-tags {
+    margin-left: var(--sp-1-5);
+    color: var(--ui-accent-text);
+}
+
+.entry-row-prio {
+    flex: none;
+}

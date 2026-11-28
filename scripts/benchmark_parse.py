@@ -1,12 +1,13 @@
 """Model benchmark for the parse pipeline (DESKTOP_PLAN.md §4 / M2).
 
 Runs realistic German test inputs through router + parse calls (NO database
-writes) against several Ollama models and writes a Markdown report.
+writes) against several local models (colibri) and writes a Markdown report.
 
 Two modes:
   full  (default) — 14 inputs, report for MANUAL assessment. Minutes per model,
                     but it is the only mode that shows German quality.
-  quick (--quick) — 5 inputs with automatically checked expectations. Answers
+  quick (--quick) — 21 inputs with automatically checked expectations (incl.
+                    category choice from the fixed list). Answers
                     "is this model usable at all" in ~2 min per model. It does
                     NOT judge wording, so it does not replace a full run.
 
@@ -24,13 +25,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from mindunload.db.engine import init_db
-from mindunload.llm import prompts
-from mindunload.llm.client import OllamaClient, SchemaValidationFailed
-from mindunload.llm.schemas import ParsedCommands, ParsedItems, RouterResult
-from mindunload.services import settings
+from guppi.db.engine import init_db
+from guppi.llm import prompts
+from guppi.llm import colibri
+from guppi.llm.client import LlmClient, SchemaValidationFailed
+from guppi.llm.schemas import ParsedCommands, RouterResult, parsed_items_schema
+from guppi.services import settings
 
-DEFAULT_MODELS = ["qwen3:8b", "qwen3:14b", "gemma3:12b"]
+# colibri serves one model: the one it holds, unless named.
+DEFAULT_MODELS: list[str] = []
 
 # Mixed realistic inputs: plain items, appointments with relative dates,
 # recurrences, commands, combinations, and a question (router test).
@@ -52,6 +55,10 @@ TEST_INPUTS = [
 ]
 
 
+# Marks "category not checked"; None means "expected: no category".
+CATEGORY_UNCHECKED = "<unchecked>"
+
+
 @dataclass
 class QuickCase:
     """One input plus what a usable model must produce for it."""
@@ -65,6 +72,7 @@ class QuickCase:
     recurrence: str | None = None
     command_actions: list[str] = field(default_factory=list)
     command_due_weekday: str | None = None
+    category: str | None = CATEGORY_UNCHECKED  # expected category of the first item, None = no category
 
 
 # Deliberately covers the cases that actually broke: weekday resolution and
@@ -82,6 +90,39 @@ QUICK_CASES = [
     QuickCase("Die Aufgabe zum Quartalsbericht auf nächsten Mittwoch verschieben",
               router=(False, True, False), command_actions=["SET_DUE"], command_due_weekday="Wed"),
     QuickCase("Was steht nächste Woche alles an?", router=(False, False, True)),
+    # Category choice from the fixed default list (None = fits none of them).
+    QuickCase("Zahnarzttermin für die Kontrolle vereinbaren",
+              router=(True, False, False), items=1, category="Gesundheit"),
+    QuickCase("Steuererklärung bis Ende Juli beim Finanzamt abgeben",
+              router=(True, False, False), items=1, category="Finanzen & Recht"),
+    QuickCase("Python-Skript für das nächtliche Backup schreiben",
+              router=(True, False, False), items=1, category="Software & IT"),
+    QuickCase("Idee: Mit einem lokalen Sprachmodell die Dokumente automatisch zusammenfassen lassen",
+              router=(True, False, False), items=1, category="KI"),
+    QuickCase("Das Protokoll der Teamsitzung an den Projektleiter schicken",
+              router=(True, False, False), items=1, category="Arbeit"),
+    QuickCase("Das Buch über die Geschichte der Römer zu Ende lesen",
+              router=(True, False, False), items=1, category="Wissen"),  # borderline: Freizeit
+    QuickCase("Den Gemeinderat wegen der Verkehrsberuhigung anschreiben",
+              router=(True, False, False), items=1, category="Politik & Gesellschaft"),
+    QuickCase("Die Waschmaschine entkalken und die Fenster putzen",
+              router=(True, False, False), items=1, category="Haushalt & Wohnen"),
+    QuickCase("Am Wochenende mit dem Rad den Altmühltal-Radweg fahren",
+              router=(True, False, False), items=1, category="Freizeit"),
+    QuickCase("Ziel: Mehr Gelassenheit lernen und jeden Abend eine Viertelstunde reflektieren",
+              router=(True, False, False), items=1, category="Persönliches"),
+    QuickCase("Die Mietnebenkostenabrechnung prüfen und notfalls Widerspruch einlegen",
+              router=(True, False, False), items=1, category="Finanzen & Recht"),  # borderline: Haushalt & Wohnen
+    QuickCase("Notiz: Der Hausarzt hat montags bis mittwochs bis 18 Uhr geöffnet",
+              router=(True, False, False), items=1, category="Gesundheit"),
+    QuickCase("Notiz: Der Flügel des Albatros misst bis zu 3,4 Meter",
+              router=(True, False, False), items=1, category="Wissen"),  # borderline
+    QuickCase("Idee: Ein Neuronales Netz zur Erkennung von Rechnungen trainieren",
+              router=(True, False, False), items=1, category="KI"),
+    QuickCase("Notiz: 42",
+              router=(True, False, False), items=1, category=None),
+    QuickCase("Das eine Ding von gestern noch erledigen",
+              router=(True, False, False), items=1, category=None),  # borderline: model may pick Persönliches
 ]
 
 
@@ -113,6 +154,9 @@ def _check_quick(case: QuickCase, now: datetime, route, parsed, commands) -> lis
     if case.recurrence is not None and parsed and parsed.items:
         got = parsed.items[0].recurrence
         results.append((f"recurrence {case.recurrence}", got == case.recurrence, f"got {got}"))
+    if case.category != CATEGORY_UNCHECKED and parsed and parsed.items:
+        got = parsed.items[0].category
+        results.append((f"category {case.category}", got == case.category, f"got {got}"))
     if case.command_actions and commands:
         got = [c.action for c in commands.commands]
         results.append((f"command {case.command_actions}", got == case.command_actions, f"got {got}"))
@@ -123,7 +167,26 @@ def _check_quick(case: QuickCase, now: datetime, route, parsed, commands) -> lis
     return results
 
 
-def run_quick(client: OllamaClient, model: str, report: list[str]) -> tuple[int, int, float]:
+# The cases expect the German default list (i18n taxonomy.categories.default).
+# Pinned here, so a changed list or interface language cannot fail a case the
+# model got right.
+BENCH_CATEGORIES = (
+    "Arbeit", "Software & IT", "KI", "Gesundheit", "Wissen", "Politik & Gesellschaft",
+    "Finanzen & Recht", "Haushalt & Wohnen", "Freizeit", "Persönliches",
+)
+
+
+def _parse_items(client: LlmClient, user: str, model: str):
+    """The parse call as the pipeline makes it: the category list in the
+    message, the schema restricted to it (pipeline.Pipeline._parse_items)."""
+    categories = list(BENCH_CATEGORIES)
+    user = "Categories: " + ", ".join(categories) + "\n" + user
+    return client.structured(
+        "bench_parse_items", prompts.load("parse_items"), user, parsed_items_schema(categories), model
+    )
+
+
+def run_quick(client: LlmClient, model: str, report: list[str]) -> tuple[int, int, float]:
     report.append(f"\n## {model} (quick)\n")
     passed = total = 0
     elapsed_total = 0.0
@@ -137,7 +200,7 @@ def run_quick(client: OllamaClient, model: str, report: list[str]) -> tuple[int,
                 "bench_router", prompts.load("router", with_language_rule=False), user, RouterResult, model
             )
             if route.new_items or not (route.commands or route.question):
-                parsed = client.structured("bench_parse_items", prompts.load("parse_items"), user, ParsedItems, model)
+                parsed = _parse_items(client, user, model)
             if route.commands:
                 commands = client.structured(
                     "bench_parse_commands", prompts.load("parse_commands"), user, ParsedCommands, model
@@ -162,7 +225,7 @@ def run_quick(client: OllamaClient, model: str, report: list[str]) -> tuple[int,
     return passed, total, elapsed_total
 
 
-def run_model(client: OllamaClient, model: str, report: list[str]) -> None:
+def run_model(client: LlmClient, model: str, report: list[str]) -> None:
     report.append(f"\n## {model}\n")
     totals = {"time": 0.0, "failures": 0}
     for i, text in enumerate(TEST_INPUTS, 1):
@@ -178,9 +241,7 @@ def run_model(client: OllamaClient, model: str, report: list[str]) -> None:
                 f"- Router: new_items={route.new_items} commands={route.commands} question={route.question}"
             )
             if route.new_items or not (route.commands or route.question):
-                parsed = client.structured(
-                    "bench_parse_items", prompts.load("parse_items"), user, ParsedItems, model
-                )
+                parsed = _parse_items(client, user, model)
                 report.append(f"- Items:\n```json\n{parsed.model_dump_json(indent=2, exclude_none=True)}\n```")
             if route.commands:
                 parsed = client.structured(
@@ -204,14 +265,14 @@ def run_model(client: OllamaClient, model: str, report: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("models", nargs="*", default=[], help=f"default: {' '.join(DEFAULT_MODELS)}")
-    parser.add_argument("--quick", action="store_true", help="5 inputs with automatic checks (~2 min per model)")
+    parser.add_argument("--quick", action="store_true", help="21 inputs with automatic checks (~2 min per model)")
     parser.add_argument("--out", type=Path, help="report path (default: BENCHMARK.md / BENCHMARK-quick.md)")
     args = parser.parse_args()
-    models = args.models or DEFAULT_MODELS
+    models = [m for m in args.models if m] or DEFAULT_MODELS or [colibri.served_model()]
 
     # inference_log writes go to a throwaway DB, never the real one
     init_db(f"sqlite:///{tempfile.mkstemp(suffix='.db')[1]}")
-    client = OllamaClient(settings.get("ollama_base_url") or "http://localhost:11434")
+    client = colibri.client()
     root = Path(__file__).resolve().parent.parent
 
     if args.quick:

@@ -1,13 +1,80 @@
 import pytest
 
-from mindunload.db import engine as db_engine
-from mindunload.services import stream
+from guppi.db import engine as db_engine
+from guppi.services import stream
 
 
 @pytest.fixture(autouse=True)
 def fresh_db(tmp_path):
     db_engine.init_db(f"sqlite:///{tmp_path}/test.db")
     yield
+
+
+@pytest.fixture(autouse=True)
+def test_client_host(monkeypatch):
+    """Starlette's test client sends `Host: testserver`; the guard only knows
+    loopback names in production, so the tests widen the default set."""
+    from guppi.web import guard
+
+    monkeypatch.setattr(guard, "LOCAL_HOSTS", guard.LOCAL_HOSTS | {"testserver"})
+
+
+@pytest.fixture(autouse=True)
+def no_desktop_queries(monkeypatch):
+    """No test talks to the user's desktop.
+
+    The settings form asks the display server which monitors exist, and the
+    meeting capture asks the portal for a picture. Both are real D-Bus calls
+    that would answer with whatever the developer happens to have plugged in —
+    slow, machine-dependent, and none of a test's business. A test that wants a
+    layout sets one up itself.
+    """
+    from guppi.services import screens
+
+    monkeypatch.setattr(screens, "monitors", lambda refresh=False: [])
+
+    def no_picture(*args, **kwargs):
+        raise screens.ScreenUnavailable("no screen in a test")
+
+    # Not `take` itself: that is the composed path a test may want to walk.
+    monkeypatch.setattr(screens, "capture", no_picture)
+    # OCR loads an ONNX session (a second, and a few hundred megabytes of
+    # models) that no test needs: what is read off a picture is checked against
+    # a fixed text, and the picture itself against its geometry.
+    monkeypatch.setattr(screens, "ocr", lambda png: ("", False))
+
+
+@pytest.fixture(autouse=True)
+def no_provider_catalogue(monkeypatch):
+    """The statistics dashboard prices a cloud call with the provider's model
+    catalogue. Fetching it would be a real network call in every test that
+    opens the dashboard — slow and dependent on whether the machine happens to
+    be online. The catalogue is empty instead, so the cost column says
+    "price unknown" rather than inventing a number."""
+    from guppi.llm import openrouter
+
+    monkeypatch.setattr(openrouter, "refresh_models", lambda *a, **k: [])
+
+
+@pytest.fixture(autouse=True)
+def no_colibri_server(fresh_db):
+    """colibri is off in a test: the settings form would otherwise ask
+    127.0.0.1:8000 for its models — and on a machine where `coli serve` runs,
+    the answer would depend on which model the developer started. A test that
+    is about colibri switches it on itself (tests/test_colibri.py)."""
+    from guppi.services import settings
+
+    settings.set("colibri_base_url", "")
+
+
+@pytest.fixture(autouse=True)
+def no_npu(monkeypatch):
+    """No test compiles a model on this machine's NPU (five minutes the first
+    time). A test that is about the NPU fakes one itself (test_whisper_npu.py)."""
+    from guppi.services import whisper_npu
+
+    monkeypatch.setattr(whisper_npu, "_npu_present", lambda: False)
+    whisper_npu.forget()
 
 
 @pytest.fixture(autouse=True)
@@ -29,12 +96,10 @@ class FakeLlmClient:
         self.responses = {k: list(v) for k, v in responses.items()}
         self.calls: list[tuple[str, str]] = []  # (feature, user message)
         self.thinking: dict[str, bool] = {}  # feature -> think flag it was called with
-        self.context: dict[str, int | None] = {}  # feature -> num_ctx it asked for
 
-    def generate(self, feature, system, user, model, think=False, on_token=None, num_ctx=None):
+    def generate(self, feature, system, user, model, think=False, on_token=None):
         self.calls.append((feature, user))
         self.thinking[feature] = think
-        self.context[feature] = num_ctx
         response = self.responses[feature].pop(0)
         if on_token is not None:
             # Same contract as the real client: chunks out AND the full text
@@ -50,5 +115,9 @@ class FakeLlmClient:
         response = self.responses[feature].pop(0)
         if isinstance(response, Exception):
             raise response
-        assert isinstance(response, schema), f"{feature}: wrong schema {type(response)}"
+        # A schema restricted at runtime (llm/schemas.parsed_items_schema) is a
+        # subclass of the plain one; a test queues the plain one.
+        assert isinstance(response, schema) or issubclass(schema, type(response)), (
+            f"{feature}: wrong schema {type(response)}"
+        )
         return response

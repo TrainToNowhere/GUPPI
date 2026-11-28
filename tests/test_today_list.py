@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from mindunload.db.models import ItemType
-from mindunload.services import items as items_service
+from guppi.db.models import ItemType
+from guppi.services import items as items_service
 
 NOW = datetime(2026, 7, 31, 9, 0)
 
@@ -38,3 +38,16 @@ def test_an_overdue_task_stays_on_the_board():
     items_service.create(ItemType.TASK, "Angebot kalkulieren", due_at=NOW - timedelta(days=3))
     tasks = items_service.list_today(NOW)["tasks"]
     assert [i.title for i in tasks] == ["Angebot kalkulieren"]
+
+
+def test_a_task_put_off_in_the_reminders_stays_on_the_board():
+    """"Later" answers the reminder; it does not move the due date. A task due
+    today or overdue must stay on the board even while it is snoozed."""
+    due = items_service.create(ItemType.TASK, "Guidelines überarbeiten", due_at=NOW.replace(hour=16))
+    late = items_service.create(ItemType.TASK, "Angebot kalkulieren", due_at=NOW - timedelta(days=1))
+    for item in (due, late):
+        items_service.update(item.id, snoozed_until=NOW + timedelta(days=1))
+
+    tasks = items_service.list_today(NOW)["tasks"]
+
+    assert [i.title for i in tasks] == ["Angebot kalkulieren", "Guidelines überarbeiten"]

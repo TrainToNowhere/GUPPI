@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from mindunload.services import announce
+from guppi.services import announce
 
 
 def test_default_is_silent():
@@ -12,23 +12,11 @@ def test_default_is_silent():
 
 
 def test_only_one_channel_can_be_on():
-    announce.set_enabled(announce.SPEECH, True)
+    announce.set_mode(announce.SPEECH)
     assert announce.mode() == announce.SPEECH
 
-    announce.set_enabled(announce.CHIME, True)
+    announce.set_mode(announce.CHIME)
     assert announce.mode() == announce.CHIME  # speech went off with it
-
-
-def test_switching_the_active_channel_off_means_silence():
-    announce.set_enabled(announce.CHIME, True)
-    announce.set_enabled(announce.CHIME, False)
-    assert announce.mode() == announce.OFF
-
-
-def test_switching_the_inactive_channel_off_leaves_the_other_alone():
-    announce.set_enabled(announce.SPEECH, True)
-    announce.set_enabled(announce.CHIME, False)
-    assert announce.mode() == announce.SPEECH
 
 
 def test_unknown_stored_value_is_treated_as_off():
@@ -41,7 +29,7 @@ def test_spoken_text_is_plain_and_bounded():
     assert "*" not in text and "#" not in text and "`" not in text
     assert text.startswith("Termin. 15:00: Kickoff")
 
-    long = announce.spoken_text("Briefing", "wort " * 400)
+    long = announce.spoken_text("Termin", "wort " * 400)
     assert len(long) <= announce.MAX_SPOKEN_CHARS + 2  # room for the ellipsis
     assert long.endswith("…")
 
@@ -87,7 +75,7 @@ def test_piper_voice_is_picked_by_language(monkeypatch, tmp_path):
     voices.mkdir()
     (voices / "en_US-lessac-medium.onnx").touch()
     (voices / "de_DE-thorsten-medium.onnx").touch()
-    monkeypatch.setattr("mindunload.paths.data_dir", lambda: tmp_path)
+    monkeypatch.setattr("guppi.paths.data_dir", lambda: tmp_path)
 
     assert announce.piper_model_path("de").name == "de_DE-thorsten-medium.onnx"
     assert announce.piper_model_path("en").name == "en_US-lessac-medium.onnx"
@@ -97,7 +85,7 @@ def test_piper_voice_is_picked_by_language(monkeypatch, tmp_path):
 
 
 def test_no_piper_voice_installed_is_not_an_error(monkeypatch, tmp_path):
-    monkeypatch.setattr("mindunload.paths.data_dir", lambda: tmp_path)
+    monkeypatch.setattr("guppi.paths.data_dir", lambda: tmp_path)
     assert announce.piper_model_path("de") is None
     assert announce._speak_with_piper("Aufgabe fällig", "de") is False
 

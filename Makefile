@@ -1,7 +1,8 @@
-# Makefile for the MindUnload Desktop
+# Makefile for GUPPI
 #
 # Quick start:
-#   make            # set everything up (venv, dependencies, Ollama models) and start the app
+#   make            # set everything up (venv, dependencies, speech, voice, NPU) and start the app
+#                   # the language model runs in colibri, installed on its own (README)
 #   make setup      # only set up, without starting
 #   make run        # start the app (assumes a completed setup)
 #   make help       # every target with one line about it
@@ -12,15 +13,36 @@ VENV          ?= .venv
 BIN           := $(VENV)/bin
 PY            := $(BIN)/python
 PIP           := $(BIN)/pip
-# Standard and quality model — must match settings.DEFAULT_MODEL /
-# DEFAULT_QUALITY_MODEL, otherwise a fresh install pulls models the app then
-# does not ask for and greets you with a banner.
-OLLAMA_MODELS ?= qwen3.5:4b qwen3:14b
+# colibri's gateway (llm/colibri.py, settings colibri_base_url): the local
+# engine. `make doctor` asks it which model it holds.
+COLIBRI_URL   ?= http://127.0.0.1:8000/v1
+# colibri itself (make colibri): the checkout and its setup state live in
+# ./colibri, the models in ./colibri-models (both git-ignored), so a colibri set
+# up elsewhere stays untouched. A model already in ./colibri-models (copied
+# there by hand, e.g. from ~/colibri-models) is used as it is, not downloaded.
+# COLIBRI_MODEL is an id from colibri's catalog (`coli setup --list`):
+# qwen36-35b (23 GB download) is the best at GUPPI's commands (E105: 160/176 vs
+# qwen3-coder-30b's 152, which is six times faster and 19 GB).
+# COLIBRI_MODEL_DIR reuses a model already on disk instead of downloading one.
+COLIBRI_REPO  ?= https://github.com/JustVugg/colibri
+COLIBRI_DIR   ?= $(CURDIR)/colibri
+COLIBRI_MODEL ?= qwen36-35b
+COLIBRI_MODELS ?= $(CURDIR)/colibri-models
+COLIBRI_MODEL_DIR ?= $(if $(wildcard $(COLIBRI_MODELS)/$(COLIBRI_MODEL)/config.json),$(COLIBRI_MODELS)/$(COLIBRI_MODEL))
+COLI          := $(COLIBRI_DIR)/c/coli
+# COLI_PREFIX_STORE=0: a reused prompt prefix lost the Vulkan device (E76, E104);
+# the dense part stays on the card (no COLI_VK_CHAIN=0 / COLI_VK_DENSE=0, E103).
+COLI_ENV      := COLI_SETUP_HOME="$(COLIBRI_DIR)/setup" COLI_PREFIX_STORE=0
+# Speech recognition for voice input and meeting transcripts — must match
+# settings.DEFAULT_WHISPER_MODEL / voice.DEFAULT_WHISPER_MODEL, so a fresh
+# install has the model ready instead of downloading it at the first dictation.
+# Any faster-whisper id works: tiny, base, small, medium, large-v3, large-v3-turbo.
+WHISPER_MODEL ?= large-v3-turbo
 # Neural voice for spoken notifications. Others: de_DE-kerstin-low,
 # de_DE-eva_k-x_low, en_US-lessac-medium — https://huggingface.co/rhasspy/piper-voices
 VOICE         ?= de_DE-thorsten-medium
 # Database, log and voice models (platformdirs; keep in sync with paths.py)
-DATA_DIR      ?= $(HOME)/.local/share/MindUnloadDesktop
+DATA_DIR      ?= $(HOME)/.local/share/GUPPI
 # Size of the swapfile `make swap` builds, in MiB. Local inference on a 14B
 # model wants room to spill.
 SWAP_MB       ?= 24576
@@ -36,7 +58,7 @@ STAMP := $(VENV)/.install-stamp
 all: setup run   ## Set everything up and start the app
 
 .PHONY: setup
-setup: $(STAMP) ollama models voice  ## Fully prepare the app (venv, dependencies, Ollama, models, voice)
+setup: $(STAMP) colibri voice whisper npu  ## Fully prepare the app (venv, dependencies, colibri + model, speech, voice, NPU)
 
 .PHONY: venv
 venv: $(VENV)/pyvenv.cfg   ## Create the virtual environment
@@ -49,24 +71,32 @@ $(VENV)/pyvenv.cfg:
 install: $(STAMP)   ## Install dependencies (including extras)
 
 $(STAMP): pyproject.toml | venv
-	$(PIP) install -e ".[extras,tui]"
+	$(PIP) install -e ".[extras]"
 	@touch $(STAMP)
 
-.PHONY: ollama
-ollama:   ## Install Ollama if not present
-	@if command -v ollama >/dev/null 2>&1; then \
-		echo ">> Ollama already installed: $$(ollama --version 2>/dev/null)"; \
-	else \
-		echo ">> Ollama not found – installing via official script ..."; \
-		curl -fsSL https://ollama.com/install.sh | sh; \
-	fi
+.PHONY: whisper
+whisper: $(STAMP)   ## Download the speech-recognition model (voice input)
+	$(PY) -c "from faster_whisper import WhisperModel; WhisperModel('$(WHISPER_MODEL)', device='cpu', compute_type='int8')" \
+		&& echo ">> speech recognition ready: $(WHISPER_MODEL)"
 
-.PHONY: models
-models: ollama   ## Download the required Ollama models
-	@for m in $(OLLAMA_MODELS); do \
-		echo ">> ollama pull $$m"; \
-		ollama pull $$m; \
-	done
+# Whisper on the Intel NPU (services/whisper_npu.py, journal E73): the same
+# model exported for OpenVINO, compiled once (about five minutes, cached in
+# <data dir>/openvino/cache). Without an NPU this only says so; the app then
+# keeps whisper on the CPU. The NPU needs Intel's user-space driver:
+# https://github.com/intel/linux-npu-driver/releases — on Ubuntu the .deb
+# packages of the release plus libze1, then the user in the group "render".
+.PHONY: npu
+npu: $(STAMP)   ## Speech recognition on the NPU: fetch the OpenVINO model and compile it once
+	@if ! $(PY) -c "import openvino as ov, sys; sys.exit(0 if 'NPU' in ov.Core().available_devices else 1)" 2>/dev/null; then \
+		echo ">> no NPU visible to OpenVINO — skipped, whisper stays on the CPU"; \
+		echo "   driver: https://github.com/intel/linux-npu-driver/releases (.deb packages + libze1, group 'render')"; \
+	else \
+		echo ">> fetching OpenVINO/whisper-$(WHISPER_MODEL)-int8-ov ..." && \
+		$(PY) -c "from huggingface_hub import snapshot_download; from guppi.services import whisper_npu as w; snapshot_download('OpenVINO/whisper-$(WHISPER_MODEL)-int8-ov', local_dir=w.model_dir('$(WHISPER_MODEL)'))" && \
+		echo ">> compiling whisper for the NPU (the first time takes about five minutes) ..." && \
+		$(PY) -c "from guppi.services import whisper_npu as w; w.NpuWhisper('$(WHISPER_MODEL)')" && \
+		echo ">> speech recognition ready on the NPU: $(WHISPER_MODEL)"; \
+	fi
 
 .PHONY: voice
 voice: $(STAMP)   ## Download the Piper voice for spoken notifications
@@ -78,14 +108,44 @@ voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 		$(PY) -m piper.download_voices $(VOICE) --download-dir "$(DATA_DIR)/piper"; \
 	fi
 
+# colibri: the language model's server (README "colibri"). Cloned, built for
+# this machine (Vulkan/CUDA when a GPU pays, else the CPU) and the model
+# downloaded by colibri's own setup - resumable: run it again after a break.
+.PHONY: colibri
+colibri:   ## Get colibri into ./colibri and its model into ./colibri-models (COLIBRI_MODEL=..., or a model already there)
+	@if [ ! -x "$(COLI)" ]; then \
+		echo ">> cloning colibri into $(COLIBRI_DIR) ..."; \
+		git clone --depth 1 "$(COLIBRI_REPO)" "$(COLIBRI_DIR)" || exit 1; \
+	fi
+	@mkdir -p "$(COLIBRI_MODELS)" "$(COLIBRI_DIR)/setup"
+	$(COLI_ENV) "$(COLI)" setup --yes --no-start --no-browser \
+		$(if $(COLIBRI_MODEL_DIR),--model-dir "$(COLIBRI_MODEL_DIR)",--model $(COLIBRI_MODEL) --dir "$(COLIBRI_MODELS)")
+
+# Starts the server in the background unless one already answers at
+# COLIBRI_URL (a colibri started by hand, or by an earlier `make run`).
+.PHONY: colibri-start
+colibri-start:   ## Start colibri in the background (skipped when one already answers)
+	@if curl -s --max-time 2 "$(COLIBRI_URL)/models" >/dev/null; then \
+		echo ">> colibri already answers at $(COLIBRI_URL)"; \
+	elif [ -x "$(COLI)" ]; then \
+		echo ">> starting colibri in the background ..."; \
+		$(COLI_ENV) "$(COLI)" start --background --no-browser; \
+	else \
+		echo ">> no colibri at $(COLIBRI_URL) and none in $(COLIBRI_DIR) - run make colibri (captures wait until one answers)"; \
+	fi
+
+.PHONY: colibri-stop
+colibri-stop:   ## Stop the colibri this repo started
+	@if [ -x "$(COLI)" ]; then $(COLI_ENV) "$(COLI)" stop; else echo ">> no colibri in $(COLIBRI_DIR)"; fi
+
 # --- Operation ---------------------------------------------------------------
 .PHONY: run
-run: $(STAMP)   ## Start the app
-	$(PY) -m mindunload.main
+run: $(STAMP) build-webui colibri-start   ## Build the Vue frontend, start colibri when none runs, start the app
+	$(PY) -m guppi.web.main
 
-.PHONY: tui
-tui: $(STAMP)   ## Start the terminal frontend
-	$(PY) -m mindunload.tui.main
+.PHONY: build-webui
+build-webui:   ## Build the Vue frontend only, without starting the app
+	cd webui && npm install --silent && npm run build
 
 .PHONY: migrate
 migrate: $(STAMP)   ## Apply database migrations to 'head'
@@ -97,20 +157,38 @@ revision: $(STAMP)   ## New migration from the models (m="what changed")
 	$(BIN)/alembic revision --autogenerate -m "$(m)"
 
 .PHONY: log
-log:   ## Follow the app log (both frontends write to it)
-	tail -f "$(DATA_DIR)/mindunload.log"
+log:   ## Follow the app log
+	tail -f "$(DATA_DIR)/guppi.log"
 
 .PHONY: test
-test: $(STAMP)   ## Run the tests (installs the dev dependencies if needed)
+test: $(STAMP)   ## Run the tests (Python and the frontend's pure modules; installs the dev dependencies if needed)
 	$(PIP) install -e ".[dev]"
 	$(BIN)/pytest
+	cd webui && npm test --silent
+
+# The model the app actually uses: the standard model from the settings table,
+# read without opening the app (which would migrate the real database); empty
+# means the model colibri holds, which the scripts ask for. Override with MODEL=...
+MODEL ?= $(shell sqlite3 -readonly "$(DATA_DIR)/guppi.db" "select value from settings where key = 'model_standard'" 2>/dev/null)
+
+.PHONY: benchmark-parse
+benchmark-parse: $(STAMP)   ## Quick parse benchmark against the standard model (MODEL=... to override)
+	$(PY) scripts/benchmark_parse.py --quick "$(MODEL)"
+
+.PHONY: benchmark-plan
+benchmark-plan: $(STAMP)   ## Plan draft benchmark against the standard model (MODEL=... to override)
+	$(PY) scripts/benchmark_plan_draft.py "$(MODEL)"
 
 .PHONY: doctor
 doctor: $(STAMP)   ## Report what is installed and what the app would use
 	@echo "-- python      : $$($(PY) -V)"
-	@echo "-- ollama      : $$(command -v ollama >/dev/null 2>&1 && ollama --version 2>/dev/null || echo 'not installed')"
-	@echo "-- models      :"; ollama list 2>/dev/null | tail -n +2 | awk '{print "   " $$1}' || echo "   (ollama not reachable)"
+	@echo "-- colibri dir : $$(if [ -x '$(COLI)' ]; then $(COLI_ENV) '$(COLI)' status 2>/dev/null | sed -n 's/^model *//p' | head -1; else echo 'none - make colibri installs it into $(COLIBRI_DIR)'; fi)"
+	@echo "-- colibri     : $$(curl -s --max-time 2 '$(COLIBRI_URL)/models' | $(PY) -c "import json,sys; print(', '.join(m['id'] for m in json.load(sys.stdin).get('data') or []) or 'answers, holds no model')" 2>/dev/null || echo 'not reachable at $(COLIBRI_URL) — start it with coli web --model …')"
 	@echo "-- data dir    : $(DATA_DIR)"
+	@echo "-- gpu         : $$(nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader 2>/dev/null || echo 'no NVIDIA GPU found')"
+	@echo "-- whisper     : $$($(PY) -c "from pathlib import Path; from faster_whisper.utils import _MODELS; print('$(WHISPER_MODEL)' if Path.home().joinpath('.cache/huggingface/hub/models--' + _MODELS['$(WHISPER_MODEL)'].replace('/', '--')).is_dir() else 'not downloaded — run make whisper')" 2>/dev/null || echo 'faster-whisper not installed')"
+	@echo "-- npu whisper : $$($(PY) -c "from guppi.services import whisper_npu as w; s=w.status('$(WHISPER_MODEL)'); print({'idle': 'ready (compiled on first use)', 'no_model': 'NPU found, model missing — run make npu', 'no_npu': 'no NPU (or driver/OpenVINO missing) — whisper on the CPU'}.get(s, s))" 2>/dev/null || echo 'unknown')"
+	@echo "-- word list   : $$([ -f /usr/share/dict/ngerman ] && echo 'ngerman — the NPU corrects misheard names towards your words' || echo 'none — install wngerman for the NPU vocabulary correction')"
 	@echo "-- voice       : $$([ -f '$(DATA_DIR)/piper/$(VOICE).onnx' ] && echo '$(VOICE)' || echo 'none — system voice will be used')"
 	@for c in spd-say espeak-ng espeak say; do \
 		command -v $$c >/dev/null 2>&1 && { echo "-- system voice: $$c"; exit 0; }; \
@@ -119,7 +197,7 @@ doctor: $(STAMP)   ## Report what is installed and what the app would use
 # --- Cleanup -----------------------------------------------------------------
 .PHONY: clean
 clean:   ## Remove the virtual environment and caches (never the database)
-	rm -rf $(VENV) .pytest_cache mindunload.egg-info
+	rm -rf $(VENV) .pytest_cache guppi.egg-info
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 
 .PHONY: help

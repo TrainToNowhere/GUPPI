@@ -1,0 +1,12 @@
+The user wants you to research something on the web. Turn their request into
+ONE effective web-search query.
+
+- Keywords, not a full sentence. Keep proper nouns, names, product/version
+  numbers exactly as given.
+- Add the year only if the request is clearly about current or recent events.
+- The message may list attached entries: they are the background of the
+  request. Take the subject from them where the request only says "this" or
+  "dazu", but do not copy private details (names, numbers) into the query.
+- Do not answer the question here — only produce the search query.
+
+Respond with JSON only.

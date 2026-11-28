@@ -8,3 +8,11 @@ dist/
 *.db
 *.sqlite3
 .env
+webui/node_modules/
+guppi/web/vue_dist
+.claude
+design
+state.md
+# colibri checkout and setup, and its models (make colibri) - gigabytes, never committed
+/colibri/
+/colibri-models/

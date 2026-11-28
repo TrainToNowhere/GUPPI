@@ -1,0 +1,1049 @@
+/* Statistics page: toolbar on the window background, key figures, cards with
+   plain HTML/CSS bar charts, tables, the activity heat map and the lists. The
+   page is a bare page (no page header); its container is "page". */
+
+/* --- Toolbar: tabs left, period right ------------------------------------- */
+.stats-toolbar {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: var(--toolbar-h);
+    padding: 0 var(--sp-0-5);
+}
+
+/* The Themen tab's lens stands right, next to the period. */
+.stats-lens {
+    margin-left: auto;
+}
+
+.stats-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+    /* The dock never covers the last card. */
+    padding-bottom: var(--content-pad-bottom);
+}
+
+.stats-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+/* --- Key figures: two per row, four from 760px ----------------------------- */
+.stat-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3);
+}
+
+/* bp-stats-kpi-four */
+@container page (min-width: 760px) {
+    .stat-kpis {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.stat-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    min-width: 0;
+    padding: var(--sp-3) var(--sp-4);
+    overflow: hidden;
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+}
+
+.stat-kpi-label {
+    font-size: var(--fs-sm);
+    color: var(--ui-muted);
+}
+
+.stat-kpi-value {
+    font-size: var(--fs-3xl);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-title);
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-kpi-value--danger {
+    color: var(--ui-danger);
+}
+
+.stat-kpi-sub {
+    min-height: var(--row-line);
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+}
+
+/* The head of a key figure: the label and an optional icon button (the
+   balance refresh on the cost) in the top right corner. */
+.stat-kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    min-height: var(--row-line);
+}
+
+.stat-kpi-action {
+    margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) 0;
+}
+
+/* A key figure with a trend: the head across the tile, value and context on
+   the left, the line in its own column on the right, as high as both. */
+.stat-kpi--trend {
+    display: grid;
+    grid-template-areas: "head head" "value spark" "sub spark";
+    grid-template-columns: minmax(0, 1fr) minmax(4rem, 42%);
+    column-gap: var(--sp-3);
+    row-gap: var(--sp-1);
+}
+
+.stat-kpi--trend .stat-kpi-head {
+    grid-area: head;
+}
+
+.stat-kpi--trend .stat-kpi-value {
+    grid-area: value;
+}
+
+.stat-kpi--trend .stat-kpi-sub {
+    grid-area: sub;
+}
+
+/* The trend of a key figure: a thin line in the de-emphasis ink across the
+   buckets, the current bucket a dot in the accent; each bucket a hover column. */
+.stat-spark {
+    grid-area: spark;
+    position: relative;
+    min-height: 2.25rem;
+    align-self: stretch;
+    margin: var(--sp-1) 0;
+}
+
+.stat-spark-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.stat-spark-line {
+    fill: none;
+    stroke: var(--ui-muted);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+/* A point without a known neighbour (a lone bucket with a value): the path
+   alone would not show it. */
+.stat-spark-dot {
+    position: absolute;
+    width: .375rem;
+    height: .375rem;
+    background: var(--ui-muted);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.stat-spark-now {
+    position: absolute;
+    width: .5rem;
+    height: .5rem;
+    background: var(--ui-accent);
+    border: 2px solid var(--ui-panel);
+    border-radius: 50%;
+    box-sizing: content-box;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.stat-spark-hit {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+
+/* Hover marks the bucket with a thin crosshair, never a block over the line. */
+.stat-spark-hit:hover::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--at, 50%);
+    border-left: var(--border) solid var(--ui-line2);
+}
+
+/* Cost per request: one bar per request, at least a thin column each; many
+   requests scroll sideways. */
+.stat-chart--scroll {
+    overflow-x: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+}
+
+.stat-bars--calls {
+    --bar-gap: var(--sp-0-5);
+    grid-template-columns: repeat(var(--buckets), minmax(.5rem, 1fr));
+}
+
+.stat-bars--calls .stat-stack {
+    width: 70%;
+}
+
+/* --- The card grid: one column, two from 640px, three from 1000px ------------ */
+.stat-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+}
+
+/* bp-stats-two */
+@container page (min-width: 640px) {
+    .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* bp-stats-three */
+@container page (min-width: 1000px) {
+    .stat-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .stat-card--wide {
+        grid-column: span 2;
+    }
+}
+
+.stat-card {
+    --tile-radius: var(--r-lg);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: var(--border) solid var(--ui-line);
+}
+
+.stat-card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-2-5);
+    min-height: 2.875rem;
+    padding: var(--sp-2) var(--sp-4);
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.stat-card-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--ui-muted);
+}
+
+.stat-card--danger .stat-card-icon {
+    color: var(--ui-accent-text);
+}
+
+.stat-card-title {
+    flex: 1;
+    margin: 0;
+    font-size: var(--tile-title-size);
+    font-weight: var(--tile-title-weight);
+    white-space: nowrap;
+}
+
+.stat-card-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+}
+
+.stat-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    white-space: nowrap;
+}
+
+.stat-swatch {
+    width: .5625rem;
+    height: .5625rem;
+    background: var(--ui-bar);
+}
+
+.stat-swatch--accent {
+    background: var(--ui-accent);
+}
+
+.stat-empty {
+    margin: 0;
+    padding: var(--sp-8) var(--sp-4);
+    text-align: center;
+    font-size: var(--fs-base);
+    color: var(--ui-faint);
+}
+
+.stat-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+}
+
+/* AI tab, first row ("Requests by model", "Purpose"): one fixed height, so a
+   long purpose list does not stretch the row; the list scrolls inside and the
+   chart stands at the bottom of its card. */
+.stat-card--fixed {
+    height: 22rem;
+}
+
+.stat-card--fixed > .stat-chart {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.stat-body--scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-color: var(--ui-line2) transparent;
+}
+
+/* --- Bar charts ---------------------------------------------------------------
+   --buckets sets the number of columns; --p (0..1) is the share of the
+   maximum height of a bar. */
+.stat-chart {
+    --bar-gap: var(--sp-2);
+    padding: var(--sp-4) var(--sp-4) var(--sp-3);
+}
+
+.stat-bars,
+.stat-axis {
+    display: grid;
+    grid-template-columns: repeat(var(--buckets), minmax(0, 1fr));
+    gap: var(--bar-gap);
+}
+
+.stat-bars--dense {
+    --bar-gap: var(--sp-0-5);
+}
+
+.stat-bars {
+    align-items: end;
+    border-bottom: var(--border) solid var(--ui-line);
+}
+
+.stat-bars--flow {
+    --bar-max: 10rem;
+    height: var(--bar-max);
+}
+
+.stat-bars--overdue {
+    --bar-max: 7.5rem;
+    height: calc(var(--bar-max) + var(--row-line));
+}
+
+.stat-bars--ai {
+    --bar-max: 8.5rem;
+    height: calc(var(--bar-max) + var(--row-line));
+}
+
+.stat-bar-pair {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: var(--sp-1);
+    height: 100%;
+}
+
+.stat-bar {
+    display: block;
+    width: 42%;
+    max-width: 1.25rem;
+    height: calc(var(--bar-max) * var(--p));
+    min-height: 0;
+}
+
+.stat-bar--created {
+    background: var(--ui-bar);
+}
+
+.stat-bar--closed {
+    background: var(--ui-accent);
+}
+
+.stat-bar-single {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--sp-1);
+    height: 100%;
+    min-width: 0;
+}
+
+.stat-bar--overdue {
+    width: 62%;
+    max-width: 2.5rem;
+    background: var(--ui-bar);
+}
+
+.stat-bar--danger {
+    background: var(--ui-danger);
+}
+
+.stat-bar-value {
+    min-height: var(--fs-xs);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-muted);
+}
+
+.stat-bar-value--danger {
+    color: var(--ui-danger);
+}
+
+.stat-stack {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--sp-0-5);
+    width: 52%;
+    max-width: 2rem;
+    height: calc(var(--bar-max) * var(--p));
+}
+
+.stat-stack > i {
+    display: block;
+    min-height: 1px;
+}
+
+.stat-axis {
+    padding-top: var(--sp-1-5);
+}
+
+.stat-axis-label {
+    justify-self: center;
+    width: max-content;
+    font-size: var(--fs-2xs);
+    color: var(--ui-muted);
+    white-space: nowrap;
+}
+
+/* --- Distribution bar ------------------------------------------------------------ */
+.stat-split {
+    display: flex;
+    gap: var(--sp-0-5);
+    height: .75rem;
+}
+
+.stat-split-part {
+    display: block;
+    min-width: var(--border-w-strong);
+}
+
+/* Entry types keep their color everywhere (--type-*). */
+.stat-type--task {
+    --type-color: var(--type-task);
+}
+
+.stat-type--appointment {
+    --type-color: var(--type-appointment);
+}
+
+.stat-type--shopping-item {
+    --type-color: var(--type-shopping);
+}
+
+.stat-type--idea {
+    --type-color: var(--type-idea);
+}
+
+.stat-type--goal {
+    --type-color: var(--type-goal);
+}
+
+.stat-type--note {
+    --type-color: var(--type-note);
+}
+
+.stat-split-part[class*='stat-type--'],
+.stat-dot[class*='stat-type--'] {
+    background: var(--type-color);
+}
+
+.stat-log-icon[class*='stat-type--'] {
+    color: var(--type-color);
+}
+
+/* --- Tables (grid, no <table>) ----------------------------------------------------- */
+.stat-table {
+    display: grid;
+    column-gap: var(--sp-3);
+    font-size: var(--fs-sm);
+}
+
+.stat-table--types {
+    grid-template-columns: minmax(0, 1fr) 2.875rem 2.875rem 4rem;
+}
+
+.stat-table--models {
+    grid-template-columns: minmax(12rem, 1fr) 4.5rem 5.5rem 5.5rem 5rem 4.5rem 4.5rem 4.5rem 5.5rem minmax(6rem, .6fr);
+    min-width: 58rem;
+    column-gap: var(--sp-3-5);
+}
+
+.stat-th {
+    padding: var(--sp-1) 0;
+    border-bottom: var(--border) solid var(--ui-line);
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--ui-muted);
+    white-space: nowrap;
+}
+
+.stat-td {
+    padding: var(--sp-1-5) 0;
+    border-bottom: var(--border) solid var(--ui-line);
+    min-width: 0;
+}
+
+.stat-table--models .stat-td {
+    padding: var(--sp-2) 0;
+}
+
+.stat-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-muted {
+    color: var(--ui-muted);
+}
+
+.stat-strong {
+    font-weight: var(--fw-semibold);
+}
+
+.stat-name {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.stat-dot {
+    flex: none;
+    display: inline-block;
+    width: .5625rem;
+    height: .5625rem;
+    background: var(--ui-bar-fill);
+}
+
+.stat-ellipsis {
+    min-width: 0;
+}
+
+.stat-scroll-x {
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+    overflow-x: auto;
+}
+
+.stat-share {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.stat-share-track {
+    flex: 1;
+    height: .375rem;
+    background: var(--ui-bar);
+}
+
+.stat-share-track > i {
+    display: block;
+    height: 100%;
+}
+
+.stat-share-value {
+    flex: none;
+    width: 2.5rem;
+    text-align: right;
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Feature rows ------------------------------------------------------------------ */
+.stat-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--sp-3);
+    align-items: center;
+    padding: var(--sp-1-5) 0;
+    border-bottom: var(--border) solid var(--ui-line);
+    font-size: var(--fs-sm);
+}
+
+.stat-feature-cost {
+    width: 4.5rem;
+}
+
+/* The second line of a purpose: tokens in and out, mean time, speed. */
+.stat-feature-detail {
+    grid-column: 1 / -1;
+    margin-top: calc(-1 * var(--sp-1));
+    padding-left: calc(.5625rem + var(--sp-2));
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Lists: activity log and recent requests ------------------------------------------ */
+.stat-rows {
+    max-height: 20rem;
+    overflow: auto;
+}
+
+.stat-row {
+    display: grid;
+    gap: var(--sp-2);
+    align-items: center;
+    width: 100%;
+    padding: var(--sp-2) var(--sp-3);
+    border: 0;
+    border-bottom: var(--border) solid var(--ui-line);
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    font-size: var(--fs-sm);
+    text-align: left;
+}
+
+.stat-row--log {
+    grid-template-columns: 6rem 1.125rem minmax(0, 1fr);
+}
+
+.stat-row--recent {
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    gap: var(--sp-2-5);
+}
+
+.stat-row--link {
+    cursor: pointer;
+}
+
+.stat-row--link:hover {
+    background: var(--ui-hover);
+}
+
+.stat-time {
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.stat-log-icon {
+    display: grid;
+    place-items: center;
+    color: var(--ui-muted);
+}
+
+.stat-recent-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.stat-recent-text .stat-muted {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    font-size: var(--fs-xs);
+}
+
+/* --- Heat map: rows Monday to Sunday, one column per week ---------------------------------- */
+.stat-heat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2-5);
+    padding: var(--sp-4);
+}
+
+.stat-heat-grid {
+    --heat-gap: var(--sp-1);
+    --heat-cell-max: 2rem; /* cells grow with the card up to this size */
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, auto);
+    grid-template-columns: auto repeat(var(--weeks), minmax(0, var(--heat-cell-max)));
+    justify-content: start;
+    gap: var(--heat-gap);
+}
+
+.stat-heat-grid--dense {
+    --heat-gap: var(--sp-0-5);
+}
+
+.stat-heat-day {
+    align-self: center;
+    padding-right: var(--sp-1);
+    font-size: var(--fs-2xs);
+    line-height: 1;
+    color: var(--ui-muted);
+}
+
+.stat-heat-cell {
+    aspect-ratio: 1;
+}
+
+.stat-heat-legend {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    font-size: var(--fs-2xs);
+    color: var(--ui-muted);
+}
+
+.stat-heat-key {
+    width: .6875rem;
+    height: .6875rem;
+}
+
+.heat-0 {
+    background: var(--heat-0);
+}
+
+.heat-1 {
+    background: var(--heat-1);
+}
+
+.heat-2 {
+    background: var(--heat-2);
+}
+
+.heat-3 {
+    background: var(--heat-3);
+}
+
+.heat-4 {
+    background: var(--heat-4);
+}
+
+.heat-none {
+    background: transparent;
+}
+
+/* --- Topics tab ----------------------------------------------------------------------
+   The landscape: one chip per active topic, --w (0..1) its activity against the
+   busiest one. Pointing at a chip dims every topic it is not used together with. */
+.topic-map {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-2) var(--sp-2-5);
+    padding: var(--sp-4);
+}
+
+.topic-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--sp-1);
+    padding: var(--sp-1) var(--sp-2);
+    border: var(--border) solid transparent;
+    border-radius: var(--r-sm);
+    background: color-mix(in oklab, var(--ui-chip) calc(40% + var(--w) * 60%), transparent);
+    color: var(--ui-text);
+    font: inherit;
+    font-size: calc(var(--fs-sm) + var(--w) * (var(--fs-xl) - var(--fs-sm)));
+    font-weight: var(--fw-semibold);
+    line-height: 1.15;
+    cursor: pointer;
+    transition: opacity var(--dur-mid) var(--ease), background var(--dur-mid) var(--ease);
+}
+
+.topic-chip:hover,
+.topic-chip.is-focus {
+    background: var(--ui-focus);
+}
+
+.topic-chip.is-near {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent-soft);
+}
+
+.topic-chip.is-dim {
+    opacity: .35;
+}
+
+.topic-chip-trend {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-muted);
+}
+
+.topic-chip--new .topic-chip-trend,
+.topic-chip--rising .topic-chip-trend,
+.topic-sign--new,
+.topic-sign--rising {
+    color: var(--ui-accent-text);
+}
+
+.topic-sleep {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--sp-1);
+}
+
+.topic-sleep-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--sp-2);
+    align-items: center;
+    min-width: 0;
+    padding: var(--sp-1) 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.topic-sleep-main:hover strong {
+    text-decoration: underline;
+}
+
+.topic-open {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-danger);
+    white-space: nowrap;
+}
+
+/* The name column has a ceiling, the bars take the rest: as a share of the
+   width, the names pushed the bars to the middle of a full-width card
+   (GUPPI entry 1412). 13rem holds an area name of 22 characters. */
+.topic-move {
+    grid-template-columns: minmax(6rem, 13rem) minmax(0, 1fr) 4rem 4.5rem;
+    gap: var(--sp-3);
+}
+
+.topic-move-bars {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+}
+
+.topic-move-bars > .stat-share-track {
+    flex: none;
+    display: block;
+    height: .3125rem;
+}
+
+.topic-move-count {
+    text-align: right;
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-muted);
+    white-space: nowrap;
+}
+
+.topic-bar-before {
+    background: var(--ui-bar-fill);
+    opacity: .45;
+}
+
+.topic-bar-now {
+    background: var(--ui-accent);
+}
+
+.topic-trend {
+    font-size: var(--fs-xs);
+    text-align: right;
+    color: var(--ui-muted);
+}
+
+.topic-trend--new,
+.topic-trend--rising {
+    color: var(--ui-accent-text);
+    font-weight: var(--fw-semibold);
+}
+
+/* The names, then one or two buttons (decline, merge); a row with one button
+   leaves the last column empty. */
+.topic-variant {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+/* The topic flow: a streamgraph in an SVG stretched to the card's width, the
+   axis and the legend as HTML so the text is not stretched with it. */
+.topic-flow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+}
+
+.topic-flow-svg {
+    display: block;
+    width: 100%;
+    height: 11rem;
+}
+
+.topic-flow-band {
+    stroke: var(--ui-panel);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    transition: opacity var(--dur-mid) var(--ease);
+}
+
+.topic-flow-band.is-link {
+    cursor: pointer;
+}
+
+.topic-flow-band.is-dim,
+.topic-flow-key.is-dim {
+    opacity: .25;
+}
+
+.topic-flow-axis {
+    position: relative;
+    height: 1rem;
+    font-size: var(--fs-2xs);
+    color: var(--ui-muted);
+}
+
+.topic-flow-axis > span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.topic-flow-axis > span:first-child {
+    transform: none;
+}
+
+.topic-flow-axis > span:last-child {
+    transform: translateX(-100%);
+}
+
+.topic-flow-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-3);
+}
+
+.topic-flow-key {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    padding: var(--sp-0-5) 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    transition: opacity var(--dur-mid) var(--ease);
+}
+
+.topic-flow-key:disabled {
+    cursor: default;
+}
+
+/* What became of what was meant: one stacked column per bucket, done at the
+   bottom, then open, then what was let go. */
+.stat-bars--fate {
+    --bar-max: 9rem;
+    height: var(--bar-max);
+}
+
+.stat-fate {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    height: 100%;
+}
+
+.stat-fate-part {
+    display: block;
+    width: 62%;
+    max-width: 2.5rem;
+    height: calc(var(--bar-max) * var(--p));
+}
+
+.stat-fate--done {
+    background: var(--ui-accent);
+}
+
+.stat-fate--open {
+    background: var(--ui-bar-fill);
+    opacity: .55;
+}
+
+.stat-fate--let_go {
+    background: var(--ui-bar);
+}
+
+.topic-wait {
+    grid-template-columns: minmax(6rem, 13rem) minmax(0, 1fr) minmax(11rem, auto);
+    gap: var(--sp-3);
+}
+
+.topic-wait-text {
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+    text-align: right;
+}
+
+/* The Themen tab is read as three questions; their titles stand on the
+   window background between the card grids. */
+.stat-section {
+    margin: var(--sp-2) 0 0;
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--bg-muted);
+}
+
+.stat-card--full {
+    grid-column: 1 / -1;
+}
+
+.topic-flow-rest {
+    font-size: var(--fs-xs);
+    align-self: center;
+}
+
+/* Time in appointments: single bars in the appointment colour. */
+.stat-bars--time {
+    --bar-max: 7.5rem;
+    height: calc(var(--bar-max) + var(--row-line));
+}
+
+.stat-bar--time {
+    width: 62%;
+    max-width: 2.5rem;
+    background: var(--type-appointment);
+}

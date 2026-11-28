@@ -1,119 +1,124 @@
-# MindUnload Desktop
+# GUPPI
 
-Everything you have to do arrives as a sentence — in a meeting, on the way to the car, in the middle of something
-else. Task managers make you stop and fill in a form instead, so it never gets written down.
+**Your local AI work organizer.** Type or say a sentence; GUPPI turns it into tasks, appointments, notes and shopping
+items, with dates, categories and tags. It runs on your own computer, and your data stays there.
 
-MindUnload Desktop takes the sentence. You type or dictate "Kickoff Stadtwerke am Donnerstag um 15 Uhr, vorher noch das
-Angebot kalkulieren" and a local AI turns it into an appointment and a task, with date, category and tags. Nothing is
-sent anywhere: the models run on your own machine via [Ollama](https://ollama.com), the data lives in one SQLite file
-next to them.
+![The chat turns one sentence into an appointment, a task and three shopping items](docs/images/capture.jpg)
 
-## What it does
+## Why
 
-- **Capture** — one input for everything. The AI decides what an entry is (task, appointment, idea, goal, note), when
-  it is due and where it belongs. Every capture can be undone.
-- **Ask** — questions answered from your own entries. Read-only: asking can never create or change anything.
-- **One transcript per mode** — capturing, asking, reviewing and meetings are four conversations sharing one input
-  line. The chat shows the mode you are in and nothing else, and clearing clears only that one. Whatever arrived in
-  the modes you were not looking at is counted on the mode selector.
-- **Review** — a Markdown report of what happened, for a status meeting or a standup.
-- **Heute** — the day as one timeline of appointments and due tasks, a day plan on request, and a morning briefing
-  that arrives as a desktop notification.
-- **Notifications that reach you** — reminders can be read aloud in the system voice or announced with a two-second
-  bell. One of the two, switched on in the settings. When they fire is yours to set, and it can be more than once:
-  "60, 15, 0" warns an hour before, a quarter of an hour before, and at the time itself. Thresholds you missed while
-  the app was closed collapse into a single notification.
-- **Voice input** — press the mic, speak, press again. Transcribed locally with faster-whisper.
-- **Meeting recording** — record a meeting from the chat. The recording stays as a playable voice note with its
-  verbatim transcript folded away, and the AI condenses it into a wiki page: nothing of substance dropped, only
-  smalltalk, sorted into sections instead of reproduced sentence by sentence. The page arrives as a draft you edit in
-  the chat and file into the wiki with one button — nothing is written before you accept it. Pick a monitor/loopback
-  input under Settings → Interface and the recording is the microphone *plus* what the machine plays, so a video call
-  is in the transcript with headphones on; without one it stays microphone-only.
-- **Lists, appointments, wiki** — the entries themselves. Tasks, ideas, goals and notes are the same list down to the
-  four filter chips, each carrying its count, and what is ticked off stays under "Erledigt", newest first, until you
-  archive it; appointments get a week grid where entries sharing an hour split the column between them. Recurring
-  entries roll on their own.
-- **Export/import** — full JSON including the archive; the AI Planner Android export can be read back in.
-- **Two frontends** — a desktop app and a terminal app on the same database.
+- **Things to do arrive as sentences**, in a meeting, on the phone, between two other things. Task apps want a form
+  instead, so it never gets written down.
+- **Your notes are private.** Cloud assistants read everything you type. GUPPI's models run locally, and its data is one
+  SQLite file on your disk.
+- **Finding things again is the hard part.** Ask in plain language, and GUPPI answers from your entries and their notes.
+
+## What you can do
+
+|                                  |                                                                                                                                                                                                                                                                                    |
+|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ✍️ **Capture**                   | One sentence becomes several entries: *"Kick-off on Friday at 3 pm, before that calculate the offer"* gives an appointment and a task due before it. Dates in words, lists, changes ("move the dentist to Thursday") and done reports ("presentation is finished") are understood. |
+| 🎙️ **Dictate & record meetings** | Speech recognition runs offline. A meeting recording becomes a condensed wiki page, with screen text and speaker labels.                                                                                                                                                           |
+| 💬 **Ask**                       | *"What is due next week?"*, *"Where is the spare key?"*, *"How do I record a meeting?"* — answered from your entries and from the app's own help.                                                                                                                                  |
+| 📅 **Plan**                      | Overview of the day, calendar, a planner with timelines, and reminders by time or by cue (*"when I see Kaya, ask about the key"*).                                                                                                                                                 |
+| 🔄 **Connect**                   | Subscribe to Outlook/Google/Nextcloud calendars, pull Jira and Confluence tasks, sync encrypted with the Android app, use your entries from other AI tools (MCP).                                                                                                                  |
+| 📊 **See**                       | Statistics on what you captured and finished, which topics move or fell asleep, and what the AI costs and how fast it runs.                                                                                                                                                        |
+
+<table>
+  <tr>
+    <td><img src="docs/images/topics.jpg" alt="Topics: flow of the areas, topic landscape and momentum"></td>
+    <td><img src="docs/images/ai-usage.jpg" alt="AI usage: requests, tokens, speed and cost per model"></td>
+  </tr>
+</table>
+
+Everything else — how each feature works, settings, privacy — is in the **FAQ inside the app**
+(Settings → FAQ), and the chat answers the same questions in *Ask* mode — next to questions about your entries:
+
+<img src="docs/images/help.jpg" alt="Ask mode: a question about the app answered from the FAQ, and a question about an entry answered from the data" width="560">
 
 ## Install
 
-On Linux, `make` does the whole thing — virtualenv, dependencies, Ollama, the models and the voice — and starts the
-app:
+### Quick start (Linux)
 
 ```bash
-make            # set up and run
-make setup      # set up only
-make help       # every target with one line about it
+git clone https://github.com/TrainToNowhere/GUPPIDesktop.git && cd GUPPIDesktop
+make            # sets everything up and starts the app
 ```
 
-By hand, or on Windows:
+Then open **http://127.0.0.1:8765/**. `make setup` prepares without starting, `make doctor` shows what is installed and
+what the app uses, `make help` lists every target.
+
+### What gets installed, and why
+
+**Python 3.12+ and the app** — required.
+
+- `make install` creates `.venv` and installs GUPPI with its extras.
+- By hand / Windows: `python -m venv .venv`, activate it, `pip install -e ".[extras]"`.
+
+**colibri** — required for anything the AI does (manual entries work without it).
+
+- Runs the language model locally: large mixture-of-experts models (e.g. Qwen3.6 35B) from RAM, ~16 tokens/s on a laptop
+  CPU. It also loads other published GGUF files of the architectures it has an engine for (Qwen3, DeepSeek, GLM,
+  Kimi, …; not Gemma, Llama or Phi) — see its README.
+- `make colibri` (part of `make setup`) clones it into `./colibri`, builds it for this machine and downloads the model
+  into `./colibri-models` — both stay in the repo folder (git-ignored), a colibri set up elsewhere is left alone. The
+  model is `qwen36-35b` (23 GB); `COLIBRI_MODEL=qwen3-coder-30b` is smaller and faster but weaker at commands. A model
+  already in `./colibri-models/<id>` (copied from `~/colibri-models`, say) is used as it is;
+  `COLIBRI_MODEL_DIR=…` points at one elsewhere. The download resumes when run again.
+- `make run` starts it in the background unless one already answers; `make colibri-stop` stops it. By hand it is
+  `coli web --model …` as its [README](https://github.com/JustVugg/colibri) says. GUPPI asks it at
+  `http://127.0.0.1:8000/v1` (Settings → Local models); `make doctor` shows whether it answers and which model it holds.
+- A colibri server holds one model and every job uses it; there is no model to choose in the settings. While it is not
+  running, captures wait and are processed as soon as it answers.
+- Its context window (set per model when it starts; e.g. Qwen3-Coder 30B 16 384 tokens) bounds a meeting: a transcript
+  that does not fit is written in parts and merged. An answer cut off at the window fails and can be retried instead of
+  being kept as a whole.
+- ⚡ **Performance:** built with Vulkan (`VK=1`) it also uses the graphics card — about **4× faster** than CPU only (~12
+  s instead of ~50 s per capture here). If its log says *"device was lost"*, start it with `COLI_PREFIX_STORE=0`.
+  - Leave the dense part on the card (no `COLI_VK_CHAIN=0` / `COLI_VK_DENSE=0`): GUPPI's prompts are long (~2 800 tokens
+    a capture, up to ~7 600), and those two read them on the CPU. Measured on a 4 GB card: ~70 tokens/s and
+    ~38 s per capture with them, ~300 tokens/s and ~10 s without; writing 13–27 tokens/s either way. A short chat
+    (`coli tui`) hardly notices the difference.
+  - Started here as `COLI_PREFIX_STORE=0 COLI_VULKAN=1 ./c/coli serve --model … --gpu auto`.
+  - A prompt past what the card holds is split: the newest part stays on the card, the CPU attends over the rest
+    (colibri's log says so) — slower, not an error. `COLI_VK_TIER_RESERVE_GB` (default 1) leaves more room for it, at
+    the price of fewer experts on the card.
+
+**Whisper** — for voice input and meeting transcripts.
+
+- `make whisper` downloads the model (`large-v3-turbo` by default; `WHISPER_MODEL=small` for a smaller one). Runs
+  offline on the CPU.
+- ⚡ **Intel NPU (Core Ultra):** `make npu` fetches and compiles the OpenVINO model once (~5 min). Same accuracy, 3–5×
+  faster while the CPU is busy, CPU stays free. Needs Intel's
+  [NPU driver](https://github.com/intel/linux-npu-driver/releases) (`.deb` packages + `libze1`, user in group
+  `render`) and, for name correction, the German word list: `sudo apt install wngerman`.
+
+**Piper voice** — optional, for spoken reminders that do not sound robotic.
+
+- `make voice` (or `VOICE=de_DE-kerstin-low make voice`). Without it the system voice speaks.
+
+**Text recognition (OCR)** — for screen pictures in meetings; installed with the extras, the Latin model is fetched on
+first use (~8 MB). Uses the NPU too when there is one.
+
+### Run
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[extras,tui]"   # plain "-e ." also works, see below
+make run        # builds the web UI and starts the app
 ```
 
-Install [Ollama](https://ollama.com) and pull the models the app is configured for:
+- The app prints its address and opens no browser tab. Closing the tab does not stop it; `Ctrl+C` does.
+- Data lives in `~/.local/share/GUPPI/` (Windows: `%LOCALAPPDATA%\GUPPI\`), override with `GUPPI_DATA_DIR`.
+- On a Linux desktop the app starts with your login, so reminders arrive on time (switch in the settings).
 
-```bash
-ollama pull qwen3.5:4b           # standard: capture, questions
-ollama pull qwen3:14b            # quality: review and briefing
-```
+## Your data
 
-The app checks both at startup and says so in a banner if something is missing; manual entry works without Ollama.
-Both models can be changed in the settings — the router (stage one, a three-way classification) can run on something
-much smaller.
+- Everything is local: one SQLite file, models on your machine, the web UI answers only on `127.0.0.1`.
+- **Off until you set it up:** mail sync, calendar subscription, Jira/Confluence, the cloud model (OpenRouter).
+- **On by default:** automatic research — when a capture asks for facts the app cannot know, a short search query (never
+  your sentence) goes to DuckDuckGo. Switch it off under Settings → AI models & inference → Research.
 
-Without the extras the app also runs, it just gets quieter: reminders fall back to a log line, voice input and spoken
-notifications stay off. `tui` is only needed for the terminal frontend.
+## More
 
-### A voice that does not sound like a machine
-
-Spoken notifications use a [Piper](https://github.com/OHF-Voice/piper1-gpl) voice if one is installed:
-
-```bash
-make voice                       # or: VOICE=de_DE-kerstin-low make voice
-```
-
-```bash
-# the same by hand
-python -m piper.download_voices de_DE-thorsten-medium \
-    --download-dir ~/.local/share/MindUnloadDesktop/piper
-```
-
-The voice is picked by the app's language (`de_…` for German), runs offline from then on, and takes about a tenth of a
-second per notification. More voices: [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices). Without a
-model the app speaks in the system voice (speech-dispatcher, espeak, macOS `say`, Windows SAPI) — always available,
-unmistakably robotic.
-
-## Run
-
-```bash
-make run           # or: mindunload
-make tui           # or: mindunload-tui
-```
-
-The database, the log and the voice models live in the platform data dir (Linux `~/.local/share/MindUnloadDesktop/`,
-Windows `%LOCALAPPDATA%\MindUnloadDesktop\`). `make log` follows the log, `make doctor` prints what is installed and what
-the app would actually use.
-
-Running the desktop app and the terminal app at the same time is fine: both poll the same capture queue, and a file
-lock decides which process works it — the other one says so in a banner and takes over within five seconds of the
-holder exiting.
-
-## Development
-
-```bash
-make test                              # pytest, installs the dev extra if needed
-make migrate                           # alembic upgrade head (the app does this at startup too)
-make revision m="describe change"      # new migration from the models
-```
-
-`make swap` is not part of the setup: it rebuilds the machine's swapfile (`sudo`, `SWAP_MB` MiB) to give local
-inference room to spill. Run it when you mean it.
-
-The design system, the keyboard map of the terminal frontend and the rules the views are built to live in the module
-docstrings — `mindunload/ui/theme.py` and `mindunload/tui/` are the places to start.
+- **MCP server** for other AI tools: [`mcp/`](mcp/README.md)
+- **Development:** `make test` (Python + frontend tests), `make migrate`, `make build-webui`. The web UI is Vue 3 in
+  `webui/`, the API is FastAPI in `guppi/`.

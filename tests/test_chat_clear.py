@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from mindunload.db.models import CaptureMode, CaptureStatus, ItemType
-from mindunload.services import capture as capture_service
-from mindunload.services import items as items_service
+from guppi.db.models import CaptureMode, CaptureStatus, ItemType
+from guppi.services import capture as capture_service
+from guppi.services import items as items_service
 
 
 def _finished_capture(text: str) -> int:
     capture = capture_service.enqueue(text, CaptureMode.CAPTURE)
-    from mindunload.db.engine import session
-    from mindunload.db.models import Capture
+    from guppi.db.engine import session
+    from guppi.db.models import Capture
 
     with session() as s:
         s.get(Capture, capture.id).status = CaptureStatus.DONE

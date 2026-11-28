@@ -1,0 +1,293 @@
+/* Markdown rendering: headings, highlights, Mermaid, task lists,
+   quotes, callouts and tables. */
+/* Markdown headings use the app-wide h1/h2/h3 sizes — so they
+   match the list and the display window. The space above a heading
+   grows with its level: h1 the widest, h3 the narrowest. This gives
+   the preceding text room without tearing the paragraphs apart. */
+.markdown {
+    color: var(--ui-text);
+    /* A long word wraps instead of running past the edge. */
+    overflow-wrap: break-word;
+}
+
+.markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 {
+    color: var(--ui-text);
+    margin: 0 0 var(--heading-space-bottom);
+}
+
+.markdown h1 {
+    color: var(--ui-accent-text);
+    margin-top: var(--h1-space);
+}
+
+.markdown h2 {
+    color: var(--ui-accent-text);
+    margin-top: var(--h2-space);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+.markdown h3 {
+    color: var(--ui-accent-text);
+    margin-top: var(--h3-space);
+}
+
+/* An h2 after text always gets a separator line above it. When the text
+   already has a "---" right before the heading, that line is enough. */
+.markdown > h2:not(:first-child) {
+    padding-top: var(--h2-rule-space);
+    border-top: var(--border) solid var(--ui-line);
+}
+
+.markdown > hr + h2 {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.markdown > :first-child {
+    margin-top: 0;
+}
+
+.markdown p {
+    margin: var(--sp-2) 0;
+    color: var(--ui-text);
+    font-size: inherit;
+    line-height: var(--lh-body);
+}
+
+.markdown ul, .markdown ol {
+    margin: var(--sp-2) 0;
+    padding-left: var(--sp-5);
+    color: var(--ui-text);
+    font-size: inherit;
+    line-height: var(--lh-body);
+}
+
+.markdown ul {
+    list-style: disc;
+}
+
+.markdown ol {
+    list-style: decimal;
+}
+
+.markdown li {
+    margin: .1875rem 0;
+}
+
+.markdown li > p {
+    margin: 0;
+}
+
+.markdown li > ul, .markdown li > ol {
+    margin: .1875rem 0;
+}
+
+.markdown strong {
+    color: var(--ui-text);
+    font-weight: var(--fw-semibold);
+}
+
+.markdown em {
+    font-style: italic;
+}
+
+.markdown del {
+    color: var(--ui-faint);
+    text-decoration: line-through;
+}
+
+/* Text highlights: "==wichtig==" */
+.markdown mark {
+    background: var(--ui-accent-soft);
+    color: var(--ui-text);
+    border-radius: var(--r-2xs);
+    padding: 0 .1875rem;
+}
+
+.markdown code {
+    color: var(--ui-accent-text);
+    background: var(--ui-line);
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-sm);
+    font-family: var(--mono);
+    font-size: var(--fs-sm);
+}
+
+.markdown pre.md-code {
+    margin: var(--gutter) 0;
+    padding: var(--gutter) var(--tile-pad-x);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-md);
+    overflow-x: auto;
+}
+
+.markdown pre.md-code code {
+    padding: 0;
+    background: none;
+    color: var(--ui-text);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-snug);
+    white-space: pre;
+}
+
+/* Mermaid: the fence stays readable until the diagram is drawn. */
+.markdown pre.mermaid {
+    margin: var(--gutter) 0;
+    padding: var(--gutter);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-md);
+    overflow-x: auto;
+    text-align: center;
+}
+
+.markdown pre.mermaid svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.markdown pre.mermaid.is-error {
+    color: var(--ui-danger);
+    text-align: left;
+    white-space: pre-wrap;
+}
+
+.markdown hr {
+    border: 0;
+    border-top: var(--border) solid var(--ui-line);
+    margin: var(--grid-gap-sm) 0;
+}
+
+/* A "---" right before an h2 takes the h2's space above, the heading
+   keeps the usual gap below the line. */
+.markdown > hr:has(+ h2) {
+    margin: var(--h2-space) 0 var(--h2-rule-space);
+}
+
+.markdown img.md-image {
+    max-width: 100%;
+    border-radius: var(--r-md);
+    display: block;
+    margin: var(--sp-2) 0;
+}
+
+/* A URL has no place to break on its own (Teams links run for a whole
+   line); it may break anywhere. */
+.markdown a, a.ext-link {
+    overflow-wrap: anywhere;
+    color: var(--ui-accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.markdown a:hover, a.ext-link:hover {
+    color: var(--ui-accent-text);
+}
+
+/* Task lists: "- [ ] something" (markdown-it-task-lists). */
+.markdown li.task-list-item {
+    list-style: none;
+    margin-left: -1.125rem;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-2);
+}
+
+.markdown li.task-list-item > input.task-list-item-checkbox {
+    margin-top: var(--sp-1);
+    accent-color: var(--ui-accent-text);
+    flex: 0 0 auto;
+}
+
+/* Quotes and callouts: "> [!NOTE]" */
+.markdown blockquote.md-quote {
+    margin: var(--gutter) 0;
+    padding: var(--sp-2) var(--gutter);
+    border-left: var(--border-w-strong) solid var(--ui-line2);
+    color: var(--ui-muted);
+}
+
+.markdown .md-callout {
+    margin: var(--gutter) 0;
+    padding: var(--gutter) var(--tile-pad-x);
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line);
+    border-left: var(--border-w-strong) solid var(--ui-accent-text);
+    border-radius: var(--r-md);
+}
+
+.markdown .md-callout-title {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--ui-accent-text);
+    margin-bottom: var(--sp-1);
+}
+
+.markdown .md-callout-body > :first-child {
+    margin-top: 0;
+}
+
+.markdown .md-callout-body > :last-child {
+    margin-bottom: 0;
+}
+
+.markdown .md-callout-info {
+    border-left-color: var(--ui-accent-text);
+}
+
+.markdown .md-callout-tip {
+    border-left-color: var(--data-3);
+}
+
+.markdown .md-callout-important {
+    border-left-color: var(--data-1);
+}
+
+.markdown .md-callout-warning {
+    border-left-color: var(--ui-warning);
+}
+
+.markdown .md-callout-caution {
+    border-left-color: var(--ui-danger);
+}
+
+/* Tables */
+.markdown .md-table-wrap {
+    margin: var(--gutter) 0;
+    overflow-x: auto;
+}
+
+.markdown .md-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: inherit;
+}
+
+.markdown .md-table th, .markdown .md-table td {
+    padding: .4375rem var(--sp-2-5);
+    border-bottom: var(--border) solid var(--ui-line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.markdown .md-table th {
+    /* --ui-muted like the design's own column heads (Fundus v6): --ui-faint read
+       2.96:1 on the panel — below even the 3:1 for large text, at the smallest
+       size (E109). */
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    white-space: nowrap;
+}
+
+.markdown .md-table tr:last-child td {
+    border-bottom: 0;
+}

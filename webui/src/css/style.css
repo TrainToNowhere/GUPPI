@@ -1,0 +1,46 @@
+/* GUPPI stylesheet entry point.
+   Linear-inspired quiet theme: flat, row-based, mouse-first.
+
+   The import order is part of the cascade: later files may override earlier
+   ones with selectors of equal specificity. Keep it when adding files.
+
+   fonts      font faces
+   tokens     design tokens (:root) — every recurring value lives here
+   base       element resets, typography, selection, scrollbars
+   layout     app frame, sidebars, workspace grid, page tile, page header
+   editor     item detail (dialog and detail pane), entries detail pane
+   buttons    buttons, icon buttons, pill buttons
+   tiles      tile primitives and variants
+   utilities  text styles, helper classes, spinner
+   lists      entries panel (search, groups, rows), chips, filters
+   overview   overview page (nine tiles)
+   calendar   calendar page (month grid, 14-day agenda)
+   planner    planner page (plan list, draft bar, chart slot)
+   gantt      Gantt chart of the planner
+   chat       chat view and composer
+   pickers    dropdown, date and time pickers, switch
+   markdown   rendered markdown
+   settings   settings and FAQ pages
+   stats      statistics page: key figures, cards, bar charts, heat map
+   dialogs    modals, editor dialog, toasts, context menu
+   search     search panel and result highlighting */
+@import 'fonts.css';
+@import 'tokens.css';
+@import 'base.css';
+@import 'layout.css';
+@import 'editor.css';
+@import 'buttons.css';
+@import 'tiles.css';
+@import 'utilities.css';
+@import 'lists.css';
+@import 'overview.css';
+@import 'calendar.css';
+@import 'planner.css';
+@import 'gantt.css';
+@import 'chat.css';
+@import 'pickers.css';
+@import 'markdown.css';
+@import 'settings.css';
+@import 'stats.css';
+@import 'dialogs.css';
+@import 'search.css';

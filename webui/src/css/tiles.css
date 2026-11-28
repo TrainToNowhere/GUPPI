@@ -1,0 +1,58 @@
+/* Tiles: the shared tile primitive, and its variants. */
+/* All tiles in the app share the same structure. The primitives read
+   surface, radius, spacing and title from the --tile-* variables. A
+   variant changes these variables; only the borderless variants set the
+   padding to zero themselves. */
+.tile {
+    min-width: 0;
+    background: var(--tile-bg);
+    border-radius: var(--tile-radius);
+    box-shadow: var(--tile-shadow);
+    padding: var(--tile-pad-y) var(--tile-pad-x);
+}
+
+/* A borderless tile: its content carries its own spacing. */
+.tile--flush {
+    padding: 0;
+}
+
+/* A colored icon in a round frame. The color comes from --icon-color; the
+   type modifiers below set it to the color of an entry type. */
+.icon-ring {
+    --icon-color: var(--ui-accent-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2em;
+    height: 2em;
+    border: var(--border-w-strong) solid var(--icon-color);
+    border-radius: 50%;
+    color: var(--icon-color);
+}
+
+/* Type marks keep the color of their entry type, including a ring. */
+.icon-ring--task {
+    --icon-color: var(--type-task);
+}
+
+.icon-ring--appointment {
+    --icon-color: var(--type-appointment);
+}
+
+.icon-ring--shopping-item {
+    --icon-color: var(--type-shopping);
+}
+
+.icon-ring--idea {
+    --icon-color: var(--type-idea);
+}
+
+.icon-ring--goal {
+    --icon-color: var(--type-goal);
+}
+
+.icon-ring--note {
+    --icon-color: var(--type-note);
+}
+

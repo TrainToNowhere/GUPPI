@@ -1,0 +1,122 @@
+<script setup>
+import {computed, nextTick, ref, watch} from 'vue'
+import {store, t} from '../../store'
+import {ICON_SIZE} from '../../icons'
+import {FILE_ACCEPT} from '../../chatUpload'
+import Icon from '../ui/Icon.vue'
+import ContextBadge from './ContextBadge.vue'
+
+// The input area of the chat: the attached entries, the text field and the
+// buttons (the tray of less used tools, send / microphone). It only reports what
+// the user did; the actions live in ChatPanel. The text is the v-model.
+const props = defineProps({
+  mode: {type: String, required: true},
+  attachments: {type: Array, required: true},
+  dropActive: {type: Boolean, default: false},
+  recording: {type: Boolean, default: false},
+})
+const emit = defineEmits([
+  'send', 'toggle-recording', 'toggle-auto-screen', 'paste', 'insert-clipboard', 'insert-screen', 'file-picked',
+  'open-attached', 'remove-attachment', 'context-dragover', 'context-dragleave', 'context-drop',
+])
+const text = defineModel({type: String, default: ''})
+
+const inputEl = ref(null)
+const fileEl = ref(null)
+const trayOpen = ref(false)
+// The send button replaces the microphone as soon as there is something to send.
+const showSend = computed(() => !!text.value.trim() && !props.recording)
+
+function resizeInput() {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  // The cap is the CSS max-height of the field (chat.css), in pixels.
+  const max = parseFloat(getComputedStyle(el).maxHeight) || el.scrollHeight
+  const height = Math.min(el.scrollHeight, max)
+  el.style.height = `${height}px`
+  el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden'
+}
+
+watch(text, () => nextTick(resizeInput))
+
+// Escape closes an open tray first; with the tray shut it closes the window.
+function onTrayEscape(event) {
+  if (!trayOpen.value) return
+  trayOpen.value = false
+  event.preventDefault()
+}
+
+// A tool from the tray runs and the tray closes again.
+function trayAction(name) {
+  trayOpen.value = false
+  emit(name)
+}
+
+function onFilePicked(event) {
+  trayOpen.value = false
+  emit('file-picked', event)
+}
+
+defineExpose({resizeInput})
+</script>
+
+<template>
+  <div :class="{ 'is-drop-active': dropActive }" class="chat-composer" @dragleave="emit('context-dragleave', $event)"
+       @dragover="emit('context-dragover', $event)" @drop="emit('context-drop', $event)">
+    <div v-if="attachments.length" class="context-badges">
+      <ContextBadge v-for="entry in attachments" :key="entry.id" :entry="entry" removable
+                    @open="emit('open-attached', $event)" @remove="emit('remove-attachment', $event)"/>
+    </div>
+    <textarea ref="inputEl" v-model="text" :placeholder="t('chat.input.hint')" class="chat-input" data-autofocus
+              rows="1"
+              @paste="emit('paste', $event)" @keydown.enter.exact.prevent="emit('send')"></textarea>
+    <div class="chat-composer-actions">
+      <button v-if="mode === 'MEETING'" :aria-checked="store.screenAuto > 0" :data-tip="t('chat.auto_screen.hint')"
+              class="auto-screen tip tip--up" role="switch" type="button" @click="emit('toggle-auto-screen')">
+        <span :class="{ 'is-on': store.screenAuto > 0 }" aria-hidden="true" class="switch"></span>
+        {{ t('chat.auto_screen') }}
+      </button>
+      <div class="chat-composer-buttons">
+        <!-- The tray: the less used tools sit behind the plus button and
+             slide out to its left. -->
+        <div :class="{ 'is-open': trayOpen }" class="composer-tray" @keydown.esc="onTrayEscape">
+          <div :inert="!trayOpen" class="composer-tray-items">
+            <button :aria-label="t('chat.image')" :data-tip="t('chat.image')" class="icon-btn tip tip--up"
+                    type="button" @click="trayAction('insert-clipboard')">
+              <Icon :size="ICON_SIZE.composer" name="image"/>
+            </button>
+            <button :aria-label="t('chat.screen')" :data-tip="t('chat.screen')" class="icon-btn tip tip--up"
+                    type="button" @click="trayAction('insert-screen')">
+              <Icon :size="ICON_SIZE.composer" name="screen"/>
+            </button>
+            <button :aria-label="t('chat.file')" :data-tip="t('chat.file')" class="icon-btn tip tip--up"
+                    type="button" @click="fileEl.click()">
+              <Icon :size="ICON_SIZE.composer" name="paperclip"/>
+            </button>
+            <input ref="fileEl" :accept="FILE_ACCEPT" class="composer-file" tabindex="-1" type="file"
+                   @change="onFilePicked">
+          </div>
+          <button :aria-expanded="trayOpen" :aria-label="trayOpen ? t('chat.more.close') : t('chat.more')"
+                  :data-tip="trayOpen ? t('chat.more.close') : t('chat.more')"
+                  class="icon-btn composer-tray-toggle tip tip--up tip--right" type="button"
+                  @click="trayOpen = !trayOpen">
+            <Icon :size="ICON_SIZE.composer" name="plus"/>
+          </button>
+        </div>
+        <!-- One place for the main action: the microphone while the input is
+             empty (or a recording runs), the send button once there is text. -->
+        <button v-if="showSend" :aria-label="t('chat.send')" :data-tip="t('chat.send')"
+                class="icon-btn tip tip--up tip--right" type="button" @click="emit('send')">
+          <Icon :size="ICON_SIZE.composer" name="send"/>
+        </button>
+        <button v-else :aria-label="recording ? t('chat.voice.stop') : t('chat.voice')"
+                :aria-pressed="recording" :class="{ 'is-recording': recording }"
+                :data-tip="recording ? t('chat.voice.stop') : t('chat.voice')"
+                class="icon-btn tip tip--up tip--right" type="button" @click="emit('toggle-recording')">
+          <Icon :size="ICON_SIZE.composer" name="mic"/>
+        </button>
+      </div>
+    </div>
+  </div>
+</template>

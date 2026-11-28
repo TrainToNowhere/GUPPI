@@ -1,0 +1,129 @@
+/* Base styles: global resets, headings, text selection. */
+* {
+    box-sizing: border-box;
+}
+
+html {
+    color-scheme: light;
+    font-size: var(--root-size);
+}
+
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    font-family: var(--ui-font);
+    font-size: var(--fs-base);
+    line-height: var(--lh-body);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* One hierarchy for the whole app — every component uses h1, h2, h3
+   instead of its own font sizes, so the display window, page titles,
+   Markdown headings and modal headers stay consistent. */
+h1, h2, h3 {
+    font-family: var(--ui-font);
+    font-weight: var(--heading-weight);
+    line-height: var(--heading-line);
+    letter-spacing: var(--heading-letter);
+    margin: 0;
+    color: var(--ui-text);
+}
+
+h1 {
+    font-size: var(--h1-size);
+}
+
+h2 {
+    font-size: var(--h2-size);
+}
+
+h3 {
+    font-size: var(--h3-size);
+}
+
+button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+}
+
+select {
+    background-color: var(--ui-raise) !important;
+    color: var(--ui-text) !important;
+    -webkit-appearance: none;
+    appearance: none;
+    /* color-literal-ok: data URI cannot read a variable; %235d6470 is the hex of --ui-muted */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235d6470' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    background-position: calc(100% - .625rem) 50%;
+    background-size: .75rem .75rem;
+    background-repeat: no-repeat;
+    padding-right: 1.875rem !important;
+}
+
+select option, select optgroup {
+    background-color: var(--ui-panel) !important;
+    color: var(--ui-text) !important;
+}
+
+button {
+    cursor: pointer;
+}
+
+/* Only the content is selectable: entries and chats must be copyable with the
+   mouse, the chrome around them stays inert (body above). */
+input, textarea, select {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.search-row, .cal-event,
+.bubble, .bubble-copy, .markdown, .task-line, .meeting-readonly,
+.tile, .scope-option, .empty {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+a {
+    color: var(--ui-accent-text);
+}
+
+a:hover {
+    color: var(--ui-accent);
+}
+
+/* Selected text: the accent color instead of the turquoise default. */
+::selection {
+    background: var(--ui-accent);
+    color: var(--ui-text);
+}
+
+::-moz-selection {
+    background: var(--ui-accent);
+    color: var(--ui-text);
+}
+
+:focus-visible {
+    outline: var(--focus-w) solid var(--ui-accent-text);
+    outline-offset: var(--focus-offset);
+    border-radius: var(--r-sm);
+}
+
+::-webkit-scrollbar {
+    width: var(--scrollbar-w);
+    height: var(--scrollbar-w);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--ui-line2);
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}

@@ -1,19 +1,13 @@
 from datetime import datetime, timedelta
 
-from mindunload.db.models import ItemType, Priority
-from mindunload.services import items as items_service
-from mindunload.services import recurrence, reminders
-from mindunload.ui.item_dialog import RECURRENCE_OPTIONS
+from guppi.db.models import ItemType, Priority
+from guppi.services import items as items_service
+from guppi.services import recurrence, reminders
 
 
-def test_recurrence_dropdown_values_are_all_rollable():
-    """Every non-empty option the dialog offers must be a rule the roller knows,
-    otherwise the entry would be created but silently never recur."""
-    due = datetime(2026, 7, 14, 10, 0)  # a Tuesday, so monthly_weekday is defined
-    for value, _label_key in RECURRENCE_OPTIONS:
-        if not value:
-            continue
-        assert recurrence.next_occurrence(due, value) is not None, f"unrollable option: {value}"
+def _due(now):
+    """The entries a reminder would fire for now."""
+    return [item for item, _lead in reminders.due_with_leads(now)]
 
 
 def test_next_occurrence_weekly():
@@ -57,7 +51,8 @@ def test_next_occurrence_monthly_weekday():
 
 
 def test_next_occurrence_unknown_rule():
-    assert recurrence.next_occurrence(datetime(2026, 7, 14), "yearly", datetime(2026, 7, 15)) is None
+    # "yearly" was the example once — the phone writes it, so it is known now (E111).
+    assert recurrence.next_occurrence(datetime(2026, 7, 14), "fortnightly", datetime(2026, 7, 15)) is None
 
 
 def test_roll_completes_and_clones_once():
@@ -89,11 +84,27 @@ def test_reminders_fire_once_with_lead_time():
     due_task = items_service.create(ItemType.TASK, "Bericht", due_at=datetime(2026, 7, 15, 12, 0))
     items_service.create(ItemType.IDEA, "Idee", due_at=datetime(2026, 7, 15, 12, 0))  # never reminded
 
-    due = reminders.due_for_reminder(now)
+    due = _due(now)
     assert {item.id for item in due} == {soon.id, due_task.id}  # 15 min lead hits 14:00
 
     reminders.mark_reminded([item.id for item in due], now)
-    assert reminders.due_for_reminder(now) == []
+    assert _due(now) == []
+
+
+def test_skipped_occurrence_disappears_from_today_and_reminders():
+    due = datetime(2026, 7, 15, 14, 0)
+    now = datetime(2026, 7, 15, 13, 50)
+    series = items_service.create(
+        ItemType.APPOINTMENT, "Serie", due_at=due, recurrence="weekly:1"
+    )
+    recurrence.skip_occurrence(series.id, due)
+
+    assert _due(now) == []
+    assert items_service.list_today(now)["appointments"] == []
+
+    recurrence.restore_occurrence(series.id, due)
+    assert [item.id for item in _due(now)] == [series.id]
+    assert [item.id for item in items_service.list_today(now)["appointments"]] == [series.id]
 
 
 def test_reminder_message_plain_text():
@@ -101,3 +112,32 @@ def test_reminder_message_plain_text():
     title, body = reminders.message_for(items_service.get(item.id))
     assert "14:00" in body and "Meeting" in body
     assert "#" not in title + body and "*" not in title + body
+
+
+# --- what is over does not remind (2026-11-27, E112) --------------------------
+# 58 appointments synced from the phone on 2026-11-01, 8 to 12 months in the past, fired
+# 58 reminders at the next tick; 11 calendar mirrors did the same on 2026-10-29.
+
+NOW = datetime(2026, 11, 27, 9, 0)
+
+
+def test_an_appointment_that_is_over_does_not_remind():
+    items_service.create(ItemType.APPOINTMENT, "Alt", due_at=datetime(2026, 2, 3, 10, 0))
+    items_service.create(ItemType.APPOINTMENT, "Gestern", due_at=datetime(2026, 11, 26, 14, 0),
+                         end_at=datetime(2026, 11, 26, 15, 0))
+
+    assert _due(NOW) == []
+
+
+def test_an_appointment_still_running_reminds_once():
+    running = items_service.create(ItemType.APPOINTMENT, "Workshop", due_at=datetime(2026, 11, 27, 8, 0),
+                                   end_at=datetime(2026, 11, 27, 12, 0))
+
+    assert [item.id for item in _due(NOW)] == [running.id]
+
+
+def test_a_task_reminds_up_to_a_day_late_and_not_after():
+    morning = items_service.create(ItemType.TASK, "Heute", due_at=datetime(2026, 11, 27, 0, 0))
+    items_service.create(ItemType.TASK, "Letzte Woche", due_at=datetime(2026, 11, 20, 12, 0))
+
+    assert [item.id for item in _due(NOW)] == [morning.id]

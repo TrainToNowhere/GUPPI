@@ -1,0 +1,541 @@
+/* Chat view: messages, bubbles and their footer actions. */
+.chat-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+}
+
+.chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: var(--sp-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--grid-gap-sm);
+}
+
+.turn {
+    display: flex;
+}
+
+/* A line with the date between the turns of two days. */
+.chat-day {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin: var(--sp-2) 0;
+    color: var(--ui-faint);
+    font-size: var(--fs-sm);
+}
+
+.chat-day::before,
+.chat-day::after {
+    content: "";
+    flex: 1;
+    border-top: var(--border) solid var(--ui-line);
+}
+
+.chat-day-label {
+    white-space: nowrap;
+}
+
+.turn--user {
+    justify-content: flex-end;
+}
+
+.bubble {
+    max-width: min(42.5rem, var(--size-90));
+    min-width: 0;
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-md);
+    padding: var(--gutter) var(--gutter) 2.625rem;
+    position: relative;
+    overflow-wrap: anywhere;
+}
+
+.turn--user .bubble {
+    background: var(--ui-accent-soft);
+    border-color: var(--ui-accent);
+}
+
+.turn.is-failed .bubble {
+    background: var(--ui-danger-chat);
+    border-color: var(--ui-danger-border);
+}
+
+.bubble-copy {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-base);
+}
+
+/* A recording: what it is and how long it ran, above what was said. */
+.bubble-recording {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.bubble-recording-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+}
+
+/* A meeting's transcript, unfolded, scrolls inside the bubble. */
+.bubble-transcript {
+    max-height: 16rem;
+    overflow-y: auto;
+    margin-top: var(--sp-1);
+}
+
+/* Markdown in the chat bubble reads like the rest of the bubble text. */
+.bubble .markdown {
+    font-size: var(--fs-base);
+    overflow-wrap: anywhere;
+}
+
+/* The query behind the question: a block, not running text; it is a
+   command to the database, not a sentence. */
+.chat-request {
+    margin: var(--sp-3) 0;
+    padding: var(--sp-3);
+    background: var(--tile-bg);
+    border: var(--tile-border-w) solid var(--tile-border-color);
+    border-radius: var(--tile-radius);
+}
+
+.chat-request .kicker {
+    margin-bottom: var(--sp-1);
+}
+
+.chat-request-clause {
+    display: block;
+    font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+    font-size: var(--fs-xs);
+    color: var(--ui-text);
+    word-break: break-word;
+}
+
+.chat-request .muted {
+    margin-top: var(--sp-1);
+}
+
+.research-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    align-items: baseline;
+    margin-top: var(--sp-2);
+}
+
+.research-sources a {
+    font-size: var(--fs-xs);
+    color: var(--ui-accent-text);
+}
+
+.bubble-footer {
+    position: absolute;
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: var(--sp-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+/* Undo sits at the left edge of the footer row; copy, delete and the time
+   stay grouped on the right. */
+.bubble-undo {
+    flex: 0 0 auto;
+    margin-right: auto;
+}
+
+.is-openable {
+    cursor: pointer;
+}
+
+
+
+.bubble-time {
+    color: var(--ui-accent-text);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.bubble-actions {
+    display: flex;
+    gap: var(--grid-gap-xs);
+    opacity: .55;
+}
+
+.bubble-actions .icon-btn {
+    width: 1.75rem;
+    height: var(--ctl-sm);
+}
+
+.bubble:hover .bubble-actions {
+    opacity: 1;
+}
+
+/* One entry the answer created. It stands on its own, so the bubble is only as
+   wide and as tall as the entry needs: the footer sits in the flow instead of
+   being pinned to the bottom of a full-width bubble. */
+.turn .bubble.bubble-entry {
+    width: fit-content;
+    max-width: min(34rem, var(--size-90));
+    padding: var(--sp-2) var(--sp-3);
+}
+
+.bubble-entry-body {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.bubble-entry-icon {
+    width: 1.65rem;
+    height: 1.65rem;
+    border-width: .0625rem;
+}
+
+.bubble-entry-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    min-width: 0;
+}
+
+.bubble-entry-title {
+    min-width: 0;
+    font-size: var(--fs-base);
+}
+
+/* Renaming in place: the field takes the title's room, not more. */
+.bubble-entry-field {
+    min-width: 16rem;
+    font-size: var(--fs-base);
+}
+
+/* When the entry was understood to be due — what one checks after a capture. */
+.bubble-entry-when {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--ui-accent-text);
+}
+
+.bubble-entry .bubble-footer {
+    position: static;
+    padding-top: var(--sp-2);
+}
+
+.chat-composer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    min-width: 0;
+    padding: var(--sp-2) var(--sp-2-5) .4375rem;
+    background: var(--ui-raise);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-lg);
+    margin: 0 var(--sp-2) var(--sp-2);
+    transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.chat-composer:focus-within {
+    border-color: var(--ui-line2);
+    box-shadow: 0 0 0 var(--ring-w) var(--ui-accent-soft);
+}
+
+/* A list entry dragged over the input (ChatPanel: attachments). */
+.chat-composer.is-drop-active {
+    border-color: var(--ui-accent-text);
+    box-shadow: 0 0 0 var(--ring-w) var(--ui-accent-soft);
+}
+
+/* Entries attached to a message, in the input and in the sent bubble
+   (ContextBadge.vue). Small pills; a long title is cut, the tooltip of the
+   list row is not needed — clicking opens the entry. */
+.context-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    min-width: 0;
+}
+
+.bubble .context-badges {
+    margin-top: var(--sp-2);
+}
+
+.context-badge {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+    background: var(--ui-hover);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: var(--r-full);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-body);
+}
+
+.context-badge-name {
+    overflow: hidden;
+    min-width: 0;
+    max-width: 15rem;
+    padding: 0 var(--sp-2);
+    background: transparent;
+    border: 0;
+    color: var(--ui-text);
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+button.context-badge-name {
+    cursor: pointer;
+}
+
+button.context-badge-name:hover {
+    color: var(--ui-accent-text);
+}
+
+.context-badge.is-gone .context-badge-name {
+    color: var(--ui-faint);
+    text-decoration: line-through;
+}
+
+.context-badge-remove {
+    display: inline-flex;
+    align-items: center;
+    margin-right: var(--sp-0-5);
+    padding: var(--sp-0-5);
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-full);
+    color: var(--ui-muted);
+    cursor: pointer;
+}
+
+.context-badge-remove:hover {
+    background: var(--ui-panel);
+    color: var(--ui-accent-text);
+}
+
+.chat-input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--ctl-lg);
+    max-height: 12.5rem;
+    resize: none;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ui-text);
+    padding: .3125rem var(--sp-1-5) var(--sp-0-5);
+    outline: none;
+    font-size: var(--fs-base);
+    line-height: var(--lh-body);
+}
+
+.chat-composer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.chat-composer-buttons {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--grid-gap-xs);
+}
+
+.tasks-list {
+    margin: var(--sp-2) 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.tasks-list .task-line {
+    font-size: var(--fs-base);
+}
+
+.bubble--draft {
+    width: min(45rem, var(--size-90));
+    max-width: var(--size-90);
+}
+
+.meeting-readonly {
+    margin-top: var(--sp-2);
+    width: 100%;
+}
+
+.meeting-title {
+    margin: 0 0 var(--sp-0-5);
+    line-height: var(--lh-snug);
+    color: var(--ui-accent-text);
+}
+
+.meeting-meta {
+    margin-bottom: var(--sp-2);
+    color: var(--ui-faint);
+    font-size: var(--fs-sm);
+}
+
+.is-streaming {
+    color: var(--ui-muted);
+    white-space: pre-wrap;
+    font-size: var(--fs-base);
+}
+
+/* --- Bubble states --- */
+.bubble-error {
+    color: var(--ui-danger);
+}
+
+.bubble-status {
+    display: flex;
+    gap: var(--sp-1-5);
+    align-items: center;
+}
+
+/* Muted instead of the accent color of a kicker: open questions are a
+   note, not a highlight. */
+.bubble .chat-unresolved {
+    color: var(--ui-muted);
+}
+
+/* The last sentence of a capture answer when no category fit: a hint where
+   to file the entry, set off from the list above it. */
+.bubble .chat-uncategorized {
+    margin-top: var(--sp-2);
+    color: var(--ui-muted);
+}
+
+/* The prompt behind an answer, shown in a modal for copying. */
+.modal .prompt-text {
+    width: 100%;
+    min-height: 16.25rem;
+    margin-top: var(--sp-2);
+}
+
+/* --- Composer tools ---
+   Below the input: the automatic screen capture (meeting mode only) on the
+   left; on the right the tray behind the plus button and the main action. */
+.chat-composer span.tip {
+    display: inline-flex;
+}
+
+.auto-screen {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    margin-right: auto;
+    padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-1);
+    border: 0;
+    border-radius: var(--r-full);
+    background: transparent;
+    color: var(--ui-muted);
+    font: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.auto-screen:hover {
+    background: var(--ui-hover);
+    color: var(--ui-text);
+}
+
+.composer-tray {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* The tray slides out to the left of the plus button, over whatever sits
+   there. clip-path does the sliding; its generous top and side margins leave
+   room for the tooltips. */
+.composer-tray-items {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: calc(100% + var(--sp-1));
+    display: flex;
+    align-items: center;
+    gap: var(--grid-gap-xs);
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-full);
+    background: var(--ui-panel);
+    white-space: nowrap;
+    clip-path: inset(-3rem -20rem -1rem 100%);
+    visibility: hidden;
+    transition: clip-path var(--dur-slow) var(--ease-out), visibility 0s linear var(--dur-slow);
+}
+
+.composer-tray.is-open .composer-tray-items {
+    clip-path: inset(-3rem -20rem -1rem 0);
+    visibility: visible;
+    transition: clip-path var(--dur-slow) var(--ease-out), visibility 0s;
+}
+
+.composer-tray-toggle svg {
+    transition: rotate var(--dur-mid) var(--ease);
+}
+
+/* Open, the plus turns into a cross: the same button closes the tray. */
+.composer-tray.is-open .composer-tray-toggle svg {
+    rotate: 45deg;
+}
+
+.composer-file {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .composer-tray-items,
+    .composer-tray.is-open .composer-tray-items,
+    .composer-tray-toggle svg {
+        transition: none;
+    }
+}
+
+
+/* "Denk dran": entries that waited for a cue this sentence names. */
+.bubble .chat-cues {
+    color: var(--ui-accent-text);
+}
+
+.chat-cue-line {
+    display: block;
+    padding: var(--sp-0-5) 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.chat-cue-line:hover strong {
+    text-decoration: underline;
+}

@@ -1,0 +1,207 @@
+/* Calendar page: a toolbar on the page background and day cards. From 1500px
+   (bp-calendar-grid) the cards form a month grid in seven columns; below
+   that they are the rows of a 14-day agenda. CalendarView.vue switches with
+   .cal--grid / .cal--agenda. */
+
+.cal-toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    min-height: var(--toolbar-h);
+    padding: 0 var(--sp-0-5);
+}
+
+.cal-label {
+    margin-right: auto;
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+}
+
+.cal-toolbar .btn--outlined {
+    white-space: nowrap;
+}
+
+/* The cards scroll, the toolbar stays; the dock never covers the last row. */
+.cal-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: var(--content-pad-bottom);
+}
+
+.cal-days {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+}
+
+.cal--grid .cal-days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+/* --- Day card --- */
+.cal-day {
+    display: flex;
+    min-width: 0;
+    background: var(--ui-panel);
+    border: var(--border) solid var(--ui-line);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+}
+
+.cal--grid .cal-day {
+    min-height: 10.625rem;
+}
+
+.cal-day--past {
+    opacity: .72;
+}
+
+/* The date strip: weekday, number, month. */
+.cal-date {
+    --cal-strip-bg: var(--ui-chip);
+    --cal-strip-fg: var(--ui-muted);
+    flex: none;
+    width: var(--cal-side-w);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .0625rem;
+    padding: var(--sp-2-5) 0;
+    background: var(--cal-strip-bg);
+    color: var(--cal-strip-fg);
+    border-right: var(--border) solid var(--ui-line);
+    font-variant-numeric: tabular-nums;
+}
+
+.cal--agenda .cal-date {
+    width: var(--cal-agenda-date-w);
+    padding: var(--sp-3) 0;
+}
+
+.cal-day--weekend .cal-date {
+    --cal-strip-fg: var(--ui-faint);
+}
+
+.cal-day--soon .cal-date {
+    --cal-strip-bg: var(--ui-accent-soft);
+    --cal-strip-fg: var(--ui-accent-text);
+}
+
+.cal-day--today .cal-date {
+    --cal-strip-bg: var(--ui-accent);
+    --cal-strip-fg: var(--ui-on-accent);
+}
+
+.cal-wd {
+    font-size: var(--fs-2xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+.cal-num {
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-snug);
+}
+
+.cal-mon {
+    font-size: var(--fs-2xs);
+    opacity: .8;
+}
+
+/* --- Events --- */
+.cal-events {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.cal-event {
+    position: relative;
+    display: flex;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-2-5);
+    border-bottom: var(--border) solid var(--ui-line);
+    cursor: pointer;
+}
+
+.cal-event:hover, .cal-event:focus-within {
+    background: var(--ui-hover);
+}
+
+.cal--agenda .cal-event {
+    gap: var(--sp-3);
+    padding: var(--sp-2-5) var(--sp-3-5);
+    min-height: 2.75rem;
+}
+
+.cal-time {
+    flex: none;
+    min-width: 2.125rem;
+    display: flex;
+    flex-direction: column;
+    font-size: var(--fs-2xs);
+    line-height: var(--lh-snug);
+    font-variant-numeric: tabular-nums;
+}
+
+.cal--agenda .cal-time {
+    min-width: 2.5rem;
+    font-size: var(--fs-xs);
+}
+
+.cal-time-start {
+    color: var(--ui-text);
+    font-weight: var(--fw-semibold);
+}
+
+.cal-time-end {
+    color: var(--ui-muted);
+}
+
+.cal-title {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-snug);
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+
+.cal--agenda .cal-title {
+    font-size: var(--fs-base);
+}
+
+.cal-recurs {
+    flex: none;
+    align-self: flex-start;
+    color: var(--ui-muted);
+}
+
+/* Deleting appears on hover; the click on the row opens the editor. */
+.cal-delete {
+    position: absolute;
+    right: var(--sp-1);
+    top: var(--sp-1);
+    background: var(--ui-panel);
+    opacity: 0;
+}
+
+.cal-event:hover .cal-delete, .cal-delete:focus-visible {
+    opacity: 1;
+}
+
+.cal-empty {
+    padding: var(--sp-2) var(--sp-2-5);
+    color: var(--ui-faint);
+}
+
+.cal--agenda .cal-empty {
+    padding: var(--sp-3-5);
+}

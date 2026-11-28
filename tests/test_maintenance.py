@@ -2,11 +2,11 @@ from datetime import datetime, timedelta
 
 from conftest import FakeLlmClient
 
-from mindunload.db.engine import session
-from mindunload.db.models import Item, ItemType
-from mindunload.services import inference, resurface
-from mindunload.services import items as items_service
-from mindunload.services import settings
+from guppi.db.engine import session
+from guppi.db.models import Item, ItemType
+from guppi.services import inference, resurface, selection
+from guppi.services import items as items_service
+from guppi.services import settings
 
 
 def aged(item: Item, days: int) -> Item:
@@ -33,18 +33,18 @@ def test_resurface_only_old_undated_open_items():
     assert [i.id for i in resurface.due()] == [old.id]
 
 
-def test_resurface_later_snoozes_out_of_the_list():
+def test_later_on_a_reminder_snoozes_an_old_entry_too():
     old = aged(items_service.create(ItemType.TASK, "Alt"), days=30)
-    resurface.later(old.id)
+    selection.later(old.id)
     assert resurface.due() == []
     assert items_service.get(old.id).snoozed_until > datetime.now()
 
 
-def test_resurface_done_and_discard():
+def test_done_and_archive_on_a_reminder_settle_an_old_entry():
     first = aged(items_service.create(ItemType.TASK, "A"), days=30)
     second = aged(items_service.create(ItemType.TASK, "B"), days=30)
-    resurface.mark_done(first.id)
-    resurface.discard(second.id)
+    selection.done(first.id)
+    selection.archive(second.id)
     assert items_service.get(first.id).done is True
     assert items_service.get(second.id).archived_at is not None
     assert resurface.due() == []
@@ -54,7 +54,7 @@ def test_resurface_done_and_discard():
 
 
 def test_inference_summary_groups_and_computes_throughput():
-    from mindunload.llm.client import log_inference
+    from guppi.llm.client import log_inference
 
     log_inference("parse_items", "qwen3:8b", 2000, 100, 40, validation_retries=1)
     log_inference("parse_items", "qwen3:8b", 2000, 100, 60)
@@ -70,7 +70,7 @@ def test_inference_summary_groups_and_computes_throughput():
 
 
 def test_inference_summary_ignores_old_entries():
-    from mindunload.llm.client import log_inference
+    from guppi.llm.client import log_inference
 
     log_inference("parse_items", "qwen3:8b", 1000, 10, 10)
     assert inference.summary(days=30) != []
