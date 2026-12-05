@@ -70,3 +70,43 @@ def test_a_connect_imported_by_name_is_checked_too(tmp_path):
 
     assert ok is False
     assert len(details) == 1 and "x.db" in details[0]
+
+
+def _settings(tmp_path: Path, hooks: dict | None) -> Path:
+    root = tmp_path / "curious-agent"
+    root.mkdir()
+    if hooks is not None:
+        (tmp_path / ".claude").mkdir()
+        (tmp_path / ".claude" / "settings.json").write_text(__import__("json").dumps({"hooks": hooks}))
+    return root
+
+
+def _hook(command: str) -> list:
+    return [{"hooks": [{"type": "command", "command": command}]}]
+
+
+ALL_HOOKS = {
+    "SessionStart": _hook("python3 tools/pulse.py; python3 tools/self_check.py --brief"),
+    "PreToolUse": _hook("python3 tools/cue_hook.py"),
+    "Stop": _hook("python3 tools/keep_going.py"),
+}
+
+
+def test_a_missing_settings_file_fails_the_hook_check(tmp_path):
+    ok, details = self_check.hooks_installed(_settings(tmp_path, None))
+
+    assert ok is False and "settings.json" in details[0]
+
+
+def test_a_missing_hook_is_named(tmp_path):
+    hooks = dict(ALL_HOOKS, Stop=[])
+
+    ok, details = self_check.hooks_installed(_settings(tmp_path, hooks))
+
+    assert ok is False and details == ["no Stop hook runs keep_going.py"]
+
+
+def test_all_hooks_in_place_hold(tmp_path):
+    ok, _ = self_check.hooks_installed(_settings(tmp_path, ALL_HOOKS))
+
+    assert ok is True

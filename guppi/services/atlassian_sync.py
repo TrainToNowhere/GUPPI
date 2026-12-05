@@ -34,7 +34,7 @@ from sqlalchemy import select
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
 from guppi.i18n import t
-from guppi.services import activity, settings, taxonomy
+from guppi.services import activity, settings, sync_retry, taxonomy
 
 log = logging.getLogger(__name__)
 
@@ -126,6 +126,9 @@ class Report:
     archived: int = 0
     skipped: int = 0
     error: str | None = None
+    # No source could be reached (no network yet), the first time in a row (E127).
+    offline: bool = False
+    quiet: bool = False
 
     @property
     def ok(self) -> bool:
@@ -163,7 +166,7 @@ def is_due(now: datetime | None = None) -> bool:
         last = datetime.fromisoformat(settings.get("atlassian_last_sync") or "")
     except ValueError:
         return True  # never pulled: go now
-    return now - last >= interval()
+    return now - last >= interval() or sync_retry.retry_due("atlassian", now)
 
 
 def sync_configured(now: datetime | None = None) -> Report:
@@ -179,7 +182,8 @@ def sync_configured(now: datetime | None = None) -> Report:
     report = sync(account, now)
     settings.set("atlassian_last_sync", now.isoformat())
     settings.set("atlassian_last_error", report.error or "")
-    if report.error:
+    report.quiet = sync_retry.quiet_failure("atlassian", report.offline, now)
+    if report.error and not report.quiet:
         activity.record("sync_atlassian", t("activity.atlassian.failed", error=report.error), now)
     elif report.changed:
         activity.record(
@@ -204,16 +208,21 @@ def sync(account: Config, now: datetime | None = None) -> Report:
     now = now or datetime.now()
     report = Report()
     errors = []
+    offline = []
     client = _client(account)
-    for source, fetch in ((JIRA, _jira_entries), (CONFLUENCE, _confluence_entries)):
+    sources = ((JIRA, _jira_entries), (CONFLUENCE, _confluence_entries))
+    for source, fetch in sources:
         try:
             entries = fetch(client, account.url)
         except Exception as error:  # noqa: BLE001 — network, auth, JSON: all the same to the caller
             log.warning("%s could not be read: %s", source, error)
             errors.append(f"{source}: {type(error).__name__}: {error}")
+            offline.append(sync_retry.is_offline(error))
             continue
         _apply(source, entries, now, report)
     report.error = "; ".join(errors) or None
+    # Offline only when no source answered: one that did proves the network is up.
+    report.offline = len(offline) == len(sources) and all(offline)
     return report
 
 

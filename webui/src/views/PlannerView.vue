@@ -316,6 +316,7 @@ async function onPlanCreated(plan) {
       <div class="planner-main">
         <EmptyState v-if="loaded && !plans.length" class="planner-empty on-bg" illustration="○">
           {{ t('planner.none') }}
+          <p class="planner-empty-hint muted">{{ t('planner.none.hint') }}</p>
           <template #action>
             <button class="btn btn--primary" type="button" @click="dialogOpen = true">
               <Icon :size="ICON_SIZE.button" name="plus"/>

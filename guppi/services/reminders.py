@@ -200,6 +200,11 @@ def message_for(item: Item, lead: int = 0, at_start: bool = False) -> tuple[str,
 
 
 async def notify(title: str, body: str) -> bool:
+    from guppi import device
+
+    if device.on_android():
+        # The phone's notification brings its own sound; the desktop's chime and voice have no speaker there (E169).
+        return device.notify(title, body)
     # Announced either way: the banner is easy to miss, and a spoken or chimed
     # reminder is the point of switching it on. Runs on its own thread.
     announce_service.announce(title, body)

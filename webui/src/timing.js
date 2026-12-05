@@ -20,6 +20,9 @@ export const DEFAULT_SCREEN_SECONDS = 60
 
 // At most this many notices are on screen; the oldest ones leave first.
 export const NOTICE_LIMIT = 3
+// Every notice leaves on its own after this long — at most 15 seconds, the
+// user's wish (GUPPI entry 1495). An undo offered in a notice is gone with it.
+export const NOTICE_LIFETIME_MS = 15000
 
 // The planner's day view and the time picker move in steps of 15 minutes.
 export const QUARTER_MINUTES = 15

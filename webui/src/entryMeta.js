@@ -20,9 +20,17 @@ const RECURRENCES = [
     ['monthly_date', 'item.recurrence.monthly_date'], ['monthly_weekday', 'item.recurrence.monthly_weekday'],
 ]
 
-// Tasks, ideas, goals and notes pick from the category list; a shopping
-// item's list name and an appointment's category stay free text.
+// Tasks, ideas, goals and notes pick from the category list, appointments from
+// a list of their own (the user, 2026-12-02); a shopping item's list name stays
+// free text.
 export const CATEGORIZED_TYPES = ['TASK', 'IDEA', 'GOAL', 'NOTE']
+
+// Which list an entry type picks its category from: 'entry', 'appointment',
+// or null for free text (the `kind` of /api/categories).
+export function categoryKind(type) {
+    if (CATEGORIZED_TYPES.includes(type)) return 'entry'
+    return type === 'APPOINTMENT' ? 'appointment' : null
+}
 // The marker value of the "new category" option of the category dropdown.
 export const NEW_CATEGORY = '\u0000new'
 

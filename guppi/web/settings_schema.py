@@ -7,17 +7,19 @@ decides what a control looks like.
 
 from __future__ import annotations
 
-from guppi import paths
+from guppi import device, paths
 from guppi.i18n import t
 from guppi.llm import colibri
 from guppi.llm import openrouter
 from guppi.services import announce
 from guppi.services import atlassian_sync
 from guppi.services import autostart
+from guppi.services import holidays
 from guppi.services import ics_sync
 from guppi.services import mail_sync
 from guppi.services import screens
 from guppi.services import settings as settings_service
+from guppi.services import taxonomy
 from guppi.services import transfer
 from guppi.services import voice
 from guppi.services import whisper_npu
@@ -85,12 +87,24 @@ def cloud_model_options(current: str = "", empty_label: str | None = None) -> li
     return options
 
 
+# Settings a phone has no use for (E169): the login entry, the speaker and microphones of a desktop, screen capture,
+# colibri and its speech models, and an export folder (a folder picker of the desktop). Whole sections each, so the
+# section titles of what stays still stand on their first field — except the cloud's length threshold: on the phone
+# every input goes to the cloud (settings.PHONE_DEFAULTS), there is no local model to keep short ones.
+DESKTOP_ONLY = frozenset({
+    "autostart", "notify_sound", "audio_input_device", "system_audio_device", "screen_monitor", "screen_auto",
+    "screen_silent", "colibri_base_url", "whisper_model", "whisper_device", "export_dir", "export_time", "export_keep",
+    "openrouter_min_chars",
+})
+
+
 def build() -> dict:
     """Everything the settings page needs: groups, controls, values, statuses."""
     values = settings_service.all_with_defaults()
-    colibri_names = colibri.list_models()
-    input_devices = voice.list_input_devices()
-    monitor_names = [monitor.name for monitor in screens.monitors()]
+    phone = device.on_android()
+    colibri_names = [] if phone else colibri.list_models()
+    input_devices = [] if phone else voice.list_input_devices()
+    monitor_names = [] if phone else [monitor.name for monitor in screens.monitors()]
 
     language = _field(
         "language",
@@ -301,6 +315,10 @@ def build() -> dict:
         ),
     ]
 
+    if phone:
+        # No folder to back up into on a phone: export and import only, to move entries between devices (E171).
+        data = [_field("transfer", "actions", t("settings.transfer"), "", section=t("settings.section.transfer"))]
+
     calendar = [
         _field(
             "ics_url",
@@ -309,7 +327,38 @@ def build() -> dict:
             values.get("ics_url") or "",
             t("settings.ics_url.hint"),
             section=t("settings.section.calendar"),
-        )
+        ),
+        _field(
+            "ics_category",
+            "select",
+            t("settings.ics_category"),
+            values.get("ics_category") or "",
+            t("settings.ics_category.hint"),
+            options=[_option("", t("settings.ics_category.none"))]
+                    + [_option(name, name) for name in taxonomy.categories(taxonomy.APPOINTMENT)],
+        ),
+        *(
+            _field(
+                taxonomy.COLOR_KEY_PREFIX + taxonomy.slug(name),
+                "select",
+                t("settings.appointment_color", category=name),
+                values.get(taxonomy.COLOR_KEY_PREFIX + taxonomy.slug(name)) or "",
+                t("settings.appointment_color.hint") if index == 0 else "",
+                options=[_option("", t("settings.appointment_color.none"))]
+                        + [_option(key, t(f"color.{key}")) for key in taxonomy.APPOINTMENT_PALETTE],
+                swatch=True,
+            )
+            for index, name in enumerate(taxonomy.categories(taxonomy.APPOINTMENT))
+        ),
+        _field(
+            "holiday_state",
+            "select",
+            t("settings.holiday_state"),
+            values.get("holiday_state") or "",
+            t("settings.holiday_state.hint"),
+            options=[_option("", t("settings.holiday_state.off"))]
+                    + [_option(code, name) for code, name in holidays.STATES.items()],
+        ),
     ]
 
     atlassian = [
@@ -439,14 +488,19 @@ def build() -> dict:
         ),
     ]
 
+    hidden = DESKTOP_ONLY if phone else frozenset()
     return {
         "values": {key: value for key, value in values.items() if key not in SECRET_KEYS},
         "db_path": str(paths.db_path()),
+        "phone": phone,
         "groups": [
-            {"key": "general", "label": t("settings.group.general"), "fields": interface},
-            {"key": "models", "label": t("settings.group.models"), "fields": models + cloud + research},
-            {"key": "data", "label": t("settings.group.data"), "fields": data + calendar + atlassian},
-            {"key": "mail", "label": t("settings.group.mail"), "fields": mail},
+            {"key": key, "label": label, "fields": [field for field in fields if field["key"] not in hidden]}
+            for key, label, fields in (
+                ("general", t("settings.group.general"), interface),
+                ("models", t("settings.group.models"), models + cloud + research),
+                ("data", t("settings.group.data"), data + calendar + atlassian),
+                ("mail", t("settings.group.mail"), mail),
+            )
         ],
         "status": {
             "export": _export_status(values),
@@ -527,6 +581,12 @@ def save(key: str, value: str) -> None:
         return  # the form never holds the secret: empty means "unchanged"
     if key == "atlassian_url" and value.strip() and not value.strip().lower().startswith("https://"):
         raise ValueError("the Atlassian site must be an https:// address")
+    if key == "ics_category" and value and taxonomy.resolve_category(value, taxonomy.APPOINTMENT) is None:
+        raise ValueError("not an appointment category")
+    if key.startswith(taxonomy.COLOR_KEY_PREFIX):
+        taxonomy.check_appointment_color(key, value)
+    if key == "holiday_state" and value and value not in holidays.STATES:
+        raise ValueError("unknown state")
     settings_service.set(key, value)
     if key == "language":
         from guppi import i18n

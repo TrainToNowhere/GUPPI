@@ -501,3 +501,23 @@ def test_a_root_closed_too_early_is_reopened(answers):
 )
 def test_only_an_early_brace_followed_by_keys_is_reopened(raw):
     assert colibri.reopened(raw) == raw
+
+
+# --- a server that names no model yet (E138) ---------------------------------
+
+
+def test_a_server_that_names_no_model_is_not_there_yet(monkeypatch):
+    """Capture 154 (2026-12-01) failed for good with "model `unset` does not exist": colibri was still loading and
+    listed no model, the client sent "unset", the 404 read as a real error. Not there yet means: wait."""
+    from guppi.llm.openrouter import EngineUnreachable
+
+    monkeypatch.setattr(colibri, "list_models", lambda: [])
+    client = colibri.ColibriClient("http://127.0.0.1:8000/v1")
+    with pytest.raises(EngineUnreachable):
+        client.for_model("")
+
+
+def test_an_empty_model_is_resolved_when_the_server_names_one(monkeypatch):
+    monkeypatch.setattr(colibri, "list_models", lambda: ["colibri/qwen3-coder-30b-a3b-colibri"])
+    client = colibri.ColibriClient("http://127.0.0.1:8000/v1")
+    assert client.for_model("")._model == "qwen3-coder-30b-a3b-colibri"

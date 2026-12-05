@@ -677,3 +677,30 @@ def test_a_stream_that_breaks_after_starting_is_logged(posted):
     assert log is not None and (before is None or log.id != before.id)
     assert log.model == "openrouter/m"
     assert log.cost_usd is None  # the usage event never arrived
+
+
+# --- a cap where an answer has no business running long (E126) -------------
+
+
+def test_an_ask_answer_carries_a_token_cap(posted):
+    client = openrouter.OpenRouterClient("k", "m")
+
+    client.generate("ask_answer", "s", "u", "local")
+    client.generate("research", "s", "u", "local")
+
+    assert posted[0]["payload"]["max_tokens"] == openrouter.MAX_TOKENS["ask_answer"]
+    assert "max_tokens" not in posted[1]["payload"]  # a meeting page or research may run long
+
+
+def test_the_cap_holds_when_the_answer_streams(posted):
+    posted.state["response"] = StreamResponse(["Hal", "lo"])
+    client = openrouter.OpenRouterClient("k", "m")
+
+    client.generate("ask_answer", "s", "u", "local", on_token=lambda chunk: None)
+
+    assert posted[0]["payload"]["max_tokens"] == openrouter.MAX_TOKENS["ask_answer"]
+
+
+def test_the_cap_is_far_above_every_real_answer():
+    # Real colibri Ask answers 2026-11-24 … 12-01: at most 1,044 tokens; a runaway in the E125 bench passed 10,000.
+    assert 2 * 1044 <= openrouter.MAX_TOKENS["ask_answer"] < 10000

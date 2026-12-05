@@ -5,15 +5,22 @@ Two input dialects are accepted:
 1. This app's own export (snake_case keys, ISO timestamps).
 2. The AI Planner Android app's export, as a migration path. Its keys are
    camelCase and its timestamps are epoch milliseconds, so both spellings are
-   accepted per field.
+   accepted per field. Its successor MindUnload keys the entries by their id
+   (`"items": {"25": {...}}`) and keeps research answers apart
+   (`"researchNotes"`); those go into the notes of their entry, as this app
+   writes a research (E172).
 
 Documented decisions:
 - SHOPPING_ITEM entries from the Android app arrive as SHOPPING_ITEM: the
   desktop has its own Einkäufe page now, and the Android list name is carried
   in the category so the lists stay lists.
 - Import APPENDS; it never wipes existing data and never overwrites by id.
-  Ids are reassigned, so importing the same file twice creates duplicates —
-  removing an entry by hand is the tool for that, not a guessing importer.
+  Ids are reassigned. An entry keeps its sync id, so the mail sync knows it as
+  the same entry on another device, and one whose sync id is already here is
+  skipped — importing the same file twice doubles nothing (E171). An entry
+  without a sync id (older exports, other apps) is skipped when one of the same
+  type, title, notes and due date is here already: 334 of MindUnload's 408
+  entries were on the desktop through the mail sync, without its ids (E172).
   Mirrors are the exception: a calendar/Jira/Confluence entry keeps its origin
   (external_source, external_id) through export and import, so the next sync
   updates it, and one already here is skipped — its source owns it (E108).
@@ -40,7 +47,7 @@ from sqlalchemy import select
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, PlanKind, Priority
-from guppi.services import settings
+from guppi.services import mail_sync, research, settings
 
 log = logging.getLogger(__name__)
 
@@ -83,9 +90,19 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value is not None else None
 
 
+# The subscribed calendar brings its appointments back by itself: they stay out of a backup (the user, task 1640).
+NOT_BACKED_UP_SOURCES = ("ics",)
+
+
 def export_data(now: datetime | None = None) -> dict:
     with session() as s:
-        items = list(s.scalars(select(Item).order_by(Item.id)).all())
+        items = list(
+            s.scalars(
+                select(Item)
+                .where(Item.external_source.is_(None) | Item.external_source.not_in(NOT_BACKED_UP_SOURCES))
+                .order_by(Item.id)
+            ).all()
+        )
     return {
         "app": "guppi",
         "version": EXPORT_VERSION,
@@ -120,6 +137,11 @@ def export_data(now: datetime | None = None) -> dict:
                 "all_day": bool(item.all_day),
                 "external_source": item.external_source,
                 "external_id": item.external_id,
+                "sync_id": item.sync_id,
+                # A summary is the model's time (four an hour); its hash says whether it still fits the note (E174).
+                "summary": item.summary,
+                "summary_hash": item.summary_hash,
+                "summary_at": _iso(item.summary_at),
             }
             for item in items
         ],
@@ -205,15 +227,17 @@ def _parse_dt(value) -> datetime | None:
         return None
 
 
-def _parse_tags(value) -> list[str]:
-    if isinstance(value, list):
-        return [str(tag).strip().lower() for tag in value if str(tag).strip()]
+def _parse_tags(value, keep_case: bool = False) -> list[str]:
+    """Foreign exports are lowercased as always; GUPPI's own backup comes back as it was written (E174)."""
     if isinstance(value, str):
-        return [tag.strip().lower() for tag in value.split(",") if tag.strip()]
-    return []
+        value = value.split(",")
+    if not isinstance(value, list):
+        return []
+    tags = [str(tag).strip() for tag in value if str(tag).strip()]
+    return tags if keep_case else [tag.lower() for tag in tags]
 
 
-def _parse_item(entry: dict) -> dict | None:
+def _parse_item(entry: dict, own: bool = False) -> dict | None:
     raw_type = str(_pick(entry, "type", "itemType") or "").upper()
     title = _pick(entry, "title", "name")
     if raw_type not in {t.value for t in ItemType} or not title:
@@ -242,7 +266,7 @@ def _parse_item(entry: dict) -> dict | None:
         "title": str(title).strip(),
         "notes": notes,
         "category": category,
-        "tags": _parse_tags(_pick(entry, "tags")),
+        "tags": _parse_tags(_pick(entry, "tags"), keep_case=own),
         "due_at": due_at,
         "end_at": _parse_dt(_pick(entry, "end_at", "endAt")),
         "priority": priority,
@@ -261,6 +285,10 @@ def _parse_item(entry: dict) -> dict | None:
         "all_day": bool(_pick(entry, "all_day", "allDay") or False),
         "external_source": _pick(entry, "external_source") or None,
         "external_id": _pick(entry, "external_id") or None,
+        "sync_id": str(_pick(entry, "sync_id", "syncId") or "").strip() or None,
+        "summary": (_pick(entry, "summary") or None) if own else None,
+        "summary_hash": (_pick(entry, "summary_hash") or None) if own else None,
+        "summary_at": _parse_dt(_pick(entry, "summary_at")) if own else None,
     }
 
 
@@ -286,20 +314,56 @@ def _leads_to_plan(item: Item, wanted: dict[int, int | None], by_id: dict[int, I
     return False
 
 
+def _same(type_: ItemType, title: str, notes: str | None, due_at: datetime | None) -> tuple:
+    """What makes two entries without a sync id the same: case and spacing aside, nothing may differ — but a
+    research answer added to the notes (by a sync or by an import of `researchNotes`) does not make another entry."""
+    own = (notes or "").split(research.NOTE_HEADING, 1)[0]
+    return (type_, " ".join(title.split()).casefold(), " ".join(own.split()), due_at)
+
+
+def _entries(payload: dict) -> list:
+    raw = payload.get("items") or []
+    return list(raw.values()) if isinstance(raw, dict) else list(raw)  # MindUnload keys them by id
+
+
+def _add_research(s, payload: dict, id_map: dict[str, int]) -> None:
+    """MindUnload's research answers, into the notes of their entry — once, however often the file is imported."""
+    for note in payload.get("researchNotes") or []:
+        if not isinstance(note, dict):
+            continue
+        item_id = id_map.get(str(note.get("itemId")))
+        summary = str(note.get("summary") or "").strip()
+        item = s.get(Item, item_id) if item_id is not None else None
+        if item is None or not summary or summary in (item.notes or ""):
+            continue  # an entry deleted in the app, or the answer is there already
+        sources = [
+            research.SearchResult(str(source.get("title") or source.get("url")), str(source["url"]), "")
+            for source in note.get("sources") or []
+            if isinstance(source, dict) and source.get("url")
+        ]
+        block = research.as_note(summary, sources)
+        item.notes = f"{item.notes.rstrip()}\n\n{block}" if (item.notes or "").strip() else block
+
+
 def import_data(payload: dict) -> ImportReport:
     report = ImportReport()
+    own = payload.get("app") == "guppi"
     id_map: dict[str, int] = {}
     parents: list[tuple[Item, str]] = []
 
     with session() as s:
-        for entry in payload.get("items") or []:
+        here = {
+            _same(row.type, row.title, row.notes, row.due_at): row.id
+            for row in s.scalars(select(Item)).all()
+        }
+        for entry in _entries(payload):
             if not isinstance(entry, dict):
                 report.skipped_invalid += 1
                 continue
             if str(_pick(entry, "type", "itemType") or "").upper() in SKIPPED_TYPES:
                 report.skipped_invalid += 1
                 continue
-            fields = _parse_item(entry)
+            fields = _parse_item(entry, own)
             if fields is None:
                 report.skipped_invalid += 1
                 continue
@@ -313,9 +377,25 @@ def import_data(payload: dict) -> ImportReport:
             ):
                 report.skipped_existing += 1
                 continue
+            if fields["sync_id"] and s.scalar(select(Item.id).where(Item.sync_id == fields["sync_id"])):
+                report.skipped_existing += 1
+                continue
+            same = _same(fields["type"], fields["title"], fields["notes"], fields["due_at"])
+            if not fields["sync_id"] and same in here:
+                report.skipped_existing += 1
+                old_id = _pick(entry, "id")
+                if old_id is not None:
+                    id_map[str(old_id)] = here[same]  # its research still finds it
+                continue
+            if not fields["sync_id"]:
+                del fields["sync_id"]  # the model gives a new one
             item = Item(**fields)
             s.add(item)
             s.flush()  # need the new id for the link mapping
+            if "sync_id" in fields:
+                # The device it came from knows this state: the mail sync has nothing to tell it.
+                item.sync_hash = mail_sync.item_fingerprint(item)
+            here[same] = item.id
             old_id = _pick(entry, "id")
             if old_id is not None:
                 id_map[str(old_id)] = item.id
@@ -333,6 +413,8 @@ def import_data(payload: dict) -> ImportReport:
         for item, _ in parents:
             if _leads_to_plan(item, wanted, by_id):
                 item.parent_id = wanted[item.id]
+
+        _add_research(s, payload, id_map)
 
         # A "links" list in an older export is skipped without a word: the
         # entries are imported, the relations between them are not a thing this

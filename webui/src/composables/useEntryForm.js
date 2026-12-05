@@ -2,11 +2,12 @@ import {computed, reactive, ref, watch} from 'vue'
 import {refreshData, store, t, updateCounts} from '../store'
 import {notify} from '../notify'
 import {openEditor} from '../editor'
-import {addCategory} from '../categories'
+import {addCategory, categoryList} from '../categories'
 import {showItemIn} from '../navigation'
 import {api} from '../api'
-import {isoDate, isoTime, toDateKey, toTimeKey} from '../dates'
-import {CATEGORIZED_TYPES, NEW_CATEGORY} from '../entryMeta'
+import {toDateKey, toTimeKey} from '../dates'
+import {categoryKind, NEW_CATEGORY} from '../entryMeta'
+import {spanFromItem, spanToPayload} from '../wholeDays'
 
 function moment(date, time) {
     return date ? `${date}T${time || '00:00'}` : null
@@ -31,16 +32,23 @@ export function useEntryForm(props, {editing, notesEditing, refresh}) {
         due_time: '',
         end_date: '',
         end_time: '',
+        // Whole days, no times: a vacation, a trade fair (wholeDays.js).
+        all_day: false,
         priority: '',
         recurrence: '',
     })
 
     const formIsAppointment = computed(() => form.type === 'APPOINTMENT')
-    const formIsCategorised = computed(() => CATEGORIZED_TYPES.includes(form.type))
+    // The list the category is picked from, or null for free text.
+    const formCategoryKind = computed(() => categoryKind(form.type))
     // Switching to a type with a free category must not carry the "new
-    // category" marker along into the text field.
-    watch(() => form.type, () => {
-        if (!formIsCategorised.value && form.category === NEW_CATEGORY) form.category = ''
+    // category" marker along into the text field; switching to another list
+    // drops a name that is not on it (a note's "KI" is no appointment category).
+    watch(() => form.type, (type, before) => {
+        const kind = formCategoryKind.value
+        if (!kind && form.category === NEW_CATEGORY) form.category = ''
+        else if (kind && kind !== categoryKind(before) && form.category && form.category !== NEW_CATEGORY
+            && !categoryList(kind).includes(form.category)) form.category = ''
     })
     // One date of a series, opened from the calendar with "only this date": the
     // form shows that date, and saving changes it alone, not the series.
@@ -56,19 +64,11 @@ export function useEntryForm(props, {editing, notesEditing, refresh}) {
         form.category = item.category || ''
         newCategory.value = ''
         form.tags = (item.tags || []).join(', ')
-        form.due_date = isoDate(item.due_at)
-        form.due_time = isoTime(item.due_at)
-        form.end_date = isoDate(item.end_at)
-        form.end_time = isoTime(item.end_at)
+        Object.assign(form, spanFromItem(item))
         form.priority = item.priority || ''
         form.recurrence = item.recurrence || ''
         const single = occurrence.value
-        if (single) {
-            form.due_date = isoDate(single.due_at)
-            form.due_time = isoTime(single.due_at)
-            form.end_date = isoDate(single.end_at)
-            form.end_time = isoTime(single.end_at)
-        }
+        if (single) Object.assign(form, spanFromItem({...single, all_day: item.all_day}))
         const start = form.due_date ? new Date(moment(form.due_date, form.due_time)) : null
         const end = form.end_date ? new Date(moment(form.end_date, form.end_time)) : null
         originalDuration = start && end ? end.getTime() - start.getTime() : 0
@@ -93,13 +93,13 @@ export function useEntryForm(props, {editing, notesEditing, refresh}) {
             return false
         }
         let category = form.category.trim() || null
-        if (formIsCategorised.value && form.category === NEW_CATEGORY) {
+        if (formCategoryKind.value && form.category === NEW_CATEGORY) {
             if (!newCategory.value.trim()) {
                 notify(t('item.category.new.required'), 'error')
                 return false
             }
             try {
-                category = await addCategory(newCategory.value)
+                category = await addCategory(newCategory.value, formCategoryKind.value)
             } catch (error) {
                 notify(error.message, 'error')
                 return false
@@ -113,8 +113,7 @@ export function useEntryForm(props, {editing, notesEditing, refresh}) {
             notes: form.notes.trim() || null,
             category,
             tags: form.tags.split(',').map(tag => tag.trim().replace(/^#+/, '').trim()).filter(Boolean),
-            due_at: moment(form.due_date, form.due_time),
-            end_at: formIsAppointment.value ? moment(form.end_date, form.end_time) : null,
+            ...spanToPayload(form, formIsAppointment.value),
             priority: form.priority || null,
             recurrence: formIsAppointment.value && !occurrence.value ? (form.recurrence || null) : null,
         }
@@ -155,5 +154,5 @@ export function useEntryForm(props, {editing, notesEditing, refresh}) {
         }
     }
 
-    return {form, newCategory, occurrence, formIsAppointment, formIsCategorised, saving, fillForm, save}
+    return {form, newCategory, occurrence, formIsAppointment, formCategoryKind, saving, fillForm, save}
 }

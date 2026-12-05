@@ -42,7 +42,7 @@ from sqlalchemy import select
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType
 from guppi.i18n import t
-from guppi.services import activity, settings
+from guppi.services import activity, settings, sync_retry, taxonomy
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +70,10 @@ class Report:
     skipped: int = 0
     events: int = 0
     error: str | None = None
+    # Nothing could be reached (no network yet), and this is the first time in a row:
+    # no history line, no notice, another try in a minute (sync_retry, E127).
+    offline: bool = False
+    quiet: bool = False
 
     @property
     def ok(self) -> bool:
@@ -90,6 +94,12 @@ def configured() -> str:
     return (settings.get("ics_url") or "").strip()
 
 
+def category() -> str | None:
+    """The appointment category the subscribed calendar files its appointments under ("Arbeit" for the work
+    calendar, the user 2026-12-02), or None — also for a name no longer in the appointment list."""
+    return taxonomy.resolve_category(settings.get("ics_category"), taxonomy.APPOINTMENT)
+
+
 def is_due(now: datetime | None = None) -> bool:
     """Is a pull due? False when nothing is subscribed."""
     if not configured():
@@ -99,7 +109,7 @@ def is_due(now: datetime | None = None) -> bool:
         last = datetime.fromisoformat(settings.get("ics_last_sync") or "")
     except ValueError:
         return True  # never pulled (or a hand-edited row): go now
-    return now - last >= SYNC_EVERY
+    return now - last >= SYNC_EVERY or sync_retry.retry_due("ics", now)
 
 
 def sync_configured(now: datetime | None = None) -> Report:
@@ -115,7 +125,8 @@ def sync_configured(now: datetime | None = None) -> Report:
         return Report()
     report = sync(source, now)
     settings.set("ics_last_sync", now.isoformat())
-    if report.error:
+    report.quiet = sync_retry.quiet_failure("ics", report.offline, now)
+    if report.error and not report.quiet:
         activity.record("sync_ics", t("activity.ics.failed", error=report.error), now)
     elif report.changed:
         activity.record(
@@ -144,6 +155,7 @@ def sync(source: str, now: datetime | None = None) -> Report:
         raw = _read(source)
     except Exception as error:  # noqa: BLE001 — network, disk, DNS: all the same to the caller
         report.error = _redacted(f"{type(error).__name__}: {error}", source)
+        report.offline = sync_retry.is_offline(error)
         log.warning("calendar %s could not be read: %s", _where(source), report.error)
         return report
 
@@ -357,6 +369,7 @@ def _apply(events: list[dict], now: datetime, report: Report) -> None:
     window_start = now - LOOKBACK
     window_end = now + HORIZON
 
+    filed_under = category()
     with session() as s:
         known = {
             item.external_id: item
@@ -381,6 +394,7 @@ def _apply(events: list[dict], now: datetime, report: Report) -> None:
                     all_day=event["all_day"],
                     external_source=SOURCE,
                     external_id=event["external_id"],
+                    category=filed_under,
                 )
                 s.add(item)
                 report.created += 1
@@ -406,6 +420,10 @@ def _apply(events: list[dict], now: datetime, report: Report) -> None:
         # Gone from the feed, and inside the window that was pulled: archive.
         # Outside it nothing was asked, so nothing is concluded.
         for external_id, item in known.items():
+            if filed_under and not item.category and item.archived_at is None:
+                # Pulled before the setting, or past the feed's lookback: the calendar's category. One the user
+                # gave stays.
+                item.category = filed_under
             if external_id in seen or item.archived_at is not None:
                 continue
             if item.due_at is None or not (window_start <= item.due_at <= window_end):

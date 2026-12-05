@@ -7,9 +7,9 @@ import Icon from './Icon.vue'
 // A dropdown that replaces the native <select>, whose popup cannot show icons
 // and is drawn differently by every browser. The panel hangs below the field
 // (above with `up`); a transparent backdrop over the page closes it on a
-// click. With more than six options, or with `search`, a search box filters.
+// click. With more than six options, or with `search`, a search box filters — never with `noSearch`.
 //
-// options: [{ value, label, icon?, deletable? }]; a deletable option shows a
+// options: [{ value, label, icon?, swatch?, deletable? }] (swatch: a CSS colour shown as a dot); a deletable option shows a
 // small delete button that emits `delete` with its value and does not select
 // the option.
 const props = defineProps({
@@ -21,6 +21,8 @@ const props = defineProps({
   deleteLabel: {type: String, default: ''},
   up: {type: Boolean, default: false},
   search: {type: Boolean, default: false},
+  // Never a search box, however long the list (the category field, task 1638).
+  noSearch: {type: Boolean, default: false},
 })
 const emit = defineEmits(['update:modelValue', 'change', 'delete'])
 
@@ -33,7 +35,7 @@ const searchEl = ref(null)
 const same = (a, b) => String(a ?? '') === String(b ?? '')
 const current = computed(() => props.options.find((item) => same(item.value, props.modelValue)) || null)
 const currentLabel = computed(() => current.value?.label ?? String(props.modelValue ?? ''))
-const searchable = computed(() => props.search || props.options.length > 6)
+const searchable = computed(() => !props.noSearch && (props.search || props.options.length > 6))
 const visible = computed(() => {
   const needle = query.value.trim().toLowerCase()
   if (!searchable.value || !needle) return props.options
@@ -104,6 +106,7 @@ watch(query, () => {
             :disabled="disabled"
             aria-haspopup="listbox" class="field-btn" type="button" @click="toggle">
       <Icon v-if="current?.icon" :name="current.icon" :size="ICON_SIZE.control"/>
+      <span v-if="current?.swatch" :style="{background: current.swatch}" aria-hidden="true" class="swatch"></span>
       <span class="field-btn-label truncate">{{ currentLabel }}</span>
       <span class="field-btn-caret"><Icon :size="ICON_SIZE.row" name="chevron"/></span>
     </button>
@@ -119,6 +122,7 @@ watch(query, () => {
                   class="picker-option" role="option" type="button"
                   @click="select(option.value)" @mouseenter="highlight = index">
             <Icon v-if="option.icon" :name="option.icon" :size="ICON_SIZE.control"/>
+            <span v-if="option.swatch" :style="{background: option.swatch}" aria-hidden="true" class="swatch"></span>
             <span class="picker-option-label truncate">{{ option.label }}</span>
             <Icon v-if="same(option.value, modelValue)" :size="ICON_SIZE.row" class="picker-check" name="check"/>
             <span v-if="option.deletable" :aria-label="deleteLabel || undefined"

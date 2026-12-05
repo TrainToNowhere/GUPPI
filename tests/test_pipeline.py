@@ -183,7 +183,7 @@ def test_ambiguous_command_uses_selection_call():
             "select_target": [Selection(selected_id=second.id)],
         }
     )
-    summary = Pipeline(client).process("...")
+    summary = Pipeline(client).process("...", now=datetime(2026, 7, 1))
     assert summary["applied"][0]["item_id"] == second.id
     assert items_service.get(second.id).due_at == datetime(2026, 7, 17, 10, 0)
     assert items_service.get(first.id).due_at is None
@@ -774,7 +774,7 @@ def test_the_schema_restricts_the_category_to_the_list():
 
 def _capture_through_schema(item: dict):
     """The parsed result as the real, restricted schema validates it."""
-    parsed = schemas.parsed_items_schema(taxonomy.categories()).model_validate({"items": [item]})
+    parsed = schemas.parsed_items_schema(taxonomy.capture_categories()).model_validate({"items": [item]})
     client = FakeLlmClient({"parse_items": [parsed]})
     return Pipeline(client).process("x", now=datetime(2026, 11, 10, 9, 0))
 
@@ -796,8 +796,22 @@ def test_an_appointment_does_not_take_a_general_category():
          "due_date": "2026-11-12", "due_time": "10:00"}
     )
     item = items_service.get(summary["created"][0]["id"])
-    assert item.category != "Gesundheit"
-    assert item.category  # filed as before: the entry's own topic
+    # Not on the appointment list (the user, 2026-12-02): no category rather than a made-up one.
+    assert item.category is None
+
+
+def test_an_appointment_is_filed_under_the_appointment_list():
+    summary = _capture_through_schema(
+        {"type": "APPOINTMENT", "title": "Urlaub", "category": "Urlaub", "tags": ["urlaub"],
+         "due_date": "2026-11-12", "due_time": None}
+    )
+    assert items_service.get(summary["created"][0]["id"]).category == "Urlaub"
+
+
+def test_a_task_does_not_take_an_appointment_category():
+    summary = _capture_through_schema({"type": "TASK", "title": "Urlaub einreichen", "category": "Urlaub",
+                                       "tags": ["urlaub"]})
+    assert items_service.get(summary["created"][0]["id"]).category is None
 
 
 def _set_due_summary(term: str, due: str):
@@ -1043,9 +1057,14 @@ def test_a_compound_with_two_real_parts_matching_different_entries_stays_open():
 # --- E41: "Druckerpapier hab ich gekauft" — done, not a second item --------
 
 
+# The day the E41/E48 sentences were written: their model answers name fixed dates around it, and a date more than a
+# year before `now` is implausible (E152 — they broke under a clock a year ahead).
+ROUTE_NOW = datetime(2026, 11, 23, 12, 0)
+
+
 def _route_new(sentence: str, *items: ParsedItem) -> dict:
     client = FakeLlmClient({"parse_items": [ParsedItems(items=list(items))]})
-    return Pipeline(client).process(sentence)
+    return Pipeline(client).process(sentence, now=ROUTE_NOW)
 
 
 def test_saying_an_open_item_is_bought_ticks_it_off_instead_of_adding_it():
@@ -1339,3 +1358,282 @@ def test_a_period_over_tasks_still_means_their_due_date():
     # (An empty day is also read the other way — the existing fallback; the
     # request itself stays about the due date.)
     assert "due >=" in summary["query"]
+
+
+# --- whole days and date ranges (the user, 2026-12-02: "termine urlaub; 04. - 08.10.2027, 5 Tage") -------
+
+
+def _capture_one(item: ParsedItem):
+    # The dates must be in the words: a date the user did not say is dropped.
+    said = " ".join(datetime.strptime(day, "%Y-%m-%d").strftime("%d.%m.%Y")
+                    for day in (item.due_date, item.end_date) if day)
+    client = FakeLlmClient({"parse_items": [decided(items=[item])]})
+    clock = " - ".join(time for time in (item.due_time, item.end_time) if time)
+    summary = Pipeline(client).process(f"termine urlaub; {said} {clock}", capture_id=None)
+    return items_service.get(summary["created"][0]["id"])
+
+
+def _days_ahead(days: int) -> str:
+    return (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d")
+
+
+def test_a_date_range_becomes_one_all_day_appointment_over_every_day():
+    # A vacation from the 4th to the 8th was stored as a timed start on the 4th
+    # alone — the calendar showed it on one day, at midnight.
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Urlaub", due_date=_days_ahead(10),
+                                   end_date=_days_ahead(14)))
+
+    assert item.all_day is True
+    assert item.due_at == datetime.strptime(_days_ahead(10), "%Y-%m-%d")
+    # The ICS convention (ics_sync._end): the end is exclusive, the day after the last day.
+    assert item.end_at == datetime.strptime(_days_ahead(15), "%Y-%m-%d")
+
+
+def test_a_single_whole_day_is_all_day_until_the_next_morning():
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Urlaub", due_date=_days_ahead(10), all_day=True))
+
+    assert item.all_day is True
+    assert item.end_at == datetime.strptime(_days_ahead(11), "%Y-%m-%d")
+
+
+def test_an_appointment_with_a_time_stays_timed():
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Zahnarzt", due_date=_days_ahead(10),
+                                   due_time="10:00", all_day=True))
+
+    assert item.due_at is not None
+    assert item.all_day is False
+    assert item.end_at is None
+
+
+def test_an_end_before_the_start_is_dropped():
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Urlaub", due_date=_days_ahead(10),
+                                   end_date=_days_ahead(8)))
+
+    assert item.due_at is not None
+    assert item.end_at is None
+    assert item.all_day is False
+
+
+def test_a_task_with_a_range_keeps_only_its_due_date():
+    # A deadline is a moment; only an appointment covers days.
+    item = _capture_one(ParsedItem(type="TASK", title="Bericht", due_date=_days_ahead(10),
+                                   end_date=_days_ahead(14)))
+
+    assert item.due_at is not None
+    assert item.end_at is None
+    assert item.all_day is False
+
+
+# --- a time span ("15-18 uhr"; the user's captures 46 51 56 67 lost every end) ----
+
+
+def _at(days: int, clock: str) -> datetime:
+    return datetime.strptime(f"{_days_ahead(days)} {clock}", "%Y-%m-%d %H:%M")
+
+
+def test_a_time_span_keeps_its_end():
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Support", due_date=_days_ahead(3),
+                                   due_time="15:00", end_time="18:00"))
+
+    assert (item.due_at, item.end_at, item.all_day) == (_at(3, "15:00"), _at(3, "18:00"), False)
+
+
+def test_a_span_until_midnight_ends_the_next_morning():
+    # "von 12-00 uhr party" — 00 is midnight, not noon of the same day.
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Party", due_date=_days_ahead(3),
+                                   due_time="12:00", end_time="00:00"))
+
+    assert item.end_at == _at(4, "00:00")
+
+
+def test_a_night_shift_ends_the_next_day():
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Nachtschicht", due_date=_days_ahead(3),
+                                   due_time="22:00", end_time="06:00"))
+
+    assert item.end_at == _at(4, "06:00")
+
+
+def test_a_span_over_days_with_times_is_not_all_day():
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Messe", due_date=_days_ahead(3), due_time="15:00",
+                                   end_date=_days_ahead(5), end_time="12:00"))
+
+    assert (item.end_at, item.all_day) == (_at(5, "12:00"), False)
+
+
+def test_an_end_time_without_a_start_time_is_dropped():
+    item = _capture_one(ParsedItem(type="APPOINTMENT", title="Support", due_date=_days_ahead(3), end_time="18:00"))
+
+    assert item.end_at is None
+
+
+def test_a_task_has_no_end_time():
+    item = _capture_one(ParsedItem(type="TASK", title="Bericht", due_date=_days_ahead(3), due_time="15:00",
+                                   end_time="18:00"))
+
+    assert item.end_at is None
+
+
+# --- a span the model left half-read is completed from the words (E142's last miss) ------
+
+
+def _capture_text(text: str, *items: ParsedItem, repaired: bool = False):
+    # `repaired`: a figure of the text stays out of the answer, so the number repair round comes (same answer).
+    answers = {"parse_items": [decided(items=list(items))]}
+    if repaired:
+        answers["parse_items_repair_numbers"] = [decided(items=[item.model_copy() for item in items])]
+    client = FakeLlmClient(answers)
+    summary = Pipeline(client).process(text, capture_id=None)
+    return [items_service.get(created["id"]) for created in summary["created"]]
+
+
+def _weekday_ahead(days: int) -> tuple[str, str]:
+    day = datetime.now() + timedelta(days=days)
+    return day.strftime("%Y-%m-%d"), day.strftime("%d.%m.")
+
+
+def test_a_span_until_midnight_the_model_cut_is_completed():
+    # Capture 56: "termin samstag von 12-00 uhr party mit robert" — the model kept 12:00 and dropped the end.
+    iso, said = _weekday_ahead(3)
+    (item,) = _capture_text(f"termin {said} von 12-00 uhr party",
+                            ParsedItem(type="APPOINTMENT", title="Party", due_date=iso, due_time="12:00"))
+
+    assert item.end_at == _at(4, "00:00")
+
+
+def test_an_end_the_model_took_for_the_start_is_put_right():
+    # Capture 67: "diesen freitag 6-16 uhr support" was stored at 16:00.
+    iso, said = _weekday_ahead(3)
+    (item,) = _capture_text(f"{said} 6-16 uhr support",
+                            ParsedItem(type="APPOINTMENT", title="Support", due_date=iso, due_time="16:00"))
+
+    assert (item.due_at, item.end_at) == (_at(3, "06:00"), _at(3, "16:00"))
+
+
+def test_a_span_with_minutes_and_without_uhr_is_read():
+    iso, said = _weekday_ahead(3)
+    (item,) = _capture_text(f"{said} 14:00-15:30 Abstimmung",
+                            ParsedItem(type="APPOINTMENT", title="Abstimmung", due_date=iso, due_time="14:00"))
+
+    assert item.end_at == _at(3, "15:30")
+
+
+def test_an_end_the_model_gave_is_kept():
+    iso, said = _weekday_ahead(3)
+    (item,) = _capture_text(f"{said} 15-18 uhr support",
+                            ParsedItem(type="APPOINTMENT", title="Support", due_date=iso, due_time="15:00",
+                                       end_time="17:00"), repaired=True)
+
+    assert item.end_at == _at(3, "17:00")
+
+
+def test_two_spans_go_to_the_appointments_they_start():
+    iso, said = _weekday_ahead(3)
+    first, second = _capture_text(
+        f"{said} 9-10 uhr daily, 14-16 uhr review",
+        ParsedItem(type="APPOINTMENT", title="Daily", due_date=iso, due_time="09:00"),
+        ParsedItem(type="APPOINTMENT", title="Review", due_date=iso, due_time="14:00"),
+    )
+
+    assert (first.end_at, second.end_at) == (_at(3, "10:00"), _at(3, "16:00"))
+
+
+def test_a_range_of_days_is_no_time_span():
+    # "04. - 08.10." has no "uhr": days, not hours.
+    iso, said = _weekday_ahead(3)
+    (item,) = _capture_text(f"{said} 04. - 08.10. um 10 uhr messe",
+                            ParsedItem(type="APPOINTMENT", title="Messe", due_date=iso, due_time="10:00"), repaired=True)
+
+    assert item.end_at is None
+
+
+def test_a_task_takes_no_span():
+    iso, said = _weekday_ahead(3)
+    (item,) = _capture_text(f"{said} 15-18 uhr bericht schreiben",
+                            ParsedItem(type="TASK", title="Bericht schreiben", due_date=iso, due_time="15:00"), repaired=True)
+
+    assert item.end_at is None
+
+
+def test_the_chat_learns_the_end_and_whether_it_is_all_day():
+    client = FakeLlmClient({"parse_items": [decided(items=[ParsedItem(
+        type="APPOINTMENT", title="Urlaub", due_date=_days_ahead(10), end_date=_days_ahead(14))])]})
+    said = " - ".join(datetime.strptime(d, "%Y-%m-%d").strftime("%d.%m.%Y") for d in (_days_ahead(10), _days_ahead(14)))
+
+    created = Pipeline(client).process(f"urlaub {said}", capture_id=None)["created"][0]
+
+    assert created["all_day"] is True
+    assert created["end_at"] == datetime.strptime(_days_ahead(15), "%Y-%m-%d").isoformat(timespec="minutes")
+
+
+def test_a_meeting_at_the_end_of_another_span_keeps_its_time():
+    # "16 uhr meeting, 6-16 uhr support": the meeting at 16:00 is not the span's end taken for a start.
+    iso, said = _weekday_ahead(3)
+    meeting, support = _capture_text(
+        f"{said} 16 uhr meeting, 6-16 uhr support",
+        ParsedItem(type="APPOINTMENT", title="Meeting", due_date=iso, due_time="16:00"),
+        ParsedItem(type="APPOINTMENT", title="Support", due_date=iso, due_time="06:00"),
+    )
+
+    assert (meeting.due_at, meeting.end_at) == (_at(3, "16:00"), None)
+    assert (support.due_at, support.end_at) == (_at(3, "06:00"), _at(3, "16:00"))
+
+
+# --- "aufgaben X:" with a list is one task per line (task 1638) ---------------------------------------------------
+
+BULLETS = (
+    "aufgaben lot:\n"
+    "- der chatverlauf wird synchronisiert, aber man kommt nicht auf die einträge.\n"
+    "- in der app fehlt ein X button im editor.\n"
+    "- der editor in der app hat einen zu breiten rand."
+)
+SEMICOLONS = (
+    "aufgaben lot: der chatverlauf wird synchronisiert, aber man kommt nicht auf die einträge; "
+    "in der app fehlt ein X button im editor; der editor in der app hat einen zu breiten rand;"
+)
+
+
+@pytest.mark.parametrize("text", [BULLETS, SEMICOLONS])
+def test_a_listed_capture_parts_are_found(text):
+    from guppi.pipeline import _listed_parts
+
+    assert len(_listed_parts(text)) == 3
+
+
+@pytest.mark.parametrize("text", [
+    "aufgabe lot: Milch kaufen; Brot",  # one task, a list inside it
+    "notiz: a; b; c",
+    "aufgaben: nur eine Sache",
+    "Zahnarzt morgen; Friseur Freitag",  # no header that names tasks
+])
+def test_a_capture_without_a_task_list_is_left_alone(text):
+    from guppi.pipeline import _listed_parts
+
+    assert _listed_parts(text) == []
+
+
+def test_a_model_that_merged_the_list_gets_one_round_with_the_parts():
+    merged = ParsedItems(items=[ParsedItem(type="TASK", title="Probleme im App-Client", category="Lot")])
+    three = ParsedItems(items=[
+        ParsedItem(type="TASK", title="Chat verlinkt Einträge", category="Lot"),
+        ParsedItem(type="TASK", title="X-Button im Editor", category="Lot"),
+        ParsedItem(type="TASK", title="Editor-Rand schmaler", category="Lot"),
+    ])
+    client = FakeLlmClient({"parse_items": [decided(items=merged.items)], "parse_items_repair_list": [three]})
+
+    summary = Pipeline(client).process(BULLETS, capture_id=None)
+
+    assert [c["title"] for c in summary["created"]] == ["Chat verlinkt Einträge", "X-Button im Editor",
+                                                         "Editor-Rand schmaler"]
+    repair = next(user for feature, user in client.calls if feature == "parse_items_repair_list")
+    assert "3." in repair and "zu breiten rand" in repair
+
+
+def test_a_model_that_merges_twice_gets_one_task_per_line_in_its_words():
+    merged = ParsedItems(items=[ParsedItem(type="TASK", title="Probleme", category="Arbeit")])
+    client = FakeLlmClient({"parse_items": [decided(items=merged.items)], "parse_items_repair_list": [merged]})
+
+    summary = Pipeline(client).process(SEMICOLONS, capture_id=None)
+
+    titles = [c["title"] for c in summary["created"]]
+    assert len(titles) == 3 and titles[1] == "In der app fehlt ein X button im editor"
+    assert {item.category for item in items_service.list_active(ItemType.TASK)} == {"Arbeit"}

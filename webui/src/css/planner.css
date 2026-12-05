@@ -33,6 +33,14 @@
     gap: var(--tile-gap);
 }
 
+/* The empty planner says what a plan is (the user, 2026-12-02: plans stay
+   unused because making one feels like work — the hint names the short way). */
+.planner-empty-hint {
+    max-width: 34rem;
+    margin: var(--sp-2) auto 0;
+    line-height: 1.5;
+}
+
 .planner-main {
     min-width: 0;
     min-height: 0;

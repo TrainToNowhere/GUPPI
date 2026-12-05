@@ -29,6 +29,10 @@ function clock(seconds) {
           <Icon :size="ICON_SIZE.row" name="mic"/>
           {{ t(capture.mode === 'MEETING' ? 'meeting.note' : 'voice.note') }} · {{ clock(capture.audio_seconds || 0) }}
         </div>
+        <!-- The recording itself, while its file is kept: GET /api/chat/audio was served all along, but no
+             view played it — an interrupted transcription promised "the recording still plays" (2026-12-03). -->
+        <audio v-if="capture.audio_path" :src="`/api/chat/audio/${capture.id}`" class="bubble-audio" controls
+               preload="none"></audio>
         <details v-if="capture.mode === 'MEETING'">
           <summary class="muted">{{ t('meeting.transcript') }}</summary>
           <div class="bubble-copy bubble-transcript" v-html="richText(capture.raw_text)"></div>

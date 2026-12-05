@@ -26,7 +26,7 @@ import logging
 
 import requests
 
-from guppi.llm.openrouter import OpenRouterClient, OpenRouterError
+from guppi.llm.openrouter import EngineUnreachable, OpenRouterClient, OpenRouterError
 
 log = logging.getLogger(__name__)
 
@@ -110,7 +110,14 @@ class ColibriClient(OpenRouterClient):
         self.url = f"{url}/chat/completions"
 
     def for_model(self, model: str) -> "ColibriClient":
-        return ColibriClient(self._base, model_id(model))
+        """A client for `model`; an empty one means the model the server holds.
+        A server that names none is still loading (or gone): that is "not there
+        yet", so the worker keeps the capture instead of sending "unset" and
+        failing it on the 404 (capture 154, journal E138)."""
+        name = model_id(model) or model_id(served_model())
+        if not name:
+            raise EngineUnreachable("colibri names no model yet — it may still be loading")
+        return ColibriClient(self._base, name)
 
     def _read_stream(self, payload: dict, on_token) -> tuple[str, dict]:
         idle = _idle(self._base)

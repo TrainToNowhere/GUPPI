@@ -13,17 +13,18 @@ export const store = reactive({
     // The entries panel stands next to the planner, whose page owns
     // `currentKey`. `entriesKey` is the list it shows there — the one used last.
     entriesKey: lastEntriesKey(),
-    // The status segment of the entries page (open, done, archived, all), the
-    // search text (already debounced) and the number of rows it found. Shared
-    // by the panel on the entries page and the one beside the planner.
+    // The status segment of the entries page (open, done, archived, all). Shared
+    // by the panel on the entries page and the one beside the planner; the
+    // search is the global one (the user, 2026-12-05).
     entryStatus: 'open',
-    entryQuery: '',
-    entryHits: 0,
     // Opened category groups per list view: {TASK: Set(['Arbeit']), ...}.
     // Every group starts folded; only the ones opened are listed here.
     openGroups: {},
     // The category list tasks, ideas, goals and notes are filed under.
     categories: [],
+    // The one appointments are filed under.
+    appointmentCategories: [],
+    appointmentColors: {}, // category -> palette key (task 1520)
     // The chat and the search are floating windows opened by the dock; only
     // one of them is open at a time.
     chatOpen: false,
@@ -53,6 +54,8 @@ export const store = reactive({
     notices: [],
     lastEvent: 0,
     liveText: '',
+    liveFound: null, // the entries the live Ask answer is read from (task 1523)
+    liveCaptureId: null,
     viewTick: 0,
     dataTick: 0,
 })

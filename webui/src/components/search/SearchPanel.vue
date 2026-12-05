@@ -169,6 +169,10 @@ onUnmounted(() => clearTimeout(timer))
             <div v-if="resultMeta(item)" class="search-row-meta">
               <span class="search-row-meta-item truncate">{{ resultMeta(item) }}</span>
             </div>
+            <!-- A long note's summary (task 1536): what the note says, before opening it. Written before the last
+                 change, it says so (task 1671). -->
+            <div v-if="item.summary" class="search-row-summary">{{ item.summary }}</div>
+            <span v-if="item.summary_stale" class="summary-stale">{{ t('item.summary.stale') }}</span>
           </div>
         </div>
       </template>

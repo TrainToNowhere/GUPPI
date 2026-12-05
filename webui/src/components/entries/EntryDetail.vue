@@ -42,7 +42,7 @@ const plans = ref([])
 const statusBusy = ref(false)
 const notesField = ref(null)
 
-const {form, newCategory, occurrence, formIsAppointment, formIsCategorised, saving, fillForm, save} =
+const {form, newCategory, occurrence, formIsAppointment, formCategoryKind, saving, fillForm, save} =
     useEntryForm(props, {editing, notesEditing, refresh})
 const recurrenceOptionList = computed(() => recurrenceOptions(form.recurrence))
 
@@ -171,7 +171,7 @@ function cancel() {
   fillForm(props.item)
 }
 
-// "Done" in the dialog: save what is pending, then close.
+// "Done" in the dialog and the pane's close button: save what is pending, then close.
 async function finish() {
   if (editing.value && !(await save())) return
   closeEditor()
@@ -256,12 +256,20 @@ async function convert() {
 
 <template>
   <div :class="{ 'entry-detail--dialog': dialog }" class="entry-detail">
-    <button v-if="!occurrence && !dialog && status !== 'archived'" :aria-label="t('item.archive')"
-            :data-tip="t('item.archive')" :disabled="archiving || saving"
-            class="tip tip--right icon-btn icon-btn--toolbar entry-detail-archive" type="button" @click="archive">
-      <span v-if="archiving" class="spinner"></span>
-      <Icon v-else :size="ICON_SIZE.toolbar" name="archive"/>
-    </button>
+    <!-- Top right of the pane: archive, and close — on the phone the pane fills the screen and had no way out but
+         the back key (task 1638). Close saves what was typed, then closes. -->
+    <div v-if="!dialog" class="entry-detail-actions">
+      <button v-if="!occurrence && status !== 'archived'" :aria-label="t('item.archive')"
+              :data-tip="t('item.archive')" :disabled="archiving || saving"
+              class="tip icon-btn icon-btn--toolbar" type="button" @click="archive">
+        <span v-if="archiving" class="spinner"></span>
+        <Icon v-else :size="ICON_SIZE.toolbar" name="archive"/>
+      </button>
+      <button :aria-label="t('action.close')" :data-tip="t('action.close')" :disabled="saving"
+              class="tip tip--right icon-btn icon-btn--toolbar entry-detail-close" type="button" @click="finish">
+        <Icon :size="ICON_SIZE.toolbar" name="x"/>
+      </button>
+    </div>
 
     <div v-if="occurrence" class="muted editor-hint">{{ t('recurrence.edit.single') }}</div>
     <!-- A mirror's title, time and text come from its source at every sync; an edit there
@@ -295,7 +303,7 @@ async function convert() {
         <span class="field-label">{{ t('item.priority') }}</span>
         <DropdownSelect v-model="form.priority" :aria-label="t('item.priority')" :options="priorityOptionList"/>
       </div>
-      <CategoryField v-model="form.category" v-model:new-name="newCategory" :categorized="formIsCategorised"
+      <CategoryField v-model="form.category" v-model:new-name="newCategory" :kind="formCategoryKind || ''"
                      :current="item?.category || ''"/>
       <!-- An appointment begins and ends; a task is due (lived in, E64: "Fällig" next to "Ende"). -->
       <div class="field">
@@ -303,16 +311,25 @@ async function convert() {
         <DateSelect v-model="form.due_date" :aria-label="t(formIsAppointment ? 'item.start' : 'item.due')"
                     placeholder="—"/>
       </div>
-      <div class="field">
+      <!-- Whole days hide the times: a vacation has a first and a last day, no clock. -->
+      <div v-if="formIsAppointment" class="field">
+        <span class="field-label">{{ t('item.all_day') }}</span>
+        <label class="all-day-toggle">
+          <input v-model="form.all_day" class="checkbox" type="checkbox">
+          {{ t('item.all_day.hint') }}
+        </label>
+      </div>
+      <div v-if="!(formIsAppointment && form.all_day)" class="field">
         <span class="field-label">{{ t('item.time') }}</span>
         <TimeSelect v-model="form.due_time" :aria-label="t('item.time')"/>
       </div>
       <template v-if="formIsAppointment">
         <div class="field">
-          <span class="field-label">{{ t('item.end') }}</span>
-          <DateSelect v-model="form.end_date" :aria-label="t('item.end')" placeholder="—"/>
+          <span class="field-label">{{ t(form.all_day ? 'item.end.last_day' : 'item.end') }}</span>
+          <DateSelect v-model="form.end_date" :aria-label="t(form.all_day ? 'item.end.last_day' : 'item.end')"
+                      placeholder="—"/>
         </div>
-        <div class="field">
+        <div v-if="!form.all_day" class="field">
           <span class="field-label">{{ t('item.end.time') }}</span>
           <TimeSelect v-model="form.end_time" :aria-label="t('item.end.time')"/>
         </div>
@@ -330,6 +347,13 @@ async function convert() {
       </label>
     </div>
 
+    <!-- Written by the app from the notes (task 1536), so marked as such; hidden while the notes are edited. After an
+         edit the last one stays and says so, until the app writes a new one (task 1671). -->
+    <div v-if="item.summary && !notesEditing" :class="{ 'is-stale': item.summary_stale }" class="entry-detail-summary">
+      <span class="kicker">{{ t('item.summary') }}</span>
+      <p>{{ item.summary }}</p>
+      <span v-if="item.summary_stale" class="summary-stale">{{ t('item.summary.stale') }}</span>
+    </div>
     <div v-if="notesEditing" class="entry-detail-notes">
       <textarea ref="notesField" v-model="form.notes" spellcheck="false" @input="fitNotes"></textarea>
     </div>

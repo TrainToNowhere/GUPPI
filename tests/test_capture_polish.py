@@ -121,7 +121,7 @@ def test_a_date_that_became_a_due_date_counts_as_kept():
         }
     )
 
-    Pipeline(client).process("Rechnung bis 17. April prüfen")
+    Pipeline(client).process("Rechnung bis 17. April prüfen", now=datetime(2026, 4, 1))
 
     assert [feature for feature, _ in client.calls] == ["parse_items"]
 
@@ -309,7 +309,8 @@ def test_the_when_stays_on_the_desktop():
     from guppi.db.models import Capture, CaptureMode, ChatMessage
     from guppi.services import mail_sync
 
-    summary = {"created": [{"id": 1, "type": "TASK", "title": "X", "due_at": "2026-11-26T15:00"}]}
+    summary = {"created": [{"id": 1, "type": "TASK", "title": "X", "due_at": "2026-11-26T15:00",
+                            "end_at": "2026-11-26T18:00", "all_day": False}]}
     capture = Capture(raw_text="x", sync_id="s", mode=CaptureMode.CAPTURE, created_at=datetime(2026, 11, 23))
     wire = mail_sync.payload(capture, ChatMessage(summary_json=summary), "me")
 

@@ -21,11 +21,9 @@ from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
 from guppi.llm import prompts
 from guppi.llm.client import LlmClient
-from guppi.llm.openrouter import AnswerCut
 from guppi.i18n import t
 from guppi.llm.schemas import (
     AskQuery,
-    MeetingMeta,
     ParsedCommand,
     ParsedCommands,
     ParsedItem,
@@ -34,10 +32,9 @@ from guppi.llm.schemas import (
     ResearchQuery,
     RouterResult,
     Selection,
-    meeting_meta_schema,
     parsed_items_schema,
 )
-from guppi.services import agenda, app_help, cues
+from guppi.services import agenda, cues
 from guppi.services import items as items_service
 from guppi.services import planner
 from guppi.services import query as entry_query
@@ -55,23 +52,7 @@ MAX_FUTURE = timedelta(days=5 * 366)
 MAX_SELECTION_CANDIDATES = 10
 
 
-DEFAULT_ASK_HORIZON = timedelta(days=14)
-# How far back a question without a period looks for what is due.
-DEFAULT_ASK_LOOKBACK = timedelta(days=1)
-# ... and how far back it looks for what was *added*, which is a different and
-# usually shorter history than the schedule's.
-DEFAULT_ASK_RECENT = timedelta(days=7)
-# A span of a day or two is a "what happened" question ("today", "yesterday"),
-# where the entries added count as much as the ones due. A longer span is a
-# schedule question, and an empty schedule there is a real answer: "nothing is
-# due in August" must not become "in August you added twenty entries".
-ASK_WHAT_HAPPENED_SPAN = timedelta(days=2)
 DEFAULT_REVIEW_SPAN = timedelta(days=7)
-# How many entries the request behind a question may add to the data block.
-# The answer has to fit into the model's window; a request that matches
-# everything must not push the day out of it.
-EXTRA_MATCHES = 30
-
 # Outcomes of a single command, see Pipeline._apply_command.
 APPLIED = "applied"
 NO_TARGET = "no_target"
@@ -83,9 +64,13 @@ RESCUE_EXEMPT_ACTIONS = frozenset({"DELETE", "COMPLETE"})
 
 
 def _model() -> str:
-    """The standard model; unset, the one colibri has loaded (a server holds one)."""
+    """The standard model; unset, the one colibri has loaded (a server holds one). The phone has no colibri: the
+    cloud client names its own model (E169)."""
+    from guppi import device
     from guppi.llm import colibri
 
+    if device.on_android():
+        return settings.get("model_standard") or ""
     return settings.get("model_standard") or colibri.served_model()
 
 
@@ -264,7 +249,8 @@ def _fields_of(parsed: ParsedItems) -> str:
     """Everything the extraction produced that a number could have ended up in."""
     parts: list[str] = []
     for item in parsed.items:
-        parts += [item.title, item.notes or "", item.due_date or "", item.due_time or ""]
+        parts += [item.title, item.notes or "", item.due_date or "", item.due_time or "",
+                  item.end_date or "", item.end_time or ""]
     return " ".join(parts)
 
 
@@ -283,8 +269,16 @@ def _user_message(raw_text: str, now: datetime) -> str:
 
 
 def _category_line() -> str:
-    """The categories the model picks from, for the calls that file an entry."""
+    """The categories the model picks from, for the calls that file an entry.
+
+    Appointments have a list of their own (the user, 2026-12-02); the line
+    names it only for the parse call, whose schema allows both lists.
+    """
     return "Categories: " + ", ".join(taxonomy.categories()) + "\n"
+
+
+def _appointment_category_line() -> str:
+    return "Appointment categories: " + ", ".join(taxonomy.categories(taxonomy.APPOINTMENT)) + "\n"
 
 
 def _context_block(context: list[Item]) -> str:
@@ -378,8 +372,9 @@ def _count_date(parsed: ParsedItems, raw_text: str, now: datetime) -> None:
         parsed.items[0].due_date = due
 
 
-def _resolve_due(due_date: str | None, due_time: str | None) -> tuple[datetime | None, bool]:
-    """Combine model-provided date/time strings. Returns (value, plausible)."""
+def _resolve_due(due_date: str | None, due_time: str | None, now: datetime) -> tuple[datetime | None, bool]:
+    """Combine model-provided date/time strings. Returns (value, plausible) — plausible within a year before and
+    five years after `now`, the moment the input is read at."""
     if not due_date:
         return None, True
     try:
@@ -388,138 +383,41 @@ def _resolve_due(due_date: str | None, due_time: str | None) -> tuple[datetime |
     except ValueError:
         return None, False
     value = datetime.combine(day, clock)
-    now = datetime.now()
     if value < now - MAX_PAST or value > now + MAX_FUTURE:
         return value, False
     return value, True
 
 
-# A meeting longer than the window is written in parts. The window is the
-# engine's (colibri sets it when the server starts); this is the line the app
-# draws below it. ~3 characters per token is the pessimistic end for German;
-# the room for the answer on top is generous because the page may be long.
-CHARS_PER_TOKEN = 3
-MEETING_ANSWER_TOKENS = 4096
-# Appended to the meeting prompt when the page is written from notes instead of
-# from a transcript: the format rules stay in one file and cannot drift apart
-# from the ones the single-call path uses.
-MERGE_RULE = """
+def _span(item: ParsedItem, due_at: datetime | None) -> tuple[datetime | None, bool]:
+    """The end and the all-day flag of an appointment, from what the user said.
 
-The message does NOT contain a transcript this time. It contains the notes that
-were written from consecutive parts of one meeting, in the order they were
-recorded. Write the page from those notes: join what belongs together, keep the
-order the meeting covered things in, and let nothing of theirs disappear — every
-number, name, date and task that appears in one part's notes appears in your
-page too. A part whose notes say nothing worth keeping contributes nothing.
-"""
-
-# The widest input-plus-answer this app sends in one call.
-MAX_NUM_CTX = 32768
-
-
-MIN_WINDOW = 4096
-
-
-def meeting_window() -> int:
-    """The widest input-plus-answer one meeting call may take: the app's line,
-    or the server's window where that is smaller. qwen3-coder-30b was served
-    with 16384 (2026-11-27): a 47-minute meeting fit 32768 and not that."""
-    from guppi.llm import colibri
-
-    served = colibri.served_context()
-    # Below this no meeting fits at all; a value like that is a misreading, not a window.
-    return min(MAX_NUM_CTX, served) if served and served >= MIN_WINDOW else MAX_NUM_CTX
-
-
-def fits_one_window(transcript: str, window: int = MAX_NUM_CTX) -> bool:
-    """Whether the transcript and the room for its page fit the window —
-    the line between one call and one call per part."""
-    return meeting_needed(transcript) <= window
-
-
-def meeting_needed(text: str) -> int:
-    """Tokens one meeting call takes at most: the prompt with its merge rule
-    (the longer of the two system prompts), the text, the room for the page."""
-    system = len(prompts.load("meeting_notes")) + len(MERGE_RULE)
-    return (system + len(text)) // CHARS_PER_TOKEN + MEETING_ANSWER_TOKENS
-
-
-# A part is sized so that the part plus the notes written from it fit a window
-# comfortably: 6000 tokens of transcript (~18,000 characters, the pessimistic
-# end for German) leave room for the answer and keep the KV cache small enough
-# that a 4 GB card still helps.
-CHUNK_CHARS = 6000 * CHARS_PER_TOKEN
-# Merging the notes can itself need more than one window if a meeting was very
-# long; the notes are then merged in batches and the batches merged again. Three
-# rounds cover a meeting of any length that a desktop will ever record.
-MAX_MERGE_ROUNDS = 3
-
-
-def split_for_summary(transcript: str, limit: int | None = None) -> list[str]:
-    """The transcript in pieces of at most `limit` characters.
-
-    Cut between lines, never inside one: a line is a speaker turn or a screen
-    block, and half a turn in one part and half in the next is exactly the
-    boundary where content gets lost. A single line longer than the limit (a
-    dictation without punctuation, or an OCR block) is cut at a sentence end.
+    Whole days ("Urlaub 04. - 08.10.", the user 2026-12-02) are stored the way a
+    calendar import stores them (ics_sync._end): all day, the end exclusive —
+    the morning after the last day. A time span ("15-18 uhr") ends at its end
+    time, on the end date or the start's; an end at or before the start on the
+    same day is the next day ("12-00 uhr" ends at midnight, a night shift in
+    the morning). A task's date is a deadline, not a span; an end time without
+    a start time, or an end before the start, is dropped.
     """
-    limit = limit or CHUNK_CHARS
-    chunks: list[str] = []
-    current: list[str] = []
-    size = 0
-    for line in transcript.splitlines(keepends=True):
-        while len(line) > limit:
-            cut = line.rfind(". ", 0, limit)
-            cut = cut + 1 if cut > 0 else limit
-            if current:
-                chunks.append("".join(current))
-                current, size = [], 0
-            chunks.append(line[:cut])
-            line = line[cut:]
-        if size + len(line) > limit and current:
-            chunks.append("".join(current))
-            current, size = [], 0
-        current.append(line)
-        size += len(line)
-    if current:
-        chunks.append("".join(current))
-    return [chunk for chunk in chunks if chunk.strip()]
-
-
-def group_notes(notes: list[str], limit: int | None = None) -> list[list[str]]:
-    """Consecutive notes, grouped so that each group fits one window."""
-    limit = limit or CHUNK_CHARS
-    groups: list[list[str]] = []
-    current: list[str] = []
-    size = 0
-    for note in notes:
-        if current and size + len(note) > limit:
-            groups.append(current)
-            current, size = [], 0
-        current.append(note)
-        size += len(note)
-    if current:
-        groups.append(current)
-    return groups
-
-
-def split_title(text: str, now: datetime) -> tuple[str, str]:
-    """Take the page's title off its first line.
-
-    The meeting prompt asks for `# Titel` first; a model that forgets the hash
-    still puts the title on line one, and one that forgets both leaves us the
-    date. The title is stored separately because the wiki entry needs one, and
-    it is removed from the body so the page does not carry it twice.
-    """
-    lines = text.strip().splitlines()
-    first = lines[0].strip() if lines else ""
-    if first.startswith("#"):
-        return first.lstrip("#").strip() or t("meeting.title.fallback", date=now.strftime("%d.%m.%Y")), "\n".join(
-            lines[1:]
-        ).strip()
-    if first and len(first) <= 120 and not first.endswith((".", "!", "?")) and len(lines) > 1:
-        return first, "\n".join(lines[1:]).strip()
-    return t("meeting.title.fallback", date=now.strftime("%d.%m.%Y")), text.strip()
+    if item.type != ItemType.APPOINTMENT.value or due_at is None:
+        return None, False
+    try:
+        last = datetime.strptime(item.end_date, "%Y-%m-%d") if item.end_date else None
+        until = datetime.strptime(item.end_time, "%H:%M").time() if item.end_time else None
+    except ValueError:
+        return None, False
+    if item.due_time:
+        if until is None:
+            return None, False
+        end = datetime.combine((last or due_at).date(), until)
+        if last is None and end <= due_at:
+            end += timedelta(days=1)
+        return (end, False) if end > due_at else (None, False)
+    if last is None:
+        return (due_at + timedelta(days=1), True) if item.all_day else (None, False)
+    if last < due_at:
+        return None, False
+    return last + timedelta(days=1), True
 
 
 WEEKDAY_INDEX = {
@@ -642,6 +540,40 @@ def _split_shopping(parsed: ParsedItems) -> None:
         else:
             result.append(item)
     parsed.items = result
+
+
+# "aufgaben lot: - a - b - c" or "aufgaben lot: a; b; c" is one task per part (task 1638): the model wrote one
+# note "Probleme im Chat-App-Client" for three. The plural that names tasks, a colon, then bullets or semicolons.
+_TASK_LIST_HEAD = re.compile(r"^\s*(?:aufgaben|tasks|todos)\b[^:\n]{0,40}:\s*", re.IGNORECASE)
+_BULLET = re.compile(r"^\s*(?:[-*•–]|\d+[.)])\s+(?P<text>.+?)\s*$")
+
+
+def _listed_parts(raw_text: str) -> list[str]:
+    """The parts of a task list, or [] when the input is no list of tasks."""
+    head = _TASK_LIST_HEAD.match(raw_text)
+    if head is None:
+        return []
+    body = raw_text[head.end():]
+    bullets = [m.group("text") for line in body.splitlines() if (m := _BULLET.match(line))]
+    parts = bullets if len(bullets) >= 2 else [part for part in body.split(";")]
+    parts = [part.strip(" \t\n.") for part in parts if part.strip(" \t\n.")]
+    return parts if len(parts) >= 2 else []
+
+
+def _list_hint(parts: list[str]) -> str:
+    return (
+        f"\nThe input lists {len(parts)} separate tasks. Return exactly {len(parts)} items, one TASK per line, in this"
+        " order:\n" + "\n".join(f"{n}. {part}" for n, part in enumerate(parts, 1))
+    )
+
+
+def _one_task_per_part(parsed: ParsedItems, parts: list[str]) -> None:
+    """The last resort: one task per part in the user's words, the category the model chose for the whole."""
+    base = parsed.items[0] if parsed.items else ParsedItem(type="TASK", title=parts[0])
+    parsed.items = [
+        ParsedItem(type="TASK", title=part[0].upper() + part[1:], category=base.category, tags=[])
+        for part in parts
+    ]
 
 
 _PRIORITY_WORDS = (
@@ -937,12 +869,6 @@ def _postponed_as_appointment(raw_text: str, made: Item) -> bool:
     return made.due_at.strftime("%H:%M") == "00:00" and not _APPOINTMENT_WORD.search(raw_text or "")
 
 
-# Kinds that carry no due date in practice (2026-11-26: 0 of 326 notes, 0 of 39
-# ideas in the user's data). A period in a question about them is when they
-# were written — "type = NOTE and due = today" found nothing (E90).
-_UNDATED_KINDS = (ItemType.NOTE, ItemType.IDEA)
-
-
 class EmptyAnswer(RuntimeError):
     """The answer model returned nothing: the question failed, it was not answered."""
 
@@ -1045,6 +971,53 @@ def _time_from_text(text: str) -> str | None:
     return f"{hour:02d}:{minute:02d}"
 
 
+# A time span: "15-18 Uhr", "von 12 bis 14 Uhr", "12-00 uhr", "14:00-15:30". "Uhr" (or "h") is required unless both
+# ends carry minutes — without it "04. - 08.10." is a range of days, not of hours.
+_SPAN = re.compile(
+    r"(?<![\d.])(\d{1,2})(?::(\d{2}))?\s*(?:-|–|bis)\s*(\d{1,2})(?::(\d{2}))?\s*(?:uhr|h)\b"
+    r"|(?<![\d.])(\d{1,2}):(\d{2})\s*(?:-|–|bis)\s*(\d{1,2}):(\d{2})(?![\d.])",
+    re.IGNORECASE,
+)
+
+
+def _spans(text: str) -> list[tuple[str, str]]:
+    """Every time span of a text as ("HH:MM", "HH:MM"); "24" and "00" as the end are midnight."""
+    found = []
+    for match in _SPAN.finditer(text or ""):
+        groups = match.groups()
+        start_h, start_m, end_h, end_m = groups[:4] if groups[0] is not None else groups[4:]
+        hours = int(start_h), int(end_h) % 24 if int(end_h) == 24 else int(end_h)
+        minutes = int(start_m or 0), int(end_m or 0)
+        if hours[0] <= 23 and hours[1] <= 23 and minutes[0] <= 59 and minutes[1] <= 59:
+            found.append((f"{hours[0]:02d}:{minutes[0]:02d}", f"{hours[1]:02d}:{minutes[1]:02d}"))
+    return found
+
+
+def _keep_time_spans(raw_text: str, parsed: ParsedItems) -> None:
+    """An appointment the model gave a start and no end gets the span's end from the words (E142).
+
+    The model read "12-00 uhr" as a start alone, and "6-16 uhr" as 16:00 — the end taken for the start. A span
+    belongs to the appointment that starts at its start. Only then, and only for the one appointment and the one
+    span left, is a time at the span's end put right, or a missing time filled — "16 uhr meeting, 6-16 uhr support"
+    must not move the meeting. An end the model gave stays.
+    """
+    spans = _spans(raw_text)
+    open_items = [item for item in parsed.items if item.type == "APPOINTMENT" and item.due_date and not item.end_time]
+    if not spans or not open_items:
+        return
+    for item in list(open_items):
+        span = next((span for span in spans if span[0] == item.due_time), None)
+        if span is not None:
+            item.end_time = span[1]
+            spans.remove(span)
+            open_items.remove(item)
+    taken = {item.due_time for item in parsed.items if item.due_time}
+    if len(spans) == 1 and len(open_items) == 1:
+        item, (start, end) = open_items[0], spans[0]
+        if item.due_time is None or (item.due_time == end and start not in taken):
+            item.due_time, item.end_time = start, end
+
+
 # "Täglich um 8": an hour without "Uhr". Only read next to a series the user plainly wrote — elsewhere "um 8" can be
 # "um 8 Prozent" or "um 8 Stück".
 _BARE_HOUR = re.compile(r"\bum\s+(\d{1,2})(?::(\d{2}))?\b(?!\s*(?:%|prozent|percent|euro|€|stück|mal|minuten|cent))",
@@ -1104,8 +1077,15 @@ def _ensure_recurrence(parsed: ParsedItems, raw_text: str, now: datetime) -> Non
 
 
 class Pipeline:
-    def __init__(self, client: LlmClient, on_token: Callable[[str], None] | None = None):
+    def __init__(
+        self,
+        client: LlmClient,
+        on_token: Callable[[str], None] | None = None,
+        on_found: Callable[[dict], None] | None = None,
+    ):
         self.client = client
+        # Where an Ask names the entries it reads from, before the model answers (task 1523).
+        self.on_found = on_found
         # Where the visible answer is streamed to while it is being written.
         # Only the free-text generations use it; the schema-constrained calls in
         # between produce nothing a user would want to watch.
@@ -1164,7 +1144,7 @@ class Pipeline:
             # too much beats silently dropping input.
             if parsed is None:
                 parsed = self._parse_items(raw_text, now)
-            self._apply_items(parsed, capture_id, summary)
+            self._apply_items(parsed, capture_id, summary, now)
             _tick_off_twins(raw_text, summary)
             _move_twins(raw_text, summary)
             _keep_cue(raw_text, summary)
@@ -1181,7 +1161,7 @@ class Pipeline:
             protected = {entry["id"] for entry in summary["created"]}
             missing_target = False
             for command in parsed_commands.commands:
-                outcome = self._apply_command(command, summary, protected, context, raw_text)
+                outcome = self._apply_command(command, summary, now, protected, context, raw_text)
                 missing_target = missing_target or (
                     outcome == NO_TARGET and command.action not in RESCUE_EXEMPT_ACTIONS
                 )
@@ -1197,7 +1177,7 @@ class Pipeline:
                 # The second ask says that nothing matched: without a router it
                 # is the parse call that misread, and the same words would get
                 # the same answer (review of E55).
-                self._apply_items(self._parse_items(raw_text, now, hint=NOTHING_MATCHED), capture_id, summary)
+                self._apply_items(self._parse_items(raw_text, now, hint=NOTHING_MATCHED), capture_id, summary, now)
                 if summary["created"]:
                     # It was a new entry after all; the failed command was the
                     # misreading, not something the user needs to see.
@@ -1235,203 +1215,13 @@ class Pipeline:
             start = end = None
         return query, start, end
 
-    def _ask_data(
-        self,
-        query: AskQuery,
-        start: datetime | None,
-        end: datetime | None,
-        now: datetime,
-    ) -> list[Item]:
-        """The entries a question is answered from.
-
-        A period can mean two things, and the app has to know which: *when an
-        entry is due* or *when it was added*. Asking "what did I capture today"
-        against due dates answers "nothing" while this morning's five entries
-        sit in the database — an entry that was just typed usually has no due
-        date at all, and a period filter on `due_at` cannot see it.
-
-        An entry without a due date therefore never shows up in a schedule
-        question, but it does show up when the question is about adding.
-        """
-        filtered = bool(query.categories or query.tags)
-        if start is None and end is None and not query.keywords and not filtered:
-            # "What is new?" — no period, no topic. Both readings of the last
-            # days, because a question like that is answered by whatever came
-            # in, not by whatever was scheduled.
-            return self._sorted(
-                agenda.list_between(now - DEFAULT_ASK_LOOKBACK, now + DEFAULT_ASK_HORIZON)
-                + agenda.created_between(now - DEFAULT_ASK_RECENT, now),
-                query,
-            )
-
-        fetched: list[Item] = []
-        span: tuple[datetime, datetime] | None = None
-        if start is not None or end is not None:
-            span = (start or now - DEFAULT_ASK_LOOKBACK, end or now + DEFAULT_ASK_HORIZON)
-            fetched = (
-                agenda.created_between(*span)
-                if query.about == "created"
-                else agenda.list_between(*span)
-            )
-        found = {item.id: item for item in fetched + agenda.search(query.keywords)}
-        if (
-            not found
-            and span is not None
-            and query.about == "due"
-            and span[1] - span[0] <= ASK_WHAT_HAPPENED_SPAN
-        ):
-            # The router does not always get `about` right ("what did I capture
-            # today" comes back as a due question). A day whose schedule is
-            # empty, read the other way, beats an answer made of nothing.
-            found = {item.id: item for item in agenda.created_between(*span)}
-        if filtered:
-            # A category or a tag is a restriction, not another search term:
-            # "what is open in Arbeit?" wants that category, and "this week in
-            # Arbeit" wants the two together — not everything the period holds
-            # plus everything that carries the tag.
-            if span is None and not query.keywords:
-                # Nothing else was asked for: the filter is the whole question,
-                # so it has to fetch its entries itself.
-                found = {item.id: item for item in agenda.filter_items(query.categories, query.tags)}
-            else:
-                found = {
-                    item_id: item
-                    for item_id, item in found.items()
-                    if agenda.matches_filters(item, query.categories, query.tags)
-                }
-        return self._sorted(list(found.values()), query)
-
-    @staticmethod
-    def _sorted(items: list[Item], query: AskQuery) -> list[Item]:
-        """Newest first for a question about adding; otherwise by due date, with
-        the undated ones after the dated — a list a model reads in one go."""
-        by_id = {item.id: item for item in items}  # the same entry can arrive twice
-        if query.about == "created":
-            return sorted(by_id.values(), key=lambda i: i.created_at, reverse=True)
-        return sorted(by_id.values(), key=lambda i: (i.due_at is None, i.due_at or i.created_at))
-
     def process_ask(
         self, raw_text: str, now: datetime | None = None, context: list[Item] | None = None
     ) -> dict:
-        """Question mode (§5): resolve period/keywords, fetch data, answer from data.
+        """Question mode (§5): see guppi/ask.py."""
+        from guppi.ask import AskPath  # here, not at the top: guppi.ask builds on this module
 
-        Attached entries (`context`) stand in a section of their own ahead of
-        the data the question found, and are not repeated in it.
-        """
-        now = now or datetime.now()
-        context = context or []
-        query, start, end = self._resolve_query(raw_text, now)
-        if (start or end) and query.about == "due" and entry_query.type_from_text(raw_text) in _UNDATED_KINDS:
-            query = query.model_copy(update={"about": "created"})
-        # Two ways a question names a tag without the model being reliable
-        # about it: it is written as "#kunde", or the question says "Tag" and
-        # names a word that this organizer actually uses as a tag. Without the
-        # word "Tag" a known tag is only a subject: "etwas zu KI" wants every
-        # entry about KI, not only the ones that happen to carry the tag.
-        used = agenda.known_tags() if _TAG_WORD.search(raw_text) else set()
-        named = [
-            keyword for keyword in query.keywords if _tag_of(keyword) in used
-        ]
-        typed = [*_hashtags(raw_text), *named]
-        if typed:
-            query = query.model_copy(update={"tags": _merge_tags(query.tags, typed)})
-        items = self._ask_data(query, start, end, now)
-        # The request behind the question, written down and run against the
-        # database — not against a model. What it returns joins the data the
-        # answer is written from, so the request and the answer describe the
-        # same entries.
-        request, matched = self._entry_request(raw_text, query, start, end)
-        items = self._sorted(items + self._extra(matched, items), query)
-        # The question names a kind and a state ("offene Aufgaben", "im Wiki");
-        # an entry of another kind or state is not part of the answer, however
-        # well its words match.
-        items = [item for item in items if entry_query.holds_kind_and_state(item, request)]
-        attached = {item.id for item in context}
-        items = [item for item in items if item.id not in attached]
-        period_line = ""
-        if start is not None or end is not None:
-            period_line = (
-                f"Period: {prompts.format_date(start) if start else '…'}"
-                f" to {prompts.format_date(end) if end else '…'}"
-                f" (the date the entries are {'added' if query.about == 'created' else 'due'})\n"
-            )
-        # A subject question without a period ("Wo ist der Ersatzschlüssel?")
-        # does not ask when: given the added date, the small model appended
-        # "wurde am … hinzugefügt" to 4 of 5 fact answers (live, E43).
-        fact_lookup = bool(query.keywords) and not period_line and query.about != "created"
-        # A question about the app itself ("Wie lege ich eine Serie an?") gets the FAQ answers that fit, next to
-        # whatever entries the search found (E78).
-        help_entries = app_help.relevant(raw_text)
-        user = (
-            f"{prompts.current_date_line(now)}\nQuestion: {raw_text}\n"
-            f"{_context_block(context)}\n"
-            f"{app_help.block(help_entries)}"
-            f"{period_line}Data:\n"
-            f"{agenda.format_items(items, include_status=True, include_created=not fact_lookup, include_notes=True)}"
-        )
-        answer = self.client.generate(
-            "ask_answer",
-            prompts.load("ask_answer"),
-            user,
-            _model(),
-            on_token=self.on_token,
-        )
-        if not (answer or "").strip():
-            # Lived in (E89): colibri streamed nothing for 5.6 minutes before it
-            # died, and the blank answer stood as DONE — no text, no retry.
-            raise EmptyAnswer(f"the answer model ({_model()}) returned no text")
-        summary = {"answer": answer}
-        # A question about the app is no request to the database: "How do I record a meeting?" is not "every
-        # appointment", whatever the request builder read into the word.
-        if request.clause() and not help_entries:
-            summary["query"] = request.clause()
-            summary["query_count"] = len(matched)
-        return summary
-
-    def _entry_request(
-        self,
-        raw_text: str,
-        query,
-        start: datetime | None,
-        end: datetime | None,
-    ) -> tuple[entry_query.Query, list[Item]]:
-        """The backend request the question asks for, and what it returns.
-
-        Built from the resolved question (keywords, categories, tags, the
-        period) and from the wording of the question itself (the type, the
-        state, the subject). It is run against the database, so the result is
-        exact — and it is the request the chat shows, not a description of one.
-        """
-        # A keyword that turned out to be a tag is a tag: asking for it twice
-        # would narrow the request to entries that carry the word in the title
-        # *and* the tag.
-        used_as_tag = {tag.casefold() for tag in query.tags}
-        keywords = [
-            keyword
-            for keyword in query.keywords
-            if keyword.lstrip("#").casefold() not in used_as_tag
-        ]
-        request = entry_query.build(
-            raw_text,
-            keywords=keywords,
-            categories=query.categories,
-            tags=query.tags,
-            period_start=start.strftime("%Y-%m-%d") if start else None,
-            period_end=end.strftime("%Y-%m-%d") if end else None,
-            about=query.about,
-        )
-        return entry_query.resolve(raw_text, request)
-
-    @staticmethod
-    def _extra(matched: list[Item], known: list[Item]) -> list[Item]:
-        """The entries the request found that the period did not.
-
-        Bounded on purpose: the answer has to fit into the model's window, and
-        a request that matches everything must not push the day out of it.
-        """
-        seen = {item.id for item in known}
-        extra = [item for item in matched if item.id not in seen]
-        return extra[:EXTRA_MATCHES]
+        return AskPath(self).process(raw_text, now, context)
 
     def process_review(self, raw_text: str, now: datetime | None = None) -> dict:
         """Review mode: markdown report over a period, from real period data."""
@@ -1460,143 +1250,10 @@ class Pipeline:
     # --- meetings ----------------------------------------------------------
 
     def process_meeting(self, raw_text: str, now: datetime | None = None) -> dict:
-        """Condense a meeting transcript into a wiki draft. Creates nothing.
+        """Meeting mode: see guppi/meeting_page.py."""
+        from guppi.meeting_page import MeetingPath  # here, not at the top: it builds on this module
 
-        The one pipeline whose result is a *proposal*: the draft goes back into
-        the chat, the user edits it there and accepts it (services/meeting.py).
-        Nothing is written to the wiki behind their back, because a transcript
-        is long enough that nobody would notice what a model got wrong.
-
-        A transcript that fits one context window goes in as one piece: the
-        thread running through a meeting is what the prompt is there to
-        preserve, and one call sees all of it. Only when it does not fit — an
-        hour of talking plus a screen reading every minute is several hundred
-        thousand characters — does the meeting get summarized part by part and
-        the parts merged afterwards (see _page_in_parts). Nothing is left out
-        either way; the long path only takes more calls.
-        """
-        now = now or datetime.now()
-        window = meeting_window()
-        if fits_one_window(raw_text, window):
-            try:
-                text = self._page_in_one_call(raw_text, now)
-            except AnswerCut:
-                # The estimate was too kind for this text: a retry would be cut
-                # the same way, parts are not.
-                logging.getLogger(__name__).warning("meeting page cut at the window — written in parts")
-                text = self._page_in_parts(raw_text, now, window)
-        else:
-            text = self._page_in_parts(raw_text, now, window)
-        if not (text or "").strip():
-            # An empty page is never saved (meeting.accept), so the meeting would
-            # end without a word; the capture fails instead and can be retried.
-            raise EmptyAnswer(f"the meeting model ({_quality_model()}) returned no text")
-        title, body = split_title(text, now)
-        meta = self._meeting_meta(title, body)
-        return {
-            "meeting": {
-                "title": title,
-                "text": body,
-                "category": meta.category or "",
-                "tags": meta.tags,
-            }
-        }
-
-    def _page_in_one_call(self, transcript: str, now: datetime) -> str:
-        """The whole transcript in one prompt — the short path, unchanged."""
-        user = self._meeting_user(now) + f"Transcript:\n{transcript}"
-        # Streamed like the other free-text generations, so a summary that takes
-        # a minute is visibly being written rather than apparently hung.
-        return self.client.generate(
-            "meeting_notes",
-            prompts.load("meeting_notes"),
-            user,
-            _quality_model(),
-            on_token=self.on_token,
-        ).strip()
-
-    def _page_in_parts(self, transcript: str, now: datetime, window: int = MAX_NUM_CTX) -> str:
-        """Map-reduce: notes per part, then one page from the notes.
-
-        The map step keeps every piece of substance of its part and knows
-        nothing about the page's shape; the reduce step is the meeting prompt
-        plus the instruction that it is merging notes instead of reading a
-        transcript. Nothing is dropped on the way — a number in part 7's notes
-        is in the page because merge never throws anything away, only joins
-        what belongs together.
-        """
-        parts = split_for_summary(transcript)
-        notes = [
-            self._notes_of_part(part, index, len(parts), now)
-            for index, part in enumerate(parts, start=1)
-        ]
-        return self._merge_notes(notes, len(parts), now, round_=1, window=window)
-
-    def _notes_of_part(self, part: str, index: int, count: int, now: datetime) -> str:
-        """One part's notes. Not streamed: it is not the answer anybody reads."""
-        user = (
-            f"{self._meeting_user(now)}This is part {index} of {count} of the transcript:\n\n{part}"
-        )
-        return self.client.generate(
-            "meeting_part",
-            prompts.load("meeting_part"),
-            user,
-            _quality_model(),
-        ).strip()
-
-    def _merge_notes(
-        self, notes: list[str], count: int, now: datetime, round_: int, window: int = MAX_NUM_CTX
-    ) -> str:
-        """The page, from the notes — in batches when the notes need it too."""
-        user = (
-            f"{self._meeting_user(now)}The meeting was recorded in {count} parts. "
-            f"These are the notes of {'all of them' if len(notes) == count else f'{len(notes)} of them'}, "
-            f"in the order they were recorded:\n\n"
-            + "\n\n".join(
-                f"### Part {index}\n{note}" for index, note in enumerate(notes, start=1)
-            )
-        )
-        if fits_one_window(user, window) or len(notes) == 1 or round_ > MAX_MERGE_ROUNDS:
-            return self.client.generate(
-                "meeting_merge",
-                prompts.load("meeting_notes") + MERGE_RULE,
-                user,
-                _quality_model(),
-                on_token=self.on_token,
-            ).strip()
-        # More notes than one window holds: merge them in batches, then merge
-        # the merged ones. Only a very long meeting gets here at all.
-        merged = [
-            self.client.generate(
-                "meeting_merge",
-                prompts.load("meeting_notes") + MERGE_RULE,
-                f"{self._meeting_user(now)}Notes of consecutive parts of one meeting:\n\n"
-                + "\n\n".join(batch),
-                _quality_model(),
-            ).strip()
-            for batch in group_notes(notes, CHUNK_CHARS)
-        ]
-        return self._merge_notes(merged, count, now, round_ + 1, window)
-
-    @staticmethod
-    def _meeting_user(now: datetime) -> str:
-        return f"Recording date: {prompts.format_date(now)}, time {now.strftime('%H:%M')}.\n\n"
-
-    def _meeting_meta(self, title: str, body: str):
-        """Which category and tags the page belongs to — a small second call.
-
-        Never fatal: a page that arrives without metadata is still worth having,
-        and services/taxonomy.py then derives the tags from its sections.
-        """
-        user = f"{_category_line()}Title: {title}\n\nPage:\n{body}"
-        schema = meeting_meta_schema(taxonomy.categories())
-        try:
-            return self.client.structured(
-                "meeting_meta", prompts.load("meeting_meta"), user, schema, _model()
-            )
-        except Exception:  # noqa: BLE001 — the page is what matters, not its labels
-            logging.getLogger(__name__).warning("meeting metadata failed", exc_info=True)
-            return MeetingMeta(category=None, tags=[])
+        return MeetingPath(self).process(raw_text, now)
 
     # --- research (web) --------------------------------------------------
 
@@ -1756,8 +1413,8 @@ class Pipeline:
         # use do not (see _user_message). The measurement that kept the list
         # out was about project names ("Zahnarzt" → "Stadtwerke"), an open set
         # the model latched onto — not about a closed list of general areas.
-        user = _category_line() + _user_message(raw_text, now) + hint
-        schema = parsed_items_schema(taxonomy.categories())
+        user = _category_line() + _appointment_category_line() + _user_message(raw_text, now) + hint
+        schema = parsed_items_schema(taxonomy.capture_categories())
         parsed = self.client.structured("parse_items", system, user, schema, _model())
         # What the input does besides new entries is decided here, once: the
         # repair rounds below are about dates and figures, and their answers
@@ -1767,7 +1424,7 @@ class Pipeline:
         implausible = [
             f"{item.title}: {item.due_date} {item.due_time or ''}"
             for item in parsed.items
-            if not _resolve_due(item.due_date, item.due_time)[1]
+            if not _resolve_due(item.due_date, item.due_time, now)[1]
         ]
         if implausible:
             # Semantic repair retry (§5): implausible resolved dates go back once.
@@ -1780,6 +1437,8 @@ class Pipeline:
         # Before the numbers are counted: the digits of a restored URL are then
         # present and do not cost a repair round.
         _keep_urls(raw_text, parsed)
+        # Also before the count: an end read from the words is a figure kept.
+        _keep_time_spans(raw_text, parsed)
         # Only a purely new input can lose a figure: without a router the parse
         # call also sees commands and questions, and the 10 of "Zahnarzt auf
         # 10 Uhr" belongs to the command, not to an entry (journal E55). The
@@ -1801,6 +1460,7 @@ class Pipeline:
                 "parse_items_repair_numbers", system, user, schema, _model()
             )
             _keep_urls(raw_text, repaired)
+            _keep_time_spans(raw_text, repaired)
             still = lost_numbers(raw_text, _fields_of(repaired))
             # One line per round, with the model: whether the round is worth its
             # minutes is a question per model, and the log is where it is answered.
@@ -1831,6 +1491,18 @@ class Pipeline:
         _count_date(parsed, raw_text, now)
         _anchor_before(parsed, raw_text)
         _split_shopping(parsed)
+        parts = _listed_parts(raw_text)
+        if parts and len(parsed.items) < len(parts):
+            # One round with the parts numbered, as for dates and figures; then the parts themselves.
+            listed = self.client.structured("parse_items_repair_list", system, user + _list_hint(parts), schema, _model())
+            if len(listed.items) == len(parts):
+                parsed.items = listed.items
+            else:
+                logging.getLogger(__name__).warning(
+                    "list repair failed (model %s): %d items for %d parts — one task per part",
+                    _model(), len(listed.items), len(parts),
+                )
+                _one_task_per_part(parsed, parts)
         parsed.changes_existing, parsed.asks_question = decided
         return parsed
 
@@ -1860,15 +1532,15 @@ class Pipeline:
                 series.due_date, series.due_time = item.due_date, item.due_time
         return kept
 
-    def _apply_items(self, parsed: ParsedItems, capture_id: int | None, summary: dict) -> None:
+    def _apply_items(self, parsed: ParsedItems, capture_id: int | None, summary: dict, now: datetime) -> None:
         created: list[Item] = []
-        known_categories = agenda.known_categories()
         known_tags = agenda.known_tags()
         parsed.items = self._dedupe_series(parsed.items)
         for parsed_item in parsed.items:
-            due_at, plausible = _resolve_due(parsed_item.due_date, parsed_item.due_time)
+            due_at, plausible = _resolve_due(parsed_item.due_date, parsed_item.due_time, now)
             if not plausible:
                 due_at = None  # repair retry already happened; drop rather than store nonsense
+            end_at, all_day = _span(parsed_item, due_at)
             # At least one tag per entry, whatever the model said:
             # services/taxonomy.py fills in what it forgot, and reuses the
             # spellings already in use.
@@ -1883,9 +1555,9 @@ class Pipeline:
                 # list, and the editor moves it to another one.
                 category = t("shopping.default_list")
             else:
-                # Appointments are filed as before a list existed: by their
-                # own topic. The model's general area is not theirs.
-                category = taxonomy.ensure_category(None, known_categories, tags)
+                # Appointments have a list of their own: a name from it or
+                # none — the general area the model may name is not theirs.
+                category = taxonomy.resolve_category(parsed_item.category, taxonomy.APPOINTMENT)
             item = items_service.create(
                 type=ItemType(parsed_item.type),
                 title=parsed_item.title,
@@ -1893,6 +1565,8 @@ class Pipeline:
                 category=category,
                 tags=tags,
                 due_at=due_at,
+                end_at=end_at,
+                all_day=all_day,
                 priority=Priority(parsed_item.priority) if parsed_item.priority else None,
                 recurrence=parsed_item.recurrence,
                 source_capture_id=capture_id,
@@ -1907,6 +1581,9 @@ class Pipeline:
                     # capture time alone read like a meeting's time. Desktop
                     # only: mail_sync.payload strips it from the wire.
                     "due_at": due_at.isoformat(timespec="minutes") if due_at else None,
+                    # And until when — "04.10.–08.10. ganztägig" (E142). Desktop only as well.
+                    "end_at": end_at.isoformat(timespec="minutes") if end_at else None,
+                    "all_day": all_day,
                 }
             )
             if categorised and category is None:
@@ -1992,6 +1669,7 @@ class Pipeline:
         self,
         command: ParsedCommand,
         summary: dict,
+        now: datetime,
         protected: set[int] | None = None,
         context: list[Item] | None = None,
         raw_text: str = "",
@@ -2021,7 +1699,7 @@ class Pipeline:
             command.action == "SET_DUE" and not command.due_date and target.due_at is not None
             and _TIME.search(raw_text or "") is None
         ):
-            day = _day_from_text(raw_text, target.due_at, datetime.now())
+            day = _day_from_text(raw_text, target.due_at, now)
             if day:
                 # A new day keeps the entry's time ("auf Donnerstag" moves the
                 # 9:30 appointment to Thursday 9:30).
@@ -2054,7 +1732,7 @@ class Pipeline:
                 # the entry moves on the day it already has (found by using
                 # the app — the command used to be dropped as invalid).
                 due_date = target.due_at.date().isoformat()
-            due_at, plausible = _resolve_due(due_date, due_time)
+            due_at, plausible = _resolve_due(due_date, due_time, now)
             if due_at is not None and due_at == target.due_at:
                 # A "move" to where it already is changed nothing and must not
                 # be reported as done.

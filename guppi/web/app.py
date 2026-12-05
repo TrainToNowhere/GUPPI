@@ -30,6 +30,7 @@ from guppi.i18n import get_language, t
 from guppi.llm import colibri, openrouter
 from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, focus as focus_service, ics_sync
+from guppi.services import holidays as holidays_service, school_holidays
 from guppi.services import items as items_service
 from guppi.services import mail_sync, meeting as meeting_service, plan_draft, planner, recurrence
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
@@ -76,6 +77,9 @@ class MeetingStopIn(BaseModel):
 # the real boundary is the 127.0.0.1 bind plus LocalOnlyMiddleware (Host and
 # Origin) — an ssh tunnel or a local proxy also arrives from 127.0.0.1.
 LOCAL_CLIENTS = frozenset({"127.0.0.1", "::1"})
+
+# The longest range GET /api/holidays answers (journal E119): a year and a bit.
+MAX_HOLIDAY_RANGE_DAYS = 400
 
 
 def _meeting_recorder() -> voice.VoiceCapture:
@@ -207,6 +211,8 @@ class SettingIn(BaseModel):
 
 class CategoryIn(BaseModel):
     name: str
+    # Which list: "entry" (tasks, ideas, goals, notes) or "appointment".
+    kind: str = "entry"
 
 
 class DraftIn(BaseModel):
@@ -308,25 +314,33 @@ def _category(item_type: ItemType, value: str | None, current: str | None = None
     """The category a saved entry gets, or 422.
 
     Tasks, ideas, goals and notes are filed under the category list or under
-    none — a new category is added through /api/categories first, so a typo
-    cannot start a group of its own. A category the entry already had stays
-    when the field was not changed (an Android import may bring one that is
-    not on the list). Shopping lists and appointments are free text — but
-    no type stores control characters (the editor's marker for "new
-    category" is one).
+    none, appointments under their own list — a new category is added through
+    /api/categories first, so a typo cannot start a group of its own. A
+    category the entry already had stays when the field was not changed (an
+    Android import may bring one that is not on the list; "Kalender" marks
+    its calendar mirrors). A shopping list name is free text — but no type
+    stores control characters (the editor's marker for "new category" is one).
     """
     if taxonomy.has_control_characters(value):
         raise HTTPException(422, "a category name has no control characters")
-    if item_type.value not in taxonomy.CATEGORISED_TYPES:
+    kind = taxonomy.kind_of(item_type.value)
+    if kind is None:
         return value
     if value is None or not value.strip():
         return None
     if current is not None and value == current:
         return value
-    resolved = taxonomy.resolve_category(value)
+    resolved = taxonomy.resolve_category(value, kind)
     if resolved is None:
         raise HTTPException(422, f"not on the category list: {value}")
     return resolved
+
+
+def _list_kind(kind: str) -> str:
+    """Which category list a request means; the general one by default."""
+    if kind not in (taxonomy.ENTRY, taxonomy.APPOINTMENT):
+        raise HTTPException(422, f"no category list of kind {kind}")
+    return kind
 
 
 def _priority(value: str | None) -> Priority | None:
@@ -497,7 +511,8 @@ def create_app(
         target = Path(__file__).resolve().parent / "vue_dist" / "index.html"
         if not target.is_file():
             raise HTTPException(503, "Vue frontend has not been built yet — run `cd webui && npm run build`.")
-        return FileResponse(target)
+        # Asked again on every load: it names the hashed bundle, and an old copy kept the old UI after an update.
+        return FileResponse(target, headers={"Cache-Control": "no-cache"})
 
     @app.get("/")
     def index():
@@ -512,7 +527,7 @@ def create_app(
         lang = get_language()
         return {
             "language": lang,
-            "strings": i18n.TRANSLATIONS.get(lang, i18n.TRANSLATIONS["en"]),
+            "strings": i18n.strings_for(lang),
             "title": t("app.title"),
             "model": _model_label(),
             "nav": [
@@ -544,19 +559,25 @@ def create_app(
 
     @app.get("/api/categories")
     def list_categories():
-        return {"categories": taxonomy.categories()}
+        return {
+            "categories": taxonomy.categories(),
+            "appointment_categories": taxonomy.categories(taxonomy.APPOINTMENT),
+            "appointment_colors": taxonomy.appointment_colors(),
+        }
 
     @app.post("/api/categories")
     def add_category(payload: CategoryIn):
+        kind = _list_kind(payload.kind)
         try:
-            return {"category": taxonomy.add_category(payload.name)}
+            return {"category": taxonomy.add_category(payload.name, kind)}
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
     @app.delete("/api/categories/{name}")
-    def delete_category(name: str):
+    def delete_category(name: str, kind: str = taxonomy.ENTRY):
+        kind = _list_kind(kind)
         try:
-            return {"categories": taxonomy.delete_category(name)}
+            return {"categories": taxonomy.delete_category(name, kind)}
         except KeyError as error:
             raise HTTPException(404, f"not on the category list: {name}") from error
 
@@ -940,7 +961,7 @@ def create_app(
         """The reminders on the overview: old undated entries first, then the
         day's pick of open tasks, ideas and goals, which turns once a day —
         and at most one topic that fell asleep (`topic`, or null)."""
-        rows = selection.current_with_age(limit=None)
+        rows = selection.current_with_age(limit=None, min_age_days=selection.OVERVIEW_MIN_AGE_DAYS)
         return {
             "items": [{**serializers.item(item), "open_weeks": weeks} for item, weeks in rows],
             "rotates_in": selection.ROTATION_MINUTES,
@@ -999,6 +1020,38 @@ def create_app(
     def search_appointments(query: str = ""):
         rows = items_service.search_all(ItemType.APPOINTMENT, query)
         return {"items": [serializers.item(item) for item in rows]}
+
+    @app.get("/api/holidays")
+    def holiday_layer(start: str, end: str):
+        """Public and school holidays of the chosen state, for the calendar.
+
+        A display layer, not entries (journal E119). A one-day school holiday
+        named like a public holiday on the same day (Buß- und Bettag in
+        Saxony) is that public holiday; public days come first on a day.
+        """
+        start_at, end_at = _moment(start), _moment(end)
+        if start_at is None or end_at is None:
+            raise HTTPException(400, "start and end are required")
+        state = settings_service.get("holiday_state") or ""
+        if state not in holidays_service.STATES:
+            return {"days": [], "school_unavailable": False}
+        first, last = start_at.date(), end_at.date()
+        if end_at.time() != datetime.min.time():
+            last += timedelta(days=1)
+        # A month or the 14-day agenda is all the calendar asks for; a range of
+        # centuries would be one OpenHolidays call per year, five seconds each.
+        if last <= first or (last - first).days > MAX_HOLIDAY_RANGE_DAYS:
+            raise HTTPException(400, f"the range must be 1 to {MAX_HOLIDAY_RANGE_DAYS} days")
+        public = holidays_service.public_days(state, first, last)
+        school, unavailable = school_holidays.school_days(state, first, last)
+        named = {(day.start, day.name) for day in public}
+        school = [day for day in school if not (day.start == day.end and (day.start, day.name) in named)]
+        days = sorted(public + school, key=lambda day: (day.start, day.kind != "public", day.name))
+        return {
+            "days": [{"start": day.start.isoformat(), "end": day.end.isoformat(), "name": day.name, "kind": day.kind}
+                     for day in days],
+            "school_unavailable": unavailable,
+        }
 
     @app.get("/api/appointments")
     def appointments(start: str, end: str):
@@ -1082,6 +1135,7 @@ def create_app(
                 "capture_id": capture_id,
                 "text": text,
                 "status": capture.status.value if capture is not None else None,
+                "found": stream.found(capture_id),
             }
         }
 

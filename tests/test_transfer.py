@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
@@ -28,14 +28,117 @@ def test_export_import_roundtrip_through_file(tmp_path):
     path = tmp_path / "export.json"
     transfer.export_to_file(path)
 
-    # Import into a DB that already holds the originals: ids must be reassigned.
+    # Into an empty database, as on another device: ids are reassigned.
+    with session() as s:
+        s.query(Item).delete()
     report = transfer.import_data(json.loads(path.read_text(encoding="utf-8")))
 
     assert report.items == 2
-    titles = [i.title for i in items_service.list_active()]
-    assert titles.count("Erste") == 2
-    copy = [i for i in items_service.list_active(ItemType.TASK) if i.id != a.id][0]
+    copy = items_service.list_active(ItemType.TASK)[0]
     assert copy.due_at == datetime(2026, 8, 10, 9, 0) and copy.tags == ["x"]
+    assert copy.sync_id == a.sync_id  # the same entry for the mail sync (E171)
+
+
+def test_the_same_backup_imported_again_doubles_nothing():
+    items_service.create(ItemType.TASK, "Erste")
+    data = transfer.export_data()
+
+    report = transfer.import_data(json.loads(json.dumps(data)))
+
+    assert report.items == 0 and report.skipped_existing == 1
+    assert [i.title for i in items_service.list_active()] == ["Erste"]
+
+
+def test_an_imported_entry_is_not_mailed_back_to_where_it_came_from():
+    from guppi.services import mail_sync
+    from test_mail_sync import configure
+
+    items_service.create(ItemType.TASK, "Vom Desktop")
+    data = transfer.export_data()
+    with session() as s:
+        s.query(Item).delete()
+    configure()
+    mail_sync.collect_outgoing()  # the sync is set up: from now on a changed entry travels
+
+    transfer.import_data(json.loads(json.dumps(data)))
+
+    assert mail_sync.collect_outgoing().items == []
+
+
+def test_an_export_without_sync_ids_still_imports_as_new_entries():
+    report = transfer.import_data({"items": [{"type": "TASK", "title": "Alt"}, {"type": "TASK", "title": "Älter"}]})
+
+    assert report.items == 2
+    ids = {i.sync_id for i in items_service.list_active()}
+    assert len(ids) == 2 and None not in ids
+
+
+def _mindunload(items: dict, research: list | None = None) -> dict:
+    """MindUnload's export (2026-12-03): the entries keyed by their id, research answers apart."""
+    return {"version": 1, "exportedAt": 1796309132810, "items": items, "researchNotes": research or []}
+
+
+def _mindunload_item(item_id: int, item_type: str, title: str, **fields) -> dict:
+    entry = {"id": item_id, "type": item_type, "title": title, "notes": None, "category": None, "priority": "NONE",
+             "dueAt": None, "listName": None, "quantity": None, "tags": [], "done": False, "doneAt": None,
+             "createdAt": 1783368028310, "snoozedUntil": None, "archivedAt": None, "researchSuggested": False,
+             "recurrence": None}
+    entry.update(fields)
+    return entry
+
+
+def test_a_mindunload_export_imports_its_entries_keyed_by_id():
+    in_a_week = int((datetime.now() + timedelta(days=7)).timestamp() * 1000)
+    report = transfer.import_data(_mindunload({
+        "25": _mindunload_item(25, "GOAL", "Planetarium Bochum", category="Freizeit", tags=["kultur"],
+                               snoozedUntil=in_a_week),
+        "26": _mindunload_item(26, "SHOPPING_ITEM", "Milch", listName="Rewe"),
+        "27": _mindunload_item(27, "APPOINTMENT", "Turnen", dueAt=in_a_week, recurrence="weekly"),
+    }))
+
+    assert report.items == 3 and report.skipped_invalid == 0
+    goal = _only("Planetarium Bochum")
+    assert (goal.category, goal.tags, goal.snoozed_until is not None) == ("Freizeit", ["kultur"], True)
+    assert _only("Milch").category == "Rewe"
+    assert _only("Turnen").recurrence == "weekly"
+
+
+def _only(title: str) -> Item:
+    with session() as s:
+        return s.query(Item).filter(Item.title == title).one()
+
+
+def test_an_entry_already_here_is_not_imported_twice_without_a_sync_id():
+    items_service.create(ItemType.NOTE, "Spareschlüssel", notes="Im  Blumentopf\nlinks")
+    payload = _mindunload({
+        "1": _mindunload_item(1, "NOTE", "spareschlüssel ", notes="Im Blumentopf links"),
+        "2": _mindunload_item(2, "NOTE", "Spareschlüssel", notes="Beim Nachbarn"),
+    })
+
+    report = transfer.import_data(payload)
+
+    assert (report.items, report.skipped_existing) == (1, 1)
+    assert transfer.import_data(payload).items == 0  # a second import adds nothing
+
+
+def test_a_research_answer_lands_in_the_notes_of_its_entry_once():
+    items_service.create(ItemType.IDEA, "Wärmepumpe", notes="Für das Haus")
+    payload = _mindunload(
+        {"5": _mindunload_item(5, "IDEA", "Wärmepumpe", notes="Für das Haus"),
+         "6": _mindunload_item(6, "TASK", "Angebot holen")},
+        [{"itemId": 5, "summary": "Luft-Wasser ist am günstigsten.",
+          "sources": [{"title": "Ratgeber", "url": "https://example.org/wp"}], "createdAt": 1790000000000},
+         {"itemId": 99, "summary": "Zu einem Eintrag, den es nicht mehr gibt.", "sources": [],
+          "createdAt": 1790000000000}],
+    )
+
+    transfer.import_data(payload)
+    transfer.import_data(payload)
+
+    notes = _only("Wärmepumpe").notes
+    assert notes.startswith("Für das Haus\n\n## Recherche")
+    assert notes.count("Luft-Wasser ist am günstigsten.") == 1
+    assert "[Ratgeber](https://example.org/wp)" in notes
 
 
 def test_android_import_keeps_shopping_items_and_maps_camel_case():
@@ -104,7 +207,9 @@ def _restore(data: dict) -> None:
 
 
 def test_an_all_day_entry_comes_back_all_day():
-    item = items_service.create(ItemType.APPOINTMENT, "Urlaub", due_at=datetime(2026, 12, 24))
+    # Upcoming whatever the day: list_active hides past appointments (a fixed 24.12.2026 expired with it, E152).
+    in_a_week = (datetime.now() + timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
+    item = items_service.create(ItemType.APPOINTMENT, "Urlaub", due_at=in_a_week)
     items_service.update(item.id, all_day=True)
 
     _restore(transfer.export_data())
@@ -112,24 +217,34 @@ def test_an_all_day_entry_comes_back_all_day():
     assert items_service.list_active(ItemType.APPOINTMENT)[0].all_day is True
 
 
-def test_a_mirror_comes_back_as_a_mirror():
+def _tomorrow_at_ten() -> datetime:
+    """A mirror that is still upcoming: list_active hides past appointments, and a
+    fixed date made these tests expire with the calendar (2026-12-02)."""
+    return (datetime.now() + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+
+
+def test_a_calendar_mirror_stays_out_of_the_backup():
+    """The user, 2026-12-04 (task 1640): the subscribed calendar's appointments do not belong in a backup — the
+    subscription brings them back; only appointments made by hand go in."""
     with session() as s:
-        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=datetime(2026, 12, 1, 10, 0),
+        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=_tomorrow_at_ten(),
                    external_source="ics", external_id="uid-1@20261201T100000"))
+    items_service.create(ItemType.APPOINTMENT, "Zahnarzt", due_at=_tomorrow_at_ten())
 
-    _restore(transfer.export_data())
+    titles = [entry["title"] for entry in transfer.export_data()["items"]]
 
-    restored = items_service.list_active(ItemType.APPOINTMENT)[0]
-    assert (restored.external_source, restored.external_id) == ("ics", "uid-1@20261201T100000")
+    assert titles == ["Zahnarzt"]
 
 
-def test_a_mirror_already_here_is_skipped_not_doubled():
+def test_a_mirror_in_an_older_backup_is_skipped_when_it_is_here():
     with session() as s:
-        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=datetime(2026, 12, 1, 10, 0),
+        s.add(Item(type=ItemType.APPOINTMENT, title="Jour fixe", due_at=_tomorrow_at_ten(),
                    external_source="ics", external_id="uid-1@20261201T100000"))
-    data = transfer.export_data()
+    older = {"app": "guppi", "version": 1, "items": [
+        {"type": "APPOINTMENT", "title": "Jour fixe", "due_at": _tomorrow_at_ten().isoformat(),
+         "external_source": "ics", "external_id": "uid-1@20261201T100000"}]}
 
-    report = transfer.import_data(data)
+    report = transfer.import_data(older)
 
     assert report.items == 0 and report.skipped_existing == 1
     assert len(items_service.list_active(ItemType.APPOINTMENT)) == 1
@@ -170,3 +285,54 @@ def test_secrets_never_go_into_a_backup():
     settings.set("mail_sync_password", "geheim")
 
     assert set(transfer.export_data()["settings"]) == {"categories", "tag_aliases"}
+
+
+def _restore(data: dict) -> None:
+    """Into an empty database, as after a lost disk."""
+    with session() as s:
+        s.query(Item).delete()
+    transfer.import_data(json.loads(json.dumps(data)))
+
+
+def test_a_restore_keeps_the_spelling_of_a_tag():
+    """E174: 12 notes from the phone carry tags like "Psychologie"; the restore wrote "psychologie"."""
+    items_service.create(ItemType.NOTE, "Lesenotiz", tags=["Psychologie", "KI"])
+
+    _restore(transfer.export_data())
+
+    assert items_service.list_active(ItemType.NOTE)[0].tags == ["Psychologie", "KI"]
+
+
+def test_a_restore_brings_back_the_summary_of_a_note():
+    """E174: 51 summaries were lost by a restore — at four an hour, thirteen hours of the model's time."""
+    from guppi.services import summaries
+
+    note = items_service.create(ItemType.NOTE, "Lange Notiz", notes="Satz. " * 200)
+    with session() as s:
+        row = s.get(Item, note.id)
+        row.summary = "Eine Notiz aus vielen gleichen Sätzen."
+        row.summary_hash = summaries._hash(row)
+        row.summary_at = datetime.now()
+
+    _restore(transfer.export_data())
+
+    back = items_service.list_active(ItemType.NOTE)[0]
+    assert back.summary == "Eine Notiz aus vielen gleichen Sätzen."
+    assert back.id not in {item.id for item in summaries.pending()}
+
+
+def test_a_summary_whose_note_changed_is_written_again_after_a_restore():
+    from guppi.services import summaries
+
+    data = None
+    note = items_service.create(ItemType.NOTE, "Lange Notiz", notes="Satz. " * 200)
+    with session() as s:
+        row = s.get(Item, note.id)
+        row.summary = "Alt."
+        row.summary_hash = "a summary of an older text"
+    data = transfer.export_data()
+
+    _restore(data)
+
+    back = items_service.list_active(ItemType.NOTE)[0]
+    assert back.id in {item.id for item in summaries.pending()}

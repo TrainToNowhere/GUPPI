@@ -318,3 +318,41 @@ def test_capture_behind_others_says_how_many(server, monkeypatch):
     out = _call(server, "guppi_capture", text="Etwas", wait=True)
 
     assert "2 captures ahead of it" in out
+
+
+@respx.mock
+def test_categories_name_both_lists(server):
+    # Appointments have a list of their own (the user, 2026-12-02).
+    respx.get(f"{BASE}/api/categories").respond(json={
+        "categories": ["Arbeit", "KI"], "appointment_categories": ["Urlaub", "Arzt"]})
+
+    out = _call(server, "guppi_categories")
+
+    assert "Arbeit\nKI" in out
+    assert "Appointments:\nUrlaub\nArzt" in out
+
+
+@respx.mock
+def test_add_category_for_appointments(server):
+    route = respx.post(f"{BASE}/api/categories").respond(json={"category": "Sport"})
+
+    asyncio.run(server.call_tool("guppi_add_category", {"name": "Sport", "appointment": True}))
+
+    assert json.loads(route.calls[0].request.content) == {"name": "Sport", "kind": "appointment"}
+
+
+@respx.mock
+def test_an_answer_names_the_entries_it_was_read_from(server, monkeypatch):
+    # Task 1523: an agent can follow an answer to its sources with guppi_get.
+    from guppi_mcp import items
+    monkeypatch.setattr(items, "_sleep", lambda seconds: None)
+    respx.post(f"{BASE}/api/chat").respond(200, json={"capture": {"id": 9, "status": "PENDING"}})
+    respx.get(f"{BASE}/api/chat").respond(200, json={"turns": [{
+        "capture": {"id": 9, "status": "DONE"},
+        "message": {"summary": {"answer": "48000 Euro.", "found": {
+            "entries": [{"id": 12, "title": "Projektwiki", "type": "NOTE"}], "total": 4}}}}]})
+
+    out = _call(server, "guppi_capture", text="Wie hoch ist das Budget?", wait=True)
+
+    assert "48000 Euro." in out
+    assert "Read from 4 entries, among them:\n#12 [NOTE] Projektwiki" in out

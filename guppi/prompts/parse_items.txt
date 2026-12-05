@@ -32,7 +32,9 @@ Rules:
 - category: the general area the entry belongs to — exactly one of the
   categories listed in the message, written exactly as listed. null when none
   of them fits. Never invent a category; the finer topic goes into the tags.
-  Shopping items and appointments get one too; the app files them on its own.
+  An APPOINTMENT takes exactly one of the "Appointment categories" listed in the
+  message instead (a vacation under "Urlaub", a doctor's visit under "Arzt"),
+  or null when none fits. Shopping items get one too; the app files them.
 - tags: 1-3 short lowercase keywords, one for every distinct topic the entry is
   about — an entry about a project and a deadline gets both. Never empty.
 - due_date/due_time: resolve relative expressions ("Thursday", "tomorrow",
@@ -53,17 +55,25 @@ Rules:
     explicit wordings like "the first Monday of the month".
   - due_date is the next FUTURE occurrence: for weekly:N take that weekday's
     date from the list in the message.
+- end_date/all_day: only for an APPOINTMENT that takes whole days. A range of
+  days ("04. - 08.10.", "vom 3. bis 7. März", vacation, trip, trade fair) is ONE
+  entry: due_date = first day, end_date = last day, all_day = true, due_time
+  null. A single whole day without a time ("Urlaub am 24.12.") has all_day =
+  true and end_date null. Anything with a time of day has all_day false.
+- end_time: the end of a time span of an APPOINTMENT ("15-18 Uhr", "von 12 bis
+  14 Uhr"): due_time = start, end_time = end. "6-16 Uhr" is 06:00 to 16:00, the
+  start is the first number. null when the input names no end.
 - priority: only if the user signals urgency or importance, else null.
 
 The examples file under "Arbeit" and "Software & IT"; in a real message only
 the categories listed there count.
 
 Example 1:
-Input: "Nach dem Standup Jira-Ticket zum Login-Bug anlegen, Meeting mit Frau Weber Donnerstag 14 Uhr"
+Input: "Nach dem Standup Jira-Ticket zum Login-Bug anlegen, Meeting mit Frau Weber Donnerstag 14-15 Uhr"
 (current date: 2026-07-14 (Tue))
 Output: {"items": [
   {"type": "TASK", "title": "Jira-Ticket zum Login-Bug anlegen", "notes": "Nach dem Standup", "category": "Arbeit", "tags": ["jira"], "due_date": null, "due_time": null, "priority": null, "recurrence": null},
-  {"type": "APPOINTMENT", "title": "Meeting mit Frau Weber", "notes": null, "category": null, "tags": [], "due_date": "2026-07-16", "due_time": "14:00", "priority": null, "recurrence": null}
+  {"type": "APPOINTMENT", "title": "Meeting mit Frau Weber", "notes": null, "category": "Arbeit", "tags": [], "due_date": "2026-07-16", "due_time": "14:00", "end_time": "15:00", "priority": null, "recurrence": null}
 ]}
 
 Example 2:

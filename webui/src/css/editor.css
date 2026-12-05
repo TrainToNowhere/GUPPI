@@ -13,7 +13,8 @@
     gap: 1.375rem;
     width: 100%;
     min-width: 0;
-    max-width: 66rem;
+    /* Two thirds wider than the 66rem it had: on a large screen the pane was mostly margin (task 1635). */
+    max-width: 110rem;
     margin: 0 auto;
     padding: var(--sp-5) var(--sp-12) 2.5rem;
 }
@@ -24,10 +25,12 @@
     gap: 1.125rem;
 }
 
-.entry-detail-archive {
+.entry-detail-actions {
     position: absolute;
     top: var(--sp-3);
     right: var(--sp-4);
+    display: flex;
+    gap: var(--sp-1);
 }
 
 /* The title is a textarea that grows with its text: it reads as a heading. */
@@ -169,7 +172,7 @@
 /* --- Detail pane of the entries page --- */
 /* A light panel right of the list; the entry scrolls inside it. The archive
    button sits in the top right corner, so the pane variant keeps room for it
-   above the title. The notes box is as tall as 21 lines of text. */
+   above the title. The notes box is as tall as 28 lines of text (a third more than 21, task 1635). */
 .entry-detail-pane {
     position: relative;
     min-width: 0;
@@ -191,20 +194,24 @@
 }
 
 .entry-detail-pane .entry-detail-notes {
-    min-height: calc(21 * var(--lh-prose) * var(--fs-base) + 1.5rem);
+    min-height: calc(28 * var(--lh-prose) * var(--fs-base) + 1.5rem);
 }
 
 .entry-detail-pane .entry-detail-notes textarea {
-    min-height: calc(21 * 1.6 * var(--fs-base));
+    min-height: calc(28 * 1.6 * var(--fs-base));
 }
 
 /* Without a selected entry: what to do next. */
 .entry-detail-pane-empty {
+    flex: 1;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center; /* in the middle of the pane, not in its corner (task 1635) */
     gap: var(--sp-2);
     padding: var(--sp-12);
     color: var(--ui-faint);
+    text-align: center;
 }
 
 .entry-detail-pane-empty-title {
@@ -216,4 +223,32 @@
 .entry-detail-pane-empty-hint {
     color: var(--ui-muted);
     font-size: var(--fs-sm);
+}
+
+/* Whole days (wholeDays.js): a checkbox the height of a field, so the row stays even. */
+.all-day-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    height: var(--ctl-mdl);
+    color: var(--ui-text);
+    font-size: var(--fs-base);
+    cursor: pointer;
+}
+
+/* The summary above a long note's text (task 1536): marked as the app's, not the user's words. */
+.entry-detail-summary {
+    margin-bottom: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3-5);
+    border-left: 3px solid var(--ui-line2);
+    color: var(--ui-text);
+    line-height: var(--lh-prose);
+}
+
+.entry-detail-summary p {
+    margin: var(--sp-1) 0 0;
+}
+
+.entry-detail-summary.is-stale {
+    border-left-color: var(--ui-line);
 }

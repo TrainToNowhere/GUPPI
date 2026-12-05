@@ -66,13 +66,73 @@ def test_a_new_entry_is_checked_too():
     assert created["category"] == "KI"
 
 
-def test_shopping_and_appointments_stay_free_text():
+def test_a_shopping_list_name_stays_free_text():
     client = _client()
     item = items_service.create(type=ItemType.SHOPPING_ITEM, title="Milch", category="Edeka", tags=["milch"])
     assert client.patch(f"/api/items/{item.id}", json={"category": "Baumarkt"}).status_code == 200
     assert items_service.get(item.id).category == "Baumarkt"
     created = client.post("/api/items", json={"type": "SHOPPING_ITEM", "title": "Nägel", "category": "Baumarkt"})
     assert created.status_code == 200
+
+
+# --- appointments have a list of their own (the user, 2026-12-02) -------------
+
+
+def test_appointments_have_their_own_list():
+    data = _client().get("/api/categories").json()
+
+    assert data["appointment_categories"] == ["Urlaub", "Freizeit", "Arbeit", "Arzt"]
+    assert "Urlaub" not in data["categories"]
+
+
+def test_an_appointment_category_is_added_to_the_appointment_list_only():
+    client = _client()
+
+    assert client.post("/api/categories", json={"name": "sport", "kind": "appointment"}).json() == {
+        "category": "sport"}
+    assert client.post("/api/categories", json={"name": "Urlaub", "kind": "appointment"}).json() == {
+        "category": "Urlaub"}
+    data = client.get("/api/categories").json()
+    assert data["appointment_categories"] == ["Urlaub", "Freizeit", "Arbeit", "Arzt", "sport"]
+    assert "sport" not in data["categories"]
+
+
+def test_an_appointment_is_filed_under_its_list():
+    client = _client()
+    item = items_service.create(type=ItemType.APPOINTMENT, title="Zahnarzt", tags=["zahnarzt"])
+
+    assert client.patch(f"/api/items/{item.id}", json={"category": "arzt"}).status_code == 200
+    assert items_service.get(item.id).category == "Arzt"
+    assert client.patch(f"/api/items/{item.id}", json={"category": "Gesundheit"}).status_code == 422
+    assert client.post("/api/items", json={"type": "APPOINTMENT", "title": "a", "category": "Party"}).status_code == 422
+
+
+def test_an_appointment_keeps_an_unchanged_foreign_category():
+    # "Kalender" marks the calendar mirrors of the Android import (mail_sync.CALENDAR_CATEGORY).
+    item = items_service.create(type=ItemType.APPOINTMENT, title="Daily", category="Kalender", tags=["daily"])
+
+    response = _client().patch(f"/api/items/{item.id}", json={"category": "Kalender", "title": "Daily Team"})
+
+    assert response.status_code == 200
+    assert items_service.get(item.id).category == "Kalender"
+
+
+def test_deleting_an_appointment_category_clears_only_appointments():
+    appointment = items_service.create(type=ItemType.APPOINTMENT, title="a", category="Arbeit", tags=["a"])
+    note = items_service.create(type=ItemType.NOTE, title="b", category="Arbeit", tags=["b"])
+
+    response = _client().delete("/api/categories/Arbeit", params={"kind": "appointment"})
+
+    assert response.json() == {"categories": ["Urlaub", "Freizeit", "Arzt"]}
+    assert items_service.get(appointment.id).category is None
+    assert items_service.get(note.id).category == "Arbeit"
+    assert "Arbeit" in taxonomy.categories()
+
+
+def test_an_unknown_kind_of_list_is_refused():
+    client = _client()
+    assert client.post("/api/categories", json={"name": "x", "kind": "shopping"}).status_code == 422
+    assert client.delete("/api/categories/Urlaub", params={"kind": "shopping"}).status_code == 422
 
 
 def test_a_meeting_draft_is_checked_like_a_note():

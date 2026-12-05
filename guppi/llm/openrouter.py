@@ -47,6 +47,13 @@ TIMEOUT = (15, 900)
 # temperature of 0 is what the local client uses for schema work too.
 TEMPERATURE = 0
 
+# Answers that have no business running long get a ceiling. Without one only the
+# model's window stops them: in the E125 bench colibri wrote one Ask answer past
+# 10,000 tokens, ten minutes of CPU while the queue waited, and kept writing after
+# the caller was gone. Real Ask answers stayed at 1,044 tokens at most. An answer
+# that reaches the ceiling ends as AnswerCut, which the chat offers to retry.
+MAX_TOKENS: dict[str, int] = {"ask_answer": 4096}
+
 
 class OpenRouterError(RuntimeError):
     """Raised when the call did not produce an answer: no key, HTTP error,
@@ -144,6 +151,7 @@ class OpenRouterClient(LlmClient):
         schema: dict | None = None,
         stream: bool = False,
         think: bool = False,
+        max_tokens: int | None = None,
     ) -> dict:
         payload: dict = {
             "model": self._model,
@@ -162,6 +170,8 @@ class OpenRouterClient(LlmClient):
             }
         if stream:
             payload["stream"] = True
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
         payload.update(self._extra(stream=stream, think=think))
         return payload
 
@@ -223,7 +233,7 @@ class OpenRouterClient(LlmClient):
         started = time.monotonic()
         if on_token is not None:
             try:
-                text, stats = self._streamed(messages, on_token, think)
+                text, stats = self._streamed(messages, on_token, think, MAX_TOKENS.get(feature))
             except Exception as error:
                 # A stream that broke after it started was still paid for: log
                 # what is known (no cost when the usage event never came).
@@ -240,7 +250,7 @@ class OpenRouterClient(LlmClient):
                     )
                 raise
         else:
-            text, stats = self._completions(self._payload(messages, think=think))
+            text, stats = self._completions(self._payload(messages, think=think, max_tokens=MAX_TOKENS.get(feature)))
         log_inference(
             feature,
             self.label(),
@@ -266,14 +276,18 @@ class OpenRouterClient(LlmClient):
 
 
     def _streamed(
-        self, messages: list[dict], on_token: Callable[[str], None], think: bool = False
+        self,
+        messages: list[dict],
+        on_token: Callable[[str], None],
+        think: bool = False,
+        max_tokens: int | None = None,
     ) -> tuple[str, dict]:
         """Server-sent events, one JSON object per line.
 
         Only `content` is passed on: reasoning arrives in its own field and
         never belongs in a chat bubble. The last event carries the usage.
         """
-        return self._read_stream(self._payload(messages, stream=True, think=think), on_token)
+        return self._read_stream(self._payload(messages, stream=True, think=think, max_tokens=max_tokens), on_token)
 
     def _read_stream(
         self, payload: dict, on_token: Callable[[str], None] | None

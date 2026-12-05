@@ -50,7 +50,7 @@ const {
 const {recording, toggleRecording, toggleAutoScreen, release: releaseRecorder} = useChatRecorder({
   mode, load, refreshTurns, isUnmounted: () => unmounted,
 })
-const {insertScreenText, onFilePicked, insertClipboard, onPaste} = createChatUpload(inputText)
+const {busy: reading, insertScreenText, onFilePicked, insertClipboard, onPaste} = createChatUpload(inputText)
 
 // The research that ran on its own — one entry, one answer in its notes.
 const seenResearch = new Set()
@@ -183,8 +183,12 @@ function startPoll() {
       const live = await api('/api/chat/live')
       if (live.active) {
         store.liveText = live.active.text || ''
+        store.liveFound = live.active.found || null
+        store.liveCaptureId = live.active.capture_id
       } else {
         store.liveText = ''
+        store.liveFound = null
+        store.liveCaptureId = null
       }
       await refreshTurns()
     } catch (_) { /* poll is a convenience */
@@ -338,6 +342,7 @@ onUnmounted(() => {
       </template>
     </div>
     <ChatComposer ref="composer" v-model="inputText" :attachments="attachments" :drop-active="dropActive"
+                  :reading="reading"
                   :mode="mode" :recording="!!recording" @paste="onPaste"
                   @send="send" @context-dragleave="onContextDragLeave" @context-dragover="onContextDragOver"
                   @context-drop="onContextDrop" @file-picked="onFilePicked"

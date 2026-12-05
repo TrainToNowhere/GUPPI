@@ -249,6 +249,7 @@ def create(
     priority: Priority | None = None,
     recurrence: str | None = None,
     source_capture_id: int | None = None,
+    all_day: bool = False,
 ) -> Item:
     item = Item(
         type=type,
@@ -258,6 +259,7 @@ def create(
         tags=tags or [],
         due_at=due_at,
         end_at=end_at,
+        all_day=all_day,
         priority=priority,
         recurrence=recurrence,
         source_capture_id=source_capture_id,

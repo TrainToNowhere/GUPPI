@@ -180,3 +180,53 @@ def test_a_stored_http_site_is_named_in_the_atlassian_status(client):
     settings_service.set("atlassian_url", "https://x.atlassian.net")
     status = client.get("/api/settings").json()["status"]["atlassian"]
     assert "https://" not in status
+
+
+# --- on the phone every app can reach 127.0.0.1: a token only GUPPI's own app holds (E169) ---------------------
+
+@pytest.fixture
+def phone_client(monkeypatch):
+    monkeypatch.setenv("GUPPI_ACCESS_TOKEN", "s3cret-token")
+    monkeypatch.setattr(colibri, "list_models", lambda: [])
+    monkeypatch.setattr(voice, "list_input_devices", lambda: [])
+    with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+def test_with_an_access_token_a_request_without_it_is_refused(phone_client):
+    assert phone_client.get("/api/health").status_code == 403
+    assert phone_client.get("/api/health", headers={"X-Guppi-Token": "wrong"}).status_code == 403
+
+
+def test_the_token_opens_the_api_as_a_header_or_as_the_webviews_cookie(phone_client):
+    assert phone_client.get("/api/health", headers={"X-Guppi-Token": "s3cret-token"}).status_code == 200
+    phone_client.cookies.set("guppi_token", "s3cret-token")
+    assert phone_client.get("/api/health").status_code == 200
+
+
+def test_without_a_token_the_desktop_works_as_before(client):
+    assert client.get("/api/health").status_code == 200
+
+
+def test_the_apps_own_start_check_carries_the_token(monkeypatch):
+    from guppi.web import main
+
+    seen = []
+
+    class Answer:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def urlopen(request, timeout):
+        seen.append(request.get_header("X-guppi-token"))
+        return Answer()
+
+    monkeypatch.setenv("GUPPI_ACCESS_TOKEN", "s3cret-token")
+    monkeypatch.setattr(main.urllib.request, "urlopen", urlopen)
+    assert main._wait_for_server("http://127.0.0.1:8765/api/health", timeout=1)
+    assert seen == ["s3cret-token"]

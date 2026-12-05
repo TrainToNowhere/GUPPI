@@ -28,11 +28,15 @@ ROTATION_MINUTES = 24 * 60
 DEFAULT_LIMIT = 10
 # How long "later" pushes an entry out of the selection.
 SNOOZE_DAYS = 7
+# How old an entry must be before the overview says it lies around (the user,
+# 2026-12-02: "alles anzeigen, das älter als 7 tage ist") — this morning's
+# entries are new, not lying around.
+OVERVIEW_MIN_AGE_DAYS = 7
 
 TYPES = (ItemType.TASK, ItemType.IDEA, ItemType.GOAL)
 
 
-def candidates(now: datetime | None = None) -> list[Item]:
+def candidates(now: datetime | None = None, min_age_days: int = 0) -> list[Item]:
     """Every entry the selection may show, in a stable order.
 
     Open, not archived, not pushed away by "later". Dated entries come first
@@ -40,6 +44,7 @@ def candidates(now: datetime | None = None) -> list[Item]:
     lists use, so the selection feels like the rest of the app.
     """
     now = now or datetime.now()
+    young = [Item.created_at <= now - timedelta(days=min_age_days)] if min_age_days else []
     with session() as s:
         rows = list(
             s.scalars(
@@ -50,6 +55,7 @@ def candidates(now: datetime | None = None) -> list[Item]:
                     Item.type.in_(TYPES),
                     Item.plan_kind.is_(None),
                     or_(Item.snoozed_until.is_(None), Item.snoozed_until <= now),
+                    *young,
                 )
                 .order_by(Item.due_at.is_(None), Item.due_at, Item.created_at.desc())
             ).all()
@@ -58,7 +64,7 @@ def candidates(now: datetime | None = None) -> list[Item]:
 
 
 def current_with_age(
-    now: datetime | None = None, limit: int | None = DEFAULT_LIMIT
+    now: datetime | None = None, limit: int | None = DEFAULT_LIMIT, min_age_days: int = 0
 ) -> list[tuple[Item, int | None]]:
     """The reminders of this day, each with the weeks it has been open — or
     None for an entry of the daily pick, which has no age to show.
@@ -72,7 +78,7 @@ def current_with_age(
     old = resurface.due(now, limit=limit)
     aged = [(item, open_weeks(item, now)) for item in old]
     taken = {item.id for item in old}
-    rows = [item for item in candidates(now) if item.id not in taken]
+    rows = [item for item in candidates(now, min_age_days) if item.id not in taken]
     if not rows:
         return aged
     if limit is None:

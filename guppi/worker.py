@@ -48,10 +48,14 @@ LOCK_RETRY_SECONDS = 5.0
 # most a minute between tries — a restarted server is noticed within a minute.
 ENGINE_WAIT_FIRST_SECONDS = 5
 ENGINE_WAIT_MAX_SECONDS = 60
-# A capture older than this stops waiting and fails as before: a server that
-# answers 503 to this one request for half a day will not change its mind, and
-# the queue behind it has waited long enough (review of E79).
+# A capture that has waited this long stops waiting and fails as before: a
+# server that answers 503 to this one request for half a day will not change its
+# mind, and the queue behind it has waited long enough (review of E79).
 ENGINE_WAIT_LIMIT = timedelta(hours=12)
+# When each capture began to wait, counted in this process. Not its birth: an
+# old capture retried by hand against a server still loading would fail at once
+# (capture 164, 2026-12-03). A restart of the app starts the wait anew.
+_waiting_since: dict[int, datetime] = {}
 
 
 class EngineWaiting(Exception):
@@ -166,7 +170,11 @@ def process_one(client: LlmClient) -> bool:
             # A recording whose transcription died (see reset_stale) has nothing
             # to summarize; a model asked to condense silence invents a meeting.
             raise ValueError("the recording has no transcript")
-        pipeline = Pipeline(client, on_token=stream.collector(capture.id))
+        pipeline = Pipeline(
+            client,
+            on_token=stream.collector(capture.id),
+            on_found=lambda found, capture_id=capture.id: stream.publish_found(capture_id, found),
+        )
         # "What is still open" is a lookup, not a generation: the list of open
         # tasks is answered from the database, exactly and without a model —
         # and it is the same answer whether the app is on a model or not. The
@@ -223,10 +231,15 @@ def process_one(client: LlmClient) -> bool:
             row.status = CaptureStatus.DONE
             row.error_message = None  # a wait that is over
             row.processed_at = datetime.now()
+        _waiting_since.pop(capture.id, None)
         if capture.mode == CaptureMode.MEETING and message_id is not None:
             meeting_service.accept(message_id, automatic=True)
     except (SchemaValidationFailed, Exception) as e:  # noqa: BLE001 — any failure must surface, not block
-        if _unreachable(e) and datetime.now() - capture.created_at < ENGINE_WAIT_LIMIT and not _wrote(started):
+        if (
+            _unreachable(e)
+            and datetime.now() - _waiting_since.setdefault(capture.id, started) < ENGINE_WAIT_LIMIT
+            and not _wrote(started)
+        ):
             log.warning("capture %s waits for its model server: %s: %s", capture.id, type(e).__name__, e)
             with session() as s:
                 row = s.get(Capture, capture.id)
@@ -234,6 +247,7 @@ def process_one(client: LlmClient) -> bool:
                 # Shown in the chat bubble while it waits (chat.waiting).
                 row.error_message = f"{type(e).__name__}: {e}"
             raise EngineWaiting(str(e)) from e
+        _waiting_since.pop(capture.id, None)
         log.error("capture %s failed: %s", capture.id, traceback.format_exc())
         with session() as s:
             row = s.get(Capture, capture.id)

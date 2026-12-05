@@ -7,10 +7,17 @@ it has to write (or remove) the entry without the user leaving the app.
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 from guppi.services import autostart
 from guppi.web.app import create_app
+
+
+@pytest.fixture(autouse=True)
+def the_default_data_folder(monkeypatch):
+    """The login entry belongs to the app on its default data folder; conftest points every test elsewhere."""
+    monkeypatch.delenv("GUPPI_DATA_DIR", raising=False)
 
 
 def _client():

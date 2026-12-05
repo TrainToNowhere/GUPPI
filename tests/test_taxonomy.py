@@ -80,22 +80,11 @@ def test_a_tag_is_one_lowercase_word():
     assert taxonomy.slug("Promt Template") == "promt-template"
 
 
-def test_a_category_is_never_empty():
-    assert taxonomy.ensure_category("Stadtwerke") == "Stadtwerke"
-    assert taxonomy.ensure_category(None) == taxonomy.default_category()
-
-
-def test_a_known_category_wins_over_its_own_spelling():
-    """Two spellings of one area split a list in two — so the existing one wins."""
-    assert taxonomy.ensure_category("stadtwerke", {"Stadtwerke", "Arbeit"}) == "Stadtwerke"
-
-
-def test_a_missing_category_falls_back_to_the_entry_s_topic():
-    assert taxonomy.ensure_category(None, set(), ["stadtwerke"]) == "Stadtwerke"
-
-
-def test_a_word_that_names_no_topic_is_no_category_either():
-    assert taxonomy.ensure_category(None, set(), ["termin"]) == taxonomy.default_category()
+def test_a_tag_has_single_hyphens_whatever_the_model_wrote():
+    # The model wrote "dr.-janina-stompe"; the dot became a space and the tag
+    # "dr--janina-stompe" (seen in the user's list, 2026-12-02).
+    assert taxonomy.slug("dr.-janina-stompe") == "dr-janina-stompe"
+    assert taxonomy.slug("a - b") == "a-b"
 
 
 def test_tags_are_never_empty():

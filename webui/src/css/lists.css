@@ -165,48 +165,6 @@
     border-bottom: var(--border) solid var(--ui-line);
 }
 
-.entries-search {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin: var(--sp-2-5) var(--sp-3) 0;
-    padding: 0 var(--sp-2-5);
-    background: var(--ui-raise);
-    border: var(--border) solid var(--ui-line2);
-    border-radius: var(--r-md);
-    color: var(--ui-muted);
-}
-
-.entries-search:focus-within {
-    border-color: var(--ui-accent);
-}
-
-.entries-search-input {
-    flex: 1;
-    min-width: 0;
-    padding: var(--sp-2) 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    color: var(--ui-text);
-    font-size: var(--fs-base);
-    appearance: none;
-}
-
-.entries-search-input::placeholder {
-    color: var(--ui-muted);
-}
-
-.entries-search-input::-webkit-search-cancel-button {
-    display: none;
-}
-
-.entries-search-hits {
-    flex: none;
-    font-size: var(--fs-xs);
-    white-space: nowrap;
-}
-
 .entries-bar {
     display: flex;
     align-items: center;
@@ -502,4 +460,16 @@
 
 .entry-row-prio {
     flex: none;
+}
+
+/* A long note's summary in the search (task 1536): two lines at most, the row stays a row. */
+.search-row-summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: var(--sp-0-5);
+    color: var(--ui-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-prose);
 }

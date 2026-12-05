@@ -21,6 +21,7 @@ from guppi.db.models import Item, ItemType
 from guppi.services import ics_sync
 from guppi.services import items as items_service
 from guppi.services import settings
+from guppi.services import taxonomy
 
 # Before the series starts, so the 24-hour hide rule for past appointments
 # cannot make a perfectly imported one invisible to the test.
@@ -381,3 +382,147 @@ def test_a_reencoded_address_is_taken_out_too():
 
 def test_a_short_source_does_not_shred_the_message():
     assert ics_sync._redacted("Exception x happened", "x") == "Exception x happened"
+
+
+# --- the network that is not up yet (E127) ------------------------------------
+
+
+def _sync_events() -> int:
+    from guppi.db.models import ItemEvent
+
+    with session() as s:
+        return len(s.scalars(select(ItemEvent).where(ItemEvent.kind == "sync_ics")).all())
+
+
+def test_a_first_offline_failure_is_quiet_and_retried_in_a_minute(feed, monkeypatch):
+    """At login the app pulled 8–58 s before the network stood (27.–29.11.): that
+    failure is no news, and a minute later the pull works."""
+    import requests
+
+    settings.set("ics_url", "https://example.org/cal.ics")
+
+    def offline(source):
+        raise requests.ConnectionError("Name or service not known")
+
+    monkeypatch.setattr(ics_sync, "_read", offline)
+
+    report = ics_sync.sync_configured(NOW)
+
+    assert not report.ok and report.quiet
+    assert _sync_events() == 0
+    assert ics_sync.is_due(NOW + timedelta(seconds=30)) is False
+    assert ics_sync.is_due(NOW + timedelta(minutes=1)) is True
+
+
+def test_a_second_offline_failure_is_reported_and_waits_the_interval(feed, monkeypatch):
+    import requests
+
+    settings.set("ics_url", "https://example.org/cal.ics")
+    monkeypatch.setattr(ics_sync, "_read", lambda source: (_ for _ in ()).throw(requests.Timeout("slow")))
+
+    ics_sync.sync_configured(NOW)
+    second = ics_sync.sync_configured(NOW + timedelta(minutes=1))
+
+    assert not second.quiet
+    assert _sync_events() == 1
+    assert ics_sync.is_due(NOW + timedelta(minutes=2)) is False
+    assert ics_sync.is_due(NOW + timedelta(minutes=16)) is True
+
+
+def test_a_success_after_a_quiet_failure_starts_over(feed, monkeypatch):
+    import requests
+
+    url = feed()
+    settings.set("ics_url", url)
+    real_read = ics_sync._read
+    monkeypatch.setattr(ics_sync, "_read", lambda source: (_ for _ in ()).throw(requests.ConnectionError("down")))
+    ics_sync.sync_configured(NOW)
+    monkeypatch.setattr(ics_sync, "_read", real_read)
+    assert ics_sync.sync_configured(NOW + timedelta(minutes=1)).ok
+
+    monkeypatch.setattr(ics_sync, "_read", lambda source: (_ for _ in ()).throw(requests.ConnectionError("down")))
+    assert ics_sync.sync_configured(NOW + timedelta(minutes=20)).quiet  # a new first failure
+
+
+def test_a_missing_file_is_no_network_question(feed, tmp_path):
+    settings.set("ics_url", str(tmp_path / "kaputt.ics"))
+
+    assert not ics_sync.sync_configured(NOW).quiet
+
+
+def test_a_certificate_error_is_no_late_network(feed, monkeypatch):
+    """requests counts SSLError as a ConnectionError, but a minute cures no certificate."""
+    import requests
+
+    settings.set("ics_url", "https://example.org/cal.ics")
+    monkeypatch.setattr(ics_sync, "_read", lambda source: (_ for _ in ()).throw(requests.exceptions.SSLError("bad cert")))
+
+    assert not ics_sync.sync_configured(NOW).quiet
+
+
+# --- a category for the subscribed calendar ---------------------------------
+# The user, 2026-12-02: "outlook-termine bekommen kategorie arbeit" — 224 mirrors had none,
+# so filters and statistics did not count them anywhere.
+
+
+def test_a_subscribed_calendar_files_its_appointments_under_its_category(feed):
+    settings.set("ics_category", "Arbeit")
+
+    ics_sync.sync(feed(), NOW)
+
+    assert {item.category for item in _appointments()} == {"Arbeit"}
+
+
+def test_mirrors_pulled_before_the_setting_get_it_on_the_next_pull(feed):
+    source = feed()
+    ics_sync.sync(source, NOW)
+    assert {item.category for item in _appointments()} == {None}
+
+    settings.set("ics_category", "Arbeit")
+    ics_sync.sync(source, NOW)
+
+    assert {item.category for item in _appointments()} == {"Arbeit"}
+
+
+def test_a_category_the_user_gave_one_mirror_is_kept(feed):
+    settings.set("ics_category", "Arbeit")
+    source = feed()
+    ics_sync.sync(source, NOW)
+    first = _appointments()[0]
+    items_service.update(first.id, category="Arzt")
+
+    ics_sync.sync(source, NOW)
+
+    assert items_service.get(first.id).category == "Arzt"
+
+
+def test_without_a_category_or_with_one_not_in_the_list_nothing_is_filed(feed):
+    settings.set("ics_category", "Stadtwerke")  # not an appointment category
+
+    ics_sync.sync(feed(), NOW)
+
+    assert {item.category for item in _appointments()} == {None}
+
+
+def test_the_setting_offers_the_appointment_list_and_refuses_anything_else():
+    from guppi.web import settings_schema
+
+    fields = [field for group in settings_schema.build()["groups"] for field in group["fields"]]
+    field = next(field for field in fields if field.get("key") == "ics_category")
+    assert [option["value"] for option in field["options"]][1:] == taxonomy.categories(taxonomy.APPOINTMENT)
+
+    settings_schema.save("ics_category", "Arbeit")
+    assert ics_sync.category() == "Arbeit"
+    with pytest.raises(ValueError):
+        settings_schema.save("ics_category", "Stadtwerke")
+
+
+def test_mirrors_outside_the_pulled_window_are_filed_too(feed):
+    """Seen live: 63 past mirrors (22.10.–25.11.) were no longer in the feed and kept no category."""
+    old = items_service.create(ItemType.APPOINTMENT, "Vor zwei Monaten", due_at=NOW - timedelta(days=60))
+    items_service.update(old.id, external_source=ics_sync.SOURCE, external_id="alt@2026-08-21")
+    settings.set("ics_category", "Arbeit")
+
+    ics_sync.sync(feed(), NOW)
+
+    assert items_service.get(old.id).category == "Arbeit"

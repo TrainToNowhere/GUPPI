@@ -140,6 +140,12 @@ class Item(Base):
     # finds entries that need an update mail.
     sync_id: Mapped[str | None] = mapped_column(String(64), default=_new_sync_id)
     sync_hash: Mapped[str | None] = mapped_column(String(64))
+    # A short summary of a long note (services/summaries.py), written in the background at most four an hour;
+    # shown in the chat's found entries, the entry's head and the search. `summary_hash` is the title and notes
+    # it was written from: a changed note makes it differ, and a stale summary is never shown.
+    summary: Mapped[str | None] = mapped_column(Text)
+    summary_hash: Mapped[str | None] = mapped_column(String(64))
+    summary_at: Mapped[datetime | None] = mapped_column(DateTime)
     # An imported appointment that lasts a day rather than an hour: the time of
     # day means nothing for it, and a calendar that draws it at 00:00 lies.
     all_day: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -181,11 +187,13 @@ class Item(Base):
 # change to the entry, so `updated_at` must not move — otherwise the first
 # sync run makes every entry "changed today" and no topic can fall asleep.
 #
+# The summary columns are written by the app about the entry, not by the user (task 1536): no change either.
+#
 # Deliberately not bookkeeping (review 2026-11-23): `snoozed_until` — "Später"
 # is a decision the user made about the entry, and an entry waiting until then
 # no longer counts as sleeping anyway (services/topics.py `_sleeps`);
 # `sync_archived_at` — written together with `archived_at`, a real change.
-BOOKKEEPING_COLUMNS = frozenset({"sync_hash", "reminded_at"})
+BOOKKEEPING_COLUMNS = frozenset({"sync_hash", "reminded_at", "summary", "summary_hash", "summary_at"})
 
 
 @event.listens_for(Item, "before_update")

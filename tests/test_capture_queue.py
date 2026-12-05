@@ -47,3 +47,21 @@ def test_the_chat_sees_the_number_only_for_a_pending_capture():
     with session() as s:
         assert serializers.capture(s.get(Capture, second.id))["ahead"] == 0
         assert serializers.capture(s.get(Capture, first.id))["ahead"] == 0
+
+
+def test_a_recording_being_transcribed_reports_how_far_it_is():
+    # The share was computed all along (voice._set_progress) but no view read it since the web UI
+    # replaced the desktop one; a long meeting showed a bare spinner for ten minutes (2026-12-03).
+    from guppi.services import voice
+
+    capture = capture_service.enqueue("", CaptureMode.MEETING)
+    with session() as s:
+        s.get(Capture, capture.id).status = CaptureStatus.TRANSCRIBING
+    voice._set_progress(capture.id, 0.42)
+    try:
+        with session() as s:
+            assert serializers.capture(s.get(Capture, capture.id))["progress"] == 0.42
+    finally:
+        voice._clear_progress(capture.id)
+    with session() as s:
+        assert serializers.capture(s.get(Capture, capture.id))["progress"] is None

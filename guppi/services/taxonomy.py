@@ -5,8 +5,9 @@ none:** tasks, ideas, goals and notes are filed under one of a handful of genera
 areas the user can extend ("Arbeit", "Gesundheit", ...), and an entry that fits
 none of them stays without one, shown as "Unsortiert", instead of getting an area
 made up for it. **One tag per topic an entry is about — never zero:** the finer
-distinction lives in the tags. Shopping items and appointments keep their own
-free category (the list name, "Kalender"); `ensure_category` is for them.
+distinction lives in the tags. **Appointments have a list of their own**
+("Urlaub", "Freizeit", "Arbeit", "Arzt" — the user, 2026-12-02), kept the same
+way under its own setting. Shopping items keep their free list name.
 
 They matter because everything that makes the organizer useful hangs off them:
 the lists are grouped by category, the question mode filters by tag and
@@ -27,9 +28,18 @@ from guppi.db.models import Item, ItemType, Setting
 from guppi.i18n import t
 from guppi.services import settings
 
-# The types filed under the fixed category list. Shopping items keep their list
-# name and appointments their calendar category — both are free text.
+# The types filed under the general category list. Appointments are filed under
+# a list of their own; shopping items keep their list name, which is free text.
 CATEGORISED_TYPES = frozenset({"TASK", "IDEA", "GOAL", "NOTE"})
+
+# The two lists: the setting each one is stored in, its default in the interface
+# language, and the entry types filed under it.
+ENTRY = "entry"
+APPOINTMENT = "appointment"
+_LISTS = {
+    ENTRY: ("categories", "taxonomy.categories.default", CATEGORISED_TYPES),
+    APPOINTMENT: ("appointment_categories", "taxonomy.appointment_categories.default", frozenset({"APPOINTMENT"})),
+}
 # Item.category is a String(200).
 MAX_CATEGORY_LENGTH = 200
 # Every category lengthens the prompt and the output grammar of each capture.
@@ -70,22 +80,46 @@ _CLEAN = re.compile(r"[^\w\s+-]")
 def slug(value: str) -> str:
     """A tag or category as this app writes it: lowercase, one word."""
     text = _CLEAN.sub(" ", (value or "").strip().lstrip("#"))
-    return re.sub(r"\s+", "-", " ".join(text.split()).casefold()).strip("-")
+    return re.sub(r"[\s-]+", "-", " ".join(text.split()).casefold()).strip("-")
 
 
-def categories() -> list[str]:
+def _list(kind: str) -> tuple[str, str, frozenset[str]]:
+    if kind not in _LISTS:
+        raise ValueError(f"no category list of kind {kind!r}")
+    return _LISTS[kind]
+
+
+def kind_of(item_type: str) -> str | None:
+    """The list an entry type is filed under, or None for a free category."""
+    return next((kind for kind, (_, _, types) in _LISTS.items() if item_type in types), None)
+
+
+def categories(kind: str = ENTRY) -> list[str]:
     """The categories an entry may be filed under, in the user's order.
 
-    Stored one per line in the `categories` setting once the user added one;
-    until then the default list of the interface language.
+    Stored one per line in the list's setting once the user added one; until
+    then the default list of the interface language.
     """
-    stored = settings.get("categories") or t("taxonomy.categories.default")
+    key, default, _ = _list(kind)
+    stored = settings.get(key) or t(default)
     if stored.strip() == NO_CATEGORIES:
         return []
     return [line.strip() for line in stored.splitlines() if line.strip()]
 
 
-def resolve_category(value: str | None) -> str | None:
+def capture_categories() -> list[str]:
+    """Every name the capture may file under: both lists, each name once.
+
+    One restriction for the model's answer; which list an entry's name must
+    come from is settled per type afterwards (`resolve_category`).
+    """
+    names: list[str] = []
+    for kind in _LISTS:
+        names += [name for name in categories(kind) if name not in names]
+    return names
+
+
+def resolve_category(value: str | None, kind: str = ENTRY) -> str | None:
     """The list's spelling of a category, or None when it is not on the list.
 
     Compared by slug, so "arbeit" is "Arbeit"; anything else is no category at
@@ -94,7 +128,7 @@ def resolve_category(value: str | None) -> str | None:
     wanted = slug(value or "")
     if not wanted:
         return None
-    for name in categories():
+    for name in categories(kind):
         if slug(name) == wanted:
             return name
     return None
@@ -105,7 +139,7 @@ def has_control_characters(value: str | None) -> bool:
     return any(ord(char) < 32 or ord(char) == 127 for char in value or "")
 
 
-def add_category(name: str) -> str:
+def add_category(name: str, kind: str = ENTRY) -> str:
     """Put a category on the list and return how it is spelled there.
 
     A name that is already on the list in another spelling is that entry — a
@@ -119,16 +153,44 @@ def add_category(name: str) -> str:
         raise ValueError("a category needs a name")
     if len(cleaned) > MAX_CATEGORY_LENGTH:
         raise ValueError(f"a category is at most {MAX_CATEGORY_LENGTH} characters")
-    existing = resolve_category(cleaned)
+    key, _, _ = _list(kind)
+    existing = resolve_category(cleaned, kind)
     if existing is not None:
         return existing
-    if len(categories()) >= MAX_CATEGORIES:
+    if len(categories(kind)) >= MAX_CATEGORIES:
         raise ValueError(f"the list holds at most {MAX_CATEGORIES} categories")
-    settings.set("categories", "\n".join([*categories(), cleaned]))
+    settings.set(key, "\n".join([*categories(kind), cleaned]))
     return cleaned
 
 
-def delete_category(name: str) -> list[str]:
+# A colour per appointment category (#1520, the user 2026-12-03): one of a fixed
+# palette, stored per category under COLOR_KEY_PREFIX + its slug, so a colour
+# follows the category whatever its spelling. The web UI draws it as a stripe at
+# the left of the calendar row (tokens.css --appt-<key>); no colour, no stripe.
+COLOR_KEY_PREFIX = "appointment_color:"
+APPOINTMENT_PALETTE = ("red", "orange", "ochre", "green", "teal", "blue", "violet", "pink")
+
+
+def appointment_colors() -> dict[str, str]:
+    """Each appointment category that has a colour, by its listed spelling."""
+    colors = {}
+    for name in categories(APPOINTMENT):
+        value = settings.get(COLOR_KEY_PREFIX + slug(name)) or ""
+        if value in APPOINTMENT_PALETTE:
+            colors[name] = value
+    return colors
+
+
+def check_appointment_color(key: str, value: str) -> None:
+    """Raise ValueError unless key names an appointment category and value is on the palette or empty."""
+    wanted = key.removeprefix(COLOR_KEY_PREFIX)
+    if not any(slug(name) == wanted for name in categories(APPOINTMENT)):
+        raise ValueError("not an appointment category")
+    if value and value not in APPOINTMENT_PALETTE:
+        raise ValueError("not a colour of the palette")
+
+
+def delete_category(name: str, kind: str = ENTRY) -> list[str]:
     """Take a category off the list and return the list that remains.
 
     Entries filed under it lose their category and show up as "Unsortiert" —
@@ -139,51 +201,26 @@ def delete_category(name: str) -> list[str]:
     in the same transaction as the cleared entries. Raises KeyError when the
     name is not on the list.
     """
-    existing = resolve_category(name)
+    key, _, types = _list(kind)
+    existing = resolve_category(name, kind)
     if existing is None:
         raise KeyError(name)
-    remaining = [entry for entry in categories() if slug(entry) != slug(existing)]
+    remaining = [entry for entry in categories(kind) if slug(entry) != slug(existing)]
     with session() as s:
-        row = s.get(Setting, "categories")
+        row = s.get(Setting, key)
         value = "\n".join(remaining) or NO_CATEGORIES
         if row is None:
-            s.add(Setting(key="categories", value=value))
+            s.add(Setting(key=key, value=value))
         else:
             row.value = value
         # Compared by slug like resolve_category, so "arbeit" and "Arbeit" are one.
         for item in s.query(Item).filter(
-            Item.type.in_([ItemType[kind] for kind in CATEGORISED_TYPES]),
+            Item.type.in_([ItemType[type_] for type_ in types]),
             Item.category.is_not(None),
         ):
             if slug(item.category) == slug(existing):
                 item.category = None
     return remaining
-
-
-def ensure_category(
-    value: str | None,
-    known: set[str] | tuple[str, ...] = (),
-    fallback_tags: list[str] | tuple[str, ...] = (),
-) -> str:
-    """The category an entry gets: what was given, a known spelling, or its topic.
-
-    A near-duplicate category is worse than none — it splits a list in two — so
-    a matching known name wins over the model's own spelling. When the model
-    named none, the entry's own topic is a better guess than a placeholder: a
-    task about "Stadtwerke" belongs under Stadtwerke even if nobody said so.
-    """
-    given = (value or "").strip()
-    wanted = slug(given)
-    if wanted:
-        for existing in known:
-            if slug(existing) == wanted:
-                return existing
-        return given
-    for tag in fallback_tags:
-        named = (tag or "").strip()
-        if named and slug(named) not in STOPWORDS:
-            return named[:1].upper() + named[1:]
-    return default_category()
 
 
 def ensure_tags(
@@ -242,11 +279,6 @@ def topics_from_markdown(text: str) -> list[str]:
         if topic and topic not in topics:
             topics.append(topic)
     return topics
-
-
-def default_category() -> str:
-    """Where an entry goes when nobody said: visible, and easy to rename later."""
-    return t("taxonomy.category.default")
 
 
 def placeholder_tags() -> frozenset[str]:

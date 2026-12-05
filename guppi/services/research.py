@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from guppi.db.engine import session
 from guppi.db.models import ChatMessage
+from guppi.i18n import t
 
 MAX_RESULTS = 6
 
@@ -36,6 +37,17 @@ class ResearchUnavailable(RuntimeError):
     """The optional web-search dependency (ddgs) is not installed."""
 
 
+class SearchFailed(RuntimeError):
+    """The web search brought nothing, with the honest reason as its message.
+
+    ddgs says "No results found." both when the engines found nothing and when
+    they refused an automated call with an empty page — DuckDuckGo answers such
+    a call with HTTP 202 now and then (journal E121, GUPPI #1498). The two cannot
+    be told apart here, so the message names both instead of claiming the web
+    has nothing.
+    """
+
+
 @dataclass
 class SearchResult:
     title: str
@@ -47,11 +59,27 @@ def search(query: str, max_results: int = MAX_RESULTS) -> list[SearchResult]:
     """Run a DuckDuckGo text search. Raises ResearchUnavailable if ddgs is missing."""
     try:
         from ddgs import DDGS
+        from ddgs.exceptions import DDGSException, RatelimitException, TimeoutException
     except ImportError as error:
-        raise ResearchUnavailable(str(error)) from error
+        # A broken wheel on the phone said `dlopen failed: library libxslt.so not found` (task 1674). The reader gets
+        # a sentence; the linker's words stay in the traceback, where they belong.
+        raise ResearchUnavailable(t("research.unavailable")) from error
+
+    try:
+        rows = DDGS().text(query, max_results=max_results) or []
+    except TimeoutException as error:
+        raise SearchFailed(t("research.failed.timeout")) from error
+    except RatelimitException as error:
+        # ddgs 9.16 folds engine refusals into "No results found." and never raises
+        # this; kept for a version that names a refusal (review of E121).
+        raise SearchFailed(t("research.failed.refused")) from error
+    except DDGSException as error:
+        if "No results found" in str(error):
+            raise SearchFailed(t("research.failed.empty", query=query)) from error
+        raise SearchFailed(t("research.failed.other", reason=str(error))) from error
 
     results: list[SearchResult] = []
-    for row in DDGS().text(query, max_results=max_results) or []:
+    for row in rows:
         url = (row.get("href") or row.get("url") or "").strip()
         if not url:
             continue

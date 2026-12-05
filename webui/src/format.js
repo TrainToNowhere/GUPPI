@@ -1,7 +1,7 @@
 import {store, t} from './store'
 import {escapeHtml} from './markdown'
 import {linkify} from './markdown/linkify'
-import {asDate, daysBetween, isoDate} from './dates'
+import {asDate, daysBetween, dueDateParts, isoDate} from './dates'
 
 export const locale = () => store.language === 'de' ? 'de-DE' : 'en-GB'
 
@@ -57,7 +57,7 @@ export function dueLabel(iso) {
     if (diff < 0) return t('due.overdue', {date: dateOnly(iso)})
     if (diff === 0) return t('due.today')
     if (diff === 1) return t('due.tomorrow')
-    return new Intl.DateTimeFormat(locale(), {weekday: 'short', day: 'numeric', month: 'long'}).format(d)
+    return new Intl.DateTimeFormat(locale(), dueDateParts(d)).format(d)
 }
 
 // Jira and Confluence are Atlassian; every other external source is the

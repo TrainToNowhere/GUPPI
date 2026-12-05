@@ -19,6 +19,11 @@
     white-space: nowrap;
 }
 
+.cal-hint {
+    font-size: var(--fs-xs);
+    color: var(--ui-muted);
+}
+
 .cal-toolbar .btn--outlined {
     white-space: nowrap;
 }
@@ -122,6 +127,39 @@
     flex-direction: column;
 }
 
+/* Holidays are marks under the date, named in a tooltip (GUPPI entry 1509):
+   context, not entries, so they stay out of the day's list. */
+.cal-holidays {
+    display: flex;
+    gap: var(--sp-0-5);
+    margin-top: var(--sp-1);
+}
+
+.cal-holiday {
+    display: inline-flex;
+    color: var(--data-4);
+    border-radius: var(--r-2xs);
+}
+
+.cal-holiday--school {
+    color: var(--holiday-school);
+}
+
+/* Bolder than an ordinary icon: the marks are small and must read at a glance
+   (the user, 2026-12-01). The main shape is filled: the star, the umbrella's top. */
+.cal-holiday svg {
+    stroke-width: 2.4;
+}
+
+.cal-holiday svg path:first-child {
+    fill: currentColor;
+}
+
+/* Today's strip is the accent: the marks take its text colour there. */
+.cal-day--today .cal-holiday {
+    color: var(--cal-strip-fg);
+}
+
 .cal-event {
     position: relative;
     display: flex;
@@ -133,6 +171,12 @@
 
 .cal-event:hover, .cal-event:focus-within {
     background: var(--ui-hover);
+}
+
+/* The colour of the appointment's category (task 1520): a stripe at the left edge,
+   inset so the row keeps its size; hover and focus keep their own tone. */
+.cal-event.has-stripe {
+    box-shadow: inset 3px 0 0 var(--appt-stripe);
 }
 
 .cal--agenda .cal-event {

@@ -425,6 +425,22 @@ def test_the_category_flow_counts_each_area_per_bucket():
     assert sum(series["Haushalt & Wohnen"]) == 1
 
 
+def test_shopping_lists_are_no_topic_and_no_area():
+    # The user, 2026-12-02: shopping lists are not shown in the topic views —
+    # a recipe's list ("Spaghetti Bolognese", 14 items in one go) is no area
+    # of attention, and its ingredients are no topics.
+    groceries = entry("Hackfleisch", ["hackfleisch"], 1, type=ItemType.SHOPPING_ITEM)
+    with session() as s:
+        s.get(Item, groceries.id).category = "Spaghetti Bolognese"
+    _categorised("a", "Arbeit", 1)
+
+    data = payload()
+
+    assert [row["tag"] for row in data["flow_categories"]["series"]] == ["Arbeit"]
+    assert "hackfleisch" not in by_name(data["active"])
+    assert "Spaghetti Bolognese" not in [row["tag"] for row in data["waiting_categories"]]
+
+
 def test_entries_without_a_category_are_counted_apart():
     _categorised("a", None, 1)
     _categorised("b", "Arbeit", 1)

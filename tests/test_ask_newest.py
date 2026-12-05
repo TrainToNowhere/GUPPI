@@ -15,6 +15,7 @@ from conftest import FakeLlmClient
 
 from guppi.db.models import ItemType
 from guppi.llm.schemas import AskQuery
+from guppi.ask import AskPath
 from guppi.pipeline import Pipeline
 from guppi.services import items as items_service
 
@@ -297,7 +298,7 @@ def _entry(title: str, category: str, tags: list[str], days: int = 2):
 
 
 def _data(query: AskQuery) -> list[str]:
-    return [item.title for item in Pipeline(FakeLlmClient({}))._ask_data(query, None, None, datetime.now())]
+    return [item.title for item in AskPath(Pipeline(FakeLlmClient({})))._ask_data(query, None, None, datetime.now())]
 
 
 def test_a_category_narrows_the_answer_to_that_category():
@@ -325,7 +326,7 @@ def test_a_period_and_a_category_are_both_honoured():
         period_start=now.strftime("%Y-%m-%d"),
         period_end=(now + timedelta(days=7)).strftime("%Y-%m-%d"),
     )
-    data = Pipeline(FakeLlmClient({}))._ask_data(
+    data = AskPath(Pipeline(FakeLlmClient({})))._ask_data(
         query,
         datetime.strptime(query.period_start, "%Y-%m-%d"),
         datetime.strptime(query.period_end, "%Y-%m-%d"),
@@ -461,3 +462,23 @@ def test_the_known_tags_are_the_ones_in_use():
     items_service.archive(archived.id)
 
     assert agenda.known_tags() == {"kunde", "stadtwerke"}
+
+
+def test_an_archived_entry_is_not_read_unless_the_question_asks_for_archived_ones():
+    """Seen live, 2026-12-03: "Gelesen aus" named two archived twins of current notes.
+
+    The keyword search and the vector index leave archived entries out; the
+    request run beside them did not, when the question named no state.
+    """
+    _note("Budget Projektwiki", "Stand: 40k.")
+    old = _note("Budget Projektwiki alt", "Stand: 30k.")
+    items_service.archive(old.id)
+    now = datetime.now()
+
+    def data_for(question: str) -> str:
+        client = FakeLlmClient({"ask_query": [AskQuery(keywords=["Budget"])], "ask_answer": ["Antwort"]})
+        Pipeline(client).process_ask(question, now)
+        return next(user for feature, user in client.calls if feature == "ask_answer")
+
+    assert "30k" not in data_for("Was steht im Wiki über das Budget?")
+    assert "30k" in data_for("Was steht in den archivierten Notizen über das Budget?")

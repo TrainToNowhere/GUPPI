@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the web UI accent (ui-accent), oklch(0.56 0.09 35) -->
+    <color name="guppi_accent">#A26050</color>
+</resources>

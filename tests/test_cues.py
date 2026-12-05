@@ -53,14 +53,14 @@ def test_anything_else_has_no_cue(text):
     assert cues.parse_cue(text) == []
 
 
-def _capture(text: str, *items: ParsedItem):
+def _capture(text: str, *items: ParsedItem, now: datetime | None = None):
     client = FakeLlmClient(
         {
             "router": [RouterResult(new_items=True, commands=False, question=False)],
             "parse_items": [ParsedItems(items=list(items))],
         }
     )
-    return Pipeline(client).process(text)
+    return Pipeline(client).process(text, now=now)
 
 
 def test_the_cue_becomes_a_visible_tag_on_the_entry():
@@ -77,7 +77,7 @@ def test_a_later_sentence_that_names_the_cue_brings_the_entry_back():
 
     summary = _capture("Morgen 10 Uhr Meeting mit Herrn Kaya",
                        ParsedItem(type="APPOINTMENT", title="Meeting mit Herrn Kaya", due_date="2026-11-24",
-                                  due_time="10:00"))
+                                  due_time="10:00"), now=datetime(2026, 11, 23, 9, 0))
 
     assert [cue["title"] for cue in summary["cues"]] == ["Nach dem Schlüssel fragen"]
     assert summary["cues"][0]["cue"] == "kaya"

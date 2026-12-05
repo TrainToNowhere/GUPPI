@@ -35,6 +35,11 @@ def test_the_window_and_bootstrap_are_served(client):
     assert boot["strings"]["nav.shopping"]
 
 
+def test_the_window_is_asked_for_again_after_an_update(client):
+    # Without it a browser or the phone's WebView may keep an old index.html, which names the old bundle (E169).
+    assert client.get("/").headers["cache-control"] == "no-cache"
+
+
 def test_the_bundle_and_fonts_are_served(client):
     import re
 

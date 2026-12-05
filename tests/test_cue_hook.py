@@ -99,3 +99,59 @@ def test_the_body_of_a_heredoc_into_a_file_is_text_not_code():
     appends contains Python that opens guppi/pipeline.py for writing."""
     command = "cat >> tests/test_x.py <<'E'\np='guppi/pipeline.py'\nopen(p,'w').write(s)\nE"
     assert names(command) == ["test_x.py"]
+
+
+# --- a cue scoped to functions (#1391, E150) --------------------------------
+# #1391 guards two rules in pipeline.py and spoke at every one of a day's twenty edits to that file.
+
+SOURCE = '''import re
+
+_REPORT = re.compile("fertig")
+
+
+def _move_twins(raw_text, summary):
+    moved = []
+    return moved
+
+
+def _keep_time_spans(raw_text, parsed):
+    spans = []
+    return spans
+'''
+
+
+def _edit(tmp_path, old, scopes):
+    path = tmp_path / "pipeline.py"
+    path.write_text(SOURCE)
+    event = {"tool_name": "Edit", "tool_input": {"file_path": str(path), "old_string": old, "new_string": "x"}}
+    return cue_hook.in_scope(event, str(path), scopes)
+
+
+def test_an_edit_inside_a_guarded_function_speaks(tmp_path):
+    assert _edit(tmp_path, "    moved = []", {"_move_twins"})
+
+
+def test_an_edit_inside_another_function_stays_quiet(tmp_path):
+    assert not _edit(tmp_path, "    spans = []", {"_move_twins"})
+
+
+def test_an_edit_outside_any_function_speaks(tmp_path):
+    """Module level (a pattern the rule uses) — not provably elsewhere, so the cue comes."""
+    assert _edit(tmp_path, '_REPORT = re.compile("fertig")', {"_move_twins"})
+
+
+def test_a_text_that_cannot_be_placed_speaks(tmp_path):
+    assert _edit(tmp_path, "not in the file", {"_move_twins"})
+
+
+def test_a_whole_file_write_or_a_shell_command_speaks(tmp_path):
+    path = tmp_path / "pipeline.py"
+    path.write_text(SOURCE)
+    assert cue_hook.in_scope({"tool_name": "Write", "tool_input": {"file_path": str(path), "content": ""}},
+                             str(path), {"_move_twins"})
+    assert cue_hook.in_scope({"tool_name": "Bash", "tool_input": {"command": "sed -i s/a/b/ pipeline.py"}},
+                             "pipeline.py", {"_move_twins"})
+
+
+def test_an_edit_spanning_into_a_guarded_function_speaks(tmp_path):
+    assert _edit(tmp_path, "    return moved\n\n\ndef _keep_time_spans", {"_move_twins"})
