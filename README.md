@@ -1,6 +1,6 @@
 # GUPPI (General Unit Primary Peripheral Interface)
 
-**Your local AI work organizer.** Type or say a sentence; GUPPI turns it into tasks, appointments, notes and shopping
+**Your local AI work organizer, for PC and Android.** Type or say a sentence; GUPPI turns it into tasks, appointments, notes and shopping
 items, with dates, categories and tags (appointments have a category list of their own: vacation, leisure, work,
 doctor — extendable; a subscribed calendar can file all of its appointments under one). It runs on your own computer,
 and your data stays there.
