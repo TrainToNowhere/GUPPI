@@ -173,6 +173,10 @@ class Routed(LlmClient):
         the worker keeps the capture waiting for it (worker.EngineWaiting)."""
         if self.local is not None:
             return self.local
+        from guppi import device
+
+        if device.on_android():
+            return NoLocalModel()
         from guppi.llm import colibri
 
         return colibri.client()
@@ -180,3 +184,19 @@ class Routed(LlmClient):
 
 def default_client() -> LlmClient:
     return Routed()
+
+
+class NoLocalModel:
+    """The phone has no local model (E169): a call that did not go to the cloud waits for one, with the reason."""
+
+    REASON = "no Cloud model on this phone yet — Settings → Cloud: API key and model"
+
+    def generate(self, feature, system, user, model, think=False, on_token=None) -> str:
+        from guppi.llm.openrouter import EngineUnreachable
+
+        raise EngineUnreachable(self.REASON)
+
+    def structured(self, feature, system, user, schema, model):
+        from guppi.llm.openrouter import EngineUnreachable
+
+        raise EngineUnreachable(self.REASON)

@@ -32,7 +32,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 
 from guppi.db.engine import session
-from guppi.db.models import Item
+from guppi.db.models import Item, ItemType
 from guppi.services import items as items_service
 from guppi.services import ics_sync, recurrence, tag_variants, taxonomy
 from guppi.services.stats_period import CLOSABLE, Window, bucket_bounds, bucket_label, bucket_starts
@@ -118,12 +118,15 @@ def _minute(moment: datetime | None) -> datetime | None:
 def _rows() -> list[Item]:
     """The entries the topic views look at — one rule for every view and for
     letting go: not archived, no plan, no recurrence exception, no calendar
-    mirror."""
+    mirror, no shopping (the user, 2026-12-02: a shopping list is no area of
+    attention and its groceries are no topics — they have their own page)."""
     with session() as s:
         rows = [
             item
             for item in s.scalars(
-                select(Item).where(Item.archived_at.is_(None), Item.plan_kind.is_(None))
+                select(Item).where(
+                    Item.archived_at.is_(None), Item.plan_kind.is_(None), Item.type != ItemType.SHOPPING_ITEM
+                )
             ).all()
             if not recurrence.is_exception(item) and item.external_source != ics_sync.SOURCE
         ]

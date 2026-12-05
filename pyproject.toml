@@ -18,6 +18,9 @@ dependencies = [
     # Web research (Recherche) needs a search backend and an HTTP client.
     "requests>=2.31",
     "ddgs>=9.0",
+    # Public holidays per German state for the calendar (services/holidays.py),
+    # computed offline; the package follows new state holidays.
+    "holidays>=0.60",
 ]
 
 [project.optional-dependencies]

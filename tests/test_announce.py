@@ -121,3 +121,32 @@ def test_speaking_runs_the_system_engine(monkeypatch):
     monkeypatch.setattr("subprocess.run", lambda *a, **kw: runs.append(a[0]))
     announce._speak("Aufgabe fällig", "Backup ausführen")
     assert runs == [["spd-say", "--wait", "Aufgabe fällig. Backup ausführen"]]
+
+
+def test_two_sounds_at_once_play_one_after_the_other(monkeypatch):
+    """`sounddevice.play` keeps one global stream: a second call stops and closes
+    the first one's while it plays. Lived in: two reminders due at the same
+    minute chimed from two threads, and PortAudio aborted the whole app
+    (crash.log 2026-12-02 10:25, three threads inside `sd.play`)."""
+    import sys
+    import threading
+    import time
+    import types
+
+    playing, overlaps = [], []
+
+    def play(samples, rate, blocking=False):
+        if playing:
+            overlaps.append(1)
+        playing.append(1)
+        time.sleep(0.05)
+        playing.pop()
+
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(play=play))
+    threads = [threading.Thread(target=announce._chime, args=("Termin", "")) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert overlaps == []

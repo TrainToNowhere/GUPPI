@@ -60,7 +60,7 @@ def test_an_archived_entry_leaves_the_selection():
 
 def test_the_selection_is_short():
     for index in range(selection.DEFAULT_LIMIT + 5):
-        _make(f"Aufgabe {index}")
+        aged(_make(f"Aufgabe {index}"), days=8)
 
     assert len(selection.current()) == selection.DEFAULT_LIMIT
 
@@ -142,7 +142,7 @@ def test_archive_removes_the_entry_from_every_list():
 # --- the API ---------------------------------------------------------------
 
 def test_the_api_answers_with_the_selection():
-    _make("Aufgabe")
+    aged(_make("Aufgabe"), days=8)
 
     with TestClient(create_app()) as client:
         data = client.get("/api/selection").json()
@@ -153,7 +153,7 @@ def test_the_api_answers_with_the_selection():
 
 def test_the_api_lists_every_reminder():
     for index in range(selection.DEFAULT_LIMIT + 5):
-        _make(f"Aufgabe {index}")
+        aged(_make(f"Aufgabe {index}"), days=8)
 
     with TestClient(create_app()) as client:
         data = client.get("/api/selection").json()
@@ -260,3 +260,16 @@ def test_an_undo_restores_only_the_fields_of_the_answer():
 
     assert response.status_code == 422
     assert items_service.get(item.id).title == "Angebot kalkulieren"
+
+
+def test_the_overview_leaves_out_what_is_younger_than_a_week():
+    # The user, 2026-12-02: "Liegt herum" shows everything older than 7 days —
+    # an entry from this morning is not lying around yet.
+    aged(_make("Von heute früh"), days=0)
+    aged(_make("Sechs Tage alt"), days=6)
+    week_old = aged(_make("Acht Tage alt"), days=8)
+
+    with TestClient(create_app()) as client:
+        data = client.get("/api/selection").json()
+
+    assert [item["id"] for item in data["items"]] == [week_old.id]

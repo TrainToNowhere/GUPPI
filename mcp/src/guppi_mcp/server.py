@@ -13,7 +13,7 @@ WRITE = "[WRITE] "
 FIELDS_DOC = (
     "Types: TASK, IDEA, GOAL, APPOINTMENT, SHOPPING_ITEM, NOTE. Date as ISO, e.g. 2026-11-20 or "
     "2026-11-20T14:30 (local time). priority: LOW, MEDIUM, HIGH. category: only names from guppi_categories "
-    "(free for appointments and shopping). recurrence only for appointments: daily:N, weekly:N, monthly_date, "
+    "(appointments from its appointment list; free for shopping). recurrence only for appointments: daily:N, weekly:N, monthly_date, "
     "monthly_weekday, yearly (N = interval; the due date sets the weekday/day); a plain RRULE "
     "(FREQ=DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, monthly BYDAY=2TU) is translated, anything else is refused."
 )
@@ -90,7 +90,7 @@ def build_server(client: GuppiClient) -> FastMCP:
     @mcp.tool()
     @_friendly
     def guppi_categories() -> str:
-        """The categories list for tasks, ideas, goals, and wiki entries."""
+        """The categories list for tasks, ideas, goals, and wiki entries, then the list for appointments."""
         return items.categories(client)
 
     # ---- write ----
@@ -151,10 +151,11 @@ def build_server(client: GuppiClient) -> FastMCP:
     def guppi_restore(item_id: int) -> str:
         return items.restore(client, item_id)
 
-    @mcp.tool(description=WRITE + "Add new category to the categories list.")
+    @mcp.tool(description=WRITE + "Add new category to the categories list; appointment=true adds it to the "
+              "appointments' list instead.")
     @_friendly
-    def guppi_add_category(name: str) -> str:
-        return items.add_category(client, name)
+    def guppi_add_category(name: str, appointment: bool = False) -> str:
+        return items.add_category(client, name, appointment)
 
     @mcp.tool(
         description=WRITE

@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import deque
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from guppi import worker
 from guppi.i18n import t
@@ -23,6 +23,11 @@ log = logging.getLogger(__name__)
 def other_instance_notice() -> str:
     """The notice when another instance holds the work queue, in the UI language."""
     return t("worker.idle")
+
+
+# Entries embedded per step of the vector index: about 40 s of CPU on the first build (E133).
+INDEX_STEP = 50
+INDEX_PAUSE = timedelta(hours=1)  # after the cloud embedder refused a step (task 1636)
 
 
 class EventBus:
@@ -50,6 +55,10 @@ class Runtime:
         self.events = EventBus()
         self._tasks: list[asyncio.Task] = []
         self._last_research_message: int | None = None
+        self._index_task: asyncio.Task | None = None
+        self._index_unavailable_said = False  # the missing numpy is said once, not every minute
+        self._index_paused_until: datetime | None = None  # after the cloud refused a step
+        self._summary_task: asyncio.Task | None = None
 
     def start(self) -> None:
         if self._tasks:
@@ -111,7 +120,7 @@ class Runtime:
             self.events.push(mail_sync.sent_notice(sent), "ok")
 
     async def _on_engine_waiting(self) -> None:
-        self.events.push(t("worker.engine_waiting"), "info")
+        self.events.push(t("worker.engine_waiting"), "info")  # the phone reads its own wording (i18n.PHONE_SUFFIX)
 
     async def _on_worker_active(self, active: bool) -> None:
         if not active:
@@ -134,15 +143,82 @@ class Runtime:
                 await self._maybe_sync_mail()
                 self._maybe_auto_export()
                 await self._maybe_sweep()
+                await self._maybe_refresh_index()
+                await self._maybe_summarize()
             except Exception:  # noqa: BLE001 — the loop must survive anything
                 log.exception("reminder loop iteration failed")
             await asyncio.sleep(60)
+
+    async def _maybe_refresh_index(self, now: datetime | None = None) -> None:
+        """Bring the vector index up to the entries (E133), a step at a time.
+
+        Runs on its own: the first build takes minutes on the CPU, and the
+        reminders and syncs of this loop must not wait for it. One step at a
+        time, and none without the embedding model — nor without numpy, which the phone app does not carry (#1634).
+        """
+        try:
+            from guppi.services import embeddings, vector_index
+        except ImportError:
+            if not self._index_unavailable_said:
+                self._index_unavailable_said = True
+                log.warning("no vector index: numpy is missing", exc_info=True)
+            return
+
+        if self._index_task is not None and not self._index_task.done():
+            return
+        now = now or datetime.now()
+        if self._index_paused_until is not None and now < self._index_paused_until:
+            return
+        engine = embeddings.get()
+        if engine is None:
+            return
+
+        def step() -> None:
+            from guppi.llm.openrouter import EngineUnreachable, OpenRouterError
+
+            try:
+                vector_index.refresh(limit=INDEX_STEP, embedder=engine)
+            except EngineUnreachable:
+                pass  # offline or busy: nothing was asked, the next minute tries again
+            except OpenRouterError as error:
+                # The cloud said no (a wrong key, no credit, a refused passage): asking every minute changes
+                # nothing and pays again for the batches that went through. An hour's pause, one line.
+                self._index_paused_until = now + INDEX_PAUSE
+                log.warning("vector index step refused, paused for an hour: %s", error)
+            except Exception:  # noqa: BLE001 — nobody awaits this task; say what broke
+                log.exception("vector index step failed")
+
+        self._index_task = asyncio.create_task(asyncio.to_thread(step))
+
+    async def _maybe_summarize(self) -> None:
+        """A summary for the next long note, at most four an hour (task 1536).
+
+        Its own task like the index: a summary takes the model seconds to a minute. services/summaries.py decides
+        whether this turn writes one (the hour's gap, no capture waiting).
+        """
+        from guppi import device
+        from guppi.pipeline import _model
+        from guppi.services import summaries
+
+        if self._summary_task is not None and not self._summary_task.done():
+            return
+        # The phone summarises its own new notes through the cloud API at once; the backlog is the desktop's, whose
+        # summaries arrive with the mail sync (the user, 2026-12-04).
+        backlog = not device.on_android()
+
+        def step() -> None:
+            try:
+                summaries.write_one(self.client, _model, backlog=backlog)
+            except Exception:  # noqa: BLE001 — nobody awaits this task; say what broke
+                log.exception("summary step failed")
+
+        self._summary_task = asyncio.create_task(asyncio.to_thread(step))
 
     async def _maybe_sync_calendar(self) -> None:
         if not ics_sync.is_due():
             return
         report = await asyncio.to_thread(ics_sync.sync_configured)
-        if report.error:
+        if report.error and not report.quiet:  # a late network at login is no news (E127)
             self.events.push(t("sync.calendar.failed", error=report.error), "error")
         elif report.changed:
             self.events.push(t("sync.calendar.updated"), "ok")
@@ -151,7 +227,7 @@ class Runtime:
         if not atlassian_sync.is_due():
             return
         report = await asyncio.to_thread(atlassian_sync.sync_configured)
-        if report.error:
+        if report.error and not report.quiet:
             self.events.push(t("sync.atlassian.failed", error=report.error), "error")
         elif report.changed:
             self.events.push(t("sync.atlassian.updated"), "ok")
@@ -160,7 +236,7 @@ class Runtime:
         if not mail_sync.is_due():
             return
         report = await asyncio.to_thread(mail_sync.run)
-        if report.error:
+        if report.error and not report.quiet:
             self.events.push(t("sync.mail.failed", error=report.error), "error")
         elif report.sent or report.received:
             self.events.push(t("sync.mail.synced"), "ok")

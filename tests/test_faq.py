@@ -36,7 +36,8 @@ def test_every_text_exists_and_is_not_empty(lang):
 def test_no_faq_text_is_left_without_an_entry_in_the_list():
     listed = set(_keys())
     for lang in LANGUAGES:
-        stray = {k for k in i18n.TRANSLATIONS[lang] if k.startswith("faq.")} - listed
+        # A phone wording ("….phone") belongs to the entry it words differently.
+        stray = {k.removesuffix(i18n.PHONE_SUFFIX) for k in i18n.TRANSLATIONS[lang] if k.startswith("faq.")} - listed
         assert not stray, f"{lang}: {sorted(stray)}"
 
 

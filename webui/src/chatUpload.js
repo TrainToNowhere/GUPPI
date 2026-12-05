@@ -2,6 +2,7 @@ import {t} from './store'
 import {notify} from './notify'
 import {api, errorText} from './api'
 import {locale} from './format'
+import {createBusyCounter} from './busyCounter'
 
 // What the file picker offers; the server (services/documents.py) decides what it
 // can read and names the type it cannot.
@@ -48,8 +49,12 @@ export function postFile(file) {
 
 // The ways text gets into the chat input from outside: a screenshot, the
 // clipboard, a pasted image or image path, a file. `inputText` is the ref of the
-// input; what was read is appended to it.
+// input; what was read is appended to it. `busy` is true while any of them still
+// reads: the composer shows it where the user looks, instead of a notice in the
+// corner that may leave before the reading is done (E120).
 export function createChatUpload(inputText) {
+    const {busy, track} = createBusyCounter()
+
     function addTextBlock(text) {
         const block = `${t('meeting.screen.label')} (${new Date().toLocaleTimeString(locale(), {
             hour: '2-digit',
@@ -63,8 +68,7 @@ export function createChatUpload(inputText) {
         notify(text ? t('chat.screen.inserted') : t('chat.screen.no_text'), 'ok')
     }
 
-    async function insertScreenText() {
-        notify(t('chat.screen.working'), 'info')
+    const insertScreenText = () => track(async () => {
         try {
             const result = await api('/api/chat/screen', {method: 'POST'})
             const text = (result.text || '').trim()
@@ -78,28 +82,29 @@ export function createChatUpload(inputText) {
         } catch (error) {
             notify(t('chat.screen.failed', {error: error.message}), 'error')
         }
-    }
+    })
 
     // The tray has closed itself by the time this runs.
     async function onFilePicked(event) {
         const file = event.target.files?.[0]
         event.target.value = ''
         if (!file) return
-        notify(t('chat.file.working', {name: file.name}), 'info')
-        try {
-            const text = ((await postFile(file)).text || '').trim()
-            if (!text) {
-                notify(t('chat.file.empty', {name: file.name}), 'info')
-                return
+        await track(async () => {
+            try {
+                const text = ((await postFile(file)).text || '').trim()
+                if (!text) {
+                    notify(t('chat.file.empty', {name: file.name}), 'info')
+                    return
+                }
+                inputText.value = inputText.value.trim() ? `${inputText.value.trim()}\n\n${text}` : text
+                notify(t('chat.file.inserted', {name: file.name}), 'ok')
+            } catch (error) {
+                notify(t('chat.file.failed', {error: error.message}), 'error')
             }
-            inputText.value = inputText.value.trim() ? `${inputText.value.trim()}\n\n${text}` : text
-            notify(t('chat.file.inserted', {name: file.name}), 'ok')
-        } catch (error) {
-            notify(t('chat.file.failed', {error: error.message}), 'error')
-        }
+        })
     }
 
-    async function insertClipboard() {
+    const insertClipboard = () => track(async () => {
         if (!navigator.clipboard?.read) {
             notify(t('chat.paste.hint'), 'info')
             return
@@ -121,7 +126,7 @@ export function createChatUpload(inputText) {
         } catch (_) {
             notify(t('chat.image.no_tool'), 'error')
         }
-    }
+    })
 
     async function onPaste(event) {
         const item = [...(event.clipboardData?.items || [])].find(entry => entry.type.startsWith('image/'))
@@ -129,24 +134,28 @@ export function createChatUpload(inputText) {
             event.preventDefault()
             const file = item.getAsFile()
             if (!file) return
-            try {
-                insertTextBlock((await postImage(file)).text)
-            } catch (error) {
-                notify(t('chat.screen.failed', {error: error.message}), 'error')
-            }
+            await track(async () => {
+                try {
+                    insertTextBlock((await postImage(file)).text)
+                } catch (error) {
+                    notify(t('chat.screen.failed', {error: error.message}), 'error')
+                }
+            })
             return
         }
         const text = event.clipboardData?.getData('text/plain')?.trim()
         if (text && /(?:^|\n)(?:file:\/\/|\/).+\.(?:png|jpe?g|webp|bmp|gif|tiff?)$/i.test(text)) {
             event.preventDefault()
-            try {
-                const result = await postPath(text)
-                insertTextBlock(result.text)
-            } catch (error) {
-                notify(t('chat.screen.failed', {error: error.message}), 'error')
-            }
+            await track(async () => {
+                try {
+                    const result = await postPath(text)
+                    insertTextBlock(result.text)
+                } catch (error) {
+                    notify(t('chat.screen.failed', {error: error.message}), 'error')
+                }
+            })
         }
     }
 
-    return {insertScreenText, onFilePicked, insertClipboard, onPaste}
+    return {busy, insertScreenText, onFilePicked, insertClipboard, onPaste}
 }

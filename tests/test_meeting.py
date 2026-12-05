@@ -18,9 +18,10 @@ from conftest import FakeLlmClient
 from guppi import worker
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureMode, CaptureStatus, ChatMessage, ItemType
-from guppi import pipeline
+from guppi import meeting_page
 from guppi.llm import prompts
-from guppi.pipeline import Pipeline, split_title
+from guppi.meeting_page import split_title
+from guppi.pipeline import Pipeline
 from guppi.services import capture as capture_service
 from guppi.services import items as items_service
 from guppi.services import meeting as meeting_service
@@ -109,7 +110,7 @@ def test_a_transcript_too_long_for_a_window_is_summarized_in_parts(monkeypatch):
     """An hour of talking plus a screen reading every minute is several hundred
     thousand characters — more than any window this app will ask for. Then the
     meeting is condensed part by part and the parts are merged."""
-    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 70_000)  # 200k characters → 3 parts
+    monkeypatch.setattr(meeting_page, "CHUNK_CHARS", 70_000)  # 200k characters → 3 parts
     client = _chunked_client(parts=3)
 
     Pipeline(client).process_meeting("wort " * 40000)  # ~200k characters
@@ -137,15 +138,15 @@ def test_a_larger_server_window_does_not_widen_the_app_s_line(monkeypatch):
 
     monkeypatch.setattr(colibri, "served_context", lambda: 262144)
 
-    assert pipeline.meeting_window() == pipeline.MAX_NUM_CTX
+    assert meeting_page.meeting_window() == meeting_page.MAX_NUM_CTX
 
 
 def test_the_prompt_counts_toward_the_window():
     """meeting_notes.txt is ~3100 characters: a transcript that alone just fits must not fill the window."""
     window = 16384
-    just_fits_alone = "w" * ((window - pipeline.MEETING_ANSWER_TOKENS) * pipeline.CHARS_PER_TOKEN)
+    just_fits_alone = "w" * ((window - meeting_page.MEETING_ANSWER_TOKENS) * meeting_page.CHARS_PER_TOKEN)
 
-    assert not pipeline.fits_one_window(just_fits_alone, window)
+    assert not meeting_page.fits_one_window(just_fits_alone, window)
 
 
 def test_a_page_cut_at_the_window_is_written_in_parts_instead(monkeypatch):
@@ -171,7 +172,7 @@ def test_an_implausible_server_window_is_ignored(monkeypatch):
 
     for bogus in (-1, 0, 512):
         monkeypatch.setattr(colibri, "served_context", lambda bogus=bogus: bogus)
-        assert pipeline.meeting_window() == pipeline.MAX_NUM_CTX
+        assert meeting_page.meeting_window() == meeting_page.MAX_NUM_CTX
 
 
 def test_no_part_of_the_transcript_is_left_out():
@@ -189,7 +190,7 @@ def test_no_part_of_the_transcript_is_left_out():
 
 
 def test_the_merge_sees_the_notes_of_every_part(monkeypatch):
-    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 45_000)
+    monkeypatch.setattr(meeting_page, "CHUNK_CHARS", 45_000)
     client = _chunked_client(parts=4)
 
     Pipeline(client).process_meeting("wort " * 40000)
@@ -201,7 +202,7 @@ def test_the_merge_sees_the_notes_of_every_part(monkeypatch):
 
 
 def test_the_merged_page_is_what_the_draft_carries(monkeypatch):
-    monkeypatch.setattr(pipeline, "CHUNK_CHARS", 100_000)
+    monkeypatch.setattr(meeting_page, "CHUNK_CHARS", 100_000)
     client = _chunked_client(parts=2)
 
     summary = Pipeline(client).process_meeting("wort " * 40000)
@@ -212,7 +213,7 @@ def test_the_merged_page_is_what_the_draft_carries(monkeypatch):
 
 def test_the_meeting_prompt_keeps_its_format_rules_for_the_merge():
     """One file of format rules, so the two paths cannot drift apart."""
-    assert "The message does NOT contain a transcript this time" in pipeline.MERGE_RULE
+    assert "The message does NOT contain a transcript this time" in meeting_page.MERGE_RULE
     assert "No preamble, no closing remark" in prompts.load(
         "meeting_notes", with_language_rule=False
     )

@@ -3,6 +3,8 @@ import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {loadBootstrap, refreshData, store, t, updateCounts} from '../store'
 import {notify} from '../notify'
 import {api} from '../api'
+import {loadCategories} from '../categories'
+import {paletteSwatches} from '../appointmentColor'
 import {readStored, writeStored} from '../storage'
 import {useConfirm} from '../composables/useConfirm'
 import {ICON_SIZE} from '../icons'
@@ -170,6 +172,7 @@ async function save(key, value) {
       await loadBootstrap()
       refreshData()
     }
+    if (key.startsWith('appointment_color:')) await loadCategories()
     return true
   } catch (error) {
     notify(error.message, 'error')
@@ -345,14 +348,15 @@ watch(() => store.dataTick, load)
             </template>
           </SettingRow>
 
-          <SettingRow v-else-if="!serverParts.has(field.key)"
+          <SettingRow v-else-if="!serverParts.has(field.key) && field.kind !== 'actions'"
                       :for-id="field.kind === 'switch' ? '' : `setting-${field.key}`"
                       :hint="field.hint" :label="field.label">
             <ToggleSwitch v-if="field.kind === 'switch'" :disabled="field.disabled" :label="field.label"
                           :model-value="field.value === '1'" @update:model-value="switchValue(field)"/>
             <div v-else-if="field.kind === 'select'" class="field-line">
               <DropdownSelect :id="`setting-${field.key}`" :model-value="field.value"
-                              :options="field.options || []" @change="save(field.key, $event)"/>
+                              :options="field.swatch ? paletteSwatches(field.options || []) : (field.options || [])"
+                              @change="save(field.key, $event)"/>
               <button v-if="field.reloadable" :aria-label="t('settings.model.reload')"
                       :data-tip="t('settings.model.reload')" :disabled="modelBusy(field.key)"
                       class="icon-btn icon-btn--row tip" type="button" @click="reloadModels(field.key)">
@@ -381,16 +385,19 @@ watch(() => store.dataTick, load)
             </div>
           </SettingRow>
 
-          <SettingActionRow v-if="field.key === 'openrouter_min_chars'" :actions="[
+          <!-- The phone has no length threshold (every input goes to the cloud): the test follows the model. -->
+          <SettingActionRow v-if="field.key === (schema.phone ? 'openrouter_model' : 'openrouter_min_chars')" :actions="[
                               {label: t('settings.cloud.test'), busy: busy.cloud, run: testCloud}]"
                             :label="t('settings.cloud.test')" :note="schema.status.cloud"/>
 
-          <SettingActionRow v-if="field.key === 'export_keep'" :actions="[
+          <!-- The phone has no backup folder: its row (`transfer`) only exports and imports. -->
+          <SettingActionRow v-if="field.key === 'export_keep' || field.key === 'transfer'" :actions="[
                               {label: t('settings.export'), busy: busy.export, run: exportJson, icon: 'copy'},
                               {label: t('settings.import'), busy: busy.import, run: () => fileInput?.click(), icon: 'archive'},
-                              {label: t('settings.export_now'), busy: busy.exportNow, run: exportNow}]"
-                            :hint="t('settings.transfer.hint')" :label="t('settings.export_auto')"
-                            :note="schema.status.export">
+                              ...(schema.phone ? [] : [{label: t('settings.export_now'), busy: busy.exportNow, run: exportNow}])]"
+                            :hint="t('settings.transfer.hint')"
+                            :label="schema.phone ? field.label : t('settings.export_auto')"
+                            :note="schema.phone ? '' : schema.status.export">
             <input :ref="setFileInput" accept="application/json,.json" class="hidden" type="file" @change="importFile">
           </SettingActionRow>
 

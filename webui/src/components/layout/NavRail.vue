@@ -11,6 +11,7 @@ import Icon from '../ui/Icon.vue'
 // ("nav.entries"): it opens the list used last, the type chooser of the
 // entries panel switches between them.
 const ENTRIES = 'nav.entries'
+const PHONE = '(max-width: 760px)' // bp-window-narrow, css/phone.css
 
 const items = computed(() => {
   const rail = store.nav.filter(entry => entry.rail)
@@ -22,6 +23,11 @@ const items = computed(() => {
 })
 
 function open(item) {
+  if (window.matchMedia(PHONE).matches) {
+    // On a phone chat and search cover the page; the bar below them leads back to it (E169).
+    store.chatOpen = false
+    store.searchOpen = false
+  }
   navigate(item.key === ENTRIES ? store.entriesKey : item.key)
 }
 </script>

@@ -9,8 +9,10 @@ the desktop bubble can render.
 
 from __future__ import annotations
 
+import imaplib
 import json
-from datetime import datetime
+import ssl
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -677,6 +679,75 @@ def test_a_failing_send_does_not_stop_the_import(monkeypatch):
     assert report.received == 1
     assert "smtp down" in report.error
     assert settings.get("mail_sync_last_error") == "smtp down"
+
+
+def _mail_events() -> int:
+    with session() as s:
+        return len(s.query(ItemEvent).filter(ItemEvent.kind == "sync_mail").all())
+
+
+def _pull_raises(monkeypatch, error: BaseException) -> None:
+    def pull():
+        raise error
+
+    monkeypatch.setattr(mail_sync, "push_pending", lambda **kwargs: 0)
+    monkeypatch.setattr(mail_sync, "pull_new", pull)
+
+
+def test_a_first_offline_failure_is_quiet_and_retried_in_a_minute(monkeypatch):
+    """04.12.: the app pulled at 07:23:26, the network stood at 07:24:19 — the calendar
+    stayed quiet (E127), the chat sync wrote a failure into the history."""
+    import socket
+
+    configure()
+    now = datetime.now()
+    _pull_raises(monkeypatch, socket.gaierror(-3, "Temporary failure in name resolution"))
+
+    report = mail_sync.run(now)
+
+    assert report.error and report.quiet
+    assert _mail_events() == 0
+    assert mail_sync.is_due(now + timedelta(seconds=30)) is False
+    assert mail_sync.is_due(now + timedelta(minutes=1)) is True
+
+
+def test_a_second_offline_failure_is_reported(monkeypatch):
+    configure()
+    now = datetime.now()
+    _pull_raises(monkeypatch, TimeoutError("timed out"))
+
+    mail_sync.run(now)
+    second = mail_sync.run(now + timedelta(minutes=1))
+
+    assert not second.quiet
+    assert _mail_events() == 1
+    assert mail_sync.is_due(now + timedelta(minutes=2)) is False
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        imaplib.IMAP4.error("AUTHENTICATIONFAILED"),
+        ssl.SSLCertVerificationError("certificate verify failed"),
+        ValueError("broken payload"),
+    ],
+)
+def test_what_a_minute_does_not_cure_is_never_quiet(monkeypatch, error):
+    configure()
+    _pull_raises(monkeypatch, error)
+
+    report = mail_sync.run(datetime.now())
+
+    assert report.error and not report.quiet
+    assert _mail_events() == 1
+
+
+def test_one_direction_reached_means_the_network_is_up(monkeypatch):
+    configure()
+    monkeypatch.setattr(mail_sync, "push_pending", lambda **kwargs: 1)
+    monkeypatch.setattr(mail_sync, "pull_new", lambda: (_ for _ in ()).throw(TimeoutError("slow")))
+
+    assert not mail_sync.run(datetime.now()).quiet
 
 
 def test_calendar_mirrors_are_never_mailed(monkeypatch):

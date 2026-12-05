@@ -14,6 +14,7 @@ from sqlalchemy import String, cast, or_, select
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemEvent, ItemType, Priority
 from guppi.llm.prompts import external_notes, external_title, format_date
+from guppi.services import chunking
 from guppi.services import recurrence
 
 BACKLOG_MIN_AGE_DAYS = 3
@@ -24,6 +25,11 @@ BACKLOG_MIN_AGE_DAYS = 3
 # is finite and what does not fit is lost.
 NOTES_FEW = 2000
 NOTES_EACH = 400
+# A list ranked by relevance (Ask's hybrid search) gives each note a whole chunk of the vector index: with 400
+# characters 44 % of the found passages were cut, and a whole chunk answered right more often, 13:2 discordant
+# over four samples (journal E155). Not for lists in date order: there the asked-about note may come late and
+# would lose its text to the ones before it (ask_excerpt.py: 173 -> 139 of 181 visible).
+NOTES_RANKED = chunking.CHUNK
 NOTES_BUDGET = 8000
 
 # How long an appointment runs when nothing says otherwise — an entry with a
@@ -154,13 +160,6 @@ def known_tags() -> set[str]:
     return {_tag(tag) for tags in rows for tag in (tags or []) if _tag(tag)}
 
 
-def known_categories() -> set[str]:
-    """Every category in use — what a new entry should reuse instead of doubling."""
-    with session() as s:
-        rows = s.scalars(select(Item.category).where(Item.archived_at.is_(None))).all()
-    return {category.strip() for category in rows if category and category.strip()}
-
-
 def filter_items(categories: list[str], tags: list[str], limit: int = 100) -> list[Item]:
     """Entries of the given categories and tags, newest due date first.
 
@@ -287,6 +286,9 @@ def format_items(
     include_status: bool = False,
     include_created: bool = False,
     include_notes: bool = False,
+    keywords: list[str] | None = None,
+    passages: dict[int, str] | None = None,
+    ranked: bool = False,
 ) -> str:
     """English data labels (§5); weekdays always included.
 
@@ -299,12 +301,25 @@ def format_items(
     high is the budget" lives in there, not in the heading. The excerpt is
     bounded on purpose: the whole text of thirty entries would fill the model's
     context, and what does not fit is lost.
+
+    `keywords` are the words the question searched for. The search matches them
+    anywhere in a note, so a note found by a word far back shows the passage
+    around that word instead of its start — otherwise the model gets the right
+    note and the wrong part of it (journal E122: 2 of 180 such passages were
+    visible before).
+
+    `passages` are the best passages the vector index found (E133): where an
+    entry has one, it is the excerpt — the paragraph the question is about,
+    under its heading — within the same room.
+
+    `ranked` says the items are in order of relevance, best first: each note
+    then gets NOTES_RANKED, and the budget runs out at the end that matters least.
     """
     if not items:
         return "(none)"
     # A question that narrowed to a handful of entries may quote them in full;
     # one that matched a whole list gets the gist of each.
-    excerpt = NOTES_FEW if len(items) <= 3 else NOTES_EACH
+    excerpt = NOTES_FEW if len(items) <= 3 else (NOTES_RANKED if ranked else NOTES_EACH)
     budget = NOTES_BUDGET
     omitted = 0
     lines = []
@@ -331,17 +346,43 @@ def format_items(
                 if room <= 1:
                     omitted += 1
                 else:
-                    text = notes[:room]
-                    if len(text) < len(notes):
-                        # The ellipsis is a character too: it comes out of the
-                        # room, not on top of it.
-                        text = notes[: room - 1] + "…"
+                    passage = (passages or {}).get(item.id)
+                    if passage:
+                        # The chunk starts with the entry's own head line, which the data line already says.
+                        body = " ".join(passage.split("\n", 1)[-1].split())
+                        text = body if len(body) <= room else body[: room - 1] + "…"
+                    else:
+                        text = _excerpt(notes, room, keywords or [])
                     budget -= len(text)
                     line += f"\n  notes: {external_notes(item, text)}"
         lines.append(line)
     if omitted:
         lines.append(f"({omitted} more entries kept their notes out: no room in one answer)")
     return "\n".join(lines)
+
+
+def _excerpt(notes: str, room: int, keywords: list[str]) -> str:
+    """At most `room` characters of `notes`: the start, or — when the first
+    searched word lies beyond it — a window that begins a quarter of the room
+    before that word. A cut is marked with an ellipsis, which counts against
+    the room, not on top of it."""
+    if len(notes) <= room:
+        return notes
+    # The search's own rule: a short word only as a whole word, a "#tag" in the
+    # tags and not in the text, case folded on the original string so no index
+    # moves (review of E122).
+    from guppi.services.query import word_pattern
+
+    words = [k.strip() for k in keywords if k.strip() and not k.strip().startswith("#")]
+    hits = sorted((match.start(), match.end()) for word in words if (match := word_pattern(word).search(notes)))
+    if not hits or hits[0][1] <= room - 1:
+        return notes[: room - 1] + "…"
+    first = hits[0][0]
+    start = max(1, first - room // 4)
+    end = start + room - 1  # one character for the leading ellipsis
+    if end < len(notes):
+        return "…" + notes[start : end - 1] + "…"
+    return "…" + notes[len(notes) - (room - 1):]
 
 
 # How many days the "Verlauf" on the dashboard shows. A week is the span people

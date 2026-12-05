@@ -260,13 +260,48 @@ def test_a_capture_that_needs_the_model_does_not_overtake_a_waiting_one():
     assert "refused" in _status(waiting.id)[1]
 
 
-def test_a_capture_waiting_too_long_fails_as_before(monkeypatch):
+@pytest.fixture(autouse=True)
+def _no_wait_from_another_test():
+    worker._waiting_since.clear()
+    yield
+    worker._waiting_since.clear()
+
+
+def test_a_capture_waiting_too_long_fails_as_before():
     capture = capture_service.enqueue("Aufgabe: Doku lesen")
-    with session() as s:
-        s.get(Capture, capture.id).created_at -= worker.ENGINE_WAIT_LIMIT
-    client = FakeLlmClient({"parse_items": [EngineUnreachable("refused")]})
+    client = FakeLlmClient({"parse_items": [EngineUnreachable("refused"), EngineUnreachable("refused")]})
+    with pytest.raises(worker.EngineWaiting):
+        worker.process_one(client)
+    worker._waiting_since[capture.id] -= worker.ENGINE_WAIT_LIMIT
     assert worker.process_one(client) is True
     assert _status(capture.id)[0] == CaptureStatus.FAILED
+    assert capture.id not in worker._waiting_since
+
+
+def test_an_old_capture_retried_by_hand_waits_for_a_loading_engine():
+    # 2026-12-03: capture 164 (from the evening before) was retried at 06:30 while colibri
+    # was still loading after a boot, and failed at once: the window counted from its birth.
+    capture = capture_service.enqueue("Aufgabe: Doku lesen")
+    with session() as s:
+        row = s.get(Capture, capture.id)
+        row.created_at -= worker.ENGINE_WAIT_LIMIT * 2
+        row.status = CaptureStatus.FAILED
+    capture_service.retry(capture.id)
+    client = FakeLlmClient({"parse_items": [EngineUnreachable("colibri names no model yet")]})
+    with pytest.raises(worker.EngineWaiting):
+        worker.process_one(client)
+    assert _status(capture.id)[0] == CaptureStatus.PENDING
+
+
+def test_a_finished_wait_is_forgotten():
+    capture = capture_service.enqueue("Aufgabe: Doku lesen")
+    client = FakeLlmClient(
+        {"parse_items": [EngineUnreachable("HTTP 503"), ParsedItems(items=[ParsedItem(type="TASK", title="Doku lesen")])]}
+    )
+    with pytest.raises(worker.EngineWaiting):
+        worker.process_one(client)
+    assert worker.process_one(client) is True
+    assert capture.id not in worker._waiting_since
 
 
 def test_a_failing_write_check_counts_as_written(monkeypatch):

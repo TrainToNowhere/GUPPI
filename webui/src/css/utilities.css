@@ -17,6 +17,15 @@
     font-size: var(--fs-xs);
 }
 
+/* One meaning wherever a note's summary is shown: it was written before the last change, a new one follows (task
+   1671). The entry head, the search and the chat's found entries all say it with this line. */
+.summary-stale {
+    display: block;
+    margin-top: var(--sp-1);
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+}
+
 .empty {
     color: var(--ui-faint);
     padding: var(--sp-8) var(--gutter);

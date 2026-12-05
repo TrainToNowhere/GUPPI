@@ -15,6 +15,7 @@ import {isHttpUrl} from '../../markdown/linkify'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 import MarkdownContent from '../ui/MarkdownContent.vue'
+import ChatFound from './ChatFound.vue'
 import {openEditor} from '../../editor'
 
 // The answer side of a turn: what the assistant said, found, changed or could
@@ -90,7 +91,10 @@ function copyText() {
             capture.status === 'TRANSCRIBING' ? (capture.mode === 'MEETING' ? t('meeting.transcribing') : t('voice.transcribing'))
                 : capture.status === 'PENDING' && capture.error_message ? t('chat.waiting')
                     : capture.status === 'PENDING' && capture.ahead > 0 ? t('chat.queued', {n: capture.ahead}) : t('chat.processing')
-          }}</span></div>
+          }}</span><span v-if="capture.status === 'TRANSCRIBING' && capture.progress != null" class="muted">{{
+            Math.round(capture.progress * 100)
+          }} %</span></div>
+        <ChatFound v-if="store.liveFound && store.liveCaptureId === capture.id" :found="store.liveFound"/>
         <div class="is-streaming">{{ store.liveText }}</div>
       </template>
       <template v-else-if="summary.meeting && message">
@@ -104,12 +108,16 @@ function copyText() {
       </template>
       <template v-else>
         <MarkdownContent v-if="summary.answer" :source="summary.answer"/>
+        <ChatFound v-if="summary.found" :found="summary.found"/>
         <!-- The query behind the question: it is part of the answer and can be
              run — it runs against the database, not against a model. -->
         <div v-if="summary.query" class="chat-request">
           <div class="kicker">{{ t('chat.request') }}</div>
           <code class="chat-request-clause">{{ summary.query }}</code>
-          <div class="muted">{{ t('chat.request.count', {n: summary.query_count ?? 0}) }}</div>
+          <div v-if="summary.query_count != null" class="muted">{{
+              t('chat.request.count', {n: summary.query_count})
+            }}
+          </div>
         </div>
         <template v-if="summary.tasks">
           <div v-if="summary.tasks.shown" class="kicker">{{

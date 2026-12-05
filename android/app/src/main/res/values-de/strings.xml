@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="running">GUPPI läuft — Erinnerungen und Abgleich bleiben an</string>
+    <string name="channel_running">Hintergrund</string>
+    <string name="channel_reminders">Erinnerungen</string>
+    <string name="share_label">In GUPPI erfassen</string>
+    <string name="shared_ok">In GUPPI erfasst</string>
+    <string name="shared_failed">GUPPI konnte es nicht erfassen</string>
+    <string name="backend_failed">GUPPI ist nicht gestartet — siehe logcat (Tag GUPPI)</string>
+    <string name="tile_label">Erfassen</string>
+    <string name="widget_label">GUPPI erfassen</string>
+    <string name="widget_button">Was geht dir durch den Kopf?</string>
+    <string name="export_saved">In Downloads gespeichert: %1$s</string>
+    <string name="export_failed">Der Export konnte nicht gespeichert werden</string>
+</resources>

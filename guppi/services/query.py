@@ -581,8 +581,14 @@ def holds_kind_and_state(item: Item, query: Query) -> bool:
 
     The data a question is answered from comes from more than one search; this
     keeps the ones that contradict the question itself ("offene Aufgaben" gets
-    no ticked-off task and no note) out of the answer.
+    no ticked-off task and no note) out of the answer. An archived entry is read
+    only when the question asks for archived ones, as in the keyword search and
+    the vector index.
     """
+    if item.archived_at is not None and not any(
+        condition.field == "status" and condition.value.lower() == "archived" for condition in query.conditions
+    ):
+        return False
     for condition in query.conditions:
         if condition.field == "type" and item.type != ItemType(condition.value.upper()):
             return False

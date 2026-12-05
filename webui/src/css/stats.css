@@ -35,11 +35,20 @@
     gap: var(--sp-3);
 }
 
-/* --- Key figures: two per row, four from 760px ----------------------------- */
+/* --- Key figures: one per row, two from 560px, four from 760px --------------
+   The phone (384 CSS px) reads one figure per row (the user, 2026-12-05): two
+   side by side left label and value too narrow to read. */
 .stat-kpis {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-3);
+}
+
+/* bp-stats-kpi-two */
+@container page (min-width: 560px) {
+    .stat-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 /* bp-stats-kpi-four */

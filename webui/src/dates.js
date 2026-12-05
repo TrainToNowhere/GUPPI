@@ -79,6 +79,13 @@ export function daysBetween(a, b) {
     return Math.round((to - from) / DAY_MS)
 }
 
+// How a due date is spelled: weekday, day and month — and the year when it is
+// not this one ("Mo., 4. Oktober 2027", not a date that reads like this October).
+export function dueDateParts(date, now = new Date()) {
+    const parts = {weekday: 'short', day: 'numeric', month: 'long'}
+    return date.getFullYear() === now.getFullYear() ? parts : {...parts, year: 'numeric'}
+}
+
 // True for two dates on the same calendar day; false when either is missing.
 export function sameDay(a, b) {
     return Boolean(a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate())

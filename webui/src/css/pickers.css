@@ -120,6 +120,14 @@
     overflow-y: auto;
 }
 
+/* A colour choice's dot (DropdownSelect option.swatch). */
+.swatch {
+    flex: none;
+    width: .75rem;
+    height: .75rem;
+    border-radius: 50%;
+}
+
 .picker-option {
     display: flex;
     align-items: center;

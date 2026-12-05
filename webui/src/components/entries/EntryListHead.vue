@@ -3,13 +3,12 @@ import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {store, t} from '../../store'
 import {navigate, setEntriesKey} from '../../navigation'
 import {isEntriesKey, navIcon} from '../../nav'
-import {SEARCH_DELAY_MS} from '../../timing'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
 
-// The top of the entries panel: the search, the type chooser and the status
-// segments. In the planner the type chooser only switches the panel's
-// list instead of the page.
+// The top of the entries panel: the type chooser and the status segments. The
+// search lives in the global search window (the user, 2026-12-05); in the
+// planner the type chooser only switches the panel's list instead of the page.
 const props = defineProps({inPlanner: {type: Boolean, default: false}})
 
 // The five lists, in the order of the chooser (appointments live in the
@@ -19,26 +18,6 @@ const STATUSES = ['open', 'done', 'archived', 'all']
 
 const key = computed(() => (props.inPlanner || !isEntriesKey(store.currentKey) ? store.entriesKey : store.currentKey))
 const label = (entry) => store.nav.find(item => item.key === entry)?.label || t(entry)
-
-// The search field types at once; the list only follows when typing pauses.
-const text = ref(store.entryQuery)
-let timer = null
-watch(text, (value) => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    store.entryQuery = value.trim()
-  }, SEARCH_DELAY_MS)
-})
-// Something else changed the query (a jump to an entry): the field follows.
-watch(() => store.entryQuery, (value) => {
-  if (value !== text.value.trim()) text.value = value
-})
-
-function clear() {
-  clearTimeout(timer)
-  text.value = ''
-  store.entryQuery = ''
-}
 
 const menuOpen = ref(false)
 
@@ -53,7 +32,6 @@ watch(menuOpen, (open) => {
   document[open ? 'addEventListener' : 'removeEventListener']('keydown', onKey)
 })
 onBeforeUnmount(() => {
-  clearTimeout(timer)
   document.removeEventListener('keydown', onKey)
 })
 
@@ -69,18 +47,6 @@ function pick(next) {
 
 <template>
   <header class="entries-head">
-    <div class="entries-search">
-      <Icon :size="ICON_SIZE.control" name="search"/>
-      <input v-model="text" :aria-label="t('entries.search.placeholder')" :placeholder="t('entries.search.placeholder')"
-             class="entries-search-input" type="search">
-      <template v-if="text">
-        <span class="entries-search-hits">{{ t('entries.search.hits', {count: store.entryHits}) }}</span>
-        <button :aria-label="t('entries.search.clear')" :data-tip="t('entries.search.clear')"
-                class="icon-btn icon-btn--row tip" type="button" @click="clear">
-          <Icon :size="ICON_SIZE.row" name="x"/>
-        </button>
-      </template>
-    </div>
     <div class="entries-bar">
       <div class="entries-types">
         <button :aria-expanded="menuOpen" :aria-label="t('entries.type.choose')" :class="{ 'is-open': menuOpen }"

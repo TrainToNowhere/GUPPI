@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GUPPI</string>
+    <string name="running">GUPPI is running — reminders and sync stay on</string>
+    <string name="channel_running">Background</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="share_label">Capture in GUPPI</string>
+    <string name="shared_ok">Captured in GUPPI</string>
+    <string name="shared_failed">GUPPI could not capture it</string>
+    <string name="backend_failed">GUPPI did not start — see logcat (tag GUPPI)</string>
+    <string name="tile_label">Capture</string>
+    <string name="widget_label">GUPPI capture</string>
+    <string name="widget_button">What is on your mind?</string>
+    <string name="export_saved">Saved in Downloads: %1$s</string>
+    <string name="export_failed">The export could not be saved</string>
+</resources>

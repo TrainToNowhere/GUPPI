@@ -146,7 +146,7 @@
 .entry-dialog {
     display: flex;
     flex-direction: column;
-    width: min(42.5rem, 100% - 2rem);
+    width: min(70.75rem, 100% - 2rem); /* two thirds wider than 42.5rem (task 1635) */
     max-height: 88vh;
     margin: 6vh auto 0;
     background: var(--ui-panel);
@@ -181,7 +181,7 @@
     flex: 1;
     /* Tall enough for a picker panel opened from the field grid: the panel
        hangs inside this scrolling body and would be cut off otherwise. */
-    min-height: min(31rem, 78vh);
+    min-height: min(41.25rem, 78vh); /* a third higher than 31rem (task 1635) */
     overflow: auto;
     padding: 1.125rem var(--sp-5);
 }

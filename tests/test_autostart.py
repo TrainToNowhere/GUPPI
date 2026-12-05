@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import pytest
+
 from guppi.services import autostart
 from guppi.services import settings as settings_service
+
+
+@pytest.fixture(autouse=True)
+def the_default_data_folder(monkeypatch):
+    """The login entry belongs to the app on its default data folder; conftest points every test elsewhere."""
+    monkeypatch.delenv("GUPPI_DATA_DIR", raising=False)
 
 
 def test_enable_writes_a_login_entry(monkeypatch, tmp_path):

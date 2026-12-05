@@ -39,6 +39,7 @@
    bp-overview-two    @container page (min-width: 580px)      overview: two columns
    bp-overview-three  @container page (min-width: 1000px)     overview: three columns, rows fill the height
    bp-calendar-grid   1500px (CalendarView.vue, WIDE_MIN)     calendar: month grid from this width, else agenda
+   bp-stats-kpi-two   @container page (min-width: 560px)      statistics: two key figures per row, else one
    bp-stats-kpi-four  @container page (min-width: 760px)      statistics: four key figures per row, else two
    bp-stats-two       @container page (min-width: 640px)      statistics: cards in two columns
    bp-stats-three     @container page (min-width: 1000px)     statistics: cards in three columns
@@ -227,6 +228,19 @@
     --hue-resurface: 285;
     --hue-new: 195;
 
+    /* Appointment category colours (task 1520): a stripe at the left of a calendar row on a
+       light day card. Darker than the tiles: at least 3:1 on panel, hover and focus
+       (contrast.py, "stripes on a day card"; 0.56 gave 1.3–2.1). */
+    --appt-lc: 0.48 0.13;
+    --appt-red: oklch(var(--appt-lc) 25);
+    --appt-orange: oklch(var(--appt-lc) 55);
+    --appt-ochre: oklch(var(--appt-lc) 95);
+    --appt-green: oklch(var(--appt-lc) 150);
+    --appt-teal: oklch(var(--appt-lc) 195);
+    --appt-blue: oklch(var(--appt-lc) 250);
+    --appt-violet: oklch(var(--appt-lc) 300);
+    --appt-pink: oklch(var(--appt-lc) 345);
+
     /* Overview tiles: solid hue and soft background per tile */
     --tile-appointments: oklch(var(--tile-lc) var(--hue-appointments));
     --tile-appointments-soft: oklch(var(--tile-lc) var(--hue-appointments) / var(--tile-soft-a));
@@ -262,6 +276,8 @@
     --data-7: oklch(var(--tile-lc) 350); /* pink */
     --data-8: oklch(var(--tile-lc) 275); /* lavender blue */
     --data-9: oklch(var(--tile-lc) 320); /* dark violet */
+    /* School holidays in the calendar: a sun yellow, lighter than the tiles (the user, 2026-12-02). */
+    --holiday-school: oklch(0.82 0.16 92);
     --data-10: oklch(var(--tile-lc) 335); /* dark pink */
     --data-11: oklch(var(--tile-lc) 55); /* light orange */
 

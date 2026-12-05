@@ -330,3 +330,23 @@ def test_an_issue_the_user_archived_after_the_sync_stays_hidden(api):
     atlassian_sync.sync_configured(NOW)
 
     assert items_service.get(archived.id).archived_at is not None
+
+
+def test_a_site_that_cannot_be_reached_at_all_is_retried_quietly(api):
+    """Both sources down with a connection error: the network is not up yet (E127)."""
+    api.failures["/rest/api/3/search/jql"] = requests.ConnectionError("down")
+    api.failures["/wiki/api/v2/tasks"] = requests.ConnectionError("down")
+
+    first = atlassian_sync.sync_configured(NOW)
+    assert first.quiet
+    assert atlassian_sync.is_due(NOW + timedelta(minutes=1)) is True
+
+    second = atlassian_sync.sync_configured(NOW + timedelta(minutes=1))
+    assert not second.quiet
+    assert atlassian_sync.is_due(NOW + timedelta(minutes=2)) is False
+
+
+def test_one_source_reached_means_the_network_is_up(api):
+    api.failures["/rest/api/3/search/jql"] = requests.ConnectionError("down")
+
+    assert not atlassian_sync.sync_configured(NOW).quiet

@@ -10,6 +10,8 @@ from datetime import date, datetime
 
 from guppi.db.models import Capture, CaptureStatus, ChatMessage, Item, PlanDraft, PlanSuggestion
 from guppi.services import capture as capture_service
+from guppi.services import summaries
+from guppi.services import voice
 
 
 def _iso(value: datetime | date | None) -> str | None:
@@ -27,6 +29,10 @@ def item(item: Item) -> dict:
         "type": item.type.value,
         "title": item.title,
         "notes": item.notes,
+        # The last one, also while the note has changed since (task 1671); `summary_stale` says whether it still
+        # matches the text, and the mail sync only ever ships a fresh one on its own.
+        "summary": summaries.shown(item),
+        "summary_stale": summaries.stale(item),
         "category": item.category,
         "tags": list(item.tags or []),
         "due_at": _iso(item.due_at),
@@ -62,6 +68,8 @@ def capture(row: Capture) -> dict:
         "ahead": capture_service.ahead(row.id) if row.status == CaptureStatus.PENDING else 0,
         "audio_path": row.audio_path,
         "audio_seconds": row.audio_seconds,
+        # How much of a recording is transcribed, 0..1, while it is; the chat shows it (lost with the desktop UI).
+        "progress": voice.transcript_progress(row.id) if row.status == CaptureStatus.TRANSCRIBING else None,
         # A deleted entry keeps its badge, struck through and no longer a link.
         "context": [{**entry, "gone": entry["id"] not in live} for entry in attached],
         "created_at": _iso(row.created_at),

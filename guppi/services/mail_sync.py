@@ -55,7 +55,7 @@ from guppi.db.models import (
     Priority,
 )
 from guppi.i18n import t
-from guppi.services import activity, planner, settings
+from guppi.services import activity, planner, settings, sync_retry
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +66,9 @@ FIRST_SCAN_DAYS = 30
 # A day of overlap: a mail can be delivered with a slightly older received date
 # than the last scan, and deduplication makes reading a message twice harmless.
 SCAN_OVERLAP = timedelta(days=1)
+# An instance's own mail stays in the mailbox for the others as long as a first scan looks back: the receiver deletes
+# it after its import. Deleted at the sender's next scan, it was gone before a phone that scans later had read it (E170).
+OWN_MAIL_KEEP = timedelta(days=FIRST_SCAN_DAYS)
 # WorkManager's minimum interval on Android; keeping the same rhythm on both
 # sides means "sync" means the same thing whichever device is open.
 SYNC_INTERVAL = timedelta(minutes=15)
@@ -257,19 +260,34 @@ def _wire_item(item: Item) -> dict:
         "recurrenceExceptions": list(item.recurrence_exceptions or []),
         "archivedAt": _millis(item.archived_at) if item.archived_at else None,
         "createdAt": _millis(item.created_at) if item.created_at else None,
+        # Only a summary of the text as it is now travels (the user, 2026-12-04): a stale one would arrive as current.
+        "summary": _current_summary(item),
     }
+
+
+def _current_summary(item: Item) -> str | None:
+    from guppi.services import summaries
+
+    return item.summary if item.summary and item.summary_hash == summaries._hash(item) else None
 
 
 # Keys of a created entry in a summary that the desktop keeps for itself: the
 # wire format is shared with the Android app and stays exactly as it was.
-DESKTOP_ONLY_ENTRY_KEYS = ("due_at",)
+DESKTOP_ONLY_ENTRY_KEYS = ("due_at", "end_at", "all_day")
 
 
-def _wire_summary(summary: dict | None) -> dict:
+def _wire_summary(summary: dict | None, sync_ids: dict[int, str] | None = None) -> dict:
+    """The bubble as it travels. Each created entry names its sync id: the receiver's ids are its own (task 1638)."""
     summary = dict(summary or {})
+    sync_ids = sync_ids or {}
     if isinstance(summary.get("created"), list):
         summary["created"] = [
-            {k: v for k, v in entry.items() if k not in DESKTOP_ONLY_ENTRY_KEYS} if isinstance(entry, dict) else entry
+            {
+                **{k: v for k, v in entry.items() if k not in DESKTOP_ONLY_ENTRY_KEYS},
+                **({"syncId": sync_ids[entry["id"]]} if entry.get("id") in sync_ids else {}),
+            }
+            if isinstance(entry, dict)
+            else entry
             for entry in summary["created"]
         ]
     return summary
@@ -288,7 +306,13 @@ def payload(
         "mode": capture.mode.value,
         "text": capture.raw_text or "",
         "createdAt": _millis(capture.created_at),
-        "summary": json.dumps(_wire_summary(message.summary_json if message is not None else {}), ensure_ascii=False),
+        "summary": json.dumps(
+            _wire_summary(
+                message.summary_json if message is not None else {},
+                {item.id: item.sync_id for item in (items or []) if item.sync_id},
+            ),
+            ensure_ascii=False,
+        ),
         "instance": instance,
         "items": [_wire_item(item) for item in (items or [])],
     }
@@ -319,6 +343,7 @@ def _canonical(source: dict) -> dict:
         "recurrence": source.get("recurrence"),
         "recurrenceExceptions": sorted(str(value) for value in (source.get("recurrenceExceptions") or [])),
         "archivedAt": source.get("archivedAt"),
+        "summary": source.get("summary") or None,
     }
 
 
@@ -330,6 +355,11 @@ def _hash(source: dict) -> str:
 
 def _item_hash(item: Item) -> str:
     return _hash(_wire_item(item))
+
+
+def item_fingerprint(item: Item) -> str:
+    """What the sync compares to see whether an entry changed since the other devices last heard of it."""
+    return _item_hash(item)
 
 
 def decode_payload(raw: str) -> dict | None:
@@ -830,9 +860,9 @@ def pull_new(limit: int = 300) -> int:
                 failed_to_decrypt += 1
             continue
         try:
-            # Our own sent copy is already in this database. It counts as stored.
+            # Our own sent copy is already in this database; the others still have to read it.
             if entry["instance"] == config_.instance_id:
-                if uid:
+                if uid and _sent_at(entry) < scan_started - OWN_MAIL_KEEP:
                     imported_uids.append(uid)
                 continue
             if str(entry.get("kind") or "chat") == "items":
@@ -886,6 +916,17 @@ def pull_new(limit: int = 300) -> int:
     return received
 
 
+def _sent_at(entry: dict) -> datetime:
+    """When a mail was written: a bundle or event names it; a mail without it counts as just written."""
+    millis = entry.get("createdAt")
+    if isinstance(millis, (int, float)) and millis > 0:
+        try:
+            return _datetime(int(millis))
+        except POISON_MAIL:
+            pass
+    return datetime.now()
+
+
 def _import_bundle(entry: dict, imported_at: datetime) -> tuple[int, bool]:
     """Store a bundle: its turns like single mails, its entries like an event.
 
@@ -930,6 +971,8 @@ def _import_entry(entry: dict, imported_at: datetime) -> bool:
                 if has_items is None:
                     _import_items(s, existing, entry, existing.created_at, imported_at)
                 existing.sync_items_imported = True
+                s.flush()
+                _relink(s, existing.id)
             return False
         created_ms = entry.get("createdAt")
         created_at = (
@@ -957,7 +1000,59 @@ def _import_entry(entry: dict, imported_at: datetime) -> bool:
         )
         _import_items(s, capture, entry, created_at, imported_at)
         capture.sync_items_imported = True
+        s.flush()
+        _relink(s, capture.id)
     return True
+
+
+def _relink(s, capture_id: int) -> bool:
+    """Point the bubble's entries at this database's ids (task 1638).
+
+    A turn from another device names the sender's ids: the desktop's chat linked "Lot-Synchronisation korrigieren"
+    to 1621, the phone's id, where it is 1613 here. An entry is linked right when it came from this turn; otherwise
+    its sync id finds it, else type and title among the turn's own entries, else it links nothing.
+    """
+    message = s.scalar(select(ChatMessage).where(ChatMessage.capture_id == capture_id).limit(1))
+    if message is None or not isinstance(message.summary_json, dict):
+        return False
+    created = message.summary_json.get("created")
+    if not isinstance(created, list) or not created:
+        return False
+    own = list(s.scalars(select(Item).where(Item.source_capture_id == capture_id).order_by(Item.id)).all())
+    own_ids = {item.id for item in own}
+    taken = {entry.get("id") for entry in created if isinstance(entry, dict) and entry.get("id") in own_ids}
+    changed = False
+    relinked = []
+    for entry in created:
+        if not isinstance(entry, dict) or entry.get("id") in own_ids:
+            relinked.append(entry)
+            continue
+        match = None
+        sync_id = entry.get("syncId")
+        if sync_id:
+            match = s.scalar(select(Item).where(Item.sync_id == str(sync_id)).limit(1))
+        if match is None:
+            match = next(
+                (item for item in own if item.id not in taken
+                 and item.type.value == entry.get("type") and item.title == entry.get("title")),
+                None,
+            )
+        new_id = match.id if match is not None else None
+        if new_id is not None:
+            taken.add(new_id)
+        if new_id != entry.get("id"):
+            changed = True
+        relinked.append({**entry, "id": new_id})
+    if changed:
+        message.summary_json = {**message.summary_json, "created": relinked}
+    return changed
+
+
+def relink_imported_turns() -> int:
+    """Repair the bubbles of turns imported before task 1638; how many changed. Idempotent, runs at start."""
+    with session() as s:
+        ids = s.scalars(select(Capture.id).where(Capture.sync_items_imported.is_(True))).all()
+        return sum(1 for capture_id in ids if _relink(s, capture_id))
 
 
 TYPE_MAP: dict[str, ItemType] = {}
@@ -1031,6 +1126,7 @@ def _apply_snapshot(
         # the Android list name when it is not in the category) must not make the
         # next sync send it straight back.
         item.updated_at = imported_at
+        _take_summary(item, raw, imported_at)
         item.sync_hash = _item_hash(item)
         return item
 
@@ -1056,8 +1152,30 @@ def _apply_snapshot(
     )
     s.add(item)
     s.flush()
+    _take_summary(item, raw, imported_at)
     item.sync_hash = _item_hash(item)
     return item
+
+
+def _take_summary(item: Item, raw: dict, imported_at: datetime) -> None:
+    """A summary that came along is the summary of the text that came with it.
+
+    None came: a local summary that still fits stays. One that no longer fits is not written here at once — the
+    device the text was written on does that, and its summary follows with the next sync ("keine doppelte
+    zusammenfassung", the user, 2026-12-04). Stamped as tried now, the note is no fresh one here; should the other
+    summary never come, the desktop's backlog still finds it (the hash does not fit).
+    """
+    from guppi.services import summaries
+
+    summary = raw.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        if summaries.wanted(item) and item.summary_hash != summaries._hash(item):
+            item.summary_at = imported_at
+        return
+
+    item.summary = summaries.narrow(summary) or None
+    item.summary_hash = summaries._hash(item) if item.summary else None
+    item.summary_at = imported_at
 
 
 def _import_items(
@@ -1177,6 +1295,8 @@ class SyncReport:
     sent: int = 0
     received: int = 0
     error: str = ""
+    # A first failure that reached nothing at all: no history line, no notice, another try in a minute (E127).
+    quiet: bool = False
 
 
 def _parse_time(raw: str | None) -> datetime | None:
@@ -1186,7 +1306,7 @@ def _parse_time(raw: str | None) -> datetime | None:
         return None
 
 
-def run() -> SyncReport:
+def run(now: datetime | None = None) -> SyncReport:
     """Send the outbox and import remote entries. Never raises."""
     config_ = config()
     if not config_.enabled:
@@ -1194,10 +1314,12 @@ def run() -> SyncReport:
     if not config_.is_complete:
         settings.set("mail_sync_last_error", "mail_sync_incomplete")
         return SyncReport(error="mail_sync_incomplete")
+    now = now or datetime.now()
 
     sent = 0
     received = 0
     errors: list[str] = []
+    offline: list[bool] = []
     # Both directions are attempted independently: a provider that refuses SMTP
     # must not also block the import of entries from the other instances.
     try:
@@ -1207,24 +1329,28 @@ def run() -> SyncReport:
     except Exception as error:  # noqa: BLE001 — the report carries every failure
         log.warning("mail sync send failed", exc_info=True)
         errors.append(str(error) or type(error).__name__)
+        offline.append(sync_retry.is_offline(error))
     try:
         received = pull_new()
     except Exception as error:  # noqa: BLE001
         log.warning("mail sync receive failed", exc_info=True)
         errors.append(str(error) or type(error).__name__)
+        offline.append(sync_retry.is_offline(error))
 
     message = "; ".join(dict.fromkeys(errors))
+    # Nothing reached: every attempt that failed failed offline, and none got through.
+    quiet = sync_retry.quiet_failure("mail", bool(offline) and all(offline) and not sent, now)
     settings.set("mail_sync_last_error", message)
-    settings.set("mail_sync_last_sync", datetime.now().isoformat())
+    settings.set("mail_sync_last_sync", now.isoformat())
     if not message:
         # A clean run is the newest thing the card can honestly report, even
         # when it moved nothing.
-        settings.set("mail_sync_last_activity", datetime.now().isoformat())
-    if message:
+        settings.set("mail_sync_last_activity", now.isoformat())
+    if message and not quiet:
         activity.record("sync_mail", t("activity.mail.failed", error=message))
     elif sent or received:
         activity.record("sync_mail", t("activity.mail", sent=sent, received=received))
-    return SyncReport(sent=sent, received=received, error=message)
+    return SyncReport(sent=sent, received=received, error=message, quiet=quiet)
 
 
 def is_due(now: datetime | None = None) -> bool:
@@ -1233,4 +1359,4 @@ def is_due(now: datetime | None = None) -> bool:
         return False
     now = now or datetime.now()
     last = _parse_time(settings.get("mail_sync_last_sync"))
-    return last is None or now - last >= SYNC_INTERVAL
+    return last is None or now - last >= SYNC_INTERVAL or sync_retry.retry_due("mail", now)

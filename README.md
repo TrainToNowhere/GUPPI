@@ -1,7 +1,9 @@
-# GUPPI
+# GUPPI (General Unit Primary Peripheral Interface)
 
 **Your local AI work organizer.** Type or say a sentence; GUPPI turns it into tasks, appointments, notes and shopping
-items, with dates, categories and tags. It runs on your own computer, and your data stays there.
+items, with dates, categories and tags (appointments have a category list of their own: vacation, leisure, work,
+doctor — extendable; a subscribed calendar can file all of its appointments under one). It runs on your own computer,
+and your data stays there.
 
 ![The chat turns one sentence into an appointment, a task and three shopping items](docs/images/capture.jpg)
 
@@ -15,14 +17,14 @@ items, with dates, categories and tags. It runs on your own computer, and your d
 
 ## What you can do
 
-|                                  |                                                                                                                                                                                                                                                                                    |
-|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| ✍️ **Capture**                   | One sentence becomes several entries: *"Kick-off on Friday at 3 pm, before that calculate the offer"* gives an appointment and a task due before it. Dates in words, lists, changes ("move the dentist to Thursday") and done reports ("presentation is finished") are understood. |
-| 🎙️ **Dictate & record meetings** | Speech recognition runs offline. A meeting recording becomes a condensed wiki page, with screen text and speaker labels.                                                                                                                                                           |
-| 💬 **Ask**                       | *"What is due next week?"*, *"Where is the spare key?"*, *"How do I record a meeting?"* — answered from your entries and from the app's own help.                                                                                                                                  |
-| 📅 **Plan**                      | Overview of the day, calendar, a planner with timelines, and reminders by time or by cue (*"when I see Kaya, ask about the key"*).                                                                                                                                                 |
-| 🔄 **Connect**                   | Subscribe to Outlook/Google/Nextcloud calendars, pull Jira and Confluence tasks, sync encrypted with the Android app, use your entries from other AI tools (MCP).                                                                                                                  |
-| 📊 **See**                       | Statistics on what you captured and finished, which topics move or fell asleep, and what the AI costs and how fast it runs.                                                                                                                                                        |
+|                                  |                                                                                                                                                                                                                                                                                                                                                                                                       |
+|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ✍️ **Capture**                   | One sentence becomes several entries: *"Kick-off on Friday at 3 pm, before that calculate the offer"* gives an appointment and a task due before it. Dates in words, ranges of days ("vacation 4–8 Oct" becomes one all-day appointment) and of hours ("support 6–4 pm" keeps its end), lists, changes ("move the dentist to Thursday") and done reports ("presentation is finished") are understood. |
+| 🎙️ **Dictate & record meetings** | Speech recognition runs offline. A meeting recording becomes a condensed wiki page, with screen text and speaker labels.                                                                                                                                                                                                                                                                              |
+| 💬 **Ask**                       | *"What is due next week?"*, *"Where is the spare key?"*, *"How do I record a meeting?"* — answered from your entries and from the app's own help. The entries an answer is read from show at once and stay under it (after a search only the best matches are named; the answer still reads them all); a long note shows its summary there.                                                           |
+| 📅 **Plan**                      | Overview of the day, calendar with public and school holidays of your state and a colour per appointment category, a planner with timelines, and reminders by time or by cue (*"when I see Kaya, ask about the key"*).                                                                                                                                                                                |
+| 🔄 **Connect**                   | Subscribe to Outlook/Google/Nextcloud calendars, pull Jira and Confluence tasks, sync encrypted with the Android app, use your entries from other AI tools (MCP).                                                                                                                                                                                                                                     |
+| 📊 **See**                       | Statistics on what you captured and finished, which topics move or fell asleep, and what the AI costs and how fast it runs.                                                                                                                                                                                                                                                                           |
 
 <table>
   <tr>
@@ -83,6 +85,28 @@ what the app uses, `make help` lists every target.
   - A prompt past what the card holds is split: the newest part stays on the card, the CPU attends over the rest
     (colibri's log says so) — slower, not an error. `COLI_VK_TIER_RESERVE_GB` (default 1) leaves more room for it, at
     the price of fewer experts on the card.
+  - RAM: colibri keeps every expert in a host pool sized from the RAM free at start, plus an expert cache that grows
+    over hours (up to ~14 GiB) and got it killed by the OOM killer. `make colibri-start` passes `--cap 16`
+    (`COLIBRI_CAP`, empty for colibri's own plan), which bounds that cache to ~1.9 GiB. Capping the host pool
+    (`COLI_VK_TIER_HOST_GB`) instead raises the RAM use, since the cache takes over.
+  - A long prompt can make the card drop out (log: *"the device was lost"*); colibri then answers on the CPU, about four
+    times slower. `make colibri-start` runs it under `guppi.llm.colibri_supervisor`, which restarts it once no request
+    is being served (at the latest after 2 minutes) — at most three times an hour, then it leaves a note in
+    `colibri_web.log` and stops trying. `make colibri-stop` ends both.
+
+**Summaries** — long notes (over 600 characters) get a summary of at most two sentences, written in the background by
+the standard model: at most four an hour, never while a capture waits, a changed note again. Shown in Ask's found
+entries, at the head of the entry and in the search; a stale one is hidden.
+
+**Embeddings** — for Ask's search by meaning.
+
+- `make embedding` downloads Qwen3-Embedding-0.6B (int8 ONNX, ~600 MB) into the data folder; it runs inside the app
+  through onnxruntime, no server. Without it Ask searches by the keywords the language model picks, as before.
+- A question about a subject (not a period or a filter) is searched by its own words (BM25) and its meaning (vectors)
+  together; the best 20 entries go to the answer, each with its best paragraph. On real data this found the entry in 84
+  of 120 questions, the keywords alone in 58.
+- The index (`vector_index.npz/.json` in the data folder) builds itself in the background after the first start —
+  minutes on the CPU, half the cores — and then follows every change within a minute. Delete it to rebuild.
 
 **Whisper** — for voice input and meeting transcripts.
 
@@ -110,10 +134,46 @@ make run        # builds the web UI and starts the app
 - Data lives in `~/.local/share/GUPPI/` (Windows: `%LOCALAPPDATA%\GUPPI\`), override with `GUPPI_DATA_DIR`.
 - On a Linux desktop the app starts with your login, so reminders arrive on time (switch in the settings).
 
+### Android
+
+The same app on the phone: `android/` packs this repository's Python backend and web UI into one Android app (Chaquopy,
+Python 3.14). It works on its own, without the desktop.
+
+```bash
+cd webui && npm run build                       # the web UI the app serves
+cd ../android && ./gradlew assembleDebug        # JAVA_HOME = a JDK 21, e.g. Android Studio's jbr
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+- **Models:** every input goes to the cloud (OpenRouter) — set the API key and the model under Settings → Cloud. Without
+  them a capture waits and says why. There is no colibri on the phone.
+- **Dictation, pictures and search by meaning** go through OpenRouter too: speech to text
+  (`openai/whisper-large-v3-turbo`), the text on a picture read by the chat model you set, embeddings
+  (`qwen/qwen3-embedding-4b`). Only entries made after the first index step are embedded; older ones are found by their
+  words.
+- **Note summaries:** the device a note was written on summarises it, the other gets the summary with the sync.
+- **Reminders** are phone notifications; a background service keeps the app running for them and for the syncs.
+- **Capture from anywhere:** share text to GUPPI, the home-screen widget or the quick-settings tile.
+- **Sync** with the desktop through the encrypted mail sync (Settings → Mail).
+- **Export / import** under Settings → Backup: the export goes into Downloads, the import reads a desktop export.
+  Entries keep their sync id, so moving them over once and syncing by mail afterwards doubles nothing.
+- **From MindUnload:** its JSON export imports the same way, research answers into the notes of their entry; entries
+  already here (same type, title, notes and due date) are skipped.
+- **Not on the phone:** autostart, speaker and microphone choice, screen capture, the export folder.
+- The native Python packages (`pydantic-core`, `cryptography`, `numpy`, …) come from Flet's package index
+  (`pypi.flet.dev`): neither PyPI nor Chaquopy has them for Python 3.14 on Android. Their C++ runtime
+  (`libc++_shared.so`) is loaded at start by `android_boot.py`.
+- Other apps on the phone can reach `127.0.0.1` too, so the app starts the backend with a random access token
+  (`GUPPI_ACCESS_TOKEN`); only its own WebView and widgets carry it.
+
 ## Your data
 
 - Everything is local: one SQLite file, models on your machine, the web UI answers only on `127.0.0.1`.
 - **Off until you set it up:** mail sync, calendar subscription, Jira/Confluence, the cloud model (OpenRouter).
+- **Search by meaning:** the embedding model runs on your machine; no question and no entry leaves it.
+- **Holidays:** public holidays are computed on your machine. Once you choose a state (Settings → Data → Calendar), the
+  school holidays are fetched from [openholidaysapi.org](https://openholidaysapi.org) — only the state and the year
+  leave the machine — and kept in `school_holidays.json` in the data folder.
 - **On by default:** automatic research — when a capture asks for facts the app cannot know, a short search query (never
   your sentence) goes to DuckDuckGo. Switch it off under Settings → AI models & inference → Research.
 

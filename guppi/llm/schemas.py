@@ -57,6 +57,13 @@ class ParsedItem(BaseModel):
     tags: list[str] = Field(default_factory=list)
     due_date: str | None = Field(default=None, description="YYYY-MM-DD or null")
     due_time: str | None = Field(default=None, description="HH:MM or null")
+    # An appointment over several days ("Urlaub 04. - 08.10.") or one whole day:
+    # the last day itself, inclusive, and whether it has no time of day.
+    end_date: str | None = Field(default=None, description="YYYY-MM-DD, last day of a range, or null")
+    all_day: bool = Field(default=False, description="The appointment takes whole days, no time of day")
+    # The end of a time span ("15-18 uhr"): every one the user captured lost it
+    # (captures 46 51 56 67), one even became the start.
+    end_time: str | None = Field(default=None, description="HH:MM, end of a time span, or null")
     priority: Literal["LOW", "MEDIUM", "HIGH"] | None = None
     recurrence: str | None = Field(
         default=None, description="e.g. daily:1, weekly:1, weekly:2, monthly_date, monthly_weekday"
@@ -180,7 +187,7 @@ class AskQuery(BaseModel):
     )
     # Structural filters, not search words: a question that names a category
     # wants the entries *of* it, not everything plus those. They restrict what
-    # was fetched by period and keywords (see pipeline._ask_data).
+    # was fetched by period and keywords (see ask.AskPath._ask_data).
     categories: list[str] = Field(
         default_factory=list, description="Project areas the question asks for, empty otherwise"
     )
@@ -209,6 +216,12 @@ class ResearchNeed(BaseModel):
         default="",
         description="The web-search query that would answer it, empty when no research is needed",
     )
+
+
+class NoteSummary(BaseModel):
+    """What a long note is about, in at most two sentences (services/summaries.py, task 1536)."""
+
+    summary: str
 
 
 class MeetingMeta(BaseModel):

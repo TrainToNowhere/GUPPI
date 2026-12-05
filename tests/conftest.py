@@ -5,9 +5,17 @@ from guppi.services import stream
 
 
 @pytest.fixture(autouse=True)
-def fresh_db(tmp_path):
+def fresh_db(tmp_path, monkeypatch):
+    # The data folder too: without it a test read the user's real vector index and embedding model (E165).
+    from guppi.services import embeddings, vector_index
+
+    monkeypatch.setenv("GUPPI_DATA_DIR", str(tmp_path))
+    vector_index.forget()
+    embeddings.reset()
     db_engine.init_db(f"sqlite:///{tmp_path}/test.db")
     yield
+    vector_index.forget()
+    embeddings.reset()
 
 
 @pytest.fixture(autouse=True)

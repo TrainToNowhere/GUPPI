@@ -18,6 +18,9 @@ from typing import Callable
 
 _lock = threading.Lock()
 _buffers: dict[int, str] = {}
+# The entries an Ask answer is read from (task 1523): known about a second in, long before the
+# first word of the answer, so the chat can show them while the model still reads.
+_found: dict[int, dict] = {}
 
 
 def collector(capture_id: int) -> Callable[[str], None]:
@@ -67,6 +70,19 @@ def active() -> tuple[int, str] | None:
         return None
 
 
+def publish_found(capture_id: int, found: dict) -> None:
+    """Note which entries the answer is being read from."""
+    with _lock:
+        _found[capture_id] = found
+
+
+def found(capture_id: int) -> dict | None:
+    """The entries the answer is read from, while it is being written; None otherwise."""
+    with _lock:
+        return _found.get(capture_id)
+
+
 def finish(capture_id: int) -> None:
     with _lock:
         _buffers.pop(capture_id, None)
+        _found.pop(capture_id, None)

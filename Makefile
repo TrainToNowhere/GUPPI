@@ -13,6 +13,8 @@ VENV          ?= .venv
 BIN           := $(VENV)/bin
 PY            := $(BIN)/python
 PIP           := $(BIN)/pip
+GUPPI_PID_FILE := .guppi_web.pid
+GUPPI_LOG_FILE := guppi_web.log
 # colibri's gateway (llm/colibri.py, settings colibri_base_url): the local
 # engine. `make doctor` asks it which model it holds.
 COLIBRI_URL   ?= http://127.0.0.1:8000/v1
@@ -26,10 +28,15 @@ COLIBRI_URL   ?= http://127.0.0.1:8000/v1
 # COLIBRI_MODEL_DIR reuses a model already on disk instead of downloading one.
 COLIBRI_REPO  ?= https://github.com/JustVugg/colibri
 COLIBRI_DIR   ?= $(CURDIR)/colibri
-COLIBRI_MODEL ?= qwen36-35b
+COLIBRI_MODEL ?= qwen3-coder-30b
 COLIBRI_MODELS ?= $(CURDIR)/colibri-models
+# Expert cache slots per layer in RAM. colibri sizes it from the RAM free at start (~120, up to ~14 GiB) and
+# fills it over hours; 16 bounds it to ~1.9 GiB (E144). Empty = colibri's own plan.
+COLIBRI_CAP ?= 16
 COLIBRI_MODEL_DIR ?= $(if $(wildcard $(COLIBRI_MODELS)/$(COLIBRI_MODEL)/config.json),$(COLIBRI_MODELS)/$(COLIBRI_MODEL))
 COLI          := $(COLIBRI_DIR)/c/coli
+COLIBRI_PID_FILE := .colibri_web.pid
+COLIBRI_LOG_FILE := colibri_web.log
 # COLI_PREFIX_STORE=0: a reused prompt prefix lost the Vulkan device (E76, E104);
 # the dense part stays on the card (no COLI_VK_CHAIN=0 / COLI_VK_DENSE=0, E103).
 COLI_ENV      := COLI_SETUP_HOME="$(COLIBRI_DIR)/setup" COLI_PREFIX_STORE=0
@@ -98,6 +105,14 @@ npu: $(STAMP)   ## Speech recognition on the NPU: fetch the OpenVINO model and c
 		echo ">> speech recognition ready on the NPU: $(WHISPER_MODEL)"; \
 	fi
 
+# The embedding model for Ask's search by meaning (services/embeddings.py, journal
+# E133): Qwen3-Embedding-0.6B as int8 ONNX, about 600 MB, into the data folder.
+# Without it Ask searches by colibri's keywords as before.
+.PHONY: embedding
+embedding: $(STAMP)   ## Download the embedding model for Ask's search by meaning
+	$(PY) -c "from huggingface_hub import snapshot_download; from guppi.services import embeddings as e; snapshot_download(e.REPO, local_dir=e.model_dir(), allow_patterns=[e.WEIGHTS, 'tokenizer.json', 'tokenizer_config.json', 'config.json', 'special_tokens_map.json'])" && \
+		echo ">> embedding model ready: $(DATA_DIR)/embedding"
+
 .PHONY: voice
 voice: $(STAMP)   ## Download the Piper voice for spoken notifications
 	@if [ -f "$(DATA_DIR)/piper/$(VOICE).onnx" ]; then \
@@ -123,13 +138,19 @@ colibri:   ## Get colibri into ./colibri and its model into ./colibri-models (CO
 
 # Starts the server in the background unless one already answers at
 # COLIBRI_URL (a colibri started by hand, or by an earlier `make run`).
+# It runs under guppi.llm.colibri_supervisor, which restarts it when its graphics
+# card was lost (colibri then answers on the CPU, about four times slower; E146).
 .PHONY: colibri-start
-colibri-start:   ## Start colibri in the background (skipped when one already answers)
+colibri-start: $(STAMP)   ## Start colibri in the background (skipped when one already answers)
 	@if curl -s --max-time 2 "$(COLIBRI_URL)/models" >/dev/null; then \
 		echo ">> colibri already answers at $(COLIBRI_URL)"; \
 	elif [ -x "$(COLI)" ]; then \
 		echo ">> starting colibri in the background ..."; \
-		$(COLI_ENV) "$(COLI)" start --background --no-browser; \
+		COLIBRI_SERVE_COMMAND='env COLI_PREFIX_STORE=0 COLI_VULKAN=1 COLI_VK_TIER_RESERVE_GB=1.5 $(COLI_ENV) "$(COLI)" serve --model $(COLIBRI_MODELS)/$(COLIBRI_MODEL) --policy experimental-fast --no-think --gpu auto $(if $(COLIBRI_CAP),--cap $(COLIBRI_CAP))' \
+			$(PY) -m guppi.llm.colibri_supervisor --log "$(COLIBRI_LOG_FILE)" --url "$(COLIBRI_URL)" \
+			--stop 'env $(COLI_ENV) "$(COLI)" stop' > /dev/null 2>&1 < /dev/null & \
+		echo $$! > "$(COLIBRI_PID_FILE)"; \
+		echo "COLIBRI im Hintergrund gestartet (PID $$(cat "$(COLIBRI_PID_FILE)"))."; \
 	else \
 		echo ">> no colibri at $(COLIBRI_URL) and none in $(COLIBRI_DIR) - run make colibri (captures wait until one answers)"; \
 	fi
@@ -140,8 +161,13 @@ colibri-stop:   ## Stop the colibri this repo started
 
 # --- Operation ---------------------------------------------------------------
 .PHONY: run
-run: $(STAMP) build-webui colibri-start   ## Build the Vue frontend, start colibri when none runs, start the app
-	$(PY) -m guppi.web.main
+run: $(STAMP) build-webui run-backend colibri-start   ## Build the Vue frontend, start colibri when none runs, start the app
+
+.PHONY: run-backend
+run-backend: $(STAMP)   ## Start the app's backend in the background (no frontend build, no colibri)
+	@nohup $(PY) -u -m guppi.web.main > "$(GUPPI_LOG_FILE)" 2>&1 < /dev/null & \
+    echo $$! > "$(GUPPI_PID_FILE)"
+	@echo "GUPPI backend im Hintergrund gestartet (PID $$(cat "$(GUPPI_PID_FILE)"))."
 
 .PHONY: build-webui
 build-webui:   ## Build the Vue frontend only, without starting the app

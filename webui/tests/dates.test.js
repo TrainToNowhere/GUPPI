@@ -5,6 +5,7 @@ import {
     asDate,
     DAY_MS,
     daysBetween,
+    dueDateParts,
     isMonday,
     isoDate,
     isoTime,
@@ -156,4 +157,17 @@ test('isOverdue: no or broken date is never overdue', () => {
     const now = new Date(2026, 10, 23, 12, 0)
     assert.equal(isOverdue(null, now), false)
     assert.equal(isOverdue('kaputt', now), false)
+})
+
+// "Mo., 4. Oktober" for a vacation in 2027 read like this year's October (seen in the
+// chat bubble of a range, 2026-12-02): another year names its year.
+test('a date in another year carries its year, this year none', () => {
+    const now = new Date(2026, 11, 2)
+    assert.deepEqual(dueDateParts(new Date(2027, 9, 4), now), {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+    })
+    assert.deepEqual(dueDateParts(new Date(2026, 11, 24), now), {weekday: 'short', day: 'numeric', month: 'long'})
 })

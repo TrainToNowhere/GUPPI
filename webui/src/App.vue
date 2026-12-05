@@ -7,6 +7,7 @@ import {api} from './api'
 import {EVENT_POLL_MS} from './timing'
 import {isEntriesKey} from './nav'
 import {openLink} from './dom'
+import {leaveEditor} from './editor'
 import NavRail from './components/layout/NavRail.vue'
 import ChatWindow from './components/windows/ChatWindow.vue'
 import SearchWindow from './components/windows/SearchWindow.vue'
@@ -82,11 +83,35 @@ async function pollEvents() {
   }
 }
 
+// The Android back key (E169): it closes what covers the page first; true when it did, so the app does not leave.
+window.guppiBack = () => {
+  if (store.editor.open) {
+    leaveEditor()
+    return true
+  }
+  if (store.chatOpen || store.searchOpen) {
+    store.chatOpen = false
+    store.searchOpen = false
+    return true
+  }
+  return false
+}
+
+// The Android app opens "#chat" from its widget, its quick-settings tile and the share target (E169).
+function openChatFromAddress() {
+  if (window.location.hash !== '#chat') return
+  store.searchOpen = false
+  store.chatOpen = true
+  history.replaceState(null, '', window.location.pathname + window.location.search)
+}
+
 onMounted(async () => {
   document.addEventListener('click', onDocumentClick, true)
+  window.addEventListener('hashchange', openChatFromAddress)
   try {
     await loadBootstrap()
     navigate('nav.today')
+    openChatFromAddress()
     poll = setInterval(pollEvents, EVENT_POLL_MS)
   } catch (error) {
     startError.value = error.message || String(error)
@@ -95,6 +120,7 @@ onMounted(async () => {
 onUnmounted(() => {
   clearInterval(poll)
   document.removeEventListener('click', onDocumentClick, true)
+  window.removeEventListener('hashchange', openChatFromAddress)
 })
 </script>
 

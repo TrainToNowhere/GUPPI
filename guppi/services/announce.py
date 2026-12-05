@@ -57,6 +57,11 @@ PIPER_DIR_NAME = "piper"
 _piper_voice = None
 _piper_lock = threading.Lock()
 
+# `sounddevice.play` plays through one global stream; a second call stops and
+# closes the first one's mid-play, and PortAudio aborts the process (two
+# reminders due at the same minute, crash.log 2026-12-02). One sound at a time.
+_playback_lock = threading.Lock()
+
 # A little bell struck twice, then left to ring out — about two seconds all
 # told. The bell character comes from the partials: a struck bell is not a
 # sine, its overtones sit at non-integer ratios and die away faster than the
@@ -214,7 +219,8 @@ def _speak_with_piper(text: str, language: str) -> bool:
     if not chunks:
         return True  # the voice ran and had nothing to say; do not speak twice
     audio = np.concatenate([chunk.audio_float_array for chunk in chunks])
-    sd.play(audio, chunks[0].sample_rate, blocking=True)
+    with _playback_lock:
+        sd.play(audio, chunks[0].sample_rate, blocking=True)
     return True
 
 
@@ -301,4 +307,5 @@ def _chime(title: str, body: str) -> None:
     except ImportError:
         log.info("sounddevice not installed; not chiming: %s", title)
         return
-    sd.play(chime_samples(), SAMPLE_RATE, blocking=True)
+    with _playback_lock:
+        sd.play(chime_samples(), SAMPLE_RATE, blocking=True)

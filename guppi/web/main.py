@@ -9,7 +9,9 @@ address of the running app instead.
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import logging
+import os
 import socket
 import threading
 import time
@@ -17,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 from guppi import paths
+from guppi.paths import log_path
 from guppi.bootstrap import init_app
 from guppi.services import autostart
 from guppi.worker_lock import WorkerLock
@@ -49,7 +52,10 @@ def _wait_for_server(url: str, timeout: float = 8.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=0.5) as response:
+            # The phone's access token (guard.py, E169): without it the app's own check would be refused.
+            token = os.environ.get("GUPPI_ACCESS_TOKEN", "")
+            request = urllib.request.Request(url, headers={"X-Guppi-Token": token} if token else {})
+            with urllib.request.urlopen(request, timeout=0.5) as response:
                 if response.status == 200:
                     return True
         except Exception:  # noqa: BLE001 — the server is still starting
@@ -125,7 +131,23 @@ def main() -> None:
     parser.add_argument("--debug", action="store_true", help="show API debug output")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"local API port (default {DEFAULT_PORT})")
     args = parser.parse_args()
+    _enable_crash_trace()
     run(debug=args.debug, port=args.port)
+
+
+# Open for as long as the server runs: faulthandler writes to this descriptor at
+# the moment C code crashes, and a closed file would swallow the trace.
+_crash_file = None
+
+
+def _enable_crash_trace() -> None:
+    """A crash in C code (audio, OCR, a driver) skips every Python handler and left
+    only "double free or corruption" in the log (journal E125). faulthandler writes
+    the stack of every thread — into crash.log next to the app's log, because the
+    login entry starts the app without a redirect and its stderr goes nowhere."""
+    global _crash_file
+    _crash_file = open(log_path().with_name("crash.log"), "a", buffering=1, encoding="utf-8")
+    faulthandler.enable(file=_crash_file, all_threads=True)
 
 
 if __name__ == "__main__":

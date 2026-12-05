@@ -1,0 +1,143 @@
+/* Phone: windows narrower than 760px (bp-window-narrow) — the Android app (android/, E169) and a narrow
+   desktop window alike. Last in the cascade: it only overrides.
+
+   - the rail becomes a bar along the bottom edge (no logo, no divider);
+   - search and chat take the whole screen above that bar instead of floating;
+   - the overview's tiles are as high as their rows, up to the desktop's fixed height;
+   - the dock's buttons sit above the bar, and the page leaves room for them;
+   - entries: the list alone; an open entry takes the screen instead of the list (the back key returns). */
+@media (max-width: 760px) {
+    /* bp-window-narrow */
+    :root {
+        /* Fingers, not a mouse: controls, checkboxes and icons a fifth larger (task 1635). */
+        --ctl-sm: 2.125rem;
+        --ctl-md: 2.375rem;
+        --ctl-mdl: 2.5rem;
+        --ctl-lg: 2.75rem;
+        --checkbox-size: 1.3125rem;
+        --phone-bar-h: calc(var(--ctl-lg) + 2 * var(--sp-2));
+    }
+
+    .ui-icon {
+        zoom: 1.2;
+    }
+
+    .app-body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        gap: 0;
+        padding: 0;
+    }
+
+    .app-body > .rail {
+        grid-row: 2;
+        flex-direction: row;
+        justify-content: space-around;
+        height: var(--phone-bar-h);
+        padding: 0 var(--sp-2);
+        border-top: var(--border) solid var(--bg-line);
+    }
+
+    .rail-logo,
+    .rail-divider {
+        display: none;
+    }
+
+    .workspace {
+        padding: var(--sp-2) var(--sp-2) calc(var(--fab) + 2 * var(--sp-3));
+    }
+
+    .float-dock {
+        right: var(--sp-3);
+        bottom: calc(var(--phone-bar-h) + var(--sp-3));
+    }
+
+    /* Above the bar and left of the dock: over the bar a toast swallowed the taps meant for it. */
+    .toast-stack {
+        left: var(--sp-3);
+        right: calc(2 * var(--fab) + 2 * var(--sp-3) + var(--sp-3));
+        bottom: calc(var(--phone-bar-h) + var(--sp-3));
+    }
+
+    .float-window {
+        inset: 0 0 var(--phone-bar-h) 0;
+        width: auto !important; /* FloatingWindow sets its desktop size inline */
+        height: auto !important;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .float-resize {
+        display: none;
+    }
+
+    /* With chat or search open the dock's own buttons would cover the composer: the window has its close button. */
+    .app-shell:has(.float-window) .float-dock {
+        display: none;
+    }
+
+    .ov-grid {
+        grid-auto-rows: auto;
+    }
+
+    .panel-resizer {
+        display: none;
+    }
+
+    /* The desktop's 3rem side margin squeezed the editor's fields on a phone (task 1638). */
+    .entry-detail:not(.entry-detail--dialog) {
+        padding-left: var(--sp-3);
+        padding-right: var(--sp-3);
+    }
+
+    .entry-dialog-body {
+        padding-left: var(--sp-3);
+        padding-right: var(--sp-3);
+    }
+
+    .entry-detail-pane:has(.entry-detail-pane-empty) {
+        display: none;
+    }
+
+    .workspace:has(.entry-detail-pane > :not(.entry-detail-pane-empty)) .entries-panel {
+        display: none;
+    }
+
+    .ov-tile {
+        max-height: 21.25rem;
+    }
+
+    /* The panel is as high as its few entries here, not as the window: its clipping cut the type menu off. */
+    .entries-panel:has(.entries-menu) {
+        overflow: visible;
+    }
+
+    /* Targets a finger misses (task 1646, measured at the phone's 384 px): the overview's own 15 px checkbox
+       becomes the app's, the calendar's arrows and the entries' and statistics' switches at least 40 px high. */
+    .ov-check {
+        width: var(--checkbox-size);
+        height: var(--checkbox-size);
+    }
+
+    .icon-btn--toolbar {
+        width: var(--ctl-lg);
+        height: var(--ctl-lg);
+    }
+
+    .entries-segment {
+        min-height: var(--ctl-mdl);
+    }
+
+    .segmented--text .segment {
+        height: var(--ctl-mdl);
+    }
+
+    /* Shown on hover on the desktop. A phone has none: the button was invisible and still deleted on a tap in
+       the corner of an appointment. Here it is always shown, and as large as a finger. */
+    .cal-delete {
+        width: var(--ctl-mdl);
+        height: var(--ctl-mdl);
+        opacity: 1;
+    }
+}

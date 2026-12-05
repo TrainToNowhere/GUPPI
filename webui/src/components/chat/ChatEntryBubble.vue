@@ -4,6 +4,7 @@ import {t} from '../../store'
 import {typeClass, typeIcon} from '../../nav'
 import {dateTime, dueLabel, timeOnly} from '../../format'
 import {isoTime} from '../../dates'
+import {spanFromItem} from '../../wholeDays'
 import {hasTextSelection, isInteractiveTarget} from '../../dom'
 import {ICON_SIZE} from '../../icons'
 import Icon from '../ui/Icon.vue'
@@ -48,10 +49,19 @@ function finishRename(save) {
 // When the entry was understood to be due — the point of looking at the
 // bubble after a capture. Recorded with the answer (pipeline summary), so it
 // says what was understood then; older answers carry none.
+// With its end since E142: "So., 4. Oktober – Fr., 8. Oktober · ganztägig", "Do., 19. November · 15:00–18:00".
 function when(entry) {
   if (!entry.due_at) return ''
+  const span = spanFromItem(entry)
+  if (span.all_day) {
+    const days = span.end_date ? `${dueLabel(span.due_date)} – ${dueLabel(span.end_date)}` : dueLabel(span.due_date)
+    return `${days} · ${t('appointments.all_day')}`
+  }
   const time = isoTime(entry.due_at)
-  return [dueLabel(entry.due_at), time && time !== '00:00' ? timeOnly(entry.due_at) : ''].filter(Boolean).join(' · ')
+  const start = time && time !== '00:00' ? timeOnly(entry.due_at) : ''
+  if (!entry.end_at) return [dueLabel(entry.due_at), start].filter(Boolean).join(' · ')
+  const end = span.end_date === span.due_date ? timeOnly(entry.end_at) : `${dueLabel(entry.end_at)} ${timeOnly(entry.end_at)}`
+  return `${dueLabel(entry.due_at)} · ${start || timeOnly(entry.due_at)}–${end}`
 }
 
 // Clicking a created entry's bubble opens it; the footer buttons stop the

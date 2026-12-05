@@ -14,6 +14,9 @@ const props = defineProps({
   attachments: {type: Array, required: true},
   dropActive: {type: Boolean, default: false},
   recording: {type: Boolean, default: false},
+  // A screen, file or image is still being read (E120): the tray button turns
+  // into a spinner and the tray's tools wait until it is done.
+  reading: {type: Boolean, default: false},
 })
 const emit = defineEmits([
   'send', 'toggle-recording', 'toggle-auto-screen', 'paste', 'insert-clipboard', 'insert-screen', 'file-picked',
@@ -39,6 +42,11 @@ function resizeInput() {
 }
 
 watch(text, () => nextTick(resizeInput))
+// A pasted image starts reading while the tray may be open: it closes, so its
+// tools wait like the disabled button says.
+watch(() => props.reading, (reading) => {
+  if (reading) trayOpen.value = false
+})
 
 // Escape closes an open tray first; with the tray shut it closes the window.
 function onTrayEscape(event) {
@@ -97,11 +105,13 @@ defineExpose({resizeInput})
             <input ref="fileEl" :accept="FILE_ACCEPT" class="composer-file" tabindex="-1" type="file"
                    @change="onFilePicked">
           </div>
-          <button :aria-expanded="trayOpen" :aria-label="trayOpen ? t('chat.more.close') : t('chat.more')"
-                  :data-tip="trayOpen ? t('chat.more.close') : t('chat.more')"
-                  class="icon-btn composer-tray-toggle tip tip--up tip--right" type="button"
+          <button :aria-busy="reading" :aria-expanded="trayOpen"
+                  :aria-label="reading ? t('chat.reading') : trayOpen ? t('chat.more.close') : t('chat.more')"
+                  :data-tip="reading ? t('chat.reading') : trayOpen ? t('chat.more.close') : t('chat.more')"
+                  :disabled="reading" class="icon-btn composer-tray-toggle tip tip--up tip--right" type="button"
                   @click="trayOpen = !trayOpen">
-            <Icon :size="ICON_SIZE.composer" name="plus"/>
+            <span v-if="reading" class="spinner"></span>
+            <Icon v-else :size="ICON_SIZE.composer" name="plus"/>
           </button>
         </div>
         <!-- One place for the main action: the microphone while the input is

@@ -953,6 +953,11 @@ def transcribe_file(path: str) -> tuple[str, float]:
     times: they order two speakers of a meeting, and this file is joined into
     one text, so they would only cost time (~13 %, E58).
     """
+    from guppi import device
+
+    if device.on_android():
+        # No faster-whisper on the phone: the cloud transcribes (task 1636).
+        return device.transcribe(path, get_language())
     started = time.monotonic()
     hint = vocabulary()
     recorder = VoiceCapture()

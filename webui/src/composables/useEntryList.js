@@ -32,8 +32,8 @@ export function useEntryList({type, status, groupOf, orderGroups, accepts, loadD
 
     const drag = useGroupDrag({groupOf, accepts})
 
-    // Only the newest request counts: a slower answer for an older segment or
-    // search text must not overwrite the list.
+    // Only the newest request counts: a slower answer for an older segment must
+    // not overwrite the list.
     let loadSeq = 0
     // The entry jumped to is revealed once (its group opened, scrolled into view);
     // later reloads must not reopen a group the user folded or scroll away.
@@ -42,7 +42,6 @@ export function useEntryList({type, status, groupOf, orderGroups, accepts, loadD
     async function load() {
         const seq = ++loadSeq
         const params = new URLSearchParams({type: type(), filter: status()})
-        if (store.entryQuery) params.set('query', store.entryQuery)
         let data
         try {
             data = await api(`/api/items?${params}`)
@@ -52,7 +51,6 @@ export function useEntryList({type, status, groupOf, orderGroups, accepts, loadD
         }
         if (seq !== loadSeq) return
         items.value = data.items
-        store.entryHits = data.items.length
         const focusId = store.focusItemId
         if (focusId && focusId !== revealedId) {
             // An entry jumped to must not sit in a folded group.
@@ -88,8 +86,8 @@ export function useEntryList({type, status, groupOf, orderGroups, accepts, loadD
         if (loadDropTargets && !store.categories.length) loadCategories().catch(() => {
         })
     })
-    // The backend can change on its own, the segment and the search move the list.
-    watch(() => [store.dataTick, status(), store.entryQuery], load)
+    // The backend can change on its own, the segment moves the list.
+    watch(() => [store.dataTick, status()], load)
 
     return {groups, drag, toggleDone, open}
 }

@@ -707,7 +707,18 @@ def frame(interactive: bool = False) -> tuple[bytes, bytes]:
 
 def snapshot_of(png: bytes) -> Snapshot:
     """The text on a picture, with the time it was read."""
+    from guppi import device
+
     started = time.monotonic()
+    if device.on_android():
+        # No OCR model on the phone: the chat model the settings name reads the picture (task 1636). It turns and
+        # inverts in its head, so the picture goes as it came.
+        from guppi.llm.cloud_media import read_image
+
+        text = read_image(png)
+        log.info("picture read in the cloud: %d bytes, %d characters in %.1fs", len(png), len(text),
+                 time.monotonic() - started)
+        return Snapshot(at=datetime.now(), text=text, png=png)
     png = _shown_upright(png)
     text, degraded = ocr(png)
     if not text.strip():

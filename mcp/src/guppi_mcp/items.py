@@ -181,8 +181,13 @@ def recall(client: GuppiClient, text: str = "") -> str:
 
 
 def categories(client: GuppiClient) -> str:
-    names = client.request("GET", "/api/categories").get("categories", [])
-    return "\n".join(names) if names else "No categories."
+    data = client.request("GET", "/api/categories")
+    names = data.get("categories", [])
+    text = "\n".join(names) if names else "No categories."
+    appointments = data.get("appointment_categories")
+    if appointments:
+        text += "\n\nAppointments:\n" + "\n".join(appointments)
+    return text
 
 
 # ---- write ----
@@ -245,8 +250,9 @@ def restore(client: GuppiClient, item_id: int) -> str:
     return "Restored: " + line(client.request("POST", f"/api/items/{int(item_id)}/restore"))
 
 
-def add_category(client: GuppiClient, name: str) -> str:
-    return "Category created: " + client.request("POST", "/api/categories", json={"name": name})["category"]
+def add_category(client: GuppiClient, name: str, appointment: bool = False) -> str:
+    body = {"name": name, "kind": "appointment"} if appointment else {"name": name}
+    return "Category created: " + client.request("POST", "/api/categories", json=body)["category"]
 
 
 def _turn(client: GuppiClient, capture_id) -> dict | None:
@@ -264,6 +270,12 @@ def _finished(cap_id, turn: dict) -> str:
     out += [f"changed: {a.get('reason') or a.get('action')}" for a in summary.get("applied", [])]
     if summary.get("answer"):
         out.append(summary["answer"])
+    found = summary.get("found") or {}
+    if found.get("entries"):
+        # The entries the answer was read from (task 1523): an agent follows them with guppi_get.
+        total, entries = found.get("total", 0), found["entries"]
+        head = f"Read from {total} entries, among them:" if total > len(entries) else "Read from:"
+        out.append(head + "\n" + "\n".join(f"#{e['id']} [{e.get('type', '?')}] {e.get('title', '')}" for e in entries))
     return f"Capture #{cap_id} done. " + ("Created:\n" + "\n".join(out) if out else "Nothing created.")
 
 

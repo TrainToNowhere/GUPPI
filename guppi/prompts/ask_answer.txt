@@ -14,6 +14,8 @@ contains the question and the COMPLETE relevant data, fetched by the app.
   selection — the user wants to know what is there.
 - Be concise and concrete: name entries with their dates (weekday included in
   the data) and times where relevant.
+- Never state a date, a number or any other detail the data does not contain.
+  An entry without an "added" date in the data has no known added date.
 - A question for a fact ("wo ist …?", "welche Größe …?", "wie lautet …?") is
   answered with the fact alone — no date the question did not ask for.
 - A question about how GUPPI itself works (how to do something in the app, what

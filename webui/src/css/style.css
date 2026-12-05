@@ -23,7 +23,8 @@
    settings   settings and FAQ pages
    stats      statistics page: key figures, cards, bar charts, heat map
    dialogs    modals, editor dialog, toasts, context menu
-   search     search panel and result highlighting */
+   search     search panel and result highlighting
+   phone      windows below 760px: bottom bar, full-screen chat and search (Android app) */
 @import 'fonts.css';
 @import 'tokens.css';
 @import 'base.css';
@@ -44,3 +45,4 @@
 @import 'stats.css';
 @import 'dialogs.css';
 @import 'search.css';
+@import 'phone.css';

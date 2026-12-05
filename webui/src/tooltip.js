@@ -51,8 +51,18 @@ function closestTip(node) {
 }
 
 function onOver(event) {
+    if (event.pointerType === 'touch') return
     const target = closestTip(event.target)
     if (target && target !== current) show(target)
+}
+
+// A finger has no hover: on a phone a tap focused the button and its tooltip stayed over the page (E169). The
+// keyboard's focus still shows it.
+let touched = false
+
+function onPointerDown(event) {
+    touched = event.pointerType === 'touch'
+    hide()
 }
 
 function onOut(event) {
@@ -63,6 +73,7 @@ function onOut(event) {
 }
 
 function onFocus(event) {
+    if (touched) return
     const target = closestTip(event.target)
     if (target) show(target)
 }
@@ -78,7 +89,7 @@ document.addEventListener('pointerover', onOver, true)
 document.addEventListener('pointerout', onOut, true)
 document.addEventListener('focusin', onFocus, true)
 document.addEventListener('focusout', onFocusOut, true)
-document.addEventListener('pointerdown', hide, true)
+document.addEventListener('pointerdown', onPointerDown, true)
 window.addEventListener('scroll', hide, true)
 window.addEventListener('resize', hide)
 window.addEventListener('blur', hide)

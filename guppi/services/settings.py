@@ -13,6 +13,8 @@ DEFAULTS: dict[str, str] = {
     # (services/taxonomy.categories); the first category the user adds stores
     # the whole list.
     "categories": "",
+    # The same for appointments, a list of their own (the user, 2026-12-02).
+    "appointment_categories": "",
     # Start with the desktop session (see services/autostart.py). On by default:
     # reminders are useless if the app only starts when the user remembers to
     # click it.
@@ -61,6 +63,11 @@ DEFAULTS: dict[str, str] = {
     # The calendar subscription (services/ics_sync.py): one .ics URL, or a path
     # to an exported file. Empty means off — nothing is fetched then.
     "ics_url": "",
+    "ics_category": "",
+    # The German state whose public and school holidays the calendar shows
+    # (services/holidays.py, services/school_holidays.py), as "DE-BY". Empty
+    # means off — no layer and nothing fetched.
+    "holiday_state": "",
     # When the last pull ran, ISO. Also written when a pull failed, so a broken
     # feed is retried every fifteen minutes instead of every minute.
     "ics_last_sync": "",
@@ -138,12 +145,23 @@ DEFAULTS: dict[str, str] = {
 }
 
 
+# On the phone the cloud is the only model (E169): the switch starts open and every input may go — the key and the
+# model, the other two locks, stay the user's to set.
+PHONE_DEFAULTS: dict[str, str] = {"openrouter_enabled": "1", "openrouter_min_chars": "0"}
+
+
+def _defaults() -> dict[str, str]:
+    from guppi import device
+
+    return {**DEFAULTS, **PHONE_DEFAULTS} if device.on_android() else DEFAULTS
+
+
 def get(key: str) -> str | None:
     with session() as s:
         row = s.get(Setting, key)
         if row is not None and row.value is not None:
             return row.value
-    return DEFAULTS.get(key)
+    return _defaults().get(key)
 
 
 def set(key: str, value: str | None) -> None:
@@ -156,7 +174,7 @@ def set(key: str, value: str | None) -> None:
 
 
 def all_with_defaults() -> dict[str, str | None]:
-    values: dict[str, str | None] = dict(DEFAULTS)
+    values: dict[str, str | None] = dict(_defaults())
     with session() as s:
         for row in s.query(Setting).all():
             values[row.key] = row.value
