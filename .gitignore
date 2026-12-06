@@ -16,3 +16,8 @@ state.md
 # colibri checkout and setup, and its models (make colibri) - gigabytes, never committed
 /colibri/
 /colibri-models/
+
+# runtime logs and process id files
+*.log
+*.pid
+nohup.out

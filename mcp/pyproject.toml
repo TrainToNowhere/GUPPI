@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,17 @@ name = "guppi-mcp"
 version = "0.1.0"
 description = "MCP server for GUPPI: query and write entries through the local GUPPI API (no delete)"
 requires-python = ">=3.10"
+license = "FSL-1.1-ALv2"
+authors = [
+    { name = "TrainToNowhere", email = "iilay@proton.me" },
+]
+readme = "README.md"
 dependencies = ["mcp>=1.2,<2", "httpx>=0.27"]
+
+[project.urls]
+Homepage = "https://github.com/TrainToNowhere/GUPPI"
+Repository = "https://github.com/TrainToNowhere/GUPPI"
+Issues = "https://github.com/TrainToNowhere/GUPPI/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "respx>=0.21"]

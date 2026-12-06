@@ -1,6 +1,7 @@
-# GUPPI (General Unit Primary Peripheral Interface)
+# GUPPI
 
-**Your local AI work organizer, for PC and Android.** Type or say a sentence; GUPPI turns it into tasks, appointments, notes and shopping
+**Your General Unit Primary Peripheral Interface (Android + Desktop)** 
+Type or say a sentence and GUPPI turns it into tasks, appointments, notes and shopping
 items, with dates, categories and tags (appointments have a category list of their own: vacation, leisure, work,
 doctor — extendable; a subscribed calendar can file all of its appointments under one). It runs on your own computer,
 and your data stays there.
@@ -8,6 +9,11 @@ and your data stays there.
 ![The chat turns one sentence into an appointment, a task and three shopping items](docs/images/capture.jpg)
 
 ## Why
+
+I want to make saving and retrieving memories as easy as possible. We all have to remember a lot of things in our daily lives and at work, but the way we do it is cumbersome and prone to errors. 
+With GUPPI, you no longer have to worry about where and how you save your memories, and you won’t have to search for them later either. 
+You simply write down your reminders, they’re automatically organized, sorted, and saved—as tasks, appointments, notes, shopping lists, ideas, and goals and GUPPI makes sure your reminders reach you automatically, time and time again. 
+If you want to access a reminder quickly, you don’t have to search for it, GUPPI takes care of that for you. You ask a question in natural language, and GUPPI responds with a structured answer based on your saved memories.
 
 - **Things to do arrive as sentences**, in a meeting, on the phone, between two other things. Task apps want a form
   instead, so it never gets written down.
@@ -182,3 +188,25 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **MCP server** for other AI tools: [`mcp/`](mcp/README.md)
 - **Development:** `make test` (Python + frontend tests), `make migrate`, `make build-webui`. The web UI is Vue 3 in
   `webui/`, the API is FastAPI in `guppi/`.
+
+## License
+
+GUPPI is released under the **Functional Source License, Version 1.1, ALv2 Future License** (`FSL-1.1-ALv2`).
+The full text is in [`LICENSE`](LICENSE). In short:
+
+- **Free to use** — for yourself, inside your team or company, for non-commercial education and research, and in
+  professional services around it. You may copy, modify and redistribute it for those purposes.
+- **Not allowed** is offering GUPPI — or something that substitutes for it or basically does the same — to others as
+  a commercial product or service. That is a *Competing Use* and needs a separate agreement.
+- **Two years after release**, each version becomes available under the **Apache License 2.0**.
+
+### Commercial use and partnership
+
+I want GUPPI to be used widely, so personal and internal use is free. If you want to build a **commercial product or
+service** on top of it, that is fine too — please just get in touch first so we can agree and I can be part of it,
+rather than see the work copied and sold:
+
+- open an issue, or
+- reach the maintainer at [@TrainToNowhere](https://github.com/TrainToNowhere).
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
