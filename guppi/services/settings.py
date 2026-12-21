@@ -60,10 +60,10 @@ DEFAULTS: dict[str, str] = {
     # recording — a picture is kept only when the screen actually changed.
     # "0" (or anything below screens.MIN_AUTO_SECONDS) turns it off.
     "screen_auto": "60",
-    # The calendar subscription (services/ics_sync.py): one .ics URL, or a path
-    # to an exported file. Empty means off — nothing is fetched then.
-    "ics_url": "",
-    "ics_category": "",
+    # The calendar subscriptions (services/ics_sync.py): a JSON list of
+    # {"id", "url", "category"}, the url an .ics address or a path to an
+    # exported file. Empty means none — nothing is fetched then.
+    "ics_subscriptions": "",
     # The German state whose public and school holidays the calendar shows
     # (services/holidays.py, services/school_holidays.py), as "DE-BY". Empty
     # means off — no layer and nothing fetched.

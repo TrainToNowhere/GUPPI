@@ -100,3 +100,25 @@ def test_the_default_folder_named_explicitly_is_still_the_app(monkeypatch, tmp_p
     monkeypatch.setenv("GUPPI_DATA_DIR", user_data_dir("GUPPI", appauthor=False))
 
     assert autostart.enable() is not None
+
+
+def test_from_its_repository_the_login_also_starts_colibri(monkeypatch, tmp_path):
+    """#1730: the login started the app, colibri had to be started by hand. `make colibri-start` skips itself when
+    a colibri already answers, so the entry may always ask for it."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "Makefile").write_text("colibri-start:\n")
+    monkeypatch.setattr(autostart, "REPO", repo)
+
+    command = autostart.launch_command()
+
+    assert command[:2] == ["sh", "-c"]
+    assert f"make -C {repo} -o .venv/.install-stamp colibri-start" in command[2]  # no pip install at login
+    assert command[2].rstrip().endswith("-m guppi.web.main")
+    assert "exec " in command[2]  # the app is the process the session started, not a child of sh
+
+
+def test_without_its_repository_the_login_starts_the_app_alone(monkeypatch, tmp_path):
+    monkeypatch.setattr(autostart, "REPO", tmp_path / "nowhere")
+
+    assert autostart.launch_command()[1:] == ["-m", "guppi.web.main"]

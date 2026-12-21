@@ -3,8 +3,6 @@ import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {loadBootstrap, refreshData, store, t, updateCounts} from '../store'
 import {notify} from '../notify'
 import {api} from '../api'
-import {loadCategories} from '../categories'
-import {paletteSwatches} from '../appointmentColor'
 import {readStored, writeStored} from '../storage'
 import {useConfirm} from '../composables/useConfirm'
 import {ICON_SIZE} from '../icons'
@@ -16,6 +14,7 @@ import SettingRow from '../components/settings/SettingRow.vue'
 import SettingActionRow from '../components/settings/SettingActionRow.vue'
 import SettingsNav from '../components/settings/SettingsNav.vue'
 import MailServerRow from '../components/settings/MailServerRow.vue'
+import CalendarSubscriptions from '../components/settings/CalendarSubscriptions.vue'
 import LoadError from '../components/ui/LoadError.vue'
 
 const confirm = useConfirm()
@@ -167,12 +166,12 @@ async function save(key, value) {
     schema.value = await api('/api/settings', {method: 'PATCH', body: JSON.stringify({key, value})})
     const field = fieldByKey(key)
     // A secret never goes back into the schema (the server reports only is_set).
-    if (field && field.kind !== 'password') field.value = value
+    // A list (the calendars) comes back from the server as it was stored, not as the string sent.
+    if (field && field.kind !== 'password' && field.kind !== 'calendars') field.value = value
     if (key === 'language') {
       await loadBootstrap()
       refreshData()
     }
-    if (key.startsWith('appointment_color:')) await loadCategories()
     return true
   } catch (error) {
     notify(error.message, 'error')
@@ -348,6 +347,10 @@ watch(() => store.dataTick, load)
             </template>
           </SettingRow>
 
+          <SettingRow v-else-if="field.kind === 'calendars'" :hint="field.hint" :label="field.label">
+            <CalendarSubscriptions :field="field" @save="save(field.key, JSON.stringify($event))"/>
+          </SettingRow>
+
           <SettingRow v-else-if="!serverParts.has(field.key) && field.kind !== 'actions'"
                       :for-id="field.kind === 'switch' ? '' : `setting-${field.key}`"
                       :hint="field.hint" :label="field.label">
@@ -355,7 +358,7 @@ watch(() => store.dataTick, load)
                           :model-value="field.value === '1'" @update:model-value="switchValue(field)"/>
             <div v-else-if="field.kind === 'select'" class="field-line">
               <DropdownSelect :id="`setting-${field.key}`" :model-value="field.value"
-                              :options="field.swatch ? paletteSwatches(field.options || []) : (field.options || [])"
+                              :options="field.options || []"
                               @change="save(field.key, $event)"/>
               <button v-if="field.reloadable" :aria-label="t('settings.model.reload')"
                       :data-tip="t('settings.model.reload')" :disabled="modelBusy(field.key)"
@@ -401,7 +404,7 @@ watch(() => store.dataTick, load)
             <input :ref="setFileInput" accept="application/json,.json" class="hidden" type="file" @change="importFile">
           </SettingActionRow>
 
-          <SettingActionRow v-if="field.key === 'ics_url'" :actions="[
+          <SettingActionRow v-if="field.key === 'ics_subscriptions'" :actions="[
                               {label: t('settings.ics.sync'), busy: busy.ics, run: syncIcs}]"
                             :label="t('settings.ics')" :note="schema.status.ics"/>
 

@@ -54,7 +54,7 @@ def test_roll_of_a_plain_entry_stays_plain():
 
 
 def _import(item, monkeypatch, **changes):
-    snapshot = mail_sync._wire_item(item)
+    snapshot = mail_sync._wire_item(item, mail_sync._parent_sync_id(item))
     snapshot.update(changes)
     event = {
         "v": 1,

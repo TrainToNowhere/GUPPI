@@ -28,7 +28,7 @@ If you want to access a reminder quickly, you don’t have to search for it, GUP
 | ✍️ **Capture**                   | One sentence becomes several entries: *"Kick-off on Friday at 3 pm, before that calculate the offer"* gives an appointment and a task due before it. Dates in words, ranges of days ("vacation 4–8 Oct" becomes one all-day appointment) and of hours ("support 6–4 pm" keeps its end), lists, changes ("move the dentist to Thursday") and done reports ("presentation is finished") are understood. |
 | 🎙️ **Dictate & record meetings** | Speech recognition runs offline. A meeting recording becomes a condensed wiki page, with screen text and speaker labels.                                                                                                                                                                                                                                                                              |
 | 💬 **Ask**                       | *"What is due next week?"*, *"Where is the spare key?"*, *"How do I record a meeting?"* — answered from your entries and from the app's own help. The entries an answer is read from show at once and stay under it (after a search only the best matches are named; the answer still reads them all); a long note shows its summary there.                                                           |
-| 📅 **Plan**                      | Overview of the day, calendar with public and school holidays of your state and a colour per appointment category, a planner with timelines, and reminders by time or by cue (*"when I see Kaya, ask about the key"*).                                                                                                                                                                                |
+| 📅 **Plan**                      | Overview of the day, calendar with public and school holidays of your state and a colour per appointment category, a planner where every plan shows its whole period (by hours, days, narrow days or weeks) with its public holidays and the appointment categories you pick, steps with exact begin and end times, and an AI draft on creating a plan that hears what you want (*"plane mein Wochenende: Samstag Radtour"* in the chat makes the plan and drafts it; a cloud model only if you switch it on for that draft), and reminders by time or by cue (*"when I see Kaya, ask about the key"*).                                                                                                                                                                                |
 | 🔄 **Connect**                   | Subscribe to Outlook/Google/Nextcloud calendars, pull Jira and Confluence tasks, sync encrypted with the Android app, use your entries from other AI tools (MCP).                                                                                                                                                                                                                                     |
 | 📊 **See**                       | Statistics on what you captured and finished, which topics move or fell asleep, and what the AI costs and how fast it runs.                                                                                                                                                                                                                                                                           |
 
@@ -70,15 +70,21 @@ what the app uses, `make help` lists every target.
   Kimi, …; not Gemma, Llama or Phi) — see its README.
 - `make colibri` (part of `make setup`) clones it into `./colibri`, builds it for this machine and downloads the model
   into `./colibri-models` — both stay in the repo folder (git-ignored), a colibri set up elsewhere is left alone. The
-  model is `qwen36-35b` (23 GB); `COLIBRI_MODEL=qwen3-coder-30b` is smaller and faster but weaker at commands. A model
-  already in `./colibri-models/<id>` (copied from `~/colibri-models`, say) is used as it is;
-  `COLIBRI_MODEL_DIR=…` points at one elsewhere. The download resumes when run again.
-- `make run` starts it in the background unless one already answers; `make colibri-stop` stops it. By hand it is
+  model is `qwen4-35b-iq3` (38 GB) with 8 experts a token (`num_experts_per_tok` in the model folder's
+  `config.json`), served with a 16 384-token window (`COLIBRI_SERVE_FLAGS`).
+  It is better than `qwen3-coder-30b` (19 GB) at commands and keeps names and figures in summaries and meeting pages,
+  at about the same speed; to use the smaller one, set `COLIBRI_MODEL=qwen3-coder-30b` together with the flags the
+  Makefile names for it. A model already in `./colibri-models/<id>` (copied or linked from `~/colibri-models`, say)
+  is used as it is; `COLIBRI_MODEL_DIR=…` points at one elsewhere. The download resumes when run again.
+- `make start` starts it in the background unless one already answers; `make stop` stops it with the app.
+  After 15 minutes without a request the app puts it to sleep (18 GB of RAM free again) and wakes it for the next
+  job — about 15 s until it answers, the capture waits meanwhile; clicking into the chat input already wakes it, so it
+  is usually up by the time the sentence is typed. Summaries of older notes never wake it. By hand it is
   `coli web --model …` as its [README](https://github.com/JustVugg/colibri) says. GUPPI asks it at
   `http://127.0.0.1:8000/v1` (Settings → Local models); `make doctor` shows whether it answers and which model it holds.
 - A colibri server holds one model and every job uses it; there is no model to choose in the settings. While it is not
   running, captures wait and are processed as soon as it answers.
-- Its context window (set per model when it starts; e.g. Qwen3-Coder 30B 16 384 tokens) bounds a meeting: a transcript
+- Its context window (set per model when it starts; 16 384 tokens with the Makefile's `--ctx 16384`) bounds a meeting: a transcript
   that does not fit is written in parts and merged. An answer cut off at the window fails and can be retried instead of
   being kept as a whole.
 - ⚡ **Performance:** built with Vulkan (`VK=1`) it also uses the graphics card — about **4× faster** than CPU only (~12
@@ -87,13 +93,15 @@ what the app uses, `make help` lists every target.
     a capture, up to ~7 600), and those two read them on the CPU. Measured on a 4 GB card: ~70 tokens/s and
     ~38 s per capture with them, ~300 tokens/s and ~10 s without; writing 13–27 tokens/s either way. A short chat
     (`coli tui`) hardly notices the difference.
-  - Started here as `COLI_PREFIX_STORE=0 COLI_VULKAN=1 ./c/coli serve --model … --gpu auto`.
+  - Started here as `COLI_PREFIX_STORE=0 COLI_VULKAN=1 COLI_VK_TIER_RESERVE_GB=0.5 ./c/coli serve --model … --no-think
+    --auto-tier --ctx 16384` (`make colibri-start`).
   - A prompt past what the card holds is split: the newest part stays on the card, the CPU attends over the rest
-    (colibri's log says so) — slower, not an error. `COLI_VK_TIER_RESERVE_GB` (default 1) leaves more room for it, at
-    the price of fewer experts on the card.
+    (colibri's log says so) — slower, not an error. `COLI_VK_TIER_RESERVE_GB` (colibri's default 1; the Makefile passes
+    `COLIBRI_TIER_RESERVE_GB`, 0.5) leaves more room for it, at the price of fewer experts on the card.
   - RAM: colibri keeps every expert in a host pool sized from the RAM free at start, plus an expert cache that grows
-    over hours (up to ~14 GiB) and got it killed by the OOM killer. `make colibri-start` passes `--cap 16`
-    (`COLIBRI_CAP`, empty for colibri's own plan), which bounds that cache to ~1.9 GiB. Capping the host pool
+    over hours (up to ~14 GiB) and got it killed by the OOM killer. With qwen3-coder-30b, `--cap 16`
+    (`COLIBRI_CAP=16`) bounded that cache to ~1.9 GiB; the IQ3 was measured with colibri's own plan, so the
+    Makefile passes no `--cap` by default. Capping the host pool
     (`COLI_VK_TIER_HOST_GB`) instead raises the RAM use, since the cache takes over.
   - A long prompt can make the card drop out (log: *"the device was lost"*); colibri then answers on the CPU, about four
     times slower. `make colibri-start` runs it under `guppi.llm.colibri_supervisor`, which restarts it once no request
@@ -123,22 +131,20 @@ entries, at the head of the entry and in the search; a stale one is hidden.
   [NPU driver](https://github.com/intel/linux-npu-driver/releases) (`.deb` packages + `libze1`, user in group
   `render`) and, for name correction, the German word list: `sudo apt install wngerman`.
 
-**Piper voice** — optional, for spoken reminders that do not sound robotic.
-
-- `make voice` (or `VOICE=de_DE-kerstin-low make voice`). Without it the system voice speaks.
-
 **Text recognition (OCR)** — for screen pictures in meetings; installed with the extras, the Latin model is fetched on
 first use (~8 MB). Uses the NPU too when there is one.
 
 ### Run
 
 ```bash
-make run        # builds the web UI and starts the app
+make start      # builds the web UI, starts colibri and the app in the background
+make stop       # stops the app and colibri
 ```
 
-- The app prints its address and opens no browser tab. Closing the tab does not stop it; `Ctrl+C` does.
+- The app runs at `http://127.0.0.1:8765` (log: `guppi_web.log`) and opens no browser tab. Closing the tab does not
+  stop it; `make stop` does — also an app the login or a terminal started.
 - Data lives in `~/.local/share/GUPPI/` (Windows: `%LOCALAPPDATA%\GUPPI\`), override with `GUPPI_DATA_DIR`.
-- On a Linux desktop the app starts with your login, so reminders arrive on time (switch in the settings).
+- On a Linux desktop the app starts with your login, so reminders arrive on time (switch in the settings); run from its checkout, the login starts colibri too (`make colibri-start`, skipped when one already answers).
 
 ### Android
 

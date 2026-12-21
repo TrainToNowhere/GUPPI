@@ -1,32 +1,62 @@
 <script setup>
-import {computed} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {t} from '../../store'
-import {spanDays, spanOf} from '../../gantt'
-import {toDateKey} from '../../dates'
+import {notify} from '../../notify'
+import {stepPeriodFields} from '../../gantt'
 import EditBar from './EditBar.vue'
 import CommitInput from '../ui/CommitInput.vue'
 import DropdownSelect from '../ui/DropdownSelect.vue'
 import DateSelect from '../ui/DateSelect.vue'
+import TimeSelect from '../ui/TimeSelect.vue'
 
 // The bar at the bottom of the planner while a step is selected: the entry's
-// title, milestone yes/no, start day, duration in days, "detach" and "open".
-// Title and duration are saved when the field is left or confirmed.
+// title, milestone yes/no, its begin and end — each a day and, if wanted, a
+// time (task 1639: "der genaue zeitraum eines eintrages kann nicht festgelegt
+// werden, nur >1 tag") — "detach" and "open". A day without a time is the whole
+// day. Every change is saved at once; an end before the begin is refused and
+// the fields go back.
 const props = defineProps({item: {type: Object, required: true}})
-const emit = defineEmits(['close', 'title', 'milestone', 'start', 'duration', 'detach', 'open'])
+const emit = defineEmits(['close', 'title', 'milestone', 'period', 'detach', 'open'])
 
-const span = computed(() => spanOf(props.item))
 const milestoneOptions = computed(() => [
   {value: 'no', label: t('planner.no')},
   {value: 'yes', label: t('planner.yes')},
 ])
 
-// The saved duration as the field shows it; '' for a step without a date.
-const durationText = computed(() => span.value ? String(spanDays(span.value)) : '')
+const datePart = iso => (iso ? iso.slice(0, 10) : '')
+const timePart = iso => {
+  const clock = iso ? iso.slice(11, 16) : ''
+  return clock === '00:00' || clock === '23:59' ? '' : clock
+}
 
-// Whole days, at least one; null refuses (the field goes back).
-function parseDuration(text) {
-  const count = Math.round(Number(text))
-  return Number.isFinite(count) && count >= 1 ? count : null
+const form = ref({})
+
+function reset() {
+  form.value = {
+    startDate: datePart(props.item.start_at),
+    startTime: timePart(props.item.start_at),
+    endDate: datePart(props.item.due_at || props.item.start_at),
+    endTime: timePart(props.item.due_at),
+  }
+}
+
+reset()
+// An array of getters: the reload after a save brings a new copy of the item.
+watch([() => props.item.start_at, () => props.item.due_at], reset)
+
+function commit() {
+  const fields = stepPeriodFields(props.item, form.value)
+  if (fields === null) {
+    notify(t('planner.step.period.invalid'), 'error')
+    reset()
+    return
+  }
+  if (Object.keys(fields).length) emit('period', fields)
+}
+
+function set(key, value) {
+  form.value = {...form.value, [key]: value}
+  commit()
 }
 </script>
 
@@ -41,17 +71,24 @@ function parseDuration(text) {
       <DropdownSelect :aria-label="t('planner.milestone')" :model-value="item.is_milestone ? 'yes' : 'no'"
                       :options="milestoneOptions" up @update:model-value="emit('milestone', $event === 'yes')"/>
     </div>
-    <div class="field plan-bar-field">
-      <span class="field-label">{{ t('planner.field.start') }}</span>
-      <DateSelect :aria-label="t('planner.field.start')" :clearable="false"
-                  :model-value="span ? toDateKey(span.first) : ''" up
-                  @change="emit('start', $event)"/>
+    <div v-if="!item.is_milestone" class="field plan-bar-field plan-bar-field--moment">
+      <span class="field-label">{{ t('planner.step.begin') }}</span>
+      <div class="plan-bar-moment">
+        <DateSelect :aria-label="t('planner.step.begin')" :model-value="form.startDate" up
+                    @change="set('startDate', $event)"/>
+        <TimeSelect :aria-label="t('planner.step.begin.time')" :model-value="form.startTime" up
+                    @update:model-value="set('startTime', $event)"/>
+      </div>
     </div>
-    <label class="field plan-bar-field plan-bar-field--narrow">
-      <span class="field-label">{{ t('planner.step.duration') }}</span>
-      <CommitInput :disabled="item.is_milestone || !span" :parse="parseDuration" :value="durationText" min="1"
-                   type="number" @commit="emit('duration', $event)"/>
-    </label>
+    <div class="field plan-bar-field plan-bar-field--moment">
+      <span class="field-label">{{ item.is_milestone ? t('planner.step.moment') : t('planner.step.end') }}</span>
+      <div class="plan-bar-moment">
+        <DateSelect :aria-label="t('planner.step.end')" :clearable="false" :model-value="form.endDate" up
+                    @change="set('endDate', $event)"/>
+        <TimeSelect :aria-label="t('planner.step.end.time')" :model-value="form.endTime" up
+                    @update:model-value="set('endTime', $event)"/>
+      </div>
+    </div>
     <template #actions>
       <button class="btn btn--outlined" type="button" @click="emit('detach')">{{ t('planner.detach') }}</button>
       <button class="btn btn--outlined" type="button" @click="emit('open')">{{ t('action.open') }}</button>

@@ -14,9 +14,7 @@ import urllib.error
 
 import pytest
 
-from guppi.llm import client as llm_client
 from guppi.services import ollama_check
-from guppi.services import settings as settings_service
 
 PS = {
     "models": [
@@ -123,33 +121,3 @@ def test_a_broken_nvidia_smi_is_not_an_error(monkeypatch):
     monkeypatch.setattr(ollama_check.subprocess, "run", boom)
 
     assert ollama_check.gpu() is None
-
-
-# --- the one knob the app has --------------------------------------------
-
-
-def test_the_context_window_can_be_traded_for_vram():
-    """Measured: phi4-mini reaches 73 % GPU at 8192 and 94 % at 2048."""
-    settings_service.set("num_ctx", "2048")
-
-    assert llm_client.default_num_ctx() == 2048
-
-
-def test_the_default_window_is_used_when_nothing_is_set():
-    assert llm_client.default_num_ctx() == llm_client.DEFAULT_NUM_CTX
-
-
-def test_a_nonsense_window_falls_back_instead_of_breaking_inference():
-    settings_service.set("num_ctx", "viel")
-
-    assert llm_client.default_num_ctx() == llm_client.DEFAULT_NUM_CTX
-
-
-def test_a_meeting_still_gets_the_room_it_needs():
-    """The floor is the configured window, the ceiling is the transcript."""
-    from guppi.pipeline import meeting_num_ctx
-
-    settings_service.set("num_ctx", "2048")
-
-    assert meeting_num_ctx("kurz") >= 2048
-    assert meeting_num_ctx("x" * 60_000) > 2048

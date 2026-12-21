@@ -52,6 +52,7 @@ from guppi.db.models import (
     Item,
     ItemEvent,
     ItemType,
+    PlanKind,
     Priority,
 )
 from guppi.i18n import t
@@ -240,7 +241,7 @@ def _datetime(millis: int) -> datetime:
         raise ValueError(f"moment out of range: {millis!r}") from error
 
 
-def _wire_item(item: Item) -> dict:
+def _wire_item(item: Item, parent_sync_id: str | None = None) -> dict:
     return {
         "syncId": item.sync_id or "",
         "type": item.type.value,
@@ -260,6 +261,12 @@ def _wire_item(item: Item) -> dict:
         "recurrenceExceptions": list(item.recurrence_exceptions or []),
         "archivedAt": _millis(item.archived_at) if item.archived_at else None,
         "createdAt": _millis(item.created_at) if item.created_at else None,
+        # The planner (services/planner.py): a plan root and its steps. The parent travels as a sync id — a local
+        # row id means nothing on the other side — and is resolved there once every snapshot is in.
+        "startAt": _millis(item.start_at) if item.start_at else None,
+        "planKind": item.plan_kind.value if item.plan_kind is not None else None,
+        "isMilestone": bool(item.is_milestone),
+        "parentSyncId": parent_sync_id,
         # Only a summary of the text as it is now travels (the user, 2026-12-04): a stale one would arrive as current.
         "summary": _current_summary(item),
     }
@@ -298,6 +305,7 @@ def payload(
     message: ChatMessage | None,
     instance: str,
     items: list[Item] | None = None,
+    parents: dict[int, str | None] | None = None,
 ) -> dict:
     return {
         "v": WIRE_VERSION,
@@ -314,7 +322,7 @@ def payload(
             ensure_ascii=False,
         ),
         "instance": instance,
-        "items": [_wire_item(item) for item in (items or [])],
+        "items": [_wire_item(item, (parents or {}).get(item.parent_id)) for item in (items or [])],
     }
 
 
@@ -326,7 +334,7 @@ def _canonical(source: dict) -> dict:
     the all-day flag belong here just as much as the title.
     """
     tags = source.get("tags")
-    return {
+    canonical = {
         "type": str(source.get("type") or ""),
         "title": str(source.get("title") or ""),
         "notes": source.get("notes"),
@@ -345,6 +353,17 @@ def _canonical(source: dict) -> dict:
         "archivedAt": source.get("archivedAt"),
         "summary": source.get("summary") or None,
     }
+    # The planner's fields only when they carry something: so an ordinary entry's fingerprint is exactly what it
+    # was before plans travelled, and the first run after this change does not re-send the whole database.
+    if source.get("planKind"):
+        canonical["planKind"] = str(source["planKind"])
+    if source.get("startAt"):
+        canonical["startAt"] = source["startAt"]
+    if source.get("isMilestone"):
+        canonical["isMilestone"] = True
+    if source.get("parentSyncId"):
+        canonical["parentSyncId"] = str(source["parentSyncId"])
+    return canonical
 
 
 def _hash(source: dict) -> str:
@@ -353,13 +372,27 @@ def _hash(source: dict) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _item_hash(item: Item) -> str:
-    return _hash(_wire_item(item))
+def _item_hash(item: Item, parent_sync_id: str | None = None) -> str:
+    return _hash(_wire_item(item, parent_sync_id))
+
+
+def _parent_sync_id(item: Item, s=None) -> str | None:
+    """The sync id of an entry's plan parent, looked up locally (a row id means nothing elsewhere)."""
+    if item.parent_id is None:
+        return None
+    if s is None:
+        with session() as own:
+            parent = own.get(Item, item.parent_id)
+    else:
+        parent = s.get(Item, item.parent_id)
+    return parent.sync_id if parent is not None else None
+
+
 
 
 def item_fingerprint(item: Item) -> str:
     """What the sync compares to see whether an entry changed since the other devices last heard of it."""
-    return _item_hash(item)
+    return _item_hash(item, _parent_sync_id(item))
 
 
 def decode_payload(raw: str) -> dict | None:
@@ -666,22 +699,6 @@ def batch_size() -> int:
     return max(1, value)
 
 
-def _plan_members(items: list[Item]) -> set[int]:
-    """The ids of plan roots and of every entry below one (steps, nested steps)."""
-    by_id = {item.id: item for item in items}
-    members: set[int] = set()
-    for item in items:
-        seen: set[int] = set()
-        current: Item | None = item
-        while current is not None and current.id not in seen:
-            if current.plan_kind is not None:
-                members.add(item.id)
-                break
-            seen.add(current.id)
-            current = by_id.get(current.parent_id) if current.parent_id is not None else None
-    return members
-
-
 def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoing:
     """Gather the finished turns and the changed entries for the next mail.
 
@@ -697,7 +714,8 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
 
     with session() as s:
         all_items = list(s.scalars(select(Item).order_by(Item.id)).all())
-        planned = _plan_members(all_items)
+        # A plan's parent link travels as the parent's sync id; the other side's row ids are its own.
+        parents = {item.id: item.sync_id for item in all_items}
         rows = list(
             s.execute(
                 select(Capture, ChatMessage)
@@ -724,10 +742,7 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
                 ).all()
             )
             captures.append(
-                payload(
-                    capture, message, config_.instance_id,
-                    [item for item in items if item.id not in planned],
-                )
+                payload(capture, message, config_.instance_id, items, parents)
             )
             capture_ids.append(capture.id)
             carried.update(item.id for item in items)
@@ -737,7 +752,7 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
             # First run: remember the state of the existing backlog instead of
             # sending every entry that was created before the sync existed.
             for item in all_items:
-                item.sync_hash = _item_hash(item)
+                item.sync_hash = _item_hash(item, parents.get(item.parent_id))
             settings.set("mail_sync_items_initialized", "1")
         else:
             for item in all_items:
@@ -745,12 +760,11 @@ def collect_outgoing(limit_captures: int = 50, limit_items: int = 200) -> Outgoi
                     continue
                 if item.category == CALENDAR_CATEGORY or item.external_source in CALENDAR_SOURCES:
                     continue
-                if item.id in planned:
-                    continue  # the other devices have no planner: it would arrive as a plain GOAL
-                hash_ = _item_hash(item)
+                # Plans and their steps travel too: the phone shows the same planner (task 1799).
+                hash_ = _item_hash(item, parents.get(item.parent_id))
                 if item.sync_hash == hash_:
                     continue
-                changed.append((item.id, hash_, _wire_item(item)))
+                changed.append((item.id, hash_, _wire_item(item, parents.get(item.parent_id))))
                 if len(changed) >= limit_items:
                     break
 
@@ -812,12 +826,13 @@ def push_pending(limit: int = 50, force: bool = False) -> int:
             item = s.get(Item, item_id)
             if item is not None:
                 item.sync_hash = hash_
-        # The entries that travelled with a turn need no separate event.
-        for capture_id in outgoing.capture_ids:
-            for item in s.scalars(
-                select(Item).where(Item.source_capture_id == capture_id)
-            ).all():
-                item.sync_hash = _item_hash(item)
+        # The entries that travelled with a turn need no separate event. The state that was sent counts, not the
+        # state now: a category changed while the mail was on its way is still to be sent (task 1787).
+        for capture in outgoing.captures:
+            for raw in capture["items"]:
+                item = s.scalar(select(Item).where(Item.sync_id == raw["syncId"]))
+                if item is not None:
+                    item.sync_hash = _hash(raw)
     settings.set("mail_sync_last_activity", datetime.now().isoformat())
     return outgoing.count
 
@@ -934,19 +949,24 @@ def _import_bundle(entry: dict, imported_at: datetime) -> tuple[int, bool]:
     that changed without a new turn. Returns ``(imported, handled)`` —
     ``handled`` means the mail has done its job and may be deleted.
     """
+    event_id = str(entry.get("eventId") or "")
+    if event_id in _seen_events():
+        return 0, True
     imported = 0
     handled = False
+    items = [raw for raw in (entry.get("items") or []) if isinstance(raw, dict)]
     for capture in entry.get("captures") or []:
         if isinstance(capture, dict) and capture.get("syncId"):
             handled = True
             if _import_entry(capture, imported_at):
                 imported += 1
-    items = [raw for raw in (entry.get("items") or []) if isinstance(raw, dict)]
+            else:
+                items += _known_items(capture)
     if items:
         handled = True
         changed, _handled = _apply_item_event(
             {
-                "eventId": str(entry.get("eventId") or ""),
+                "eventId": event_id,
                 "createdAt": entry.get("createdAt"),
                 "items": items,
             },
@@ -954,7 +974,26 @@ def _import_bundle(entry: dict, imported_at: datetime) -> tuple[int, bool]:
         )
         if changed:
             imported += 1
+    elif handled and event_id:
+        _remember_event(event_id)
     return imported, handled
+
+
+def _known_items(capture: dict) -> list[dict]:
+    """The entries of a turn that is here already, as far as they are here too and untouched since it came.
+
+    A sender whose mail arrived although its connection broke sends the turn again, with its entries as they are by
+    then: without this, a category changed in between was lost for good (task 1787). An entry deleted here stays so,
+    and one changed here keeps its change, which travels back.
+    """
+    raws = [raw for raw in (capture.get("items") or []) if isinstance(raw, dict) and raw.get("syncId")]
+    with session() as s:
+        untouched = set(s.scalars(
+            select(Item.sync_id)
+            .join(Capture, Capture.id == Item.source_capture_id)
+            .where(Capture.sync_id == str(capture["syncId"]), Item.updated_at <= Capture.processed_at)
+        ))
+    return [raw for raw in raws if str(raw["syncId"]) in untouched]
 
 
 def _import_entry(entry: dict, imported_at: datetime) -> bool:
@@ -1074,6 +1113,15 @@ def _priority(name: object) -> Priority | None:
         return None
 
 
+def _plan_kind_value(name: object) -> PlanKind | None:
+    if not isinstance(name, str) or not name:
+        return None
+    try:
+        return PlanKind(name)
+    except ValueError:
+        return None
+
+
 def _optional_datetime(value: object) -> datetime | None:
     if isinstance(value, (int, float)) and value > 0:
         try:
@@ -1108,10 +1156,18 @@ def _apply_snapshot(
         item.tags = [str(tag) for tag in tags] if isinstance(tags, list) else []
         previous_due = item.due_at
         item.due_at = _optional_datetime(raw.get("dueAt"))
-        # The wire knows no start: a plan step whose due date moved before its
-        # start keeps the length of its bar (the planner's columns stay local).
-        planner.normalize_span(item, previous_due=previous_due)
         item.end_at = _optional_datetime(raw.get("endAt"))
+        # A plan step's bar and a milestone's flag now travel too (the phone shows the same planner, task 1799).
+        # Only when the keys are present: a snapshot from before plans travelled leaves a local plan alone.
+        if "startAt" in raw:
+            item.start_at = _optional_datetime(raw.get("startAt"))
+        if "planKind" in raw:
+            item.plan_kind = _plan_kind_value(raw.get("planKind"))
+        if "isMilestone" in raw:
+            item.is_milestone = bool(raw.get("isMilestone"))
+        # An old snapshot knows no start: a step whose due date moved before its start keeps the length of its bar
+        # (the planner's columns were local). With a start in the snapshot, that is exact.
+        planner.normalize_span(item, previous_due=previous_due)
         item.priority = _priority(raw.get("priority"))
         item.recurrence = str(raw.get("recurrence")) if raw.get("recurrence") else None
         item.recurrence_exceptions = [str(value) for value in (raw.get("recurrenceExceptions") or [])]
@@ -1122,12 +1178,8 @@ def _apply_snapshot(
         if item.source_capture_id is None:
             item.source_capture_id = capture_id
         item.sync_id = sync_id
-        # Hash the local representation: a field this app cannot store (such as
-        # the Android list name when it is not in the category) must not make the
-        # next sync send it straight back.
         item.updated_at = imported_at
         _take_summary(item, raw, imported_at)
-        item.sync_hash = _item_hash(item)
         return item
 
     item = Item(
@@ -1145,6 +1197,9 @@ def _apply_snapshot(
         done_at=_optional_datetime(raw.get("doneAt")),
         archived_at=_optional_datetime(raw.get("archivedAt")),
         all_day=bool(raw.get("allDay")),
+        start_at=_optional_datetime(raw.get("startAt")) if "startAt" in raw else None,
+        plan_kind=_plan_kind_value(raw.get("planKind")) if "planKind" in raw else None,
+        is_milestone=bool(raw.get("isMilestone")) if "isMilestone" in raw else False,
         source_capture_id=capture_id,
         created_at=_optional_datetime(raw.get("createdAt")) or created_at,
         updated_at=imported_at,
@@ -1153,8 +1208,48 @@ def _apply_snapshot(
     s.add(item)
     s.flush()
     _take_summary(item, raw, imported_at)
-    item.sync_hash = _item_hash(item)
     return item
+
+
+def _link_plan_parents(s, raws: list) -> None:
+    """Resolve a step's plan parent from the sync id the wire carries, once every snapshot is in.
+
+    A snapshot without the key is from before plans travelled: it leaves the local link alone. An empty value means
+    the sender has no parent for it (detached); a value whose parent has not arrived yet leaves the local link, so a
+    later mail can still complete it.
+    """
+    for raw in raws:
+        if not isinstance(raw, dict) or "parentSyncId" not in raw:
+            continue
+        sync_id = str(raw.get("syncId") or "").strip()
+        if not sync_id:
+            continue
+        child = s.scalar(select(Item).where(Item.sync_id == sync_id))
+        if child is None:
+            continue
+        parent_sync = str(raw.get("parentSyncId") or "").strip()
+        if not parent_sync:
+            child.parent_id = None
+            continue
+        parent = s.scalar(select(Item).where(Item.sync_id == parent_sync))
+        if parent is not None and parent.id != child.id:
+            child.parent_id = parent.id
+
+
+def _stamp_sync_hashes(s, raws: list) -> None:
+    """Write the local fingerprint of the state just applied, after the parent link stands.
+
+    A field this app cannot store (a category it does not know) must not make the next sync send it straight back.
+    """
+    for raw in raws:
+        if not isinstance(raw, dict):
+            continue
+        sync_id = str(raw.get("syncId") or "").strip()
+        if not sync_id:
+            continue
+        item = s.scalar(select(Item).where(Item.sync_id == sync_id))
+        if item is not None:
+            item.sync_hash = _item_hash(item, _parent_sync_id(item, s))
 
 
 def _take_summary(item: Item, raw: dict, imported_at: datetime) -> None:
@@ -1218,6 +1313,9 @@ def _import_items(
         )
         _apply_snapshot(s, raw, existing, capture.id, created_at, imported_at)
 
+    _link_plan_parents(s, raw_items)
+    _stamp_sync_hashes(s, raw_items)
+
 
 def _apply_item_event(entry: dict, imported_at: datetime) -> tuple[bool, bool]:
     """Apply a change event to the local entry.
@@ -1239,7 +1337,8 @@ def _apply_item_event(entry: dict, imported_at: datetime) -> tuple[bool, bool]:
     applied = False
     handled = False
     with session() as s:
-        for raw in entry.get("items") or []:
+        raws = entry.get("items") or []
+        for raw in raws:
             if not isinstance(raw, dict):
                 continue
             # Ignore calendar mirrors from older senders; the feed is local.
@@ -1270,6 +1369,8 @@ def _apply_item_event(entry: dict, imported_at: datetime) -> tuple[bool, bool]:
             # reschedule or archive leaves no trace there and needs its own.
             if existing is not None and not (item.done and not was_done):
                 s.add(ItemEvent(at=imported_at, kind="changed", title=item.title, item_id=item.id))
+        _link_plan_parents(s, raws)
+        _stamp_sync_hashes(s, raws)
     if event_id:
         _remember_event(event_id)
     return applied, handled

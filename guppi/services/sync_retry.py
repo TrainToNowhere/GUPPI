@@ -1,4 +1,4 @@
-"""A pull that found no network gets one quiet retry a minute later.
+"""A pull that found no network is retried quietly, every minute, for five minutes.
 
 The app starts with the desktop session, and on three mornings in a row
 (2026-11-27 … 29) its first calendar and Jira pull ran 8–58 seconds before
@@ -6,10 +6,15 @@ NetworkManager reported the network up. Each time the history said "could not
 be read", a notice said so too, and the entries stayed at last night's state for
 the full interval. That failure is no news (journal E127).
 
-So the first failure in which *nothing* could be reached is quiet and due again
-after RETRY: no history line, no notice. A second one in a row is reported as
-before and waits the normal interval. Anything that a minute does not cure — a
-wrong address, a refused login, a broken file — is never quiet.
+So a failure in which *nothing* could be reached is quiet and due again after
+RETRY: no history line, no notice — as long as the run of such failures is
+younger than GRACE. The first one past it is reported as before and waits the
+normal interval. Anything that a minute does not cure — a wrong address, a
+refused login, a broken file — is never quiet.
+
+One quiet retry was not enough (E186): on 08.12. the network stood two minutes
+after the app's first pull, and the retry a minute later was reported. Boot to
+network took up to 296 s on 15 boots (27.11.–09.12.), the app starts after boot.
 """
 
 from __future__ import annotations
@@ -24,6 +29,10 @@ import requests
 from guppi.services import settings
 
 RETRY = timedelta(minutes=1)
+GRACE = timedelta(minutes=5)
+# A run of failures older than this is over: the app may have stopped while the
+# network was gone, and the next morning's late network is news to nobody.
+STALE = timedelta(hours=1)
 
 # What "the network is not there" looks like: no route, no name, no answer in
 # time — to requests (calendar, Jira) and to the sockets under imaplib/smtplib
@@ -55,18 +64,25 @@ def quiet_failure(name: str, offline: bool, now: datetime) -> bool:
             settings.set(key, "")
             settings.set(retry_key, "")
         return False
-    if settings.get(key):
+    since = _moment(settings.get(key))
+    if since is None or now - since >= STALE:
+        settings.set(key, now.isoformat())
+        since = now
+    if now - since >= GRACE:
         settings.set(retry_key, "")
-        return False  # the second in a row: no longer a late network
-    settings.set(key, now.isoformat())
+        return False  # minutes without any network: no longer a late network
     settings.set(retry_key, (now + RETRY).isoformat())
     return True
 
 
+def _moment(value: str | None) -> datetime | None:
+    try:
+        return datetime.fromisoformat(value or "")
+    except ValueError:
+        return None
+
+
 def retry_due(name: str, now: datetime) -> bool:
     """Is a quiet retry waiting and its minute over?"""
-    try:
-        at = datetime.fromisoformat(settings.get(f"{name}_retry_at") or "")
-    except ValueError:
-        return False
-    return now >= at
+    at = _moment(settings.get(f"{name}_retry_at"))
+    return at is not None and now >= at

@@ -13,6 +13,7 @@ from guppi.services import items as items_service
 from guppi.services import planner, recurrence
 
 D = datetime(2027, 1, 4, 9, 0)
+SIX_TO_SIX = (datetime(2027, 1, 4, 6, 0), datetime(2027, 1, 5, 6, 0))  # the default span of a step in _plan()
 
 
 def _plan():
@@ -188,11 +189,12 @@ def test_is_candidate_refuses_missing_and_nested_entries():
     assert planner.is_candidate(_task())
 
 
-def test_attach_moves_due_to_end_of_plan_first_hour_and_refuses_non_candidates():
+def test_attach_gives_a_day_from_six_to_six_and_refuses_non_candidates():
     plan, other = _plan(), _plan()
     task = _task("Kartons", due_at=D + timedelta(days=30))
     attached = planner.attach(plan.id, task.id)
-    assert attached.parent_id == plan.id and attached.due_at == plan.start_at + timedelta(hours=1)
+    assert attached.parent_id == plan.id
+    assert (attached.start_at, attached.due_at) == SIX_TO_SIX
     with pytest.raises(planner.PlannerError):
         planner.attach(other.id, task.id)  # already in a plan
     with pytest.raises(planner.PlannerError):
@@ -207,12 +209,39 @@ def test_attach_moves_due_to_end_of_plan_first_hour_and_refuses_non_candidates()
         planner.attach(archived_plan.id, _task().id)  # the plan is archived
 
 
+def test_a_milestone_dropped_into_a_plan_stands_at_the_start_of_the_default_span():
+    plan = _plan()
+    task = _task("Abgabe")
+    planner.update_item(task.id, is_milestone=True)
+    attached = planner.attach(plan.id, task.id)
+    assert (attached.start_at, attached.due_at) == (None, SIX_TO_SIX[0])
+
+
+def test_choosing_the_plan_in_the_editor_dates_an_undated_entry_only():
+    """Task 1851: an entry in a plan has a start, an end and times; dates the user gave stay."""
+    plan = _plan()
+    undated, dated = _task("Kartons"), _task("Umzug", due_at=D + timedelta(days=2))
+    placed = planner.update_item(undated.id, parent_id=plan.id)
+    assert (placed.start_at, placed.due_at) == SIX_TO_SIX
+    kept = planner.update_item(dated.id, parent_id=plan.id)
+    assert (kept.start_at, kept.due_at) == (None, D + timedelta(days=2))
+
+
+@pytest.mark.parametrize(("days", "kind"), [
+    (1, PlanKind.DAY), (2, PlanKind.WEEK), (7, PlanKind.WEEK), (18, PlanKind.MONTH),
+    (31, PlanKind.MONTH), (365, PlanKind.YEAR), (400, PlanKind.PROJECT),
+])
+def test_the_period_decides_the_kind(days, kind):
+    start = datetime(2027, 1, 4)
+    assert planner.kind_for(start, start + timedelta(days=days) - timedelta(minutes=1)) is kind
+
+
 def test_attach_shopping_list_adds_one_step_named_after_the_list():
     plan = _plan()
     step = planner.attach_shopping_list(plan.id, "Baumarkt")
 
     assert step.title == "Baumarkt" and step.parent_id == plan.id
-    assert (step.start_at, step.due_at) == (plan.start_at, plan.start_at + timedelta(hours=1))
+    assert (step.start_at, step.due_at) == SIX_TO_SIX
     assert [(item.title, depth) for item, depth in planner.plan_tree(plan.id)["entries"]] == [("Baumarkt", 1)]
     with pytest.raises(planner.PlannerError):
         planner.attach_shopping_list(plan.id, "   ")
@@ -311,7 +340,7 @@ def test_appointments_of_the_period_with_series_expanded():
     assert [r["start_at"] for r in rows] == sorted(r["start_at"] for r in rows)
     zahnarzt = next(r for r in rows if r["title"] == "Zahnarzt")
     assert zahnarzt == {"id": inside.id, "title": "Zahnarzt", "start_at": D + timedelta(days=1),
-                        "end_at": D + timedelta(days=1, hours=1), "all_day": False,
+                        "end_at": D + timedelta(days=1, hours=1), "all_day": False, "category": None,
                         "external_source": None}
 
 

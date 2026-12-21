@@ -7,7 +7,7 @@ from datetime import datetime
 from fastapi.testclient import TestClient
 
 from guppi.db.models import PlanKind
-from guppi.services import planner
+from guppi.services import planner, settings
 from guppi.web.app import create_app
 
 
@@ -124,10 +124,8 @@ def test_attach_draft_archive_over_http():
     client = _client()
     plan = _plan(client)
     task = client.post("/api/items", json={"type": "TASK", "title": "Kartons"}).json()
-    assert [i["id"] for i in client.get("/api/plans/candidates").json()["items"]] == [task["id"]]
     attached = client.post(f"/api/plans/{plan['id']}/attach", json={"item_id": task["id"]})
     assert attached.status_code == 200 and attached.json()["parent_id"] == plan["id"]
-    assert client.get("/api/plans/candidates").json()["items"] == []
     assert client.post(f"/api/plans/{plan['id']}/attach", json={"item_id": task["id"]}).status_code == 400
     assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 202
     assert client.post(f"/api/plans/{plan['id']}/draft").status_code == 409
@@ -176,10 +174,6 @@ def test_archive_refusals():
     assert client.post(f"/api/plans/{plan['id']}/archive").status_code == 404
 
 
-def test_candidates_is_not_read_as_a_plan_id():
-    assert _client().get("/api/plans/candidates").status_code == 200
-
-
 def test_plan_carries_the_appointments_of_its_period():
     client = _client()
     plan = _plan(client)
@@ -189,7 +183,7 @@ def test_plan_carries_the_appointments_of_its_period():
     client.post("/api/items", json={"type": "APPOINTMENT", "title": "Spaeter", "due_at": "2027-02-05T10:00"})
     appointments = client.get(f"/api/plans/{plan['id']}").json()["appointments"]
     assert appointments == [{"id": inside["id"], "title": "Zahnarzt", "start_at": "2027-01-05T10:00",
-                             "end_at": "2027-01-05T11:00", "all_day": False}]
+                             "end_at": "2027-01-05T11:00", "all_day": False, "category": None}]
 
 
 def test_patch_moves_span_and_parent_and_rejects_cycle():
@@ -328,3 +322,78 @@ def test_archiving_the_last_open_step_completes_the_plan():
     assert client.get(f"/api/items/{plan['id']}").json()["done"] is True
     client.post(f"/api/items/{open_step['id']}/restore")
     assert client.get(f"/api/items/{plan['id']}").json()["done"] is False
+
+
+def test_a_draft_takes_a_wish_a_revision_and_the_cloud_over_http(monkeypatch):
+    """#1639: the wish field, "Nachtrag" and the cloud exception reach the draft; the page learns whether a cloud
+    model is set up at all."""
+    from guppi.services import plan_draft, settings
+
+    client = _client()
+    plan = _plan(client)
+    assert client.get(f"/api/plans/{plan['id']}").json()["cloud_available"] is False
+
+    response = client.post(f"/api/plans/{plan['id']}/draft", json={"wish": "ruhige Woche", "cloud": True})
+    assert response.status_code == 202
+    assert response.json()["wish"] == "ruhige Woche" and response.json()["cloud"] is True
+
+    plan_draft.claim_next()
+    plan_draft.process_one(__import__("conftest").FakeLlmClient({}))  # none pending
+    from guppi.db.engine import session
+    from guppi.db.models import DraftStatus, PlanDraft
+
+    with session() as s:
+        for row in s.query(PlanDraft).all():
+            row.status = DraftStatus.DONE
+    revised = client.post(f"/api/plans/{plan['id']}/draft", json={"revise": "Freitag frei"}).json()
+    assert revised["wish"] == "ruhige Woche\nNachtrag: Freitag frei" and revised["cloud"] is False
+
+    settings.set("openrouter_api_key", "test-key")
+    settings.set("openrouter_model", "some/model")
+    assert client.get(f"/api/plans/{plan['id']}").json()["cloud_available"] is True
+
+
+def test_accept_all_over_http():
+    client = _client()
+    plan = _plan(client)
+    a = client.post("/api/items", json={"type": "TASK", "title": "A"}).json()
+    b = client.post("/api/items", json={"type": "TASK", "title": "B"}).json()
+    planner.add_suggestions(plan["id"], [{"source_item_id": a["id"]}, {"source_item_id": b["id"]}])
+
+    response = client.post(f"/api/plans/{plan['id']}/suggestions/accept-all")
+
+    assert response.status_code == 200 and response.json() == {"accepted": 2, "stale": 0}
+    body = client.get(f"/api/plans/{plan['id']}").json()
+    assert body["suggestions"] == [] and {e["title"] for e in body["entries"]} == {"A", "B"}
+    assert client.post("/api/plans/9999/suggestions/accept-all").status_code == 404
+
+
+def test_a_plan_needs_no_kind_and_the_page_learns_about_the_cloud_without_a_plan():
+    """Task 1840: the page sends no kind any more. Task 1841: the draft starts in the new-plan dialog."""
+    client = _client()
+    assert client.get("/api/plans/trees").json() == {"plans": [], "cloud_available": False}
+    plan = client.post("/api/plans", json={
+        "title": "Umzug", "start_at": "2027-01-04T00:00", "due_at": "2027-01-21T23:59"}).json()
+    assert plan["plan_kind"] == "MONTH"
+
+
+def test_the_appointments_of_a_plan_name_their_category():
+    """Task 1844: the page picks which appointments it draws by their category."""
+    client = _client()
+    plan = _plan(client)
+    client.post("/api/items", json={"type": "APPOINTMENT", "title": "Zahnarzt", "category": "Arzt",
+                                    "due_at": "2027-01-05T10:00"})
+    (row,) = client.get(f"/api/plans/{plan['id']}").json()["appointments"]
+    assert row["category"] == "Arzt"
+
+
+def test_a_plan_names_the_public_holidays_of_its_period():
+    """The user, 2026-12-17: holidays are marked in the planner too. No state chosen: none."""
+    client = _client()
+    plan = client.post("/api/plans", json={
+        "title": "Jahreswechsel", "start_at": "2026-12-24T00:00", "due_at": "2027-01-01T23:59"}).json()
+    assert client.get(f"/api/plans/{plan['id']}").json()["holidays"] == []
+    settings.set("holiday_state", "DE-BY")
+    (tree,) = client.get("/api/plans/trees").json()["plans"]
+    assert [(day["start"], day["kind"]) for day in tree["holidays"]] == [
+        ("2026-12-25", "public"), ("2026-12-26", "public"), ("2027-01-01", "public")]

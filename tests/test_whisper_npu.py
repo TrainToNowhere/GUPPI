@@ -120,7 +120,10 @@ def test_the_cpu_answers_while_the_npu_compiles_the_first_time(npu, engines, mon
     assert first == "cpu-model"  # nobody waits five minutes for a dictation
     assert started.wait(5)  # the compile runs in the background
     release.set()
-    whisper_npu.wait_until_ready(5)
+    with whisper_npu._lock:
+        compiling = list(whisper_npu._compiling.values())
+    for thread in compiling:
+        thread.join(5)
     assert isinstance(voice.VoiceCapture()._model(), whisper_npu.NpuWhisper)
 
 

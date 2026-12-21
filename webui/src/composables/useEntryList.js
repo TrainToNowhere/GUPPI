@@ -66,12 +66,15 @@ export function useEntryList({type, status, groupOf, orderGroups, accepts, loadD
         }
     }
 
+    // True when the server took it.
     async function toggleDone(item, done, revert) {
         try {
             await setDone(item, done)
+            return true
         } catch (error) {
             revert?.()
             notify(error.message, 'error')
+            return false
         }
     }
 

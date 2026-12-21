@@ -8,6 +8,7 @@ import {EVENT_POLL_MS} from './timing'
 import {isEntriesKey} from './nav'
 import {openLink} from './dom'
 import {leaveEditor} from './editor'
+import {phone} from './viewport'
 import NavRail from './components/layout/NavRail.vue'
 import ChatWindow from './components/windows/ChatWindow.vue'
 import SearchWindow from './components/windows/SearchWindow.vue'
@@ -33,7 +34,8 @@ const viewByName = {
 const current = computed(() => viewByName[store.currentKey] || viewByName['nav.today'])
 // The entries page: the list panel on the left and the detail pane on the
 // right, both straight on the page background, without a page header. On every
-// other page an entry opens in the editor dialog.
+// other page — and on the phone everywhere (task 1649) — an entry opens in the
+// editor dialog.
 const isEntriesPage = computed(() => isEntriesKey(store.currentKey))
 // The workspace right of the rail: the entries page (list and detail) or a
 // page made of cards of its own, straight on the workspace. The planner puts
@@ -138,13 +140,15 @@ onUnmounted(() => {
             <component :is="current" :key="store.currentKey + ':' + store.viewTick"/>
           </div>
         </main>
-        <EntryDetailPane v-if="isEntriesPage"/>
+        <!-- On the phone an entry opens in the same dialog as on every other page, not in a pane that took the
+             screen with another look (task 1649). -->
+        <EntryDetailPane v-if="isEntriesPage && !phone"/>
       </div>
     </div>
     <!-- Chat and search float above the page; the dock opens them. -->
     <ChatWindow v-if="store.chatOpen"/>
     <SearchWindow v-if="store.searchOpen"/>
-    <EntryDialog v-if="store.editor.open && !isEntriesPage"/>
+    <EntryDialog v-if="store.editor.open && (!isEntriesPage || phone)"/>
     <FloatingDock/>
     <ConfirmDialog/>
     <ToastStack/>

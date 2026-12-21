@@ -315,6 +315,103 @@
     font-size: var(--fs-sm);
 }
 
+/* --- What the shopping list knows about itself (task 1742) --- */
+/* Two quiet offers above the lists: articles bought often, one tap from the
+   list again, and open items that mean the same thing. Neither writes on its
+   own. The chips are as tall as a finger so they work on the phone. */
+.shop-extras {
+    background: var(--ui-head);
+    border-bottom: var(--border) solid var(--ui-line2);
+}
+
+.shop-extra {
+    padding: var(--sp-2-5) var(--sp-3-5);
+}
+
+.shop-extra + .shop-extra {
+    border-top: var(--border) solid var(--ui-line);
+}
+
+.shop-extra-title {
+    margin: 0 0 var(--sp-2);
+    color: var(--ui-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+.shop-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1-5);
+}
+
+.shop-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ctl-sm);
+    background: var(--ui-open);
+    border: var(--border) solid var(--ui-line2);
+    border-radius: 999px;
+    color: var(--ui-text);
+    font-size: var(--fs-sm);
+}
+
+.shop-chip-add,
+.shop-chip-hide {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    gap: var(--sp-1-5);
+    padding: 0 var(--sp-1) 0 var(--sp-2-5);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.shop-chip-hide {
+    padding: 0 var(--sp-2) 0 var(--sp-1);
+    color: var(--ui-muted);
+}
+
+.shop-chip-hide:hover {
+    color: var(--ui-text);
+}
+
+.shop-chip:hover {
+    background: var(--ui-hover);
+    border-color: var(--ui-accent-text);
+}
+
+.shop-chip-count {
+    color: var(--ui-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.shop-dupe {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2-5);
+}
+
+.shop-dupe + .shop-dupe {
+    margin-top: var(--sp-1-5);
+}
+
+.shop-dupe-names {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+}
+
+.shop-dupe-merge {
+    flex: none;
+}
+
 /* --- Groups and rows --- */
 /* The head sticks to the top of the scrolling list while its group is in
    view. An opened group has a darker head and tinted rows. */
@@ -394,6 +491,13 @@
 
 .entry-row.is-selected {
     box-shadow: inset .1875rem 0 0 var(--ui-accent);
+}
+
+/* The box's tap area: as small as the box on the desktop, thumb-wide for shopping on a phone (phone.css). */
+.entry-row-tick {
+    display: flex;
+    flex: none;
+    cursor: pointer;
 }
 
 .entry-row .checkbox {

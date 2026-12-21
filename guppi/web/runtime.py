@@ -145,9 +145,20 @@ class Runtime:
                 await self._maybe_sweep()
                 await self._maybe_refresh_index()
                 await self._maybe_summarize()
+                await self._maybe_sleep_colibri()
             except Exception:  # noqa: BLE001 — the loop must survive anything
                 log.exception("reminder loop iteration failed")
             await asyncio.sleep(60)
+
+    async def _maybe_sleep_colibri(self) -> None:
+        """colibri after 15 minutes without a request of this app (#1733, llm/colibri_sleep.py)."""
+        from guppi import device
+
+        if device.on_android():
+            return
+        from guppi.llm import colibri_sleep
+
+        await asyncio.to_thread(colibri_sleep.sleep_if_idle)
 
     async def _maybe_refresh_index(self, now: datetime | None = None) -> None:
         """Bring the vector index up to the entries (E133), a step at a time.

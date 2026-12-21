@@ -66,7 +66,8 @@ def test_a_named_recipe_becomes_one_shopping_item_per_ingredient():
 
     assert status == CaptureStatus.DONE
     titles = [entry["title"] for entry in summary["created"]]
-    assert titles[0] == "500 g gemischtes Hackfleisch (halb Rind, halb Schwein)" and len(titles) == 4
+    # Articles, no amounts (task 1849).
+    assert titles == ["Gemischtes Hackfleisch (halb Rind, halb Schwein)", "Spaghetti", "Tomatenmark", "Lorbeerblatt"]
     made = [items_service.get(entry["id"]) for entry in summary["created"]]
     assert {item.type for item in made} == {ItemType.SHOPPING_ITEM}
     assert {item.category for item in made} == {"Spaghetti Bolognese"}  # a list named after the recipe
@@ -121,3 +122,19 @@ def test_such_a_note_is_still_found_when_the_list_is_asked_for_beside_it():
     found = shopping_from.find_recipe("erstelle eine Einkaufsliste aus Einkaufsliste Baumarkt", [])
 
     assert found is not None and found.id == note.id
+
+
+def test_an_ingredient_named_twice_is_one_article():
+    items_service.create(ItemType.NOTE, "Waffeln", notes="Zutaten: 1 EL Butter, 200 g Mehl, 30 g Butter")
+
+    _, summary = _run("Einkaufsliste für Waffeln")
+
+    assert [entry["title"] for entry in summary["created"]] == ["Butter", "Mehl"]
+    assert "2" in summary["answer"]
+
+
+def test_a_recipe_is_told_from_a_prescription():
+    assert shopping_from.from_recipe("Zutaten für Waffeln kaufen: 200 g Mehl")
+    assert shopping_from.from_recipe("Einkaufsliste aus dem Waffelrezept: 200 g Mehl")
+    assert not shopping_from.from_recipe("Rezept beim Arzt holen und 2 Packungen Ibuprofen kaufen")
+    assert not shopping_from.from_recipe("2 Packungen Milch kaufen")

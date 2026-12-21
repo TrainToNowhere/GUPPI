@@ -151,8 +151,9 @@ class Item(Base):
     all_day: Mapped[bool] = mapped_column(Boolean, default=False)
     # The planner (services/planner.py): a plan is a GOAL with `plan_kind`, its
     # steps hang below it through `parent_id`. A step's bar runs from
-    # `start_at` to `due_at`; a milestone has only `due_at`. None of these
-    # travel over the mail sync — the Android app sees the steps as plain entries.
+    # `start_at` to `due_at`; a milestone has only `due_at`. All of these travel
+    # over the mail sync since task 1799 — the phone runs the same planner, and
+    # the parent link travels as a sync id (`mail_sync._wire_item`).
     parent_id: Mapped[int | None] = mapped_column(
         ForeignKey("items.id", ondelete="SET NULL"), index=True
     )
@@ -230,6 +231,8 @@ class PlanSuggestion(Base):
     priority: Mapped[Priority | None] = mapped_column(_str_enum(Priority))
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    # The errand to this shop: one step for all its open items (#1639); `source_item_id` is one of them.
+    shopping_list: Mapped[str | None] = mapped_column(String(200))
 
 
 class PlanDraft(Base):
@@ -243,7 +246,10 @@ class PlanDraft(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     plan_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    # What the user wants from this draft, in their words, with any "Nachtrag" of a revision (#1639).
     prompt: Mapped[str | None] = mapped_column(Text)
+    # Asked for the cloud model, as an exception (#1639); falls back to the local one.
+    use_cloud: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[DraftStatus] = mapped_column(_str_enum(DraftStatus), default=DraftStatus.PENDING, index=True)
     error_message: Mapped[str | None] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, default=0)

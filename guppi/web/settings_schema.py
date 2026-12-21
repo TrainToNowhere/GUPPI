@@ -7,6 +7,8 @@ decides what a control looks like.
 
 from __future__ import annotations
 
+import json
+
 from guppi import device, paths
 from guppi.i18n import t
 from guppi.llm import colibri
@@ -124,10 +126,9 @@ def build() -> dict:
         "select",
         t("settings.sound.mode"),
         sound_mode,
-        t("settings.sound.hint"),
+        "",
         options=[
             _option(announce.OFF, t("settings.sound.off")),
-            _option(announce.SPEECH, t("settings.sound.speech")),
             _option(announce.CHIME, t("settings.sound.chime")),
         ],
     )
@@ -321,34 +322,14 @@ def build() -> dict:
 
     calendar = [
         _field(
-            "ics_url",
-            "text",
-            t("settings.ics_url"),
-            values.get("ics_url") or "",
-            t("settings.ics_url.hint"),
+            "ics_subscriptions",
+            "calendars",
+            t("settings.ics_subscriptions"),
+            [vars(subscription) for subscription in ics_sync.subscriptions()],
+            t("settings.ics_subscriptions.hint"),
             section=t("settings.section.calendar"),
-        ),
-        _field(
-            "ics_category",
-            "select",
-            t("settings.ics_category"),
-            values.get("ics_category") or "",
-            t("settings.ics_category.hint"),
             options=[_option("", t("settings.ics_category.none"))]
                     + [_option(name, name) for name in taxonomy.categories(taxonomy.APPOINTMENT)],
-        ),
-        *(
-            _field(
-                taxonomy.COLOR_KEY_PREFIX + taxonomy.slug(name),
-                "select",
-                t("settings.appointment_color", category=name),
-                values.get(taxonomy.COLOR_KEY_PREFIX + taxonomy.slug(name)) or "",
-                t("settings.appointment_color.hint") if index == 0 else "",
-                options=[_option("", t("settings.appointment_color.none"))]
-                        + [_option(key, t(f"color.{key}")) for key in taxonomy.APPOINTMENT_PALETTE],
-                swatch=True,
-            )
-            for index, name in enumerate(taxonomy.categories(taxonomy.APPOINTMENT))
         ),
         _field(
             "holiday_state",
@@ -525,7 +506,7 @@ def _export_status(values: dict) -> str:
 
 
 def _ics_status(values: dict) -> str:
-    if not (values.get("ics_url") or "").strip():
+    if not ics_sync.subscriptions():
         return t("settings.ics.nothing")
     raw = values.get("ics_last_sync") or ""
     if not raw:
@@ -581,10 +562,15 @@ def save(key: str, value: str) -> None:
         return  # the form never holds the secret: empty means "unchanged"
     if key == "atlassian_url" and value.strip() and not value.strip().lower().startswith("https://"):
         raise ValueError("the Atlassian site must be an https:// address")
-    if key == "ics_category" and value and taxonomy.resolve_category(value, taxonomy.APPOINTMENT) is None:
-        raise ValueError("not an appointment category")
+    if key == ics_sync.SETTING:
+        try:
+            rows = json.loads(value or "[]")
+        except ValueError as error:
+            raise ValueError("the calendar subscriptions must be a JSON list") from error
+        ics_sync.save_subscriptions(rows)
+        return
     if key.startswith(taxonomy.COLOR_KEY_PREFIX):
-        taxonomy.check_appointment_color(key, value)
+        raise ValueError("appointment colours are assigned by the app")  # #1727
     if key == "holiday_state" and value and value not in holidays.STATES:
         raise ValueError("unknown state")
     settings_service.set(key, value)

@@ -323,3 +323,18 @@ def test_a_crash_while_retrying_forgets_the_old_reason():
         row.error_message = "EngineUnreachable: refused"
     worker.reset_stale()
     assert _status(capture.id) == (CaptureStatus.PENDING, None)
+
+
+def test_waiting_for_a_sleeping_model_server_is_no_warning(caplog):
+    """#1733: colibri sleeps after 15 idle minutes, so the first capture after a pause always waits for it to wake.
+    A normal moment is an info line, not a warning."""
+    import logging
+
+    capture_service.enqueue("Aufgabe: Doku lesen")
+    client = FakeLlmClient({"parse_items": [EngineUnreachable("colibri names no model yet")]})
+
+    with caplog.at_level(logging.INFO, logger="guppi.worker"), pytest.raises(worker.EngineWaiting):
+        worker.process_one(client)
+
+    waits = [record for record in caplog.records if "waits for its model server" in record.getMessage()]
+    assert waits and all(record.levelno == logging.INFO for record in waits)

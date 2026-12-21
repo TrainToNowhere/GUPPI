@@ -107,16 +107,17 @@ def test_message_layout():
     assert f"{b.id} | TASK | - | -" in user
 
 
-def test_open_suggestions_are_not_offered_again():
+def test_open_suggestions_stay_candidates_of_the_next_draft():
+    """#1639: a new draft revises the open one (test_plan_draft_wishes.py) — so it may keep what was suggested."""
     plan = _week()
     a = _task("Alpha")
     b = _task("Beta")
     planner.add_suggestions(plan.id, [{"source_item_id": a.id}])
     plan_draft.queue(plan.id)
-    client = FakeLlmClient({"plan_draft": [schemas.plan_draft_result([b.id])(steps=[])]})
+    client = FakeLlmClient({"plan_draft": [schemas.plan_draft_result([a.id, b.id])(steps=[])]})
     plan_draft.process_one(client)
     user = client.calls[0][1]
-    assert "Beta" in user and f"{a.id} | TASK" not in user
+    assert "Beta" in user and f"{a.id} | TASK" in user and "Current draft:\n- Alpha" in user
 
 
 def test_unknown_and_repeated_ids_and_bad_dates_are_dropped_in_code():

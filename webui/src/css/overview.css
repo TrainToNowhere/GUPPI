@@ -164,7 +164,9 @@
 
 .ov-time {
     flex: none;
-    width: 2.5rem;
+    /* Like .cal-time (calendar.css): a minimum, not a fixed width. "ganztägig" in a 40 px column
+       spilled over the title (task 1785); a cross-day end ("13.12. 06:00") did too. */
+    min-width: 2.5rem;
     display: flex;
     flex-direction: column;
     font-size: var(--fs-xs);

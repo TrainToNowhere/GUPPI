@@ -41,6 +41,7 @@ from guppi.services import query as entry_query
 from guppi.services import research
 from guppi.services import taxonomy
 from guppi.services import settings
+from guppi.services import shopping, shopping_from
 
 # "#kunde" in a question is a tag the user typed — unambiguous, so it does not
 # need a model to read it. Word characters plus what tags are made of; the hash
@@ -1491,6 +1492,11 @@ class Pipeline:
         _count_date(parsed, raw_text, now)
         _anchor_before(parsed, raw_text)
         _split_shopping(parsed)
+        if shopping_from.from_recipe(raw_text):
+            # After the figures were counted: an amount dropped on purpose is not a lost one (task 1849).
+            for item in parsed.items:
+                if item.type == ItemType.SHOPPING_ITEM.value:
+                    item.title = shopping.article(item.title)
         parts = _listed_parts(raw_text)
         if parts and len(parsed.items) < len(parts):
             # One round with the parts numbered, as for dates and figures; then the parts themselves.

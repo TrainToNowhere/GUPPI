@@ -32,7 +32,7 @@ from guppi.llm.client import LlmClient, default_client
 from guppi.services import agenda, atlassian_sync, autostart,capture as capture_service, focus as focus_service, ics_sync
 from guppi.services import holidays as holidays_service, school_holidays
 from guppi.services import items as items_service
-from guppi.services import mail_sync, meeting as meeting_service, plan_draft, planner, recurrence
+from guppi.services import mail_sync, meeting as meeting_service, plan_draft, planner, recurrence, shopping
 from guppi.services import selection, settings as settings_service, stats as stats_service, stats_period
 from guppi.services import cues as cues_service
 from guppi.services import stream, tag_variants, tasklist, taxonomy, topics as topics_service, transfer, voice
@@ -176,10 +176,16 @@ class ItemPatch(BaseModel):
 
 class PlanIn(BaseModel):
     title: str = Field(max_length=500)
-    plan_kind: str
+    # Left out by the page (task 1840): the period decides.
+    plan_kind: str | None = None
     start_at: str
     due_at: str
     category: str | None = None
+
+
+class FrequentHiddenIn(BaseModel):
+    core: str = Field(min_length=1, max_length=500)
+    hidden: bool = True
 
 
 class PlanAttachIn(BaseModel):
@@ -188,6 +194,14 @@ class PlanAttachIn(BaseModel):
 
 class PlanAttachListIn(BaseModel):
     title: str = Field(max_length=500)
+
+
+class PlanDraftIn(BaseModel):
+    """#1639: what the user wants from the draft, a change to the last one, and the cloud as an exception."""
+
+    wish: str = Field(default="", max_length=2000)
+    revise: str = Field(default="", max_length=2000)
+    cloud: bool = False
 
 
 class OccurrencePatch(ItemPatch):
@@ -628,6 +642,17 @@ def create_app(
             ),
         }
 
+    @app.get("/api/shopping/insights")
+    def shopping_insights():
+        """What is bought often, and open items that are the same thing (task 1742). Read only."""
+        return {"frequent": shopping.frequent(), "duplicates": shopping.duplicates()}
+
+    @app.post("/api/shopping/frequent/hidden")
+    def hide_frequent_article(payload: FrequentHiddenIn):
+        """Take an article out of "often bought", or put it back (task 1848)."""
+        shopping.set_hidden(payload.core, payload.hidden)
+        return {"ok": True}
+
     @app.get("/api/items/{item_id}")
     def get_item(item_id: int):
         item = items_service.get(item_id)
@@ -797,17 +822,36 @@ def create_app(
             raise HTTPException(404, "plan not found")
         return tree
 
+    def _cloud_available() -> bool:
+        """A cloud model a draft may ask (#1639): a key and a model are stored. The switch for long inputs does not
+        apply — the user asks per draft."""
+        key = (settings_service.get("openrouter_api_key") or "").strip()
+        return bool(key and (settings_service.get("openrouter_model") or "").strip())
+
+    def _holiday(day: holidays_service.Holiday) -> dict:
+        return {"start": day.start.isoformat(), "end": day.end.isoformat(), "name": day.name, "kind": day.kind}
+
+    def _plan_holidays(plan) -> list[dict]:
+        """The public holidays in a plan's period; computed here, so no plan is too long to ask for."""
+        state = settings_service.get("holiday_state") or ""
+        if state not in holidays_service.STATES or plan.start_at is None or plan.due_at is None:
+            return []
+        end = plan.due_at.date() + timedelta(days=1)
+        return [_holiday(day) for day in holidays_service.public_days(state, plan.start_at.date(), end)]
+
     def _plan_payload(tree: dict) -> dict:
-        """A plan with everything the page draws: steps, proposals, draft, appointments."""
+        """A plan with everything the page draws: steps, proposals, draft, appointments, holidays."""
         plan = tree["plan"]
         return {
             "plan": serializers.item(plan),
             "entries": [{**serializers.item(item), "depth": depth} for item, depth in tree["entries"]],
             "suggestions": [serializers.plan_suggestion(row) for row in tree["suggestions"]],
             "draft": serializers.plan_draft(plan_draft.latest(plan.id)),
+            "cloud_available": _cloud_available(),
             "appointments": [
                 serializers.appointment(row) for row in planner.appointments_between(plan.start_at, plan.due_at)
             ],
+            "holidays": _plan_holidays(plan),
         }
 
     @app.get("/api/plans")
@@ -820,7 +864,11 @@ def create_app(
     def list_plan_trees():
         # A plan archived between the list and its tree is left out, not a 500.
         trees = [planner.plan_tree(plan.id) for plan in planner.list_plans()]
-        return {"plans": [_plan_payload(tree) for tree in trees if tree is not None]}
+        # `cloud_available` once more for the new-plan dialog, which has no plan yet.
+        return {
+            "plans": [_plan_payload(tree) for tree in trees if tree is not None],
+            "cloud_available": _cloud_available(),
+        }
 
     @app.post("/api/plans")
     def create_plan(payload: PlanIn):
@@ -830,7 +878,7 @@ def create_app(
         try:
             plan = planner.create_plan(
                 payload.title,
-                _plan_kind(payload.plan_kind),
+                _plan_kind(payload.plan_kind) if payload.plan_kind else planner.kind_for(start_at, due_at),
                 start_at,
                 due_at,
                 category=_category(ItemType.GOAL, payload.category),
@@ -838,11 +886,6 @@ def create_app(
         except planner.PlannerError as error:
             raise HTTPException(400, str(error)) from error
         return serializers.item(plan)
-
-    # Declared before the {plan_id} routes, so "candidates" is not read as an id.
-    @app.get("/api/plans/candidates")
-    def plan_candidates():
-        return {"items": [serializers.item(item) for item in planner.candidates()]}
 
     @app.get("/api/plans/{plan_id}")
     def get_plan(plan_id: int):
@@ -865,10 +908,13 @@ def create_app(
             raise HTTPException(400, str(error)) from error
 
     @app.post("/api/plans/{plan_id}/draft", status_code=202)
-    def draft_plan(plan_id: int):
+    def draft_plan(plan_id: int, payload: PlanDraftIn | None = None):
         _plan_or_404(plan_id)
+        payload = payload or PlanDraftIn()
         try:
-            return serializers.plan_draft(plan_draft.queue(plan_id))
+            return serializers.plan_draft(
+                plan_draft.queue(plan_id, wish=payload.wish, revise=payload.revise, cloud=payload.cloud)
+            )
         except plan_draft.DraftBusy as error:
             raise HTTPException(409, str(error)) from error
         except planner.PlannerError as error:
@@ -883,6 +929,11 @@ def create_app(
             return serializers.item(planner.archive_plan(plan_id))
         except planner.PlannerError as error:
             raise HTTPException(404, str(error)) from error
+
+    @app.post("/api/plans/{plan_id}/suggestions/accept-all")
+    def accept_all_plan_suggestions(plan_id: int):
+        _plan_or_404(plan_id)
+        return planner.accept_all(plan_id)
 
     @app.post("/api/plan-suggestions/{suggestion_id}/accept")
     def accept_plan_suggestion(suggestion_id: int):
@@ -1016,11 +1067,6 @@ def create_app(
         rows = items_service.search_filtered(query, filter, category or None)
         return {"items": [serializers.item(item) for item in rows]}
 
-    @app.get("/api/appointments/search")
-    def search_appointments(query: str = ""):
-        rows = items_service.search_all(ItemType.APPOINTMENT, query)
-        return {"items": [serializers.item(item) for item in rows]}
-
     @app.get("/api/holidays")
     def holiday_layer(start: str, end: str):
         """Public and school holidays of the chosen state, for the calendar.
@@ -1048,8 +1094,7 @@ def create_app(
         school = [day for day in school if not (day.start == day.end and (day.start, day.name) in named)]
         days = sorted(public + school, key=lambda day: (day.start, day.kind != "public", day.name))
         return {
-            "days": [{"start": day.start.isoformat(), "end": day.end.isoformat(), "name": day.name, "kind": day.kind}
-                     for day in days],
+            "days": [_holiday(day) for day in days],
             "school_unavailable": unavailable,
         }
 
@@ -1487,6 +1532,13 @@ def create_app(
             raise HTTPException(500, settings_service.get("export_last_error") or "export failed")
         return {"path": str(target)}
 
+    @app.post("/api/colibri/wake", status_code=204)
+    def wake_colibri() -> None:
+        """The chat input got the focus: wake a sleeping colibri before the capture arrives (#1739)."""
+        from guppi.llm import colibri_sleep
+
+        colibri_sleep.prepare()
+
     @app.post("/api/ics/sync")
     def sync_ics():
         report = ics_sync.sync_configured()
@@ -1506,6 +1558,7 @@ def create_app(
             "created": report.created,
             "updated": report.updated,
             "archived": report.archived,
+            "done": report.done,
             "error": report.error,
         }
 
@@ -1520,12 +1573,6 @@ def create_app(
         }
 
     # --- inference and FAQ ---------------------------------------------
-
-    @app.get("/api/inference")
-    def inference():
-        """Legacy alias kept so older builds keep loading. The real dashboard
-        now lives under /api/stats; both return the same body."""
-        return stats()
 
     @app.get("/api/stats")
     def stats(period: str = stats_period.DEFAULT_PERIOD):

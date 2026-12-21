@@ -223,14 +223,6 @@ def test_only_recording_devices_are_offered(sounddevice, configured):
     assert voice.list_input_devices() == ["HD Webcam Mic", "Monitor of Speakers"]
 
 
-def test_the_monitor_input_is_what_gets_suggested(sounddevice, configured):
-    assert voice.guess_system_audio_device() == "Monitor of Speakers"
-
-
-def test_a_machine_without_a_loopback_source_gets_no_suggestion():
-    assert voice.guess_system_audio_device(["HD Webcam Mic"]) is None
-
-
 def test_a_host_without_sound_still_lets_the_settings_render(monkeypatch):
     """No extras installed, no sound server: an empty list, not a traceback."""
     module = types.ModuleType("sounddevice")

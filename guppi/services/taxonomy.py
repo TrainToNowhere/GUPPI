@@ -166,28 +166,30 @@ def add_category(name: str, kind: str = ENTRY) -> str:
 # A colour per appointment category (#1520, the user 2026-12-03): one of a fixed
 # palette, stored per category under COLOR_KEY_PREFIX + its slug, so a colour
 # follows the category whatever its spelling. The web UI draws it as a stripe at
-# the left of the calendar row (tokens.css --appt-<key>); no colour, no stripe.
+# the left of the calendar row (tokens.css --appt-<key>). Since #1727 (the user,
+# 2026-12-09) the app assigns it, there is no choice in the settings: a category
+# without one gets the first colour no other category holds, and keeps it — a
+# colour moves only when its category is deleted.
 COLOR_KEY_PREFIX = "appointment_color:"
 APPOINTMENT_PALETTE = ("red", "orange", "ochre", "green", "teal", "blue", "violet", "pink")
 
 
 def appointment_colors() -> dict[str, str]:
-    """Each appointment category that has a colour, by its listed spelling."""
-    colors = {}
-    for name in categories(APPOINTMENT):
+    """Every appointment category with its colour, in the list's order; assigns the missing ones."""
+    names = categories(APPOINTMENT)
+    held: dict[str, str] = {}
+    for name in names:
         value = settings.get(COLOR_KEY_PREFIX + slug(name)) or ""
-        if value in APPOINTMENT_PALETTE:
-            colors[name] = value
-    return colors
-
-
-def check_appointment_color(key: str, value: str) -> None:
-    """Raise ValueError unless key names an appointment category and value is on the palette or empty."""
-    wanted = key.removeprefix(COLOR_KEY_PREFIX)
-    if not any(slug(name) == wanted for name in categories(APPOINTMENT)):
-        raise ValueError("not an appointment category")
-    if value and value not in APPOINTMENT_PALETTE:
-        raise ValueError("not a colour of the palette")
+        if value in APPOINTMENT_PALETTE and value not in held.values():  # a twin (an old choice) gets its own
+            held[name] = value
+    for name in names:
+        if name in held:
+            continue
+        free = [color for color in APPOINTMENT_PALETTE if color not in held.values()]
+        # More categories than colours: the palette goes round again.
+        held[name] = free[0] if free else APPOINTMENT_PALETTE[len(held) % len(APPOINTMENT_PALETTE)]
+        settings.set(COLOR_KEY_PREFIX + slug(name), held[name])
+    return {name: held[name] for name in names}
 
 
 def delete_category(name: str, kind: str = ENTRY) -> list[str]:
@@ -220,6 +222,8 @@ def delete_category(name: str, kind: str = ENTRY) -> list[str]:
         ):
             if slug(item.category) == slug(existing):
                 item.category = None
+    if kind == APPOINTMENT:
+        settings.set(COLOR_KEY_PREFIX + slug(existing), "")  # its colour is free again (#1727)
     return remaining
 
 

@@ -15,9 +15,14 @@ because they are about the same thing: not fighting the user.
   reading.
 * **What the user hid stays hidden.** A task deleted here (archived) is skipped
   from then on, even while the issue is still open.
-* **What is closed there leaves here.** An issue that is no longer in the answer
-  — closed, or assigned to someone else — is archived. Only for a source whose
-  pull succeeded: a Confluence that is down must not empty the Confluence tasks.
+* **What is closed there is done here.** An issue that leaves the answer is
+  looked up once: closed (status category "Done") ticks the task off; assigned
+  to someone else, or out of reach, archives it (#1707 — before, every closed
+  issue was archived). A Confluence task that leaves is archived. Only for a
+  source whose pull succeeded: a Confluence that is down must not empty the
+  Confluence tasks, and without the lookup Jira decides nothing that round.
+  An issue reopened there while ticked off here stays ticked off, as any task
+  ticked off here does.
 """
 
 from __future__ import annotations
@@ -34,7 +39,7 @@ from sqlalchemy import select
 from guppi.db.engine import session
 from guppi.db.models import Item, ItemType, Priority
 from guppi.i18n import t
-from guppi.services import activity, settings, sync_retry, taxonomy
+from guppi.services import activity, planner, settings, sync_retry, taxonomy
 
 log = logging.getLogger(__name__)
 
@@ -124,6 +129,7 @@ class Report:
     created: int = 0
     updated: int = 0
     archived: int = 0
+    done: int = 0  # closed there, ticked off here
     skipped: int = 0
     error: str | None = None
     # No source could be reached (no network yet), the first time in a row (E127).
@@ -136,7 +142,7 @@ class Report:
 
     @property
     def changed(self) -> int:
-        return self.created + self.updated + self.archived
+        return self.created + self.updated + self.archived + self.done
 
 
 def config() -> Config:
@@ -193,6 +199,7 @@ def sync_configured(now: datetime | None = None) -> Report:
                 created=report.created,
                 updated=report.updated,
                 archived=report.archived,
+                done=report.done,
             ),
             now,
         )
@@ -214,12 +221,15 @@ def sync(account: Config, now: datetime | None = None) -> Report:
     for source, fetch in sources:
         try:
             entries = fetch(client, account.url)
+            closed = _jira_closed(client, account.url, _leaving(source, entries)) if source == JIRA else set()
         except Exception as error:  # noqa: BLE001 — network, auth, JSON: all the same to the caller
             log.warning("%s could not be read: %s", source, error)
             errors.append(f"{source}: {type(error).__name__}: {error}")
             offline.append(sync_retry.is_offline(error))
             continue
-        _apply(source, entries, now, report)
+        newly_done = _apply(source, entries, now, report, closed)
+        for item_id in newly_done:
+            planner.sync_done(item_id, now)  # a plan whose last open step closed is done
     report.error = "; ".join(errors) or None
     # Offline only when no source answered: one that did proves the network is up.
     report.offline = len(offline) == len(sources) and all(offline)
@@ -241,6 +251,37 @@ def _get(client: requests.Session, url: str, params: dict | None = None) -> dict
     response = client.get(url, params=params, timeout=TIMEOUT_SECONDS)
     response.raise_for_status()
     return response.json()
+
+
+def _jira_closed(client: requests.Session, base: str, issue_ids: list[str]) -> set[str]:
+    """Of the issues that left the open answer, the ones closed there (status category "Done").
+
+    Asked only for those, so a quiet pull costs no extra request. An issue the
+    answer does not carry (deleted, out of reach) is not closed.
+    """
+    closed: set[str] = set()
+    ids = [issue_id for issue_id in issue_ids if issue_id.isdigit()]  # our own ids, but this is JQL
+    for start in range(0, len(ids), PAGE_SIZE):
+        chunk = ids[start:start + PAGE_SIZE]
+        params = {"jql": f"id in ({','.join(chunk)})", "fields": "status", "maxResults": PAGE_SIZE}
+        page = _get(client, f"{base}/rest/api/3/search/jql", params)
+        for issue in page.get("issues") or []:
+            category = (((issue.get("fields") or {}).get("status") or {}).get("statusCategory") or {}).get("key")
+            if category == "done":
+                closed.add(str(issue.get("id")))
+    return closed
+
+
+def _leaving(source: str, entries: list[dict]) -> list[str]:
+    """The ids of this source's visible tasks that the answer no longer carries."""
+    seen = {entry["external_id"] for entry in entries}
+    with session() as s:
+        rows = s.scalars(
+            select(Item.external_id).where(
+                Item.external_source == source, Item.external_id.is_not(None), Item.archived_at.is_(None)
+            )
+        ).all()
+    return sorted(external_id for external_id in rows if external_id not in seen)
 
 
 def _jira_entries(client: requests.Session, base: str) -> list[dict]:
@@ -358,8 +399,13 @@ def _moment(raw) -> datetime | None:
 # --- reconciling with the database -----------------------------------------
 
 
-def _apply(source: str, entries: list[dict], now: datetime, report: Report) -> None:
-    """Create, update and archive so the tasks of one source match its answer."""
+def _apply(source: str, entries: list[dict], now: datetime, report: Report, closed: set[str] = frozenset()) -> list[int]:
+    """Create, update, tick off and archive so the tasks of one source match its answer.
+
+    `closed`: ids that left the answer because they were closed there. Returns
+    the ids of the tasks ticked off now.
+    """
+    newly_done: list[int] = []
     seen = {entry["external_id"] for entry in entries}
     with session() as s:
         known = {
@@ -403,12 +449,20 @@ def _apply(source: str, entries: list[dict], now: datetime, report: Report) -> N
             if changed or restored:
                 report.updated += 1  # once, whether restored, changed or both
 
-        # Closed there, or no longer assigned: it leaves the lists here.
+        # Closed there: done here. No longer assigned, or out of reach: it leaves the lists.
         for external_id, item in known.items():
             if external_id in seen or item.archived_at is not None:
                 continue
+            if external_id in closed:
+                if not item.done:  # ticked off here already: its own moment stays
+                    item.done, item.done_at = True, now
+                    report.done += 1
+                    s.flush()
+                    newly_done.append(item.id)
+                continue
             item.archived_at = item.sync_archived_at = now
             report.archived += 1
+    return newly_done
 
 
 def _changed(item: Item, entry: dict) -> bool:

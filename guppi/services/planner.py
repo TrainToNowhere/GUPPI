@@ -18,7 +18,7 @@ suggestions and drafts along) are carried out here and in
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from sqlalchemy import delete, func, select, update
 
@@ -27,12 +27,26 @@ from guppi.db.models import Item, ItemType, PlanDraft, PlanKind, PlanSuggestion,
 from guppi.services import agenda, recurrence
 
 
+# What goes into a plan without times of its own gets a whole day, from six to six (task 1851).
+STEP_DAY_START = time(6)
+STEP_LENGTH = timedelta(hours=24)
+
+
 class PlannerError(ValueError):
     """An operation that would leave a plan inconsistent."""
 
 
 class StaleSuggestion(PlannerError):
     """A suggestion whose entry is no longer available; the suggestion is gone."""
+
+
+def kind_for(start_at: datetime, due_at: datetime) -> PlanKind:
+    """The kind a period amounts to. Nobody picks it (task 1840); the draft prompt plans a day finer than a month."""
+    days = (due_at.date() - start_at.date()).days + 1
+    for limit, kind in ((1, PlanKind.DAY), (7, PlanKind.WEEK), (31, PlanKind.MONTH), (366, PlanKind.YEAR)):
+        if days <= limit:
+            return kind
+    return PlanKind.PROJECT
 
 
 def create_plan(
@@ -80,7 +94,7 @@ def _is_plan(item: Item | None) -> bool:
 def plan_tree(plan_id: int) -> dict | None:
     """The plan, its live steps depth-first with their depth, and its suggestions.
 
-    Siblings are ordered by when they happen (start, else due), undated last.
+    Siblings are ordered by when they happen (start, else due; then the end), undated last.
     Only suggestions whose entry can still be attached are returned.
     """
     with session() as s:
@@ -125,7 +139,8 @@ def plan_tree(plan_id: int) -> dict | None:
 
 def _when_key(item: Item) -> tuple:
     when = item.start_at or item.due_at
-    return (when is None, when or datetime.min, item.id)
+    # The end breaks a tie: everything dropped in starts at the same default hour.
+    return (when is None, when or datetime.min, item.due_at or datetime.max, item.id)
 
 
 def _root(s, item: Item | None) -> Item | None:
@@ -185,13 +200,29 @@ def candidates(limit: int | None = None) -> list[Item]:
     return ordered if limit is None else ordered[:limit]
 
 
-def attach(plan_id: int, item_id: int) -> Item:
-    """Put an existing entry under a plan, due in the plan's first hour.
+def default_span(plan: Item) -> tuple[datetime, datetime]:
+    """Start and end of a step nobody has timed yet: 06:00 on the plan's first day, for 24 hours.
 
-    The drop is also a scheduling: the entry's due date moves to the end of the
-    plan's first hour (the plan starts at 00:00), so the Gantt bar reaches into
-    the plan instead of ending exactly on its left edge. Its start is kept
-    unless that would put it after the new due date.
+    The user's rule as it is said: in a plan of one day the step ends on the morning after it."""
+    start = datetime.combine(plan.start_at.date(), STEP_DAY_START)
+    return start, start + STEP_LENGTH
+
+
+def _place(item: Item, plan: Item) -> None:
+    """Give a step the default span; a milestone is a moment, the span's start."""
+    start, end = default_span(plan)
+    if item.is_milestone:
+        item.start_at, item.due_at = None, start
+    else:
+        item.start_at, item.due_at = start, end
+
+
+def attach(plan_id: int, item_id: int) -> Item:
+    """Put an existing entry under a plan, on the default span.
+
+    The drop is also a scheduling: whatever dates the entry had, it now stands
+    at the beginning of the plan with a start and an end (`default_span`), and
+    the user moves its bar from there.
     """
     with session() as s:
         plan = s.get(Item, plan_id)
@@ -201,8 +232,7 @@ def attach(plan_id: int, item_id: int) -> Item:
         if not is_candidate(item):
             raise PlannerError("the entry cannot be added to a plan")
         item.parent_id = plan_id
-        item.due_at = plan.start_at + timedelta(hours=1)
-        normalize_span(item)
+        _place(item, plan)
         _sync_plan_done(s, plan)
         s.flush()
         return item
@@ -212,9 +242,9 @@ def attach_shopping_list(plan_id: int, title: str) -> Item:
     """Put a whole shopping list into a plan as one step named after it.
 
     The list itself stays in the shopping page; the plan gets a single task
-    whose title is the list's category ("Baumarkt"), scheduled in the plan's
-    first hour. Its shopping items are not copied into the plan: the step is
-    the errand, not the individual purchases.
+    whose title is the list's category ("Baumarkt"), on the default span. Its
+    shopping items are not copied into the plan: the step is the errand, not
+    the individual purchases.
     """
     title = (title or "").strip()
     if not title:
@@ -223,19 +253,30 @@ def attach_shopping_list(plan_id: int, title: str) -> Item:
         plan = s.get(Item, plan_id)
         if not _is_plan(plan) or plan.archived_at is not None:
             raise PlannerError("not a plan")
-        item = Item(
-            type=ItemType.TASK,
-            title=title,
-            tags=[],
-            parent_id=plan_id,
-            start_at=plan.start_at,
-            due_at=plan.start_at + timedelta(hours=1),
-        )
-        s.add(item)
-        s.flush()
-        _sync_plan_done(s, plan)
-        s.flush()
-        return item
+        return _errand(s, plan, title, *default_span(plan))
+
+
+def _errand(s, plan: Item, title: str, start_at: datetime | None, due_at: datetime | None) -> Item:
+    """The step that stands for a whole shopping list: a task named after it, below the plan."""
+    item = Item(type=ItemType.TASK, title=title, tags=[], parent_id=plan.id, start_at=start_at, due_at=due_at)
+    normalize_span(item)
+    s.add(item)
+    s.flush()
+    _sync_plan_done(s, plan)
+    s.flush()
+    return item
+
+
+def shopping_list_of(item: Item) -> str:
+    """The list a shopping item stands on: its shop (the category), or the default list."""
+    from guppi.i18n import t
+
+    return (item.category or "").strip() or t("shopping.default_list")
+
+
+def _open_in_list(s, name: str) -> list[Item]:
+    rows = s.scalars(select(Item).where(Item.type == ItemType.SHOPPING_ITEM, Item.done.is_(False))).all()
+    return [row for row in rows if is_candidate(row) and shopping_list_of(row) == name]
 
 
 def _sync_plan_done(s, plan: Item, now: datetime | None = None) -> Item:
@@ -365,6 +406,10 @@ def update_item(item_id: int, **fields) -> Item | None:
         if parent_id is not _UNSET:
             if parent_id is not None:
                 _check_parent(s, item, parent_id)
+            # Put into a plan from the editor: the same rule as a drop, but dates
+            # the entry already has are the user's and stay (task 1851).
+            if parent_id is not None and item.parent_id != parent_id and not _has_dates(item):
+                _place(item, _root(s, s.get(Item, parent_id)))
             item.parent_id = parent_id
         if _is_plan(item):
             if item.start_at is None or item.due_at is None:
@@ -441,7 +486,8 @@ def add_suggestions(plan_id: int, rows: list[dict]) -> list[PlanSuggestion]:
     """Append proposed entries to a plan.
 
     Each row: `source_item_id`, and optionally `start_at` and `due_at`. The
-    title is copied from the source. Skipped: a source that is not a
+    title is copied from the source. A row with `shopping_list` is the errand
+    to that shop (#1639): titled after it, dated by the row, one per shop. Skipped: a source that is not a
     candidate, one this plan already suggests, and an id repeated in the call.
     A source that already has a date is suggested with its own dates, since
     accepting leaves them alone: the preview shows what accepting does.
@@ -456,6 +502,9 @@ def add_suggestions(plan_id: int, rows: list[dict]) -> list[PlanSuggestion]:
         seen = set(
             s.scalars(select(PlanSuggestion.source_item_id).where(PlanSuggestion.plan_id == plan_id)).all()
         )
+        lists = set(
+            s.scalars(select(PlanSuggestion.shopping_list).where(PlanSuggestion.plan_id == plan_id)).all()
+        )
         position = _next_position(s, plan_id)
         created: list[PlanSuggestion] = []
         for row in rows:
@@ -466,14 +515,20 @@ def add_suggestions(plan_id: int, rows: list[dict]) -> list[PlanSuggestion]:
             if not is_candidate(source):
                 continue
             seen.add(source_id)
-            dated = _has_dates(source)
+            errand = row.get("shopping_list")
+            if errand:
+                if errand in lists:
+                    continue
+                lists.add(errand)
+            dated = _has_dates(source) and not errand
             suggestion = PlanSuggestion(
                 plan_id=plan_id,
                 source_item_id=source_id,
-                title=source.title,
+                title=errand or source.title,
                 start_at=source.start_at if dated else row.get("start_at"),
                 due_at=source.due_at if dated else row.get("due_at"),
                 position=position,
+                shopping_list=errand or None,
             )
             position += 1
             s.add(suggestion)
@@ -494,10 +549,13 @@ def _has_dates(item: Item) -> bool:
 def accept_suggestion(suggestion_id: int) -> Item:
     """Attach the suggested entry to its plan; the suggestion is deleted.
 
-    An entry that already has a start or due date keeps its dates; otherwise
-    it takes the suggestion's, clamped to the plan's period. When the entry is no
-    longer a candidate (done, archived, taken by another plan) the suggestion
-    is deleted and `StaleSuggestion` raised.
+    An entry that already has a start or due date keeps its dates; otherwise it
+    takes the suggestion's, clamped to the plan's period, or the default span
+    when the suggestion has none either. When the entry is no longer a candidate
+    (done, archived, taken by another plan) the suggestion is deleted and
+    `StaleSuggestion` raised. An errand (`shopping_list`) becomes a new task
+    named after the shop, as dragging the list in does; it is stale once the
+    shop has no open item left.
     """
     with session() as s:
         suggestion = s.get(PlanSuggestion, suggestion_id)
@@ -506,14 +564,25 @@ def accept_suggestion(suggestion_id: int) -> Item:
         plan = s.get(Item, suggestion.plan_id)
         if not _is_plan(plan) or plan.archived_at is not None:
             raise PlannerError("the plan is gone")
-        item = s.get(Item, suggestion.source_item_id)
-        stale = not is_candidate(item)
-        if not stale:
+        if suggestion.shopping_list:
+            stale = not _open_in_list(s, suggestion.shopping_list)
+            if not stale:
+                start = _clamp(suggestion.start_at, plan.start_at, plan.due_at)
+                due = _clamp(suggestion.due_at, plan.start_at, plan.due_at)
+                if due is None:
+                    start, due = (start, start + STEP_LENGTH) if start else default_span(plan)
+                item = _errand(s, plan, suggestion.shopping_list, start, due)
+        else:
+            item = s.get(Item, suggestion.source_item_id)
+            stale = not is_candidate(item)
+        if not stale and not suggestion.shopping_list:
             item.parent_id = plan.id
             if not _has_dates(item):
                 item.start_at = _clamp(suggestion.start_at, plan.start_at, plan.due_at)
                 item.due_at = _clamp(suggestion.due_at, plan.start_at, plan.due_at)
                 normalize_span(item)
+                if not _has_dates(item):  # none suggested, or only a start, which a milestone does not keep
+                    _place(item, plan)
             _sync_plan_done(s, plan)
         s.delete(suggestion)
         s.flush()
@@ -522,6 +591,22 @@ def accept_suggestion(suggestion_id: int) -> Item:
     if stale:
         raise StaleSuggestion("the entry can no longer be added")
     return item
+
+
+def accept_all(plan_id: int) -> dict:
+    """Accept every open suggestion of a plan in its order; a stale one is dropped and counted."""
+    with session() as s:
+        ids = s.scalars(
+            select(PlanSuggestion.id).where(PlanSuggestion.plan_id == plan_id).order_by(PlanSuggestion.position)
+        ).all()
+    counts = {"accepted": 0, "stale": 0}
+    for suggestion_id in ids:
+        try:
+            accept_suggestion(suggestion_id)
+            counts["accepted"] += 1
+        except StaleSuggestion:
+            counts["stale"] += 1
+    return counts
 
 
 def reject_suggestion(suggestion_id: int) -> None:
@@ -576,5 +661,6 @@ def _appointment(item: Item, start_at: datetime, end_at: datetime | None) -> dic
         "start_at": start_at,
         "end_at": end_at,
         "all_day": bool(item.all_day),
+        "category": item.category,
         "external_source": item.external_source,
     }

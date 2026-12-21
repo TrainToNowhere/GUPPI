@@ -53,7 +53,7 @@ async function removeCategory(name) {
   <div class="field">
     <span class="field-label">{{ t('item.category') }}</span>
     <template v-if="kind">
-      <DropdownSelect v-model="category" :aria-label="t('item.category')" :delete-label="t('category.delete')" no-search
+      <DropdownSelect v-model="category" :aria-label="t('item.category')" :delete-label="t('category.delete')"
                       :options="categoryOptions" @delete="removeCategory"/>
       <input v-if="category === NEW_CATEGORY" v-model="newName" :aria-label="t('item.category.new')"
              :placeholder="t('item.category.new.placeholder')" class="field-input" maxlength="200">

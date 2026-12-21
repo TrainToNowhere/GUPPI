@@ -129,3 +129,15 @@ class FakeLlmClient:
             f"{feature}: wrong schema {type(response)}"
         )
         return response
+
+
+@pytest.fixture(autouse=True)
+def no_colibri_make(monkeypatch):
+    """No test starts or stops the user's colibri (#1733): a job that finds no model would run `make colibri-start`
+    for real. The calls are recorded instead, for the tests that look at them."""
+    from guppi.llm import colibri_sleep
+
+    calls: list[str] = []
+    monkeypatch.setattr(colibri_sleep, "_make", lambda target, wait: calls.append(target))
+    monkeypatch.setattr(colibri_sleep, "_last_wake", None)
+    return calls
