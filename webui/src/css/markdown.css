@@ -18,6 +18,7 @@
 .markdown h1 {
     color: var(--ui-accent-text);
     margin-top: var(--h1-space);
+    font-size: var(--md-h1-size);
 }
 
 .markdown h2 {
@@ -32,14 +33,17 @@
     margin-top: var(--h3-space);
 }
 
-/* An h2 after text always gets a separator line above it. When the text
-   already has a "---" right before the heading, that line is enough. */
-.markdown > h2:not(:first-child) {
-    padding-top: var(--h2-rule-space);
+/* An h1 or h2 after text always gets a separator line above it (h1 too since
+   task 1719), with the same space above and below the line (task 1720). When
+   the text already has a "---" right before the heading, that line is enough. */
+.markdown > :is(h1, h2):not(:first-child) {
+    margin-top: var(--heading-rule-space);
+    padding-top: var(--heading-rule-space);
     border-top: var(--border) solid var(--ui-line);
 }
 
-.markdown > hr + h2 {
+/* :not(:first-child) to outweigh the rule above — without it the heading drew a second line under the "---". */
+.markdown > hr + :is(h1, h2):not(:first-child) {
     margin-top: 0;
     padding-top: 0;
     border-top: 0;
@@ -161,10 +165,10 @@
     margin: var(--grid-gap-sm) 0;
 }
 
-/* A "---" right before an h2 takes the h2's space above, the heading
-   keeps the usual gap below the line. */
-.markdown > hr:has(+ h2) {
-    margin: var(--h2-space) 0 var(--h2-rule-space);
+/* A "---" right before an h1 or h2 is that heading's line: the same space
+   above and below it as the line the heading draws itself. */
+.markdown > hr:has(+ :is(h1, h2)) {
+    margin: var(--heading-rule-space) 0;
 }
 
 .markdown img.md-image {

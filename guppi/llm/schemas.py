@@ -118,6 +118,7 @@ def _plan_draft_result(candidate_ids: tuple[int, ...]) -> type[BaseModel]:
         # date has no bar in the chart. A date the code cannot read is still dropped.
         end_date=(str, Field(description="YYYY-MM-DD: the day the step ends or is due")),
         end_time=(str | None, Field(default=None, description="HH:MM or null")),
+        minutes=(int | None, Field(default=None, description="Estimated minutes the step takes, or null")),
     )
     return create_model("PlanDraftResult", steps=(list[step], ...))
 

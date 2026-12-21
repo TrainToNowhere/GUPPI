@@ -10,7 +10,7 @@ import pytest
 
 from guppi.db import engine as db_engine
 from guppi.db.engine import session
-from guppi.db.models import Item, ItemType
+from guppi.db.models import Capture, CaptureMode, CaptureStatus, Item, ItemType
 from guppi.services import items as items_service
 from guppi.services import mail_sync, settings
 
@@ -129,6 +129,199 @@ def test_an_own_mail_stays_for_the_others_until_a_scan_no_longer_looks_back_that
 
     assert mail_sync.pull_new() == 0
     assert removed == (["7"] if deleted else [])
+
+
+def test_a_category_changed_on_the_desktop_arrives_on_the_phone(two):
+    """#1787: "Kategorie von Aufgaben auf dem Desktop verschieben" — does a plain category change travel?"""
+    two("desktop")
+    items_service.create(ItemType.TASK, "Bericht", category="Arbeit")
+    _sync(two, "desktop")
+    _sync(two, "phone")
+    assert _by_title("Bericht").category == "Arbeit"
+
+    two("desktop")
+    items_service.update(_by_title("Bericht").id, category="Privat")
+    assert _sync(two, "desktop").sent == 1
+    assert _sync(two, "phone").received == 1
+    assert _by_title("Bericht").category == "Privat"
+
+
+def test_a_category_changed_on_the_desktop_arrives_for_a_phone_made_task(two):
+    """#1787, the likely case: the task was captured on the phone, reorganised on the desktop."""
+    two("phone")
+    items_service.create(ItemType.TASK, "Bericht", category="Arbeit")
+    _sync(two, "phone")
+    _sync(two, "desktop")
+    assert _by_title("Bericht").category == "Arbeit"
+
+    two("desktop")
+    items_service.update(_by_title("Bericht").id, category="Privat")
+    assert _sync(two, "desktop").sent == 1
+    assert _sync(two, "phone").received == 1
+    assert _by_title("Bericht").category == "Privat"
+
+
+def _turn_with_task():
+    """A finished turn that has not been sent yet, with the task it created."""
+    with session() as s:
+        capture = Capture(
+            raw_text="Bericht", mode=CaptureMode.CAPTURE, status=CaptureStatus.DONE, sync_id="turn-1787"
+        )
+        s.add(capture)
+        s.flush()
+        capture_id = capture.id
+    return items_service.create(ItemType.TASK, "Bericht", category="Arbeit", source_capture_id=capture_id)
+
+
+def test_a_category_changed_while_the_mail_is_on_its_way_still_travels(two, monkeypatch):
+    """#1787: the turn's entries were marked as sent in the state after the mail, so this change never left."""
+    two("desktop")
+    task = _turn_with_task()
+    send = mail_sync.smtp_send
+
+    def slow(*args):
+        send(*args)
+        items_service.update(task.id, category="Privat")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mail_sync, "smtp_send", slow)
+        _sync(two, "desktop")
+    _sync(two, "desktop")
+    _sync(two, "phone")
+    assert _by_title("Bericht").category == "Privat"
+
+
+def _turn_delivered_but_timed_out(two, monkeypatch):
+    """The turn reached the phone, yet the desktop saw a timeout and will send it again. Returns the task."""
+    two("desktop")
+    task = _turn_with_task()
+    send = mail_sync.smtp_send
+
+    def broken(*args):
+        send(*args)
+        raise TimeoutError("timed out")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mail_sync, "smtp_send", broken)
+        assert mail_sync.run().error
+    _sync(two, "phone")
+    return task
+
+
+def test_a_turn_sent_twice_brings_the_change_made_in_between(two, monkeypatch):
+    """#1787: the second mail carries the new category, and the phone knew the turn already."""
+    task = _turn_delivered_but_timed_out(two, monkeypatch)
+    two("desktop")
+    items_service.update(task.id, category="Privat")
+    _sync(two, "desktop")
+    _sync(two, "phone")
+    assert _by_title("Bericht").category == "Privat"
+    assert _sync(two, "phone").sent == 0  # no echo
+
+
+def test_a_turn_sent_twice_does_not_bring_back_a_deleted_entry(two, monkeypatch):
+    _turn_delivered_but_timed_out(two, monkeypatch)
+    with session() as s:
+        s.delete(s.get(Item, _by_title("Bericht").id))
+    _sync(two, "desktop")
+    _sync(two, "phone")
+    assert _by_title("Bericht") is None
+
+
+def test_a_turn_sent_twice_does_not_undo_a_change_on_the_phone(two, monkeypatch):
+    _turn_delivered_but_timed_out(two, monkeypatch)
+    items_service.update(_by_title("Bericht").id, category="Privat")
+    _sync(two, "phone")
+    _sync(two, "desktop")  # sends the turn again, still with the old category, then reads the phone's mail
+    _sync(two, "phone")
+    assert _by_title("Bericht").category == "Privat"
+    two("desktop")
+    assert _by_title("Bericht").category == "Privat"
+
+
+def test_a_plan_made_on_the_desktop_arrives_on_the_phone_with_its_steps(two):
+    """#1799: plans did not sync — the phone shows the same planner UI now."""
+    from datetime import datetime, timedelta
+
+    from guppi.db.models import PlanKind
+    from guppi.services import planner
+
+    two("desktop")
+    start = datetime(2026, 12, 20, 0, 0)
+    plan = planner.create_plan("Wochenende", PlanKind.WEEK, start, start + timedelta(days=2))
+    step = items_service.create(ItemType.TASK, "Radtour")
+    planner.attach(plan.id, step.id)
+
+    assert _sync(two, "desktop").sent == 2  # the plan and its step
+    assert _sync(two, "phone").received == 1  # one mail
+
+    phone_plan = _by_title("Wochenende")
+    phone_step = _by_title("Radtour")
+    assert phone_plan.plan_kind == PlanKind.WEEK
+    assert phone_plan.start_at == start
+    assert phone_step.parent_id == phone_plan.id
+
+
+def test_a_category_change_on_a_plan_step_now_arrives_on_the_phone(two):
+    """#1787, if the moved task sits in a plan: those were excluded before plans travelled."""
+    from datetime import datetime, timedelta
+
+    from guppi.db.models import PlanKind
+    from guppi.services import planner
+
+    two("desktop")
+    start = datetime(2026, 12, 20, 0, 0)
+    plan = planner.create_plan("Wochenende", PlanKind.WEEK, start, start + timedelta(days=2))
+    step = items_service.create(ItemType.TASK, "Radtour", category="Freizeit")
+    planner.attach(plan.id, step.id)
+    _sync(two, "desktop")
+    _sync(two, "phone")
+
+    two("desktop")
+    items_service.update(_by_title("Radtour").id, category="Urlaub")
+    assert _sync(two, "desktop").sent == 1
+    assert _sync(two, "phone").received == 1
+    assert _by_title("Radtour").category == "Urlaub"
+
+
+def test_a_plan_and_its_steps_do_not_echo_back(two):
+    from datetime import datetime, timedelta
+
+    from guppi.db.models import PlanKind
+    from guppi.services import planner
+
+    two("desktop")
+    start = datetime(2026, 12, 20, 0, 0)
+    plan = planner.create_plan("Wochenende", PlanKind.WEEK, start, start + timedelta(days=2))
+    step = items_service.create(ItemType.TASK, "Radtour")
+    planner.attach(plan.id, step.id)
+    _sync(two, "desktop")
+    _sync(two, "phone")
+
+    # Neither side has anything new to say about the plan it just received.
+    assert _sync(two, "desktop").sent == 0
+    assert _sync(two, "phone").sent == 0
+
+
+def test_a_step_moved_out_of_the_plan_on_the_desktop_is_detached_on_the_phone(two):
+    from datetime import datetime, timedelta
+
+    from guppi.db.models import PlanKind
+    from guppi.services import planner
+
+    two("desktop")
+    start = datetime(2026, 12, 20, 0, 0)
+    plan = planner.create_plan("Wochenende", PlanKind.WEEK, start, start + timedelta(days=2))
+    step = items_service.create(ItemType.TASK, "Radtour")
+    planner.attach(plan.id, step.id)
+    _sync(two, "desktop")
+    _sync(two, "phone")
+
+    two("desktop")
+    planner.detach(_by_title("Radtour").id)
+    assert _sync(two, "desktop").sent == 1
+    assert _sync(two, "phone").received == 1
+    assert _by_title("Radtour").parent_id is None
 
 
 def test_a_date_moved_on_the_phone_arrives_on_the_desktop(two):

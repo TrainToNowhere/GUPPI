@@ -47,11 +47,6 @@ extras = [
     # faster-whisper drops the argument.
     "av>=11,<19",
     "sounddevice>=0.4",
-    # Spoken notifications. Piper is the neural voice — the only one that does
-    # not sound like a machine; it needs a voice model in <data dir>/piper.
-    # pyttsx3 is the last resort on machines with no TTS command of their own.
-    "piper-tts>=1.6",
-    "pyttsx3>=2.90",
     "pynput>=1.7",
     # Calendar subscription (services/ics_sync.py): one .ics URL, series
     # expanded here instead of re-implemented.

@@ -15,6 +15,7 @@ background has written a new one. Writing it is bookkeeping, not a change of the
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import logging
 import re
@@ -24,7 +25,7 @@ from sqlalchemy import func, select
 
 from guppi.db.engine import session
 from guppi.db.models import Capture, CaptureStatus, Item, ItemType
-from guppi.llm import prompts
+from guppi.llm import colibri_sleep, prompts
 from guppi.llm.openrouter import EngineUnreachable
 from guppi.llm.schemas import NoteSummary
 
@@ -141,15 +142,19 @@ def write_one(client, model, now: datetime | None = None, backlog: bool = True) 
         item = waiting[0]
     text = f"Title: {item.title}\n\nNote:\n{prompts.external_notes(item, (item.notes or '')[:NOTES_READ])}"
     summary: str | None = None
+    # The backlog is nobody's wait: it uses colibri while it is awake and never wakes it (#1733). A fresh note does.
+    quiet = colibri_sleep.background() if not fresh else contextlib.nullcontext()
     try:
-        if callable(model):
-            model = model()
-        answer = client.structured("note_summary", prompts.load("note_summary"), text, NoteSummary, model)
+        with quiet:
+            if callable(model):
+                model = model()
+            answer = client.structured("note_summary", prompts.load("note_summary"), text, NoteSummary, model)
         summary = narrow(answer.summary) or None
     except EngineUnreachable as error:
         # Nothing answered (colibri still loading, no network): no call was made or paid for, so it is no attempt.
         # The note keeps its turn and is asked for again at the next round.
-        log.info("summary of entry %s waits for the model: %s", item.id, error)
+        # The backlog waits out a sleeping colibri for hours (#1733): a line a minute would fill the log.
+        log.log(logging.INFO if fresh else logging.DEBUG, "summary of entry %s waits for the model: %s", item.id, error)
         return None
     except Exception:  # noqa: BLE001 — a summary is a convenience; the next note gets its turn
         log.warning("summary of entry %s failed", item.id, exc_info=True)

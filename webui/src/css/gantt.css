@@ -161,6 +161,46 @@
     background: var(--gantt-weekend);
 }
 
+/* A public holiday: its column behind the rows, in the calendar's holiday colour, and a
+   stronger mark in the head that names it (the user, 2026-12-17). */
+.gt-holiday {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--x) * var(--dw));
+    width: var(--dw);
+    background: color-mix(in srgb, var(--data-4) 16%, transparent);
+}
+
+.gt-holiday-mark {
+    position: absolute;
+    top: 1.625rem;
+    left: calc(var(--x) * var(--dw));
+    width: var(--dw);
+    height: 1.375rem;
+    box-sizing: border-box;
+    border-bottom: var(--border-w-strong) solid var(--data-4);
+    background: color-mix(in srgb, var(--data-4) 20%, transparent);
+    font-size: var(--fs-2xs);
+    line-height: 1.375rem;
+    color: var(--ui-text);
+}
+
+/* The name stands beside the date of its day, which stays readable through the tint. */
+.gt-holiday-mark--named {
+    padding: 0 var(--sp-1) 0 3.75rem;
+}
+
+/* Today's column in an open card (task 1843), under the line of the moment. */
+.gt-today-column {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--x) * var(--dw));
+    width: var(--dw);
+    background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+}
+
 .gt-vline {
     border-left: var(--border) solid var(--ui-line2);
 }
@@ -337,12 +377,15 @@
     top: calc((var(--gantt-row) - var(--gantt-bar)) / 2);
     height: var(--gantt-bar);
     left: calc(var(--x) * var(--dw) + .0625rem);
-    width: calc(var(--n) * var(--dw) - .125rem);
+    /* At least a visible stub: an hour in the month view is narrower than a pixel (task 1639). */
+    width: max(calc(var(--n) * var(--dw) - .125rem), .5rem);
     box-sizing: border-box;
     display: flex;
     align-items: center;
     padding-left: var(--sp-1-5);
-    background: var(--ui-bar);
+    /* The plan's colour, so a step's span stands out from the card (task 1639: "kaum erkennbar" in pale grey). */
+    background: color-mix(in oklch, var(--plan-color, var(--ui-accent)) 45%, var(--ui-open));
+    border: var(--border) solid var(--plan-color, var(--ui-accent));
     border-radius: var(--r-snug);
     color: var(--ui-text);
     cursor: grab;
@@ -498,9 +541,9 @@
 .gt-empty {
     position: sticky;
     left: 0;
-    width: max-content;
-    max-width: var(--gantt-left);
+    width: var(--gantt-left);
     box-sizing: border-box;
+    background: var(--ui-open); /* the columns behind the card run under it */
     padding: var(--sp-3) var(--sp-4);
     color: var(--ui-faint);
     font-size: var(--fs-sm);

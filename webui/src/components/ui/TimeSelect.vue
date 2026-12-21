@@ -11,6 +11,8 @@ import Icon from './Icon.vue'
 const props = defineProps({
   modelValue: {type: String, default: ''},
   ariaLabel: {type: String, default: ''},
+  // Opens above the field: for a field near the bottom of the window (the planner's bars).
+  up: {type: Boolean, default: false},
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -65,7 +67,7 @@ watch(open, async (value) => {
 </script>
 
 <template>
-  <span :class="{ 'is-open': open }" class="dropdown time-select" @keydown="open && onKeydown($event)">
+  <span :class="{ 'is-open': open, 'dropdown--up': up }" class="dropdown time-select" @keydown="open && onKeydown($event)">
     <button :aria-expanded="open" :aria-label="ariaLabel || t('item.time')" aria-haspopup="dialog"
             class="field-btn" type="button" @click="open = !open">
       <span :class="{ 'is-placeholder': !modelValue }" class="field-btn-label truncate">{{ label }}</span>

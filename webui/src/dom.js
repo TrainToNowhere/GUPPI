@@ -40,3 +40,22 @@ export function activateOnKey(event, action) {
     event.preventDefault()
     action()
 }
+
+// A textarea that grows with its text: its height to fit the content, never
+// below `min`. Measuring means collapsing it to 'auto' for a moment, and in that
+// moment every scrolling box around it got shorter and clamped its scroll
+// position — so each typed character moved the line being edited down to the
+// bottom edge (task 1722). The boxes keep their scroll position across the
+// measurement.
+export function fitTextarea(field, min = 0) {
+    const boxes = []
+    for (let node = field.parentElement; node; node = node.parentElement) {
+        if (node.scrollTop) boxes.push([node, node.scrollTop])
+    }
+    const page = document.scrollingElement
+    const pageTop = page ? page.scrollTop : 0
+    field.style.height = 'auto'
+    field.style.height = `${Math.max(field.scrollHeight, min)}px`
+    for (const [node, top] of boxes) node.scrollTop = top
+    if (page && page.scrollTop !== pageTop) page.scrollTop = pageTop
+}

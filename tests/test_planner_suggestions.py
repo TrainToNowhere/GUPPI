@@ -123,12 +123,21 @@ def test_two_plans_may_suggest_the_same_entry_and_the_second_accept_is_stale():
         planner.accept_suggestion(b.id)
 
 
-def test_accepting_without_dates_leaves_the_span_empty():
+def test_accepting_without_dates_takes_the_default_span():
     plan = _plan()
     task = _task()
     (suggestion,) = planner.add_suggestions(plan.id, [{"source_item_id": task.id}])
     item = planner.accept_suggestion(suggestion.id)
-    assert item.start_at is None and item.due_at is None
+    assert (item.start_at, item.due_at) == planner.default_span(plan)
+
+
+def test_a_milestone_suggested_with_only_a_start_is_still_dated():
+    plan = _plan()
+    task = _task()
+    planner.update_item(task.id, is_milestone=True)
+    (suggestion,) = planner.add_suggestions(plan.id, [{"source_item_id": task.id, "start_at": D}])
+    item = planner.accept_suggestion(suggestion.id)
+    assert (item.start_at, item.due_at) == (None, planner.default_span(plan)[0])
 
 
 def test_dates_after_the_period_are_clamped_to_its_end():

@@ -8,7 +8,7 @@ const DRAG_THRESHOLD = 3
 // Dragging and arrow keys on the bars of a plan card. Bars drag in whole days
 // (in the day view in quarter hours): the bar moves, the handle at its right
 // edge changes the duration. Options:
-//   range     the shared time range (a ref or getter)
+//   range     the time range of the card (a ref or getter)
 //   entries   the plan's steps (a ref or getter) — the step as it is NOW is read from them
 //   resetOn   getter of what, when it changes, ends the hold on a dropped bar (the reload)
 //   onSelect(id)             a click without a move

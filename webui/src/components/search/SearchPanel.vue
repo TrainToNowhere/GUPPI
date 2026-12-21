@@ -46,6 +46,20 @@ const groups = computed(() => typeOrder
     .map(type => ({type, items: results.value.filter(item => item.type === type)}))
     .filter(group => group.items.length))
 const total = computed(() => results.value.length)
+// Groups the user folded away (task 1723). Only offered when there is more
+// than one group; the folded state outlives a new query while the panel is
+// open, and the count stays in the header, so a folded group never hides
+// that it has hits.
+const folded = ref(new Set())
+const foldable = computed(() => groups.value.length > 1)
+const isFolded = (type) => foldable.value && folded.value.has(type)
+
+function toggleGroup(type) {
+  const next = new Set(folded.value)
+  if (next.has(type)) next.delete(type)
+  else next.add(type)
+  folded.value = next
+}
 
 async function runSearch() {
   const needle = query.value.trim()
@@ -156,10 +170,19 @@ onUnmounted(() => clearTimeout(timer))
       <EmptyState v-else-if="loading" class="search-empty">{{ t('search.loading') }}</EmptyState>
       <EmptyState v-else-if="!results.length" class="search-empty">{{ t('list.empty.search', {query}) }}</EmptyState>
       <template v-for="group in groups" :key="group.type">
-        <div class="search-group-label">{{ t(`item.type.${group.type}`) }}</div>
+        <button v-if="foldable" :aria-expanded="!isFolded(group.type)"
+                :aria-label="t(isFolded(group.type) ? 'search.group.expand' : 'search.group.collapse',
+                               {type: t(`item.type.${group.type}`)})"
+                :class="{ 'is-folded': isFolded(group.type) }" class="search-group-label search-group-toggle"
+                type="button" @click="toggleGroup(group.type)">
+          <Icon :size="ICON_SIZE.row" class="search-group-chevron" name="chevron"/>
+          <span>{{ t(`item.type.${group.type}`) }}</span>
+          <span class="search-group-count">{{ group.items.length }}</span>
+        </button>
+        <div v-else class="search-group-label">{{ t(`item.type.${group.type}`) }}</div>
         <!-- The hits look like the list they come from: the same rows, the
              same spacing, the same type dot. -->
-        <div v-for="item in group.items" :key="item.id" class="search-row"
+        <div v-for="item in (isFolded(group.type) ? [] : group.items)" :key="item.id" class="search-row"
              @click="choose(item, $event)">
           <span :class="`type--${typeClass(item.type)}`" class="type-dot search-type-dot"></span>
           <div class="search-row-body">

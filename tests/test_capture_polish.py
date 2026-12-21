@@ -496,3 +496,20 @@ def test_the_figures_of_a_command_are_no_lost_figures():
     Pipeline(client).process("Verschieb den Zahnarzt auf 10 Uhr")
 
     assert [feature for feature, _ in client.calls] == ["parse_items", "parse_commands"]
+
+
+def test_ingredients_taken_over_by_the_model_lose_their_amounts_and_nothing_puts_them_back():
+    """Task 1849: articles, no amounts — and the number repair does not take the dropped ones for lost."""
+    text = "Zutaten auf die Einkaufsliste: 1 EL Tomatenmark, 30g Butter"
+    client = FakeLlmClient({"parse_items": [_items(
+        ParsedItem(type="SHOPPING_ITEM", title="1 EL Tomatenmark"),
+        ParsedItem(type="SHOPPING_ITEM", title="30g Butter"),
+    )]})
+    Pipeline(client).process(text, now=NOW)
+    made = items_service.list_active(ItemType.SHOPPING_ITEM)
+    assert sorted(item.title for item in made) == ["Butter", "Tomatenmark"]
+    assert not any(item.notes for item in made)
+
+
+def test_an_amount_said_without_a_recipe_stays():
+    assert _shop("2 Packungen Milch kaufen") == ["2 Packungen Milch kaufen"]

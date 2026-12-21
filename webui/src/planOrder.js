@@ -42,3 +42,13 @@ export function planRows(entries, suggestions, appointments) {
     }))
     return orderAppointments(appointments).concat(rows, orderSuggestions(suggestions))
 }
+
+// The categories the appointments of a plan have, by name, '' (none) last.
+export function appointmentCategories(appointments) {
+    const names = new Set((appointments || []).map(item => item.category || ''))
+    return [...names].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b))
+}
+
+export function visibleAppointments(appointments, hidden) {
+    return (appointments || []).filter(item => !(hidden || []).includes(item.category || ''))
+}

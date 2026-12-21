@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {viewRange} from '../src/gantt.js'
+import {daysRange} from '../src/gantt.js'
 import {toIsoLocal} from '../src/dates.js'
 import {
     appointmentGeometry,
@@ -24,10 +24,10 @@ const golden = JSON.parse(readFileSync(new URL('./fixtures/ganttGeometry.golden.
 
 const TODAY = new Date(2026, 10, 18, 14, 30)
 const ranges = {
-    day: viewRange('day', TODAY),
-    week: viewRange('week', TODAY),
-    month: viewRange('month', TODAY),
-    year: viewRange('year', TODAY),
+    day: daysRange('day', new Date(2026, 10, 18), 1),
+    week: daysRange('week', new Date(2026, 10, 16), 7),
+    month: daysRange('month', new Date(2026, 10, 4), 56),
+    year: daysRange('year', new Date(2026, 0, 1), 365),
 }
 const items = {
     ranged: {id: 1, start_at: '2026-11-17T00:00', due_at: '2026-11-20T23:59'},
@@ -180,4 +180,29 @@ test('stepLength counts days, in the day view quarter hours', () => {
 test('dayRange names one date or two', () => {
     assert.equal(dayRange(new Date(2026, 10, 3), new Date(2026, 10, 3), 'de-DE'), '03.11.')
     assert.equal(dayRange(new Date(2026, 10, 3), new Date(2026, 10, 14), 'de-DE'), '03.11.–14.11.')
+})
+
+// #1639 (the user, 2026-12-09): "der zeitraum je eintrag ist auf dem bildschirm kaum erkennbar" — the line under a
+// step names its times, not only its days.
+test('a step names its times', async () => {
+    const {stepLabel} = await import('../src/ganttGeometry.js')
+    const de = 'de-DE'
+    assert.equal(stepLabel({start_at: '2026-12-12T10:00', due_at: '2026-12-12T15:00'}, de), '12.12. 10:00–15:00')
+    assert.equal(stepLabel({start_at: '2026-12-12T10:00', due_at: '2026-12-13T11:30'}, de), '12.12. 10:00 – 13.12. 11:30')
+    assert.equal(stepLabel({due_at: '2026-12-12T17:00'}, de), '12.12. 17:00')
+    assert.equal(stepLabel({start_at: '2026-12-12T00:00', due_at: '2026-12-13T23:59'}, de), '12.12.–13.12.')
+    assert.equal(stepLabel({due_at: '2026-12-12T23:59'}, de), '12.12.')
+    assert.equal(stepLabel({}, de), '')
+})
+
+// Task 1851: what is dropped into a plan runs from 6 to 6 — one day long, not two whole columns.
+test('a step over night is as long as its times in the day-column views', () => {
+    const item = {id: 9, start_at: '2026-11-17T06:00', due_at: '2026-11-18T06:00'}
+    for (const range of [ranges.week, ranges.month]) {
+        const geometry = stepGeometry(item, range, null, fmtFor('de-DE'))
+        assert.equal(geometry.n, 1)
+        assert.equal(geometry.x % 1, 0.25)
+    }
+    const drag = {id: 9, mode: 'move', steps: 1, moved: true}
+    assert.equal(stepGeometry(item, ranges.week, previewOf(9, drag, null), fmtFor('de-DE')).x, 2.25)
 })

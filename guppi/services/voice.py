@@ -655,21 +655,6 @@ def list_input_devices() -> list[str]:
     return names
 
 
-def guess_system_audio_device(names: list[str] | None = None) -> str | None:
-    """The input that most likely carries what the machine plays.
-
-    On PipeWire/PulseAudio every output has a `.monitor` source, on Windows a
-    loopback device says so in its name. A guess, offered as the default in the
-    settings — the user overrides it if the machine has several.
-    """
-    candidates = list_input_devices() if names is None else names
-    for marker in ("monitor", "loopback", "stereomix", "stereo mix", "was aus den"):
-        for name in candidates:
-            if marker in name.lower():
-                return name
-    return None
-
-
 def _sources(frames: list, system_frames: list | None = None) -> list[tuple[str, object]]:
     """One mono track per sound source, with the speaker it belongs to.
 

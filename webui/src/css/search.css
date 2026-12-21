@@ -88,6 +88,41 @@
     text-transform: uppercase;
 }
 
+/* A group header that folds its hits (task 1723): the same label, as a button. */
+.search-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    width: 100%;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+}
+
+.search-group-toggle:hover {
+    color: var(--ui-muted);
+}
+
+.search-group-chevron {
+    flex: none;
+    transition: transform .15s ease;
+}
+
+.search-group-toggle.is-folded .search-group-chevron {
+    transform: rotate(-90deg);
+}
+
+.search-group-count {
+    font-weight: var(--fw-regular);
+    letter-spacing: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .search-group-chevron {
+        transition: none;
+    }
+}
+
 .search-row .type-dot {
     margin-top: var(--sp-1-5);
 }

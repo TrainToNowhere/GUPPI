@@ -71,10 +71,6 @@ def _idle(base: str) -> bool:
         return False
 
 
-def forget_grammar_support() -> None:
-    _NO_GRAMMAR.clear()
-
-
 def _grammar_refused(error: Exception) -> bool:
     """The engine's own refusal of `response_format` — and only that: any other
     bad request (a prompt too long for the context) stays an error."""
@@ -114,9 +110,13 @@ class ColibriClient(OpenRouterClient):
         A server that names none is still loading (or gone): that is "not there
         yet", so the worker keeps the capture instead of sending "unset" and
         failing it on the 404 (capture 154, journal E138)."""
+        from guppi.llm import colibri_sleep
+
         name = model_id(model) or model_id(served_model())
         if not name:
+            colibri_sleep.wake()  # asleep after its idle minutes (#1733): this job wakes it
             raise EngineUnreachable("colibri names no model yet — it may still be loading")
+        colibri_sleep.note_use()
         return ColibriClient(self._base, name)
 
     def _read_stream(self, payload: dict, on_token) -> tuple[str, dict]:

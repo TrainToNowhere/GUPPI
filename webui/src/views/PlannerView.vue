@@ -4,14 +4,13 @@ import {refreshData, store, t} from '../store'
 import {notify} from '../notify'
 import {leaveEditor, openEditor, toggleEditor} from '../editor'
 import {PLAN_POLL_MS} from '../timing'
-import {daysBetween, parseLocal} from '../dates'
-import {dayPos, moveFields, resizeFields, spanOf} from '../gantt'
 import {ICON_SIZE} from '../icons'
 import Icon from '../components/ui/Icon.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import {usePlannerState} from '../composables/usePlannerState'
 import {useConfirm} from '../composables/useConfirm'
 import {
+  acceptAllSuggestions,
   acceptSuggestion,
   archivePlan as archivePlanRequest,
   attachItem,
@@ -26,13 +25,14 @@ import {
 } from '../plannerApi'
 import PlanCard from '../components/planner/PlanCard.vue'
 import PlanEditBar from '../components/planner/PlanEditBar.vue'
+import DraftBar from '../components/planner/DraftBar.vue'
 import StepEditBar from '../components/planner/StepEditBar.vue'
 import PlannerToolbar from '../components/planner/PlannerToolbar.vue'
 import NewPlanDialog from '../components/planner/NewPlanDialog.vue'
 import EntriesPanel from '../components/entries/EntriesPanel.vue'
 
 // The planner: one card per plan (a plan is a GOAL with a plan_kind; its steps
-// are the entries attached to it), all under one time range. The entries come
+// are the entries attached to it), each showing its whole period. The entries come
 // from the entries panel left of the cards, below the toolbar: its rows are
 // dragged onto a card. A plan or a step can be edited in the bar at the bottom
 // of the cards.
@@ -40,12 +40,19 @@ import EntriesPanel from '../components/entries/EntriesPanel.vue'
 // together.
 const trees = ref([])
 const loaded = ref(false)
+// A cloud model is set up, so the new-plan dialog can offer it.
+const cloudAvailable = ref(false)
 
 // The view and the remembered open/events state per plan.
-const {view, range, setView: rememberView, isOpen, eventsOn, restoreStates, setOpen, setEvents} = usePlannerState()
-// The plan being edited and the selected step ({planId, id}); only one of them.
+const {
+  view, setView: rememberView, isOpen, eventsOn, restoreStates, setOpen, setEvents, hiddenCategories, toggleCategory,
+  namesHidden, toggleNames,
+} = usePlannerState()
+// The plan being edited, the selected step ({planId, id}) and the plan whose
+// draft bar is open; only one of them.
 const editingId = ref(null)
 const selected = ref(null)
+const draftingId = ref(null)
 // The plan a draft request is being sent for.
 const sendingId = ref(null)
 let pollTimer = null
@@ -55,20 +62,18 @@ let ownTick = -1
 // The page has scrolled to today once after the first load.
 let positioned = false
 
-const kindOptions = computed(() => [
-  {value: 'DAY', label: t('planner.kind.day')},
-  {value: 'WEEK', label: t('planner.kind.week')},
-  {value: 'MONTH', label: t('planner.kind.month')},
-  {value: 'YEAR', label: t('planner.kind.year')},
-  {value: 'PROJECT', label: t('planner.kind.project')},
-])
-
 const plans = computed(() => trees.value.map(tree => tree.plan))
 // planId -> {plan, entries, suggestions, appointments, draft}
 const details = computed(() => Object.fromEntries(trees.value.map(tree => [tree.plan.id, tree])))
 const drafting = computed(() => trees.value.some(
     tree => ['PENDING', 'RUNNING'].includes(tree.draft?.status)))
 const editingPlan = computed(() => details.value[editingId.value]?.plan || null)
+// The bar needs a draft to speak about: one that runs, failed or left suggestions.
+const draftTree = computed(() => {
+  const tree = details.value[draftingId.value]
+  const alive = sendingId.value === draftingId.value || ['PENDING', 'RUNNING', 'FAILED'].includes(tree?.draft?.status)
+  return tree && (alive || tree.suggestions.length) ? tree : null
+})
 const selectedItem = computed(() => {
   if (!selected.value) return null
   return (details.value[selected.value.planId]?.entries || []).find(entry => entry.id === selected.value.id) || null
@@ -79,24 +84,48 @@ function setView(name) {
   showToday()
 }
 
-// --- Scroll to today ----------------------------------------------------------
-// The year view is wider than the window: opening it (or the page in it) puts the
-// line of today in the middle. The other views stay where they are while today
-// is in sight, else they scroll to it too.
+// --- The width of the timelines -------------------------------------------------
+// A plan that needs less than the window fills it, so the cards know how much
+// room there is beside the name column (rem; changes with the window, the
+// entries panel and the fold of the names).
 const scroller = ref(null)
+const room = ref(0)
+const CARD_FRAME = 4 // px: the borders of a card, so a filled one never scrolls
+let resizer = null
+
+function measure() {
+  const box = scroller.value
+  const side = box?.querySelector('.plan-card .gt-left')
+  if (!side) return
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  room.value = Math.max(0, box.clientWidth - side.offsetWidth - CARD_FRAME) / rem
+}
+
+watch(scroller, box => {
+  resizer?.disconnect()
+  resizer = null
+  if (!box) return
+  resizer = new ResizeObserver(measure)
+  resizer.observe(box)
+})
+watch([namesHidden, () => trees.value.length], () => nextTick(measure))
+
+// --- Scroll to today ----------------------------------------------------------
+// A plan wider than the window opens on today: the line of the first plan that has
+// one goes to the middle, unless it is in sight already.
 const TODAY_MARGIN = 24 // px of air between the line and the edge of the visible timeline
 
 async function showToday() {
   await nextTick()
+  measure()
+  await nextTick()
   const box = scroller.value
-  // Every row of a card has the same track and name cell, an open or a folded one.
-  const track = box?.querySelector('.plan-card .gt-time')
+  const line = box?.querySelector('.plan-card .gt-today')
   const side = box?.querySelector('.plan-card .gt-left')
-  if (!track || !side) return
-  const line = dayPos(range.value, new Date()) * track.getBoundingClientRect().width / range.value.len
-  const visible = box.clientWidth - side.offsetWidth
-  const inSight = line >= box.scrollLeft + TODAY_MARGIN && line <= box.scrollLeft + visible - TODAY_MARGIN
-  if (view.value === 'year' || !inSight) box.scrollLeft = Math.max(0, line - visible / 2)
+  if (!line || !side) return
+  const at = line.getBoundingClientRect().left - box.getBoundingClientRect().left
+  const inSight = at >= side.offsetWidth + TODAY_MARGIN && at <= box.clientWidth - TODAY_MARGIN
+  if (!inSight) box.scrollLeft += at - (side.offsetWidth + box.clientWidth) / 2
 }
 
 // A stable pseudo-random color per plan: the hue comes from the id (golden
@@ -128,6 +157,7 @@ function reconcile(preferred) {
   restoreStates(plans.value)
   if (preferred != null && details.value[preferred]) setOpen(preferred, true)
   if (editingId.value != null && !details.value[editingId.value]) editingId.value = null
+  if (draftingId.value != null && !details.value[draftingId.value]) draftingId.value = null
   if (selected.value && !selectedItem.value) selected.value = null
 }
 
@@ -139,6 +169,7 @@ async function loadPlans(preferred = null) {
     const data = await fetchTrees()
     if (token !== loadToken) return
     trees.value = data.plans || []
+    cloudAvailable.value = Boolean(data.cloud_available)
   } catch (error) {
     if (token !== loadToken) return
     // One failed request must not freeze a running draft: keep asking, quietly —
@@ -172,16 +203,26 @@ onMounted(() => loadPlans())
 onBeforeUnmount(() => {
   loadToken += 1
   stopPolling()
+  resizer?.disconnect()
 })
 
-// --- The AI button ----------------------------------------------------------
-async function createDraft(id) {
+// --- The AI button and its bar -------------------------------------------------
+// A draft starts in the new-plan dialog (task 1841). The button opens its bar (task
+// 1639): the progress, trying again after a failure; with open suggestions, take
+// them all or revise them.
+function openDraftBar(id) {
+  editingId.value = null
+  selected.value = null
+  draftingId.value = draftingId.value === id ? null : id
+}
+
+async function createDraft(id, body = {}) {
   if (sendingId.value != null || ['PENDING', 'RUNNING'].includes(details.value[id]?.draft?.status)) return
   sendingId.value = id
   // Open the card so its suggestions are seen when the draft lands.
   setOpen(id, true)
   try {
-    await requestDraft(id)
+    await requestDraft(id, body)
     await loadPlans()
   } catch (error) {
     fail(error)
@@ -229,6 +270,15 @@ const span = ({id, fields}) => patch(id, fields)
 const accept = id => run(() => acceptSuggestion(id))
 const reject = id => run(() => rejectSuggestion(id))
 
+// Every open suggestion at once; the ones whose entry went meanwhile are counted.
+async function acceptAll(id) {
+  let counts = null
+  await run(async () => {
+    counts = await acceptAllSuggestions(id)
+  })
+  if (counts?.stale) notify(t('planner.draft.accept_all.stale', {count: counts.stale}))
+}
+
 // Removing a plan archives it; its entries stay and return to the entries list.
 // The X on a plan card: asks first, the entries stay (loose again).
 const confirm = useConfirm()
@@ -247,27 +297,14 @@ async function archivePlan(id) {
 // --- Selection and the two edit bars ------------------------------------------
 function editPlan(id) {
   selected.value = null
+  draftingId.value = null
   editingId.value = editingId.value === id ? null : id
 }
 
 function selectStep(planId, id) {
   editingId.value = null
+  draftingId.value = null
   selected.value = selected.value?.id === id ? null : {planId, id}
-}
-
-function stepStart(key) {
-  const item = selectedItem.value
-  const first = item && spanOf(item)?.first
-  const next = parseLocal(key)
-  if (!first || !next) return
-  const fields = moveFields(item, daysBetween(first, next))
-  if (Object.keys(fields).length) patch(item.id, fields)
-}
-
-function stepDuration(count) {
-  const item = selectedItem.value
-  const fields = item ? resizeFields(item, count) : {}
-  if (Object.keys(fields).length) patch(item.id, fields)
 }
 
 async function detachSelected() {
@@ -301,17 +338,25 @@ async function open(id) {
 // --- New plan ---------------------------------------------------------------
 const dialogOpen = ref(false)
 
-async function onPlanCreated(plan) {
+// `draft` is what the AI should do with the new plan, null for nothing.
+async function onPlanCreated(plan, draft) {
   dialogOpen.value = false
   await loadPlans(plan.id)
+  document.querySelector(`.plan-card[data-plan-id="${plan.id}"]`)?.scrollIntoView({block: 'nearest'})
+  if (!draft) return
+  editingId.value = null
+  selected.value = null
+  draftingId.value = plan.id
+  await createDraft(plan.id, draft)
 }
 </script>
 
 <template>
   <div class="page-stack">
-    <PlannerToolbar v-if="plans.length" :view="view" @new="dialogOpen = true" @view="setView"/>
+    <PlannerToolbar v-if="plans.length" :names-hidden="namesHidden" :view="view"
+                    @new="dialogOpen = true" @toggle-names="toggleNames" @view="setView"/>
 
-    <div class="planner-body">
+    <div :class="{'is-names-hidden': namesHidden}" class="planner-body">
       <EntriesPanel/>
       <div class="planner-main">
         <EmptyState v-if="loaded && !plans.length" class="planner-empty on-bg" illustration="○">
@@ -325,36 +370,42 @@ async function onPlanCreated(plan) {
           </template>
         </EmptyState>
 
-        <!-- ONE scroll region for all cards: they share the range, so the days line
-             up and the cards scroll sideways together. -->
+        <!-- ONE scroll region for all cards; a plan wider than the window scrolls sideways. -->
         <div v-else-if="plans.length" ref="scroller" :aria-label="t('planner.list')"
-             :class="{ 'planner-scroll--bar': editingPlan || selectedItem }" class="planner-scroll" role="region">
+             :class="{ 'planner-scroll--bar': draftTree || editingPlan || selectedItem }" class="planner-scroll" role="region">
           <div class="planner-stack">
             <PlanCard v-for="plan in plans" :key="plan.id" :busy="sendingId === plan.id" :color="planColor(plan)"
-                      :editing="editingId === plan.id" :expanded="isOpen(plan)" :plan="plan" :range="range"
+                      :editing="editingId === plan.id" :expanded="isOpen(plan)" :hidden-categories="hiddenCategories(plan)"
+                      :plan="plan" :room="room" :view="view"
                       :selected-id="selected?.planId === plan.id ? selected.id : null"
                       :show-events="eventsOn(plan)" :tree="details[plan.id]"
-                      @accept="accept" @archive="archivePlan(plan.id)" @attach="attach" @draft="createDraft(plan.id)"
+                      @accept="accept" @archive="archivePlan(plan.id)" @attach="attach" @draft="openDraftBar(plan.id)"
                       @edit="editPlan(plan.id)" @open="open" @reject="reject" @select="selectStep(plan.id, $event)"
                       @span="span" @toggle="setOpen(plan.id, !isOpen(plan))"
                       @attach-list="attachList" @toggle-done="toggleDone"/>
           </div>
         </div>
 
-        <PlanEditBar v-if="editingPlan" :key="editingPlan.id" :kind-options="kindOptions" :plan="editingPlan"
+        <DraftBar v-if="draftTree" :key="`draft-${draftTree.plan.id}`" :busy="sendingId === draftTree.plan.id"
+                  :tree="draftTree" @accept-all="acceptAll(draftTree.plan.id)" @close="draftingId = null"
+                  @draft="createDraft(draftTree.plan.id, $event)" @revise="createDraft(draftTree.plan.id, $event)"/>
+        <PlanEditBar v-else-if="editingPlan" :key="editingPlan.id" :appointments="details[editingPlan.id].appointments"
+                     :hidden-categories="hiddenCategories(editingPlan)" :plan="editingPlan"
                      :show-events="eventsOn(editingPlan)"
-                     @close="editingId = null" @kind="patch(editingPlan.id, { plan_kind: $event })"
+                     @close="editingId = null"
                      @period="patch(editingPlan.id, $event)"
                      @rename="patch(editingPlan.id, { title: $event })"
+                     @toggle-category="toggleCategory(editingPlan.id, $event)"
                      @update:show-events="setEvents(editingPlan.id, $event)"/>
         <StepEditBar v-else-if="selectedItem" :key="selectedItem.id" :item="selectedItem" @close="selected = null"
-                     @detach="detachSelected" @duration="stepDuration"
+                     @detach="detachSelected" @period="patch(selectedItem.id, $event)"
                      @milestone="patch(selectedItem.id, { is_milestone: $event })"
-                     @open="open(selectedItem.id)" @start="stepStart"
+                     @open="open(selectedItem.id)"
                      @title="patch(selectedItem.id, { title: $event })"/>
       </div>
     </div>
 
-    <NewPlanDialog v-if="dialogOpen" @close="dialogOpen = false" @created="onPlanCreated"/>
+    <NewPlanDialog v-if="dialogOpen" :cloud-available="cloudAvailable" @close="dialogOpen = false"
+                   @created="onPlanCreated"/>
   </div>
 </template>

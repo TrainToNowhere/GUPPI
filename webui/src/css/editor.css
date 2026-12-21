@@ -23,6 +23,12 @@
     max-width: none;
     padding: 0;
     gap: 1.125rem;
+    flex: 1 0 auto;
+}
+
+/* The notes take what the dialog has left, at least: a short note leaves no empty half (task 1846). */
+.entry-detail--dialog .entry-detail-notes {
+    flex: 1 0 auto;
 }
 
 .entry-detail-actions {
@@ -30,7 +36,22 @@
     top: var(--sp-3);
     right: var(--sp-4);
     display: flex;
+    align-items: center;
     gap: var(--sp-1);
+}
+
+/* The entry's id (in the dialog's kicker and the pane's corner): quiet, copied in one click. */
+.entry-id {
+    color: var(--ui-muted);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+    text-transform: none;
+    user-select: all;
+}
+
+.entry-detail-actions .entry-id {
+    margin-right: var(--sp-1);
+    font-size: var(--fs-xs);
 }
 
 /* The title is a textarea that grows with its text: it reads as a heading. */

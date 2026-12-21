@@ -7,7 +7,7 @@ import Icon from './Icon.vue'
 // A dropdown that replaces the native <select>, whose popup cannot show icons
 // and is drawn differently by every browser. The panel hangs below the field
 // (above with `up`); a transparent backdrop over the page closes it on a
-// click. With more than six options, or with `search`, a search box filters — never with `noSearch`.
+// click. No search box, however long the list (task 1728): the arrow keys and a click choose.
 //
 // options: [{ value, label, icon?, swatch?, deletable? }] (swatch: a CSS colour shown as a dot); a deletable option shows a
 // small delete button that emits `delete` with its value and does not select
@@ -20,27 +20,16 @@ const props = defineProps({
   ariaLabel: {type: String, default: ''},
   deleteLabel: {type: String, default: ''},
   up: {type: Boolean, default: false},
-  search: {type: Boolean, default: false},
-  // Never a search box, however long the list (the category field, task 1638).
-  noSearch: {type: Boolean, default: false},
 })
 const emit = defineEmits(['update:modelValue', 'change', 'delete'])
 
 const open = ref(false)
-const query = ref('')
 const highlight = ref(-1)
 const listEl = ref(null)
-const searchEl = ref(null)
 
 const same = (a, b) => String(a ?? '') === String(b ?? '')
 const current = computed(() => props.options.find((item) => same(item.value, props.modelValue)) || null)
 const currentLabel = computed(() => current.value?.label ?? String(props.modelValue ?? ''))
-const searchable = computed(() => !props.noSearch && (props.search || props.options.length > 6))
-const visible = computed(() => {
-  const needle = query.value.trim().toLowerCase()
-  if (!searchable.value || !needle) return props.options
-  return props.options.filter((option) => String(option.label).toLowerCase().includes(needle))
-})
 
 function close() {
   open.value = false
@@ -75,28 +64,23 @@ function onKeydown(event) {
   }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
-    if (!visible.value.length) return
+    if (!props.options.length) return
     const step = event.key === 'ArrowDown' ? 1 : -1
-    highlight.value = (highlight.value + step + visible.value.length) % visible.value.length
+    highlight.value = (highlight.value + step + props.options.length) % props.options.length
     nextTick(scrollActive)
     return
   }
-  if (event.key === 'Enter' && highlight.value >= 0 && visible.value[highlight.value]) {
+  if (event.key === 'Enter' && highlight.value >= 0 && props.options[highlight.value]) {
     event.preventDefault()
-    select(visible.value[highlight.value].value)
+    select(props.options[highlight.value].value)
   }
 }
 
 watch(open, async (value) => {
   if (!value) return
-  query.value = ''
   highlight.value = props.options.findIndex((item) => same(item.value, props.modelValue))
   await nextTick()
-  searchEl.value?.focus()
   scrollActive()
-})
-watch(query, () => {
-  highlight.value = visible.value.length ? 0 : -1
 })
 </script>
 
@@ -114,10 +98,8 @@ watch(query, () => {
     <template v-if="open">
       <div class="picker-backdrop" @click="close"></div>
       <div class="picker-panel dropdown-panel" role="listbox">
-        <input v-if="searchable" ref="searchEl" v-model="query" :placeholder="t('picker.search')"
-               class="picker-search" type="text">
         <div ref="listEl" class="picker-list">
-          <button v-for="(option, index) in visible" :key="option.value" :aria-selected="same(option.value, modelValue)"
+          <button v-for="(option, index) in options" :key="option.value" :aria-selected="same(option.value, modelValue)"
                   :class="{ 'is-active': same(option.value, modelValue), 'is-highlight': index === highlight }"
                   class="picker-option" role="option" type="button"
                   @click="select(option.value)" @mouseenter="highlight = index">
@@ -131,7 +113,7 @@ watch(query, () => {
               <Icon :size="ICON_SIZE.row" name="trash"/>
             </span>
           </button>
-          <div v-if="!visible.length" class="picker-empty">{{ t('picker.empty') }}</div>
+          <div v-if="!options.length" class="picker-empty">{{ t('picker.empty') }}</div>
         </div>
       </div>
     </template>

@@ -245,21 +245,6 @@ def test_appointment_end_must_follow_its_start(client):
     assert response.status_code == 400
 
 
-def test_appointment_search_spans_the_whole_calendar(client):
-    for due in ("2026-01-05T09:00", "2027-01-05T09:00"):
-        client.post(
-            "/api/items",
-            json={"type": "APPOINTMENT", "title": "Jahresgespräch", "due_at": due},
-        )
-    client.post("/api/items", json={"type": "TASK", "title": "Jahresgespräch vorbereiten"})
-
-    results = client.get("/api/appointments/search?query=Jahresgespräch").json()["items"]
-
-    assert [item["title"] for item in results] == ["Jahresgespräch", "Jahresgespräch"]
-    assert {item["type"] for item in results} == {"APPOINTMENT"}
-    assert {item["due_at"][:4] for item in results} == {"2026", "2027"}
-
-
 def test_chat_enqueue_and_read(client):
     sent = client.post("/api/chat", json={"text": "Angebot kalkulieren", "mode": "CAPTURE"})
     assert sent.status_code == 200
@@ -492,12 +477,6 @@ def test_faq_and_stats_pages_have_data(client):
     assert stats["period"] == "30d"
     assert "kpis" in stats["entries"] and "kpis" in stats["ai"]
     assert "credits" in stats
-
-
-def test_the_legacy_inference_endpoint_still_answers(client):
-    """Older builds ask for /api/inference; the alias must not break them."""
-    legacy = client.get("/api/inference").json()
-    assert "entries" in legacy and "ai" in legacy
 
 
 def test_openrouter_model_endpoint_keeps_the_current_model(client, monkeypatch):

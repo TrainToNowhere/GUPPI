@@ -80,7 +80,7 @@ def colibri_on(no_colibri_server, monkeypatch):
     idle — never the real server that may run on this machine."""
     settings.set("colibri_base_url", colibri.DEFAULT_BASE_URL)
     monkeypatch.setattr(colibri, "_idle", lambda base: True)
-    colibri.forget_grammar_support()
+    colibri._NO_GRAMMAR.clear()
 
 
 def _last_log() -> InferenceLog:
@@ -334,7 +334,7 @@ def answers(monkeypatch):
         return queue.pop(0)
 
     monkeypatch.setattr(openrouter.requests, "post", fake_post)
-    colibri.forget_grammar_support()
+    colibri._NO_GRAMMAR.clear()
     return SimpleNamespace(calls=calls, queue=queue)
 
 

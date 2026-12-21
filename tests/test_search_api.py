@@ -157,3 +157,28 @@ def test_a_tag_and_a_word_together():
     _entry("Angebot lesen")
 
     assert _titles("%23kunde Angebot") == ["Angebot kalkulieren"]
+
+
+def test_a_hash_and_a_number_finds_that_entry_in_any_state():
+    """The user, 09.12.2026: Lot writes "#1649", and nothing in the app showed an entry's id.
+    "#<id>" finds the entry itself — closed or archived too, since the id names exactly one."""
+    named = _entry("Hecke schneiden", done=True)
+    mentions = _entry("Gartenplan", notes=f"siehe #{named.id}")
+
+    with _client() as client:
+        found = client.get(f"/api/search?query=%23{named.id}&filter=open").json()["items"]
+        nothing = client.get("/api/search?query=%2399999&filter=open").json()["items"]
+
+    assert [item["id"] for item in found] == [named.id, mentions.id]
+    assert nothing == []
+
+
+def test_a_bare_number_stays_a_text_search():
+    """Invoice and order numbers are text: "1649" alone does not jump to an id."""
+    named = _entry("Hecke schneiden")
+    invoice = _entry(f"Rechnung {named.id}")
+
+    with _client() as client:
+        found = client.get(f"/api/search?query={named.id}").json()["items"]
+
+    assert [item["id"] for item in found] == [invoice.id]

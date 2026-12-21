@@ -51,12 +51,24 @@ class FakeApi:
         self.tasks = [task("501", "<p>Enums &amp; Konstanten <ac:link><ri:user ri:account-id=\"x\"/></ac:link></p>")]
         self.failures: dict[str, Exception] = {}
         self.calls: list[tuple[str, dict | None]] = []
+        # The status category of issues that left the open answer: "done" = closed there. An id missing here is
+        # one the account can no longer see (deleted, moved out of reach).
+        self.categories: dict[str, str] = {}
 
     def get(self, client, url, params=None):
         self.calls.append((url, params))
         path = url.removeprefix(BASE).split("?")[0]
         if path in self.failures:
             raise self.failures[path]
+        if path == "/rest/api/3/search/jql" and params["jql"].startswith("id in ("):
+            asked = params["jql"].removeprefix("id in (").removesuffix(")").split(",")
+            found = [
+                {"id": i, "fields": {"status": {"statusCategory": {"key": self.categories[i]}}}}
+                for i in asked if i in self.categories
+            ]
+            if "/status-lookup" in self.failures:
+                raise self.failures["/status-lookup"]
+            return {"issues": found, "isLast": True}
         if path == "/rest/api/3/search/jql":
             return {"issues": self.issues, "isLast": True}
         if path == "/wiki/rest/api/user/current":
@@ -214,14 +226,71 @@ def test_a_deleted_task_is_not_brought_back(api):
     assert items_service.get(first.id).archived_at is not None
 
 
-def test_a_closed_issue_leaves_the_lists(api):
+def test_a_closed_issue_is_done_here_not_archived(api):
+    """The user, 07.12.2026 (#1707): closed issues were archived instead of marked done."""
     atlassian_sync.sync_configured(NOW)
     api.issues.pop(0)
+    api.categories["10001"] = "done"
+
+    report = atlassian_sync.sync_configured(NOW + timedelta(hours=1))
+
+    assert report.done == 1 and report.archived == 0
+    closed = next(i for i in imported("jira") if i.external_id == "10001")
+    assert closed.done is True and closed.archived_at is None
+    assert closed.done_at == NOW + timedelta(hours=1)
+
+
+def test_an_issue_no_longer_assigned_leaves_the_lists(api):
+    """Open, but someone else's now — or out of reach: not done, so archived as before."""
+    atlassian_sync.sync_configured(NOW)
+    api.issues.pop(0)
+    api.categories["10001"] = "indeterminate"
+    api.issues.pop(0)  # 10002: not found at all (deleted)
 
     report = atlassian_sync.sync_configured(NOW)
 
-    assert report.archived == 1
-    assert [i.external_id for i in imported("jira") if i.archived_at is None] == ["10002"]
+    assert report.archived == 2 and report.done == 0
+    assert all(i.archived_at is not None and not i.done for i in imported("jira"))
+
+
+def test_the_status_is_asked_only_for_issues_that_left(api):
+    atlassian_sync.sync_configured(NOW)
+    atlassian_sync.sync_configured(NOW)
+
+    assert not [params for _, params in api.calls if params and params.get("jql", "").startswith("id in")]
+
+    api.issues.pop(0)
+    atlassian_sync.sync_configured(NOW)
+
+    (lookup,) = [params for _, params in api.calls if params and params.get("jql", "").startswith("id in")]
+    assert lookup["jql"] == "id in (10001)"
+
+
+def test_a_failed_status_lookup_leaves_jira_alone(api):
+    """Without the status the sync cannot tell closed from reassigned: it decides nothing this time."""
+    atlassian_sync.sync_configured(NOW)
+    api.issues.pop(0)
+    api.failures["/status-lookup"] = requests.ConnectionError("down")
+
+    report = atlassian_sync.sync_configured(NOW)
+
+    assert not report.ok and "jira" in report.error
+    assert report.archived == 0 and report.done == 0
+    assert all(i.archived_at is None and not i.done for i in imported("jira"))
+
+
+def test_a_closed_issue_ticked_off_here_already_stays_as_it_is(api):
+    atlassian_sync.sync_configured(NOW)
+    first = imported("jira")[0]
+    items_service.set_done(first.id, True)
+    done_at = items_service.get(first.id).done_at
+    api.issues.pop(0)
+    api.categories["10001"] = "done"
+
+    report = atlassian_sync.sync_configured(NOW)
+
+    assert report.done == 0 and report.archived == 0
+    assert items_service.get(first.id).done_at == done_at
 
 
 def test_a_failed_source_is_left_alone_and_the_other_applied(api):
@@ -341,9 +410,11 @@ def test_a_site_that_cannot_be_reached_at_all_is_retried_quietly(api):
     assert first.quiet
     assert atlassian_sync.is_due(NOW + timedelta(minutes=1)) is True
 
-    second = atlassian_sync.sync_configured(NOW + timedelta(minutes=1))
-    assert not second.quiet
-    assert atlassian_sync.is_due(NOW + timedelta(minutes=2)) is False
+    assert atlassian_sync.sync_configured(NOW + timedelta(minutes=4)).quiet  # a network late by minutes (E186)
+
+    late = atlassian_sync.sync_configured(NOW + timedelta(minutes=5))
+    assert not late.quiet
+    assert atlassian_sync.is_due(NOW + timedelta(minutes=6)) is False
 
 
 def test_one_source_reached_means_the_network_is_up(api):

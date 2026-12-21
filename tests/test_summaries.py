@@ -221,3 +221,19 @@ def test_the_found_entries_say_when_a_summary_is_older_than_the_note():
 
     assert found["entries"][0]["summary"] == "Budget bleibt bei 40k."
     assert found["entries"][0]["summary_stale"] is True
+
+
+def test_the_backlog_waits_quietly_while_colibri_sleeps(caplog):
+    """#1733: asleep, colibri does not answer the backlog for hours. One line a minute about it would fill the log;
+    the wait of a note the user just wrote is still worth its line."""
+    import logging
+
+    from guppi.llm.openrouter import EngineUnreachable
+
+    _age(_long_note("Alt").id, 30)
+    asleep = FakeLlmClient({"note_summary": [EngineUnreachable("colibri names no model yet")]})
+
+    with caplog.at_level(logging.INFO, logger="guppi.services.summaries"):
+        assert summaries.write_one(asleep, "model", datetime.now()) is None
+
+    assert not [record for record in caplog.records if record.levelno >= logging.INFO]
