@@ -24,6 +24,7 @@ from guppi.db.engine import session
 from guppi.db.models import Item, ItemType
 from guppi.i18n import t
 from guppi.services import items as items_service
+from guppi.services import shopping
 
 # The list itself has to be asked for: "Zutaten" alone also stands in every
 # message that wrote a recipe down — four of the user's did (E100).
@@ -57,6 +58,16 @@ def parse_request(text: str) -> bool:
     if _OWN_ITEMS.search(cleaned):
         return False
     return not _QUESTION.search(cleaned) or bool(_MAKE.search(cleaned))
+
+
+# The words that make a capture's shopping items ingredients. "Rezept" alone is also a doctor's prescription.
+_OF_A_RECIPE = re.compile(r"\b(?:zutaten\w*|ingredients?)\b", re.IGNORECASE)
+_RECIPE = re.compile(r"\b(?:\w*rezept\w*|recipes?)\b", re.IGNORECASE)
+
+
+def from_recipe(text: str) -> bool:
+    """Whether a capture turns a recipe into shopping items (the way through the model)."""
+    return bool(_OF_A_RECIPE.search(text or "") or (_WANTS.search(text or "") and _RECIPE.search(text or "")))
 
 
 def recipe_named(text: str, titles: list[str]) -> str | None:
@@ -145,8 +156,15 @@ def find_recipe(text: str, context: list[Item]) -> Item | None:
 
 
 def summary(recipe: Item) -> dict:
-    """Create the shopping items and say what was done — the chat answer."""
-    found = ingredients(recipe.notes)
+    """Create the shopping items and say what was done — the chat answer.
+
+    The list holds articles, not amounts (task 1849); an ingredient the recipe
+    names twice ("1 EL Butter", "30 g Butter") is one article."""
+    names = [shopping.article(line) for line in ingredients(recipe.notes)]
+    articles: dict[str, str] = {}
+    for name in names:
+        articles.setdefault(name.casefold(), name)
+    found = list(articles.values())
     created = []
     for line in found:
         item = items_service.create(ItemType.SHOPPING_ITEM, line[:500], category=recipe.title)

@@ -59,3 +59,30 @@ test('setOpen and setEvents update the state and store it', () => {
     assert.equal(data.get('guppi.plan.open.3'), '0')
     assert.equal(data.get('guppi.plan.events.3'), '1')
 })
+
+// Task 1844: which appointments a plan draws, by their category.
+test('hidden categories are toggled per plan and remembered', () => {
+    const state = usePlannerState()
+    assert.deepEqual(state.hiddenCategories({id: 3}), [])
+    state.toggleCategory(3, 'Arbeit')
+    state.toggleCategory(3, '')
+    assert.deepEqual(state.hiddenCategories({id: 3}), ['Arbeit', ''])
+    state.toggleCategory(3, 'Arbeit')
+    const again = usePlannerState()
+    again.restoreStates([{id: 3}, {id: 4}])
+    assert.deepEqual(again.hiddenCategories({id: 3}), [''])
+    assert.deepEqual(again.hiddenCategories({id: 4}), [])
+})
+
+// The user, 2026-12-12: on a phone the task column left no room for the timeline — it folds away, and the
+// choice is remembered.
+test('the task column is shown by default and its fold is remembered', () => {
+    assert.equal(usePlannerState().namesHidden.value, false)
+    const state = usePlannerState()
+    state.toggleNames()
+    assert.equal(state.namesHidden.value, true)
+    assert.equal(data.get('guppi.planner.names'), '1')
+    assert.equal(usePlannerState().namesHidden.value, true)
+    state.toggleNames()
+    assert.equal(state.namesHidden.value, false)
+})

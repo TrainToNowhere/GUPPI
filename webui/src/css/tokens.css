@@ -106,8 +106,12 @@
     --h1-space: 2.5rem;
     --h2-space: var(--sp-8);
     --h3-space: var(--sp-6);
-    /* Between the separator line above an h2 and the heading itself. */
-    --h2-rule-space: var(--sp-4);
+    /* A separator line above an h1 or h2 in a note: the same space above and
+       below it (task 1720), together the 3rem an h2 had before (2 + 1). */
+    --heading-rule-space: var(--sp-6);
+    /* A note's h1: clearly above the uppercase h2, which reads as large as a
+       1.4rem h1 (task 1721). Notes only — page and dialog titles keep --h1-size. */
+    --md-h1-size: 1.75rem;
     --heading-space-bottom: var(--sp-2);
 
     /* --- Spacing: the app scale (step x 0.25rem) -------------------------- */

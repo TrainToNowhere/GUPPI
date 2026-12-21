@@ -25,6 +25,9 @@ SETTING_KEY = "autostart"
 DEFAULT = "1"
 FILE_NAME = "guppi.desktop"
 MARKER = "X-GUPPI-Autostart=true"
+# The checkout the app runs from: its Makefile knows how colibri is started
+# (model, GPU settings, the supervisor). Absent for an app installed elsewhere.
+REPO = Path(__file__).resolve().parents[2]
 
 
 def is_supported() -> bool:
@@ -68,12 +71,32 @@ def launch_command() -> list[str]:
     ``sys.executable`` is the interpreter the app is running in — the virtualenv
     from ``make setup``, a system Python, or a pipx environment. The module form
     is stable for all three and needs no console script on ``PATH``.
+
+    Run from its checkout, the login also starts colibri first (#1730): `make
+    colibri-start` returns at once when one already answers and otherwise
+    starts it in the background under its supervisor. The app then replaces the
+    shell, so the session's process is the app itself.
     """
-    return [sys.executable, "-m", "guppi.web.main"]
+    app = [sys.executable, "-m", "guppi.web.main"]
+    if not (REPO / "Makefile").is_file():
+        return app
+    # -o: never reinstall the dependencies at login (colibri-start depends on the install stamp).
+    colibri = f"make -C {shlex.quote(str(REPO))} -o .venv/.install-stamp colibri-start >/dev/null 2>&1"
+    return ["sh", "-c", f"{colibri}; exec {' '.join(shlex.quote(part) for part in app)}"]
+
+
+def _exec_argument(part: str) -> str:
+    """One argument of an Exec line, quoted the way the Desktop Entry spec reads it: in double quotes, with
+    `"`, `` ` ``, `$` and `\\` escaped, and `%` doubled (a field code otherwise)."""
+    part = part.replace("%", "%%")
+    if part and not any(c in part for c in ' \t\n"\'\\><~|&;$*?#()`'):
+        return part
+    escaped = "".join("\\" + c if c in '"`$\\' else c for c in part)
+    return f'"{escaped}"'
 
 
 def _entry() -> str:
-    command = " ".join(shlex.quote(part) for part in launch_command())
+    command = " ".join(_exec_argument(part) for part in launch_command())
     return (
         "[Desktop Entry]\n"
         "Type=Application\n"

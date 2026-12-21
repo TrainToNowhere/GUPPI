@@ -6,14 +6,16 @@
 import {addDays, daysBetween, parseLocal, startOfDay, toIsoLocal} from './dates.js'
 import {QUARTER_MINUTES} from './timing.js'
 
-// The four views: first day (days from today, null = this week's Monday, 'year' =
-// 1 January of this year), number of days (null = the days of that year) and the
-// width of one day in rem. The day view is one day wide enough for its hours.
+// The four views: the view is the scale, the plan is the range (task 1843). The day
+// view draws every day with its 24 hours, the week view days without hours, the month
+// view narrow days, the year view months and weeks. `dw` is the least width of one day
+// in rem, `max` how far a short plan may stretch it: the widths of two views never
+// meet, or the buttons would do nothing on a short plan.
 const VIEWS = {
-    day: {offset: 0, len: 1, dw: 72},
-    week: {offset: null, len: 7, dw: 9.375},
-    month: {offset: -14, len: 56, dw: 1.625},
-    year: {offset: 'year', len: null, dw: 0.25},
+    day: {dw: 72, max: Infinity},
+    week: {dw: 9.375, max: Infinity},
+    month: {dw: 1.625, max: 6},
+    year: {dw: 0.3125, max: 1},
 }
 export const VIEW_NAMES = Object.keys(VIEWS)
 
@@ -22,21 +24,19 @@ export const DAY_WIDE = 6.25
 // From this day width on a day cell shows its number / the week its date range.
 export const DAY_NUMBER = 1.125
 
-// The range of a view: {view, start (a day), len, dw, days: [Date]}.
-export function viewRange(view, today = new Date()) {
-    const def = VIEWS[view] || VIEWS.month
-    const day = startOfDay(today)
-    const monday = addDays(day, -((day.getDay() + 6) % 7))
-    let start
-    let len = def.len
-    if (def.offset === 'year') {
-        start = new Date(day.getFullYear(), 0, 1)
-        len = daysBetween(start, new Date(day.getFullYear() + 1, 0, 1))
-    } else {
-        start = def.offset === null ? monday : addDays(day, def.offset)
-    }
-    const days = Array.from({length: len}, (_, i) => addDays(start, i))
-    return {view: VIEWS[view] ? view : 'month', start, len, dw: def.dw, days}
+// A range of days: {view, start (a day), len, dw, days: [Date]}.
+export function daysRange(view, start, len, dw = VIEWS[view].dw) {
+    return {view, start, len, dw, days: Array.from({length: len}, (_, i) => addDays(start, i))}
+}
+
+// The range of a plan: its whole period, from its first to its last day. `room` is the
+// width the timeline has (rem): a plan that needs less grows towards it.
+export function planRange(view, plan, room = 0) {
+    const start = startOfDay(parseLocal(plan?.start_at) || new Date())
+    const end = startOfDay(parseLocal(plan?.due_at) || start)
+    const len = Math.max(1, daysBetween(start, end) + 1)
+    const {dw, max} = VIEWS[view]
+    return daysRange(view, start, len, Math.max(dw, Math.min(max, room / len)))
 }
 
 // A date -> days from the range start, fractional by the time of day.
@@ -197,4 +197,19 @@ export function coveredDays(item) {
     }
     const length = Math.min(daysBetween(first, last) + 1, MAX_COVERED_DAYS)
     return Array.from({length}, (_, index) => addDays(first, index))
+}
+
+// The PATCH fields for a step's period as the step bar's fields give it (task 1639):
+// a day without a time is the whole day (00:00 to 23:59), as everywhere in the
+// planner. null refuses: no end, or an end before the begin. A milestone is one
+// moment, its end.
+export function stepPeriodFields(item, {startDate, startTime, endDate, endTime}) {
+    if (!endDate) return null
+    const due = `${endDate}T${endTime || '23:59'}`
+    const start = item?.is_milestone || !startDate ? null : `${startDate}T${startTime || '00:00'}`
+    if (start && start > due) return null
+    const fields = {}
+    if (start && start !== item?.start_at) fields.start_at = start
+    if (due !== item?.due_at) fields.due_at = due
+    return fields
 }

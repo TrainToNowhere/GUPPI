@@ -711,17 +711,27 @@ def test_a_first_offline_failure_is_quiet_and_retried_in_a_minute(monkeypatch):
     assert mail_sync.is_due(now + timedelta(minutes=1)) is True
 
 
-def test_a_second_offline_failure_is_reported(monkeypatch):
+def test_a_network_late_by_minutes_stays_quiet(monkeypatch):
+    """08.12.: app 13:22, network 13:24:08 — one quiet minute was not enough (E186)."""
+    configure()
+    now = datetime.now()
+    _pull_raises(monkeypatch, TimeoutError("timed out"))
+
+    assert all(mail_sync.run(now + timedelta(minutes=minute)).quiet for minute in range(5))
+    assert _mail_events() == 0
+
+
+def test_an_offline_failure_past_the_grace_is_reported(monkeypatch):
     configure()
     now = datetime.now()
     _pull_raises(monkeypatch, TimeoutError("timed out"))
 
     mail_sync.run(now)
-    second = mail_sync.run(now + timedelta(minutes=1))
+    late = mail_sync.run(now + timedelta(minutes=5))
 
-    assert not second.quiet
+    assert not late.quiet
     assert _mail_events() == 1
-    assert mail_sync.is_due(now + timedelta(minutes=2)) is False
+    assert mail_sync.is_due(now + timedelta(minutes=6)) is False
 
 
 @pytest.mark.parametrize(
@@ -931,7 +941,7 @@ def test_a_connection_is_closed_when_the_setup_fails(monkeypatch, call):
     assert len(opened) == 1 and opened[0].closed, "the half-open connection leaked"
 
 
-def test_plans_and_their_steps_are_not_sent_as_plain_entries():
+def test_plans_and_their_steps_travel_with_their_structure():
     from guppi.services import planner
     from guppi.db.models import PlanKind
 
@@ -943,15 +953,33 @@ def test_plans_and_their_steps_are_not_sent_as_plain_entries():
     nested = items_service.create(ItemType.TASK, "Unterschritt")
     planner.attach(plan.id, nested.id)
     planner.set_parent(nested.id, step.id)
-    plain = items_service.create(ItemType.TASK, "Normale Aufgabe")
+    items_service.create(ItemType.TASK, "Normale Aufgabe")
 
     outgoing = mail_sync.collect_outgoing()
 
-    assert [snapshot["title"] for snapshot in outgoing.items] == ["Normale Aufgabe"]
-    assert outgoing.item_ids == [plain.id]
+    by_title = {snapshot["title"]: snapshot for snapshot in outgoing.items}
+    assert set(by_title) == {"KW 1", "Schritt", "Unterschritt", "Normale Aufgabe"}
+    assert by_title["KW 1"]["planKind"] == "WEEK"
+    assert by_title["KW 1"]["parentSyncId"] is None
+    assert by_title["Schritt"]["parentSyncId"] == plan.sync_id
+    assert by_title["Unterschritt"]["parentSyncId"] == step.sync_id
+    assert by_title["Normale Aufgabe"]["parentSyncId"] is None
 
 
-def test_a_plan_made_by_a_turn_is_not_in_its_payload():
+def test_the_plan_fields_do_not_change_an_ordinary_entry_fingerprint():
+    """The first sync after plans started to travel must not re-send every entry (task 1799)."""
+    configure()
+    item = items_service.create(ItemType.TASK, "x")
+    wire = mail_sync._wire_item(item)
+    canonical = mail_sync._canonical(wire)
+
+    assert {"planKind", "startAt", "isMilestone", "parentSyncId"}.isdisjoint(canonical)
+    # Present but empty hashes the same as absent: the wire always carries the keys now.
+    assert mail_sync._canonical({**wire, "planKind": None, "startAt": None, "isMilestone": False,
+                                 "parentSyncId": None}) == canonical
+
+
+def test_a_plan_made_by_a_turn_is_in_its_payload():
     from guppi.services import planner
     from guppi.db.models import PlanKind
 
@@ -963,7 +991,7 @@ def test_a_plan_made_by_a_turn_is_not_in_its_payload():
     outgoing = mail_sync.collect_outgoing()
 
     titles = [item["title"] for capture in outgoing.captures for item in capture.get("items", [])]
-    assert "KW 1" not in titles and "Angebot" in titles
+    assert "KW 1" in titles and "Angebot" in titles
 
 
 @pytest.mark.parametrize(

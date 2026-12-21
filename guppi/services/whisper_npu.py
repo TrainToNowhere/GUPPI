@@ -192,13 +192,6 @@ def compiling() -> bool:
         return bool(_compiling)
 
 
-def wait_until_ready(timeout: float) -> None:
-    with _lock:
-        threads = list(_compiling.values())
-    for thread in threads:
-        thread.join(timeout)
-
-
 def forget() -> None:
     """Drop what is loaded (tests; a changed model setting)."""
     with _lock:

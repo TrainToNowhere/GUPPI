@@ -100,6 +100,7 @@ def plan_suggestion(row: PlanSuggestion) -> dict:
         "is_milestone": bool(row.is_milestone),
         "priority": row.priority.value if row.priority is not None else None,
         "position": row.position,
+        "shopping_list": row.shopping_list,
     }
 
 
@@ -110,6 +111,7 @@ def appointment(row: dict) -> dict:
         "start_at": _iso(row["start_at"]),
         "end_at": _iso(row["end_at"]),
         "all_day": row["all_day"],
+        "category": row["category"],
     }
 
 
@@ -121,4 +123,6 @@ def plan_draft(row: PlanDraft | None) -> dict | None:
         "status": row.status.value,
         "error_message": row.error_message,
         "created_at": _iso(row.created_at),
+        "wish": row.prompt or "",
+        "cloud": bool(row.use_cloud),
     }

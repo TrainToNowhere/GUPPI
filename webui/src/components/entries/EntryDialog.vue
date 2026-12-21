@@ -50,6 +50,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div class="entry-dialog-head">
           <span class="entry-dialog-kicker">
             <Icon :name="typeIcon(item?.type)" :size="ICON_SIZE.control"/>{{ kicker }}
+            <!-- The id, so an entry named by its number in a chat or a note can be told apart and found again. -->
+            <span v-if="item?.id" :data-tip="t('item.id.tip')" class="entry-id tip">#{{ item.id }}</span>
           </span>
           <button v-if="!store.editor.occurrence && !item?.archived_at" :aria-label="t('item.archive')"
                   :data-tip="t('item.archive')" class="icon-btn icon-btn--row tip" type="button"

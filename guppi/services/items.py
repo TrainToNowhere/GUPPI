@@ -66,31 +66,14 @@ def list_archived(item_type: ItemType) -> list[Item]:
         return [item for item in s.scalars(q).all() if not recurrence.is_exception(item)]
 
 
-def search_all(item_type: ItemType, query: str) -> list[Item]:
-    """Every unarchived entry of one type that matches, not just today's window.
-
-    The list views apply the 24 h hide rule; a search should not. It answers
-    "where is that appointment?" across the whole stored history, so a past or
-    far-future entry is found just as well as this week's.
-    """
-    needle = query.strip()
-    if not needle:
-        return []
-    with session() as s:
-        rows = s.scalars(
-            select(Item)
-            .where(Item.archived_at.is_(None), Item.type == item_type)
-            .order_by(Item.due_at.is_(None), Item.due_at.desc(), Item.created_at.desc())
-        ).all()
-    return [item for item in rows if matches(item, needle)]
-
-
 def search_filtered(query: str, status: str = "open", category: str | None = None) -> list[Item]:
     """Search in one of the three states: open, closed or archived.
 
     The archive is hidden from every other list — so a search that cannot find
     an archived entry is a search with a hole in it. Here the three states are
     filters of their own.
+
+    "#<id>" also brings that one entry, whatever its state (`_named_by_id`).
 
     `category` filters by the area an entry is filed under (case-insensitive);
     with it, an empty query lists the whole area. Searched as a word, a
@@ -120,10 +103,25 @@ def search_filtered(query: str, status: str = "open", category: str | None = Non
         and (not area or (item.category or "").casefold() == area)
     ]
     if status == "archived":
-        return [item for item in hits if item.archived_at is not None]
-    if status == "done":
-        return [item for item in hits if item.done and item.archived_at is None]
-    return [item for item in hits if not item.done and item.archived_at is None]
+        hits = [item for item in hits if item.archived_at is not None]
+    elif status == "done":
+        hits = [item for item in hits if item.done and item.archived_at is None]
+    else:
+        hits = [item for item in hits if not item.done and item.archived_at is None]
+    named = _named_by_id(needle, rows)
+    return ([named] + [item for item in hits if item.id != named.id]) if named else hits
+
+
+def _named_by_id(needle: str, rows: list[Item]) -> Item | None:
+    """"#1649" names one entry by its id (shown in the editor's head): found in any state, first.
+
+    Only with the hash — a bare number is text, an invoice or an order. The tag
+    "#1649" and the literal text still count, as everywhere (matches).
+    """
+    if not (needle.startswith("#") and needle[1:].isdigit()):
+        return None
+    wanted = int(needle[1:])
+    return next((item for item in rows if item.id == wanted and not recurrence.is_exception(item)), None)
 
 
 def list_today(now: datetime | None = None) -> dict[str, list[Item]]:

@@ -32,7 +32,7 @@ from guppi.services import capture as capture_service
 from guppi.services import plan_draft
 from guppi.services import meeting as meeting_service
 from guppi.services import stream
-from guppi.services import focus, shopping_from, tasklist
+from guppi.services import focus, plan_request, shopping_from, tasklist
 from guppi.worker_lock import WorkerLock
 
 log = logging.getLogger(__name__)
@@ -134,7 +134,11 @@ def _needs_no_model(capture: Capture) -> bool:
     return (
         capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK)
         and not capture.context_items
-        and (tasklist.parse_request(capture.raw_text) is not None or focus.is_request(capture.raw_text))
+        and (
+            tasklist.parse_request(capture.raw_text) is not None
+            or focus.is_request(capture.raw_text)
+            or plan_request.parse(capture.raw_text) is not None
+        )
     )
 
 
@@ -195,8 +199,16 @@ def process_one(client: LlmClient) -> bool:
             if capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK)
             else None
         )
+        # "Plane mein Wochenende": the plan and its draft in one step (#1639).
+        planning = (
+            plan_request.parse(capture.raw_text)
+            if capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK) and not context
+            else None
+        )
         if recipe is not None:
             summary = shopping_from.summary(recipe)
+        elif planning is not None:
+            summary = plan_request.summary(planning)
         elif request is not None:
             summary = tasklist.summary(request)
         elif capture.mode in (CaptureMode.CAPTURE, CaptureMode.ASK) and not context and focus.is_request(
@@ -240,7 +252,8 @@ def process_one(client: LlmClient) -> bool:
             and datetime.now() - _waiting_since.setdefault(capture.id, started) < ENGINE_WAIT_LIMIT
             and not _wrote(started)
         ):
-            log.warning("capture %s waits for its model server: %s: %s", capture.id, type(e).__name__, e)
+            # Since colibri sleeps when idle (#1733), the first capture after a pause always waits: no warning.
+            log.info("capture %s waits for its model server: %s: %s", capture.id, type(e).__name__, e)
             with session() as s:
                 row = s.get(Capture, capture.id)
                 row.status = CaptureStatus.PENDING

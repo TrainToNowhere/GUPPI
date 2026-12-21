@@ -3,16 +3,18 @@
 Outlook (and Nextcloud, Google, iCloud, Fastmail …) can publish a calendar as
 one `.ics` URL. This module reads that URL — or a local file, so the same code
 serves a manual export — and turns the events inside a rolling window into
-appointments.
+appointments. Any number of calendars can be subscribed (the setting
+`ics_subscriptions`, a JSON list); each one files under its own category.
 
 Three rules decide what a pull does, and all three are about not fighting the
 user:
 
 * **An imported appointment stays one appointment.** `(external_source,
-  external_id)` identifies an occurrence — the calendar's `UID` plus its
-  `RECURRENCE-ID`, so a moved occurrence of a series keeps its identity and the
-  *series* is expanded here rather than re-implemented. Pulling twice updates;
-  it never duplicates.
+  external_id)` identifies an occurrence — the subscription's id, then the
+  calendar's `UID` plus its `RECURRENCE-ID` ("2/uid@2026-11-03"), so a moved
+  occurrence of a series keeps its identity and the *series* is expanded here
+  rather than re-implemented. Pulling twice updates; it never duplicates, and
+  one calendar never touches another one's appointments.
 * **What the user hid stays hidden.** An appointment deleted here (the ✕ in the
   week, services/items.py "deleting means archiving") is skipped from then on.
   A sync that resurrects what was just deleted is a sync nobody keeps switched
@@ -29,6 +31,7 @@ as silence.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -48,6 +51,26 @@ log = logging.getLogger(__name__)
 
 # What the app calls this source in `items.external_source`.
 SOURCE = "ics"
+# The settings key holding the subscriptions: [{"id": "1", "url": "...", "category": "Arbeit"}, ...].
+SETTING = "ics_subscriptions"
+
+
+@dataclass(frozen=True)
+class Subscription:
+    """One subscribed calendar: where it is, the appointment category it files under ("Arbeit" for the work
+    calendar, the user 2026-12-02; empty for none), and the id that keeps its appointments apart."""
+
+    id: str
+    url: str
+    category: str = ""
+
+    @property
+    def prefix(self) -> str:
+        return f"{self.id}/"
+
+    def filed_under(self) -> str | None:
+        """The category as it stands in the list now, or None — also for a name no longer in it."""
+        return taxonomy.resolve_category(self.category, taxonomy.APPOINTMENT) if self.category else None
 
 # The window a pull looks at. Backwards a little, so an appointment that just
 # started does not vanish; forwards far enough that "the week after next" is
@@ -89,20 +112,77 @@ class Report:
 SYNC_EVERY = timedelta(minutes=15)
 
 
-def configured() -> str:
-    """The subscription as set in the settings — a URL or a local path."""
-    return (settings.get("ics_url") or "").strip()
+def subscriptions() -> list[Subscription]:
+    """The subscribed calendars, in the order the settings list them. A hand-broken setting reads as none."""
+    try:
+        rows = json.loads(settings.get(SETTING) or "[]")
+    except ValueError:
+        return []
+    found = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        key, url = str(row.get("id") or "").strip(), str(row.get("url") or "").strip()
+        if key and url:
+            found.append(Subscription(key, url, str(row.get("category") or "").strip()))
+    return found
 
 
-def category() -> str | None:
-    """The appointment category the subscribed calendar files its appointments under ("Arbeit" for the work
-    calendar, the user 2026-12-02), or None — also for a name no longer in the appointment list."""
-    return taxonomy.resolve_category(settings.get("ics_category"), taxonomy.APPOINTMENT)
+def save_subscriptions(rows: list[dict], now: datetime | None = None) -> list[Subscription]:
+    """Store the list the settings page sends, in its order.
+
+    A row without an address is dropped; one without a known id is new and gets an id never given before — a
+    removed calendar's archived appointments keep theirs, and a new one must not adopt them. A subscription that is
+    gone takes its appointments along: archived, like a calendar that deleted them.
+    """
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("expected a list of subscriptions")
+    now = now or datetime.now()
+    before = {subscription.id: subscription for subscription in subscriptions()}
+    next_id = _highest_id(before) + 1
+    kept: list[Subscription] = []
+    for row in rows:
+        url = str(row.get("url") or "").strip()
+        if not url:
+            continue
+        category_name = str(row.get("category") or "").strip()
+        if category_name and taxonomy.resolve_category(category_name, taxonomy.APPOINTMENT) is None:
+            raise ValueError("not an appointment category")
+        key = str(row.get("id") or "").strip()
+        if key not in before or any(subscription.id == key for subscription in kept):
+            key, next_id = str(next_id), next_id + 1
+        kept.append(Subscription(key, url, category_name))
+    settings.set(SETTING, json.dumps([vars(subscription) for subscription in kept]))
+    gone = set(before) - {subscription.id for subscription in kept}
+    if gone:
+        _archive_subscriptions(gone, now)
+    return kept
+
+
+def _highest_id(current: dict[str, Subscription]) -> int:
+    """The highest id in the list or in any stored appointment's external id."""
+    with session() as s:
+        stored = s.scalars(
+            select(Item.external_id).where(Item.external_source == SOURCE, Item.external_id.is_not(None))
+        ).all()
+    numbers = [key for key in current] + [external_id.split("/", 1)[0] for external_id in stored if "/" in external_id]
+    return max((int(number) for number in numbers if number.isdigit()), default=0)
+
+
+def _archive_subscriptions(ids: set[str], now: datetime) -> None:
+    with session() as s:
+        for item in s.scalars(
+            select(Item).where(Item.external_source == SOURCE, Item.archived_at.is_(None), Item.external_id.is_not(None))
+        ).all():
+            if item.external_id.split("/", 1)[0] in ids:
+                # The user's decision, not a pull's: a pull still running for this calendar must not take it for
+                # "archived by an earlier pull, back in the feed" and restore it.
+                item.archived_at = now
 
 
 def is_due(now: datetime | None = None) -> bool:
     """Is a pull due? False when nothing is subscribed."""
-    if not configured():
+    if not subscriptions():
         return False
     now = now or datetime.now()
     try:
@@ -120,10 +200,21 @@ def sync_configured(now: datetime | None = None) -> Report:
     afternoon.
     """
     now = now or datetime.now()
-    source = configured()
-    if not source:
+    subscribed = subscriptions()
+    if not subscribed:
         return Report()
-    report = sync(source, now)
+    report = Report()
+    errors, all_offline = [], True
+    for subscription in subscribed:
+        # One calendar that is down does not keep the others from being pulled.
+        part = sync(subscription, now, only_if_listed=True)
+        for count in ("created", "updated", "archived", "skipped", "events"):
+            setattr(report, count, getattr(report, count) + getattr(part, count))
+        if part.error:
+            errors.append(f"{_where(subscription.url)}: {part.error}" if len(subscribed) > 1 else part.error)
+            all_offline = all_offline and part.offline
+    report.error = "; ".join(errors) or None
+    report.offline = bool(errors) and all_offline
     settings.set("ics_last_sync", now.isoformat())
     report.quiet = sync_retry.quiet_failure("ics", report.offline, now)
     if report.error and not report.quiet:
@@ -142,15 +233,17 @@ def sync_configured(now: datetime | None = None) -> Report:
     return report
 
 
-def sync(source: str, now: datetime | None = None) -> Report:
-    """Pull one calendar and reconcile it with the appointments here.
+def sync(subscription: Subscription, now: datetime | None = None, *, only_if_listed: bool = False) -> Report:
+    """Pull one calendar and reconcile it with its appointments here.
 
-    `source` is an http(s) URL or a path to an `.ics` file. Returns a Report;
+    Its `url` is an http(s) URL or a path to an `.ics` file. `only_if_listed`: write nothing when the subscription
+    left the settings while its feed was read (the settings' own pull). Returns a Report;
     failures are reported, never raised — the caller is a background loop and a
     calendar that is temporarily unreachable must not stop the app.
     """
     now = now or datetime.now()
     report = Report()
+    source = subscription.url
     try:
         raw = _read(source)
     except Exception as error:  # noqa: BLE001 — network, disk, DNS: all the same to the caller
@@ -166,7 +259,9 @@ def sync(source: str, now: datetime | None = None) -> Report:
         log.warning("calendar %s could not be parsed: %s", _where(source), report.error)
         return report
     report.events = len(events)
-    _apply(events, now, report)
+    for event in events:
+        event["external_id"] = subscription.prefix + event["external_id"]
+    _apply(events, now, report, subscription, only_if_listed)
     return report
 
 
@@ -363,18 +458,25 @@ def _fallback_title() -> str:
 # --- reconciling with the database -----------------------------------------
 
 
-def _apply(events: list[dict], now: datetime, report: Report) -> None:
-    """Create, update and archive so the DB matches what the feed said."""
+def _apply(
+    events: list[dict], now: datetime, report: Report, subscription: Subscription, only_if_listed: bool
+) -> None:
+    """Create, update and archive so this subscription's appointments match what its feed said."""
     seen = {event["external_id"] for event in events if not event.get("cancelled")}
     window_start = now - LOOKBACK
     window_end = now + HORIZON
 
-    filed_under = category()
+    filed_under = subscription.filed_under()
+    if only_if_listed and subscription.id not in {current.id for current in subscriptions()}:
+        return  # removed while its feed was being read: nothing of it comes back
     with session() as s:
         known = {
             item.external_id: item
             for item in s.scalars(
-                select(Item).where(Item.external_source == SOURCE, Item.external_id.is_not(None))
+                select(Item).where(
+                    Item.external_source == SOURCE,
+                    Item.external_id.startswith(subscription.prefix, autoescape=True),
+                )
             ).all()
         }
 

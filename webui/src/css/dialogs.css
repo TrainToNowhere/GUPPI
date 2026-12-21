@@ -139,8 +139,7 @@
 /* --- Editor dialog: header, scrolling body, footer ---
    No transform on the dialog: the pickers inside use a fixed backdrop. */
 .entry-dialog-backdrop {
-    display: block;
-    overflow: hidden;
+    overflow: hidden; /* the dialog stands in the middle, like every modal (task 1846) */
 }
 
 .entry-dialog {
@@ -148,7 +147,6 @@
     flex-direction: column;
     width: min(70.75rem, 100% - 2rem); /* two thirds wider than 42.5rem (task 1635) */
     max-height: 88vh;
-    margin: 6vh auto 0;
     background: var(--ui-panel);
     border: var(--border) solid var(--ui-line2);
     border-radius: var(--r-lg);
@@ -178,10 +176,15 @@
 }
 
 .entry-dialog-body {
-    flex: 1;
     /* Tall enough for a picker panel opened from the field grid: the panel
        hangs inside this scrolling body and would be cut off otherwise. */
-    min-height: min(41.25rem, 78vh); /* a third higher than 31rem (task 1635) */
+    flex: 1 1 min(41.25rem, 78vh); /* a third higher than 31rem (task 1635) */
+    /* As a basis, not a min-height: on a window lower than about 860 px the
+       min-height pushed the footer with "Done" out of the 88vh dialog (task 1649).
+       Now the body gives way and scrolls; head and foot always stay. */
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     overflow: auto;
     padding: 1.125rem var(--sp-5);
 }

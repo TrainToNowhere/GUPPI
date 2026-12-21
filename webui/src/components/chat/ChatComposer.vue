@@ -3,6 +3,7 @@ import {computed, nextTick, ref, watch} from 'vue'
 import {store, t} from '../../store'
 import {ICON_SIZE} from '../../icons'
 import {FILE_ACCEPT} from '../../chatUpload'
+import {wakeModel} from '../../wakeModel'
 import Icon from '../ui/Icon.vue'
 import ContextBadge from './ContextBadge.vue'
 
@@ -78,11 +79,15 @@ defineExpose({resizeInput})
     </div>
     <textarea ref="inputEl" v-model="text" :placeholder="t('chat.input.hint')" class="chat-input" data-autofocus
               rows="1"
-              @paste="emit('paste', $event)" @keydown.enter.exact.prevent="emit('send')"></textarea>
+              @focus="wakeModel" @paste="emit('paste', $event)"
+              @keydown.enter.exact.prevent="emit('send')"></textarea>
     <div class="chat-composer-actions">
       <button v-if="mode === 'MEETING'" :aria-checked="store.screenAuto > 0" :data-tip="t('chat.auto_screen.hint')"
-              class="auto-screen tip tip--up" role="switch" type="button" @click="emit('toggle-auto-screen')">
-        <span :class="{ 'is-on': store.screenAuto > 0 }" aria-hidden="true" class="switch"></span>
+              :class="{ 'is-on': store.screenAuto > 0 }" class="auto-screen toggle-switch tip tip--up" role="switch"
+              type="button" @click="emit('toggle-auto-screen')">
+        <!-- The app's on/off switch (ToggleSwitch's track and knob): the old `switch` span had no style at all, so
+             the button looked the same on and off (task 1731). -->
+        <span aria-hidden="true" class="toggle-track"><span class="toggle-knob"></span></span>
         {{ t('chat.auto_screen') }}
       </button>
       <div class="chat-composer-buttons">

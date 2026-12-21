@@ -3,9 +3,11 @@ import {isCollapsed, store, t, toggleCollapsed} from '../../store'
 import {badgeCount} from '../../format'
 import {ICON_SIZE} from '../../icons'
 import {useEntryList} from '../../composables/useEntryList'
+import {notify} from '../../notify'
 import {SHOPPING_LIST_MIME} from '../../groupDrag'
 import Icon from '../ui/Icon.vue'
 import EntryRow from './EntryRow.vue'
+import ShoppingExtras from './ShoppingExtras.vue'
 
 // The entries of one type in groups. `status` is the segment (open, done,
 // archived, all); the search text comes from the store.
@@ -58,6 +60,13 @@ function groupLabel(name) {
 // The group header of a shopping list is the whole list: dragging it into the
 // planner puts one step named after the list (its category) there. Only the
 // open list can be dragged.
+
+// A shopping item ticked off leaves the open list at once; in the shop a thumb
+// that missed must be able to take it back (task 1735).
+async function tick(item, done, revert) {
+  if (!await toggleDone(item, done, revert) || !shopping || !done) return
+  notify(t('shopping.ticked', {title: item.title}), 'ok', t('action.undo'), () => toggleDone(item, false))
+}
 function startList(name, event) {
   event.dataTransfer.effectAllowed = 'copy'
   event.dataTransfer.setData('text/plain', name)
@@ -66,6 +75,7 @@ function startList(name, event) {
 </script>
 
 <template>
+  <ShoppingExtras v-if="shopping && status === 'open'"/>
   <div v-if="!groups.length" class="entries-empty">{{ t('entries.empty') }}</div>
   <template v-else>
     <div v-for="[name, list] in groups" :key="name" :class="{ 'is-drop-target': drag.target.value === name }"
@@ -83,7 +93,7 @@ function startList(name, event) {
                   :checkable="item.type !== 'NOTE'" :focused="store.focusItemId === item.id" :item="item"
                   :selected="store.editor?.open && store.editor.item?.id === item.id"
                   @dragend="drag.end" @dragstart="drag.start(item, $event)" @open="open(item, $event)"
-                  @toggle="(done, revert) => toggleDone(item, done, revert)"/>
+                  @toggle="(done, revert) => tick(item, done, revert)"/>
       </template>
     </div>
   </template>

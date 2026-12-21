@@ -30,6 +30,29 @@ export function dayRange(first, last, loc) {
     return daysBetween(first, last) > 0 ? `${shortDate(first, loc)}–${shortDate(last, loc)}` : shortDate(first, loc)
 }
 
+// The line under a step: its days, and its times when it has any (task 1639) —
+// "12.12. 10:00–15:00", "12.12. 10:00 – 13.12. 11:30", "12.12.–13.12.".
+export function stepLabel(item, loc) {
+    const start = asDate(item?.start_at)
+    const due = asDate(item?.due_at)
+    if (!start && !due) return ''
+    const timed = date => date && !wholeDay(date)
+    if (!timed(start) && !timed(due)) {
+        return dayRange(start ? startOfDay(start) : startOfDay(due), startOfDay(due || start), loc)
+    }
+    const point = date => (timed(date) ? `${shortDate(date, loc)} ${clock(date, loc)}` : shortDate(date, loc))
+    if (!start || !due) return point(start || due)
+    if (startOfDay(start).getTime() === startOfDay(due).getTime()) {
+        return `${point(start)}${timed(due) ? `–${clock(due, loc)}` : ''}`
+    }
+    return `${point(start)} – ${point(due)}`
+}
+
+const wholeDay = date => {
+    const minutes = date.getHours() * 60 + date.getMinutes()
+    return minutes === 0 || minutes === 1439
+}
+
 // The preview of a step: what its running drag (`drag`) or its last drag until
 // the reload brings the saved dates (`held`) shows; null for neither.
 export function previewOf(id, drag, held) {
@@ -71,6 +94,18 @@ export function timedGeometry(item, range, preview, loc) {
     }
 }
 
+// How much of its first and last day a step over several days leaves free: from 06:00 to
+// 06:00 is one day long, not two (task 1851). Whole days leave nothing.
+function edges(item) {
+    const part = date => (date.getHours() * 60 + date.getMinutes()) / 1440
+    const start = asDate(item.start_at)
+    const due = asDate(item.due_at)
+    return {
+        before: start && !wholeDay(start) ? part(start) : 0,
+        after: due && !wholeDay(due) ? 1 - part(due) : 0,
+    }
+}
+
 // A step on the day scale (the day view uses timedGeometry). `preview` comes
 // from previewOf (null for a ghost); `fmt` is {loc, daysLabel(count)}. null for
 // a step without a date.
@@ -83,11 +118,12 @@ export function stepGeometry(item, range, preview, fmt) {
     const first = addDays(span.first, shift)
     const length = Math.max(1, spanDays(span) + (preview && preview.mode === 'resize' && !milestone ? preview.steps : 0))
     const last = addDays(first, length - 1)
-    const x = daysBetween(range.start, first)
+    const cut = length > 1 && spanDays(span) > 1 && !milestone ? edges(item) : {before: 0, after: 0}
+    const x = daysBetween(range.start, first) + cut.before
     return {
         first,
         last,
-        n: length,
+        n: length - cut.before - cut.after,
         x,
         milestone,
         visible: x + length > 0 && x < range.len,

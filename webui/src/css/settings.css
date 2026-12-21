@@ -124,6 +124,27 @@
     align-items: center;
 }
 
+/* The subscribed calendars: address, category and remove per row, the add button below. */
+.calendar-subscriptions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1-5);
+}
+
+.calendar-subscription {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    gap: var(--sp-1);
+    align-items: center;
+}
+
+.calendar-subscriptions-add {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+}
+
 .settings-actions {
     display: flex;
     flex-wrap: wrap;

@@ -1,25 +1,28 @@
 <script setup>
-import {ref, watch} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {t} from '../../store'
 import {notify} from '../../notify'
 import EditBar from './EditBar.vue'
 import CommitInput from '../ui/CommitInput.vue'
 import DateSelect from '../ui/DateSelect.vue'
-import DropdownSelect from '../ui/DropdownSelect.vue'
 import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import {isoDate} from '../../dates'
+import {appointmentCategories} from '../../planOrder'
 
 // The bar at the bottom of the planner while a plan is being edited: name,
-// kind (changing it keeps the period), the period (start and end day; the
-// steps stay where they are) and whether the appointments of the period are
-// drawn. The name is saved when the field is left. Archiving is the X on the
+// the period (start and end day; the steps stay where they are) and whether
+// the appointments of the period are drawn, and which of their categories (task
+// 1844). The name is saved when the field is left. Archiving is the X on the
 // plan card.
 const props = defineProps({
   plan: {type: Object, required: true},
-  kindOptions: {type: Array, required: true},
+  appointments: {type: Array, default: () => []},
   showEvents: {type: Boolean, default: false},
+  hiddenCategories: {type: Array, default: () => []},
 })
-const emit = defineEmits(['close', 'rename', 'kind', 'period', 'update:showEvents'])
+const emit = defineEmits(['close', 'rename', 'period', 'update:showEvents', 'toggleCategory'])
+
+const categories = computed(() => appointmentCategories(props.appointments))
 
 const start = ref(isoDate(props.plan.start_at))
 const end = ref(isoDate(props.plan.due_at))
@@ -56,11 +59,6 @@ function commitPeriod() {
       <CommitInput :value="plan.title" maxlength="500" type="text" @commit="emit('rename', $event)"/>
     </label>
     <div class="field plan-bar-field">
-      <span class="field-label">{{ t('planner.field.kind') }}</span>
-      <DropdownSelect :aria-label="t('planner.field.kind')" :model-value="plan.plan_kind" :options="kindOptions" up
-                      @update:model-value="emit('kind', $event)"/>
-    </div>
-    <div class="field plan-bar-field">
       <span class="field-label">{{ t('planner.field.start') }}</span>
       <DateSelect v-model="start" :aria-label="t('planner.field.start')" :clearable="false" up
                   @update:model-value="commitPeriod"/>
@@ -74,6 +72,16 @@ function commitPeriod() {
       <span class="field-label">{{ t('planner.show_events') }}</span>
       <ToggleSwitch :label="t('planner.show_events')" :model-value="showEvents"
                     @update:model-value="emit('update:showEvents', $event)"/>
+    </div>
+    <div v-if="showEvents && categories.length" class="field plan-bar-categories">
+      <span class="field-label">{{ t('planner.events.categories') }}</span>
+      <div :aria-label="t('planner.events.categories')" class="plan-bar-chips" role="group">
+        <button v-for="name in categories" :key="name" :aria-pressed="!hiddenCategories.includes(name)"
+                :class="{'is-active': !hiddenCategories.includes(name)}" class="plan-bar-chip" type="button"
+                @click="emit('toggleCategory', name)">
+          {{ name || t('planner.events.no_category') }}
+        </button>
+      </div>
     </div>
   </EditBar>
 </template>

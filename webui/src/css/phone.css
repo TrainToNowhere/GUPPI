@@ -5,7 +5,9 @@
    - search and chat take the whole screen above that bar instead of floating;
    - the overview's tiles are as high as their rows, up to the desktop's fixed height;
    - the dock's buttons sit above the bar, and the page leaves room for them;
-   - entries: the list alone; an open entry takes the screen instead of the list (the back key returns). */
+   - entries: the list alone; an open entry opens in the editor dialog, as on every other page (task 1649);
+   - a subscribed calendar takes two lines: the address, then its category and remove;
+   - shopping items: a thumb-wide tap area for the box, no capture date (task 1735). */
 @media (max-width: 760px) {
     /* bp-window-narrow */
     :root {
@@ -96,14 +98,6 @@
         padding-right: var(--sp-3);
     }
 
-    .entry-detail-pane:has(.entry-detail-pane-empty) {
-        display: none;
-    }
-
-    .workspace:has(.entry-detail-pane > :not(.entry-detail-pane-empty)) .entries-panel {
-        display: none;
-    }
-
     .ov-tile {
         max-height: 21.25rem;
     }
@@ -139,5 +133,44 @@
         width: var(--ctl-mdl);
         height: var(--ctl-mdl);
         opacity: 1;
+    }
+
+    /* Shopping in the shop (task 1735): the box in a tap area a thumb wide and the row high — the 18 px box alone
+       was missed — and one line per item, no capture date. */
+    .entry-row--shopping {
+        align-items: stretch;
+        min-height: var(--ctl-lg);
+        padding-left: 0;
+    }
+
+    .entry-row--shopping .entry-row-tick {
+        align-items: center;
+        justify-content: center;
+        width: var(--ctl-lg);
+        margin-block: calc(-1 * var(--sp-2-5));
+    }
+
+    .entry-row--shopping .checkbox {
+        margin-top: 0;
+    }
+
+    .entry-row--shopping .entry-row-body {
+        align-self: center;
+    }
+
+    /* A subscribed calendar: the address on its own line, category and remove below — side by side the category
+       was cut to "Keine Kate…". */
+    .calendar-subscription {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .calendar-subscription > .field-input {
+        grid-column: 1 / -1;
+    }
+
+    /* The shopping offers (task 1742) are tapped on the phone: as tall as a finger. */
+    .shop-chip,
+    .shop-dupe-merge {
+        min-height: var(--ctl-lg);
     }
 }

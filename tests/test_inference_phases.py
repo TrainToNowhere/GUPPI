@@ -74,7 +74,7 @@ def sse(*pieces: str, usage: dict, at: dict[int, float] | None = None) -> Stream
 def colibri_server(monkeypatch):
     """colibri switched on; every request answers with the next stream; a clock that ticks per event."""
     settings.set("colibri_base_url", colibri.DEFAULT_BASE_URL)
-    colibri.forget_grammar_support()
+    colibri._NO_GRAMMAR.clear()
     sent: list[dict] = []
     queue: list = []
 

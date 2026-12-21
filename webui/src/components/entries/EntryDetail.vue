@@ -6,7 +6,7 @@ import {clearEditorGuard, closeEditor, setEditorGuard} from '../../editor'
 import {loadCategories} from '../../categories'
 import {api} from '../../api'
 import {dateTime, isAtlassian} from '../../format'
-import {hasTextSelection, isLinkClick} from '../../dom'
+import {fitTextarea, hasTextSelection, isLinkClick} from '../../dom'
 import {isoDate, isoTime} from '../../dates'
 import {ICON_SIZE} from '../../icons'
 import {priorityOptions, recurrenceOptions, statusOptions, typeOptions} from '../../entryMeta'
@@ -59,9 +59,7 @@ async function loadPlans() {
 function fitTitle() {
   nextTick(() => {
     const field = titleField.value
-    if (!field) return
-    field.style.height = 'auto'
-    field.style.height = `${field.scrollHeight}px`
+    if (field) fitTextarea(field)
   })
 }
 
@@ -73,9 +71,7 @@ let notesViewHeight = 0
 function fitNotes() {
   nextTick(() => {
     const field = notesField.value
-    if (!field) return
-    field.style.height = 'auto'
-    field.style.height = `${Math.max(field.scrollHeight, notesViewHeight)}px`
+    if (field) fitTextarea(field, notesViewHeight)
   })
 }
 
@@ -259,6 +255,7 @@ async function convert() {
     <!-- Top right of the pane: archive, and close — on the phone the pane fills the screen and had no way out but
          the back key (task 1638). Close saves what was typed, then closes. -->
     <div v-if="!dialog" class="entry-detail-actions">
+      <span :data-tip="t('item.id.tip')" class="entry-id tip">#{{ item.id }}</span>
       <button v-if="!occurrence && status !== 'archived'" :aria-label="t('item.archive')"
               :data-tip="t('item.archive')" :disabled="archiving || saving"
               class="tip icon-btn icon-btn--toolbar" type="button" @click="archive">
